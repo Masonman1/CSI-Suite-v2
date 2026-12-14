@@ -85,6 +85,157 @@ public sealed class PdfBookmarkTests
         });
     }
 
+    [Fact]
+    public void Rename_updates_the_tree_and_the_saved_document()
+    {
+        byte[]? saved = null;
+        UseShown(BuildOutlinePdf(), (control, path) =>
+        {
+            var before = File.ReadAllBytes(path);
+            control.CurrentPage = 2;
+            control.Zoom = 2;
+            control.RenameBookmark(control.Bookmarks[0], "Café Intro");
+            Assert.Equal("Café Intro", control.Bookmarks[0].Title);
+            Assert.Equal(1, control.Bookmarks[0].Page);
+            Assert.Equal("Section", Assert.Single(control.Bookmarks[0].Children).Title);
+            Assert.Equal(2, control.CurrentPage);
+            Assert.Equal(2d, control.Zoom);
+            saved = control.Save();
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Select(control, control.Bookmarks[0]);
+            Assert.Equal(1, control.CurrentPage);
+            Assert.Equal(2d, control.Zoom);
+        });
+
+        UsePdf(saved!, copy =>
+        {
+            Assert.Equal("Café Intro", copy.Bookmarks[0].Title);
+            Assert.Equal(1, copy.Bookmarks[0].Page);
+            Assert.Equal("Section", Assert.Single(copy.Bookmarks[0].Children).Title);
+            Assert.Equal(2, copy.Bookmarks[0].Children[0].Page);
+            Assert.Equal("Café", copy.Bookmarks[3].Title);
+            Assert.Equal(1, copy.Bookmarks[3].Page);
+            Assert.Null(copy.Bookmarks[2].Page);
+            Assert.Equal(2, copy.PageCount);
+        });
+    }
+
+    [Fact]
+    public void Reparent_moves_a_bookmark_and_save_reloads_the_tree()
+    {
+        byte[]? saved = null;
+        UsePdf(BuildOutlinePdf(), control =>
+        {
+            control.Zoom = 1.5;
+            var page = control.CurrentPage;
+            Assert.Throws<InvalidOperationException>(() =>
+                control.ReparentBookmark(control.Bookmarks[0], control.Bookmarks[0].Children[0]));
+            control.ReparentBookmark(control.Bookmarks[0].Children[0], control.Bookmarks[1]);
+            Assert.Empty(control.Bookmarks[0].Children);
+            var moved = Assert.Single(control.Bookmarks[1].Children);
+            Assert.Equal("Section", moved.Title);
+            Assert.Equal(2, moved.Page);
+            Assert.Equal("End", control.Bookmarks[1].Title);
+            Assert.Equal(page, control.CurrentPage);
+            Assert.Equal(1.5, control.Zoom);
+            Assert.Throws<InvalidOperationException>(() =>
+                control.ReparentBookmark(control.Bookmarks[1], control.Bookmarks[1].Children[0]));
+            saved = control.Save();
+        });
+
+        UsePdf(saved!, copy =>
+        {
+            Assert.Empty(copy.Bookmarks[0].Children);
+            Assert.Equal("Section", Assert.Single(copy.Bookmarks[1].Children).Title);
+            Assert.Equal(2, copy.Bookmarks[1].Children[0].Page);
+            Assert.Equal(2, copy.PageCount);
+        });
+    }
+
+    [Fact]
+    public void Add_appends_a_root_bookmark_and_save_reloads_it()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
+        File.Copy(SamplePath, path);
+        byte[]? saved = null;
+        try
+        {
+            RunSta(() =>
+            {
+                using var control = new PdfViewerControl();
+                control.Load(path);
+                var before = File.ReadAllBytes(path);
+                control.CurrentPage = 2;
+                control.Zoom = 2;
+                control.AddBookmark(null, "Bookmark", 2);
+                var added = Assert.Single(control.Bookmarks);
+                Assert.Equal("Bookmark", added.Title);
+                Assert.Equal(2, added.Page);
+                Assert.Empty(added.Children);
+                Assert.Equal(Visibility.Visible, control.Outline.Visibility);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(2d, control.Zoom);
+                saved = control.Save();
+                Assert.Equal(before, File.ReadAllBytes(path));
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        UsePdf(saved!, copy =>
+        {
+            var added = Assert.Single(copy.Bookmarks);
+            Assert.Equal("Bookmark", added.Title);
+            Assert.Equal(2, added.Page);
+            Assert.Equal(2, copy.PageCount);
+        });
+    }
+
+    [Fact]
+    public void Delete_removes_a_bookmark_and_save_reloads_the_tree()
+    {
+        byte[]? withoutSection = null;
+        byte[]? empty = null;
+        UsePdf(BuildOutlinePdf(), control =>
+        {
+            control.Zoom = 2;
+            var page = control.CurrentPage;
+            control.DeleteBookmark(control.Bookmarks[0].Children[0]);
+            Assert.Empty(control.Bookmarks[0].Children);
+            Assert.Equal("Chapter", control.Bookmarks[0].Title);
+            Assert.Equal(4, control.Bookmarks.Count);
+            Assert.Equal(page, control.CurrentPage);
+            Assert.Equal(2d, control.Zoom);
+            withoutSection = control.Save();
+
+            while (control.Bookmarks.Count > 0)
+            {
+                control.DeleteBookmark(control.Bookmarks[0]);
+            }
+
+            Assert.Empty(control.Bookmarks);
+            Assert.Equal(Visibility.Collapsed, control.Outline.Visibility);
+            Assert.Equal(page, control.CurrentPage);
+            Assert.Equal(2d, control.Zoom);
+            empty = control.Save();
+        });
+
+        UsePdf(withoutSection!, copy =>
+        {
+            Assert.Equal("Chapter", copy.Bookmarks[0].Title);
+            Assert.Empty(copy.Bookmarks[0].Children);
+            Assert.Equal(4, copy.Bookmarks.Count);
+        });
+        UsePdf(empty!, copy =>
+        {
+            Assert.Empty(copy.Bookmarks);
+            Assert.Equal(Visibility.Collapsed, copy.Outline.Visibility);
+            Assert.Equal(2, copy.PageCount);
+        });
+    }
+
     private static void Select(PdfViewerControl control, PdfBookmark bookmark)
     {
         control.UpdateLayout();
@@ -188,6 +339,11 @@ public sealed class PdfBookmarkTests
 
     private static void UseShown(byte[] pdf, Action<PdfViewerControl> action)
     {
+        UseShown(pdf, (control, _) => action(control));
+    }
+
+    private static void UseShown(byte[] pdf, Action<PdfViewerControl, string> action)
+    {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
         File.WriteAllBytes(path, pdf);
         try
@@ -212,7 +368,7 @@ public sealed class PdfBookmarkTests
                     };
                     window.Show();
                     control.UpdateLayout();
-                    action(control);
+                    action(control, path);
                 }
                 finally
                 {

@@ -11,11 +11,14 @@
                   Grid.Column="0"
                   Width="180"
                   Visibility="Collapsed"
+                  AllowDrop="True"
                   VirtualizingPanel.IsVirtualizing="False"
                   SelectedItemChanged="OnBookmarkSelected">
             <TreeView.ItemTemplate>
                 <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                    <TextBlock Text="{Binding Title}" />
+                    <Grid>
+                        <TextBlock Text="{Binding Title}" />
+                    </Grid>
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
@@ -24,6 +27,11 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto"
                       PanningMode="None">
+            <ScrollViewer.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Add bookmark" Click="OnAddRoot" />
+                </ContextMenu>
+            </ScrollViewer.ContextMenu>
             <Grid x:Name="PageHost">
                 <Image x:Name="PageImage" Stretch="None" />
             </Grid>
