@@ -60,7 +60,7 @@ internal static class PdfPageSplitter
             {
                 var fileName = UniqueName(StemFor(source, bookmarks, page), used);
                 var output = Path.Combine(folder, fileName);
-                File.WriteAllBytes(output, Extract(source, page));
+                File.WriteAllBytes(output, PdfPageExtractor.Extract(source, new[] { page }));
                 written[page - 1] = output;
             }
 
@@ -110,34 +110,6 @@ internal static class PdfPageSplitter
         }
 
         return null;
-    }
-
-    private static byte[] Extract(FpdfDocumentT source, int pageNumber)
-    {
-        FpdfDocumentT? destination = null;
-        try
-        {
-            destination = fpdf_edit.FPDF_CreateNewDocument();
-            if (destination is null)
-            {
-                throw new InvalidOperationException("PDFium could not create a document.");
-            }
-
-            if (fpdf_ppo.FPDF_ImportPages(destination, source, pageNumber.ToString(), 0) == 0)
-            {
-                throw new InvalidDataException(
-                    $"Page {pageNumber} could not be imported (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            return PdfFileWriter.SaveCopy(destination, "PDFium could not save the page.");
-        }
-        finally
-        {
-            if (destination is not null)
-            {
-                fpdfview.FPDF_CloseDocument(destination);
-            }
-        }
     }
 
     private static string UniqueName(string stem, HashSet<string> used)

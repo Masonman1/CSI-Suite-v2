@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -188,6 +189,25 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         return PdfPageSplitter.Split(source);
+    }
+
+    public byte[] ExtractPages(params int[] pageNumbers)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsureDocument();
+        return PdfPageExtractor.Extract(_renderer.CopyDocument(), pageNumbers);
+    }
+
+    public void ExtractPages(string path, params int[] pageNumbers)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(path);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("Path is required.", nameof(path));
+        }
+
+        File.WriteAllBytes(path, ExtractPages(pageNumbers));
     }
 
     public void BeginCrop()
