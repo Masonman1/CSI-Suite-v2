@@ -1,0 +1,18 @@
+﻿<Window x:Class="Playground.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Playground"
+        SizeToContent="WidthAndHeight"
+        Background="{StaticResource App.Background}"
+        Foreground="{StaticResource App.Foreground}"
+        FontSize="{StaticResource App.FontSize}">
+    <StackPanel Margin="{StaticResource App.Padding}">
+        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                 MinWidth="{StaticResource App.FieldWidth}" />
+        <Button Content="Save"
+                Command="{Binding SaveCommand}" />
+        <Button Content="Load"
+                Command="{Binding LoadCommand}" />
+        <TextBlock Text="{Binding Status}" />
+    </StackPanel>
+</Window>
