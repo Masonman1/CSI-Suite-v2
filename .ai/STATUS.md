@@ -1,4 +1,4 @@
-Last completed: Create the minimal Playground solution.
+Last completed: Add a minimal PDF viewer control and host it in Playground.
 Next allowed: A Playground change that adds observable behavior, with tests in the same plan.
-Files: CSI.Suite.sln, .gitignore, src/Apps/Playground.App/Playground.App.csproj, src/Apps/Playground.App/App.xaml, src/Apps/Playground.App/App.xaml.cs, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Libs/Common.UI/Common.UI.csproj, src/Libs/Common.UI/ThemeManager.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/Common.UI/RelayCommand.cs, src/Libs/Common.Core/Common.Core.csproj, src/Libs/Common.Core/UIPersistence.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: none
+Files: CSI.Suite.sln, .gitattributes, .vscode/launch.json, src/Apps/Playground.App/Playground.App.csproj, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/Playground.App/sample.pdf, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfViewer.Tests.csproj, src/Libs/PdfViewer.Tests/PdfPageRendererTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: sample.pdf is marked binary in .gitattributes so autocrlf does not rewrite its xref offsets.

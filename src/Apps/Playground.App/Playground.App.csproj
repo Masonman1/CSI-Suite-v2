@@ -3,6 +3,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Libs\Common.UI\Common.UI.csproj" />
     <ProjectReference Include="..\..\Libs\Common.Core\Common.Core.csproj" />
+    <ProjectReference Include="..\..\Libs\PdfViewer\PdfViewer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -11,6 +16,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
   </PropertyGroup>
 
 </Project>
