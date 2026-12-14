@@ -8,11 +8,7 @@ internal readonly record struct PdfPageImage(int Width, int Height, byte[] Pixel
 
 internal sealed class PdfPageRenderer : IDisposable
 {
-    private const double PointsPerInch = 72;
-    private const double DipPerInch = 96;
     private const ulong White = 0xFFFFFFFF;
-
-    private static int _libraryState;
 
     private FpdfDocumentT? _document;
     private GCHandle _bufferPin;
@@ -35,7 +31,7 @@ internal sealed class PdfPageRenderer : IDisposable
         }
 
         CloseDocument();
-        EnsureLibrary();
+        PdfLibrary.EnsureInitialized();
 
         var bytes = File.ReadAllBytes(path);
         var pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
@@ -88,8 +84,8 @@ internal sealed class PdfPageRenderer : IDisposable
         {
             var widthPoints = fpdfview.FPDF_GetPageWidthF(page);
             var heightPoints = fpdfview.FPDF_GetPageHeightF(page);
-            var width = Math.Max(1, (int)Math.Ceiling(widthPoints / PointsPerInch * DipPerInch * zoom));
-            var height = Math.Max(1, (int)Math.Ceiling(heightPoints / PointsPerInch * DipPerInch * zoom));
+            var width = Pixels(widthPoints, zoom);
+            var height = Pixels(heightPoints, zoom);
 
             bitmap = fpdfview.FPDFBitmapCreateEx(
                 width,
@@ -153,13 +149,20 @@ internal sealed class PdfPageRenderer : IDisposable
         PageCount = 0;
     }
 
-    // PDFium requires one process-wide init. Dispose closes documents only.
-    private static void EnsureLibrary()
+    internal byte[] CopyDocument()
     {
-        if (Interlocked.Exchange(ref _libraryState, 1) == 0)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_bufferPin.IsAllocated || _bufferPin.Target is not byte[] bytes)
         {
-            fpdfview.FPDF_InitLibrary();
+            throw new InvalidOperationException("No document is open.");
         }
+
+        return bytes.ToArray();
+    }
+
+    private static int Pixels(float points, double zoom)
+    {
+        return Math.Max(1, (int)Math.Ceiling(points / PdfLibrary.PointsPerInch * PdfLibrary.DipPerInch * zoom));
     }
 
     private static byte[] CopyPixels(FpdfBitmapT bitmap, int width, int height)

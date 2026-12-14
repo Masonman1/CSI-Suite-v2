@@ -93,6 +93,19 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     // Page space: top-left of the current page, Y down, DIPs at zoom 1.
     public event EventHandler<Rect>? CropConfirmed;
 
+    public event EventHandler<byte[]>? CropCompleted;
+
+    public byte[] CreateCroppedPdf(Rect pageRectangle)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (PageCount == 0)
+        {
+            throw new InvalidOperationException("No document is open.");
+        }
+
+        return PdfPageCropper.Crop(_renderer.CopyDocument(), _currentPage, pageRectangle);
+    }
+
     public void BeginCrop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -195,10 +208,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        var pdf = CreateCroppedPdf(rect);
         _cropping = false;
         _crop.Clear();
         ApplyCropOverlay();
         CropConfirmed?.Invoke(this, rect);
+        CropCompleted?.Invoke(this, pdf);
     }
 
     private void CancelCrop()
