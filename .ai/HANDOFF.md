@@ -1,7 +1,7 @@
-Success: Add tight crop execution to PdfViewerControl.
-Files: src/Libs/PdfViewer/PdfLibrary.cs, src/Libs/PdfViewer/PdfPageCropper.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfCropTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Add read-only bookmarks to PdfViewerControl.
+Files: src/Libs/PdfViewer/PdfBookmark.cs, src/Libs/PdfViewer/PdfOutline.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfBookmarkTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- CreateCroppedPdf uses page space at zoom 1. CropConfirmed is still the rectangle. CropCompleted is the bytes.
-- Rotated pages throw. PdfViewerControl remains the only public type.
-- ConfirmCrop builds the PDF before it clears the rectangle.
+- Page is 1-based and matches CurrentPage. Null Page means the item does not open a page in this document.
+- The outline column stays collapsed when Bookmarks is empty.
+- GoTo actions and direct destinations resolve a page. Other actions stay in the tree with a null page.

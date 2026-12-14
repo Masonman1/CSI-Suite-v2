@@ -12,6 +12,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
 
+    private static readonly IReadOnlyList<PdfBookmark> EmptyBookmarks = Array.Empty<PdfBookmark>();
+
+    private static readonly DependencyPropertyKey BookmarksPropertyKey =
+        DependencyProperty.RegisterReadOnly(
+            nameof(Bookmarks),
+            typeof(IReadOnlyList<PdfBookmark>),
+            typeof(PdfViewerControl),
+            new PropertyMetadata(EmptyBookmarks));
+
+    public static readonly DependencyProperty BookmarksProperty = BookmarksPropertyKey.DependencyProperty;
+
     private readonly PdfPageRenderer _renderer = new();
     private readonly CropSession _crop = new();
     private int _currentPage;
@@ -41,6 +52,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal CropOverlay CropLayer { get; }
 
     public int PageCount => _renderer.PageCount;
+
+    public IReadOnlyList<PdfBookmark> Bookmarks =>
+        (IReadOnlyList<PdfBookmark>)GetValue(BookmarksProperty);
 
     public int CurrentPage
     {
@@ -130,6 +144,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _cropping = false;
         EndCropDrag();
         _crop.Clear();
+        ShowBookmarks(_renderer.Bookmarks);
         Render();
     }
 
@@ -144,6 +159,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _panning = false;
         _cropping = false;
         _cropDragging = false;
+        ShowBookmarks(EmptyBookmarks);
+        Outline.SelectedItemChanged -= OnBookmarkSelected;
         Unloaded -= OnUnloaded;
         Viewport.PreviewMouseWheel -= OnWheel;
         Viewport.PreviewMouseLeftButtonDown -= OnPanStart;
@@ -160,6 +177,29 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ApplyCropOverlay();
         _renderer.Dispose();
         PageImage.Source = null;
+    }
+
+    private void ShowBookmarks(IReadOnlyList<PdfBookmark> bookmarks)
+    {
+        SetValue(BookmarksPropertyKey, bookmarks);
+        Outline.ItemsSource = bookmarks;
+        Outline.Visibility = bookmarks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (e.NewValue is PdfBookmark bookmark
+            && bookmark.Page is int page
+            && page >= 1
+            && page <= PageCount)
+        {
+            CurrentPage = page;
+        }
     }
 
     private void Render()

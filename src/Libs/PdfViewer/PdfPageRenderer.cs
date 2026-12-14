@@ -16,6 +16,8 @@ internal sealed class PdfPageRenderer : IDisposable
 
     public int PageCount { get; private set; }
 
+    public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = Array.Empty<PdfBookmark>();
+
     public void Load(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -45,9 +47,25 @@ internal sealed class PdfPageRenderer : IDisposable
                     $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
             }
 
+            var read = false;
+            IReadOnlyList<PdfBookmark> bookmarks = Array.Empty<PdfBookmark>();
+            try
+            {
+                bookmarks = PdfOutline.Read(document);
+                read = true;
+            }
+            finally
+            {
+                if (!read)
+                {
+                    fpdfview.FPDF_CloseDocument(document);
+                }
+            }
+
             _document = document;
             _bufferPin = pin;
             PageCount = fpdfview.FPDF_GetPageCount(document);
+            Bookmarks = bookmarks;
             transferred = true;
         }
         finally
@@ -147,6 +165,7 @@ internal sealed class PdfPageRenderer : IDisposable
         }
 
         PageCount = 0;
+        Bookmarks = Array.Empty<PdfBookmark>();
     }
 
     internal byte[] CopyDocument()
