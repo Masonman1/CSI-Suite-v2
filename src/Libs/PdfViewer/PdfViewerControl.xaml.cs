@@ -13,10 +13,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double WheelFactor = 1.1;
 
     private readonly PdfPageRenderer _renderer = new();
+    private readonly CropSession _crop = new();
     private int _currentPage;
     private double _zoom = 1;
     private bool _disposed;
     private bool _panning;
+    private bool _cropping;
+    private bool _cropDragging;
     private Point _panOrigin;
     private double _panStartHorizontal;
     private double _panStartVertical;
@@ -24,13 +27,18 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public PdfViewerControl()
     {
         InitializeComponent();
+        CropLayer = new CropOverlay();
+        PageHost.Children.Add(CropLayer);
         Viewport.PreviewMouseWheel += OnWheel;
         Viewport.PreviewMouseLeftButtonDown += OnPanStart;
         Viewport.PreviewMouseMove += OnPanMove;
         Viewport.PreviewMouseLeftButtonUp += OnPanEnd;
         Viewport.LostMouseCapture += OnLostMouseCapture;
+        PreviewKeyDown += OnPreviewKeyDown;
         Unloaded += OnUnloaded;
     }
+
+    internal CropOverlay CropLayer { get; }
 
     public int PageCount => _renderer.PageCount;
 
@@ -51,6 +59,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             _currentPage = value;
+            if (_cropping)
+            {
+                EndCropDrag();
+                _crop.Clear();
+            }
+
             Render();
         }
     }
@@ -76,12 +90,33 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
+    // Page space: top-left of the current page, Y down, DIPs at zoom 1.
+    public event EventHandler<Rect>? CropConfirmed;
+
+    public void BeginCrop()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (PageCount == 0)
+        {
+            throw new InvalidOperationException("No document is open.");
+        }
+
+        EndCropDrag();
+        _cropping = true;
+        _crop.Clear();
+        ApplyCropOverlay();
+        Focus();
+    }
+
     public void Load(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
         _zoom = 1;
         _currentPage = PageCount == 0 ? 0 : 1;
+        _cropping = false;
+        EndCropDrag();
+        _crop.Clear();
         Render();
     }
 
@@ -94,17 +129,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         _disposed = true;
         _panning = false;
+        _cropping = false;
+        _cropDragging = false;
         Unloaded -= OnUnloaded;
         Viewport.PreviewMouseWheel -= OnWheel;
         Viewport.PreviewMouseLeftButtonDown -= OnPanStart;
         Viewport.PreviewMouseMove -= OnPanMove;
         Viewport.PreviewMouseLeftButtonUp -= OnPanEnd;
         Viewport.LostMouseCapture -= OnLostMouseCapture;
+        PreviewKeyDown -= OnPreviewKeyDown;
         if (Viewport.IsMouseCaptured)
         {
             Viewport.ReleaseMouseCapture();
         }
 
+        _crop.Clear();
+        ApplyCropOverlay();
         _renderer.Dispose();
         PageImage.Source = null;
     }
@@ -114,6 +154,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (_disposed || _currentPage < 1)
         {
             PageImage.Source = null;
+            ApplyCropOverlay();
             return;
         }
 
@@ -126,6 +167,70 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             0);
         bitmap.Freeze();
         PageImage.Source = bitmap;
+        ApplyCropOverlay();
+    }
+
+    private void ApplyCropOverlay()
+    {
+        if (_crop.Rectangle is Rect rect)
+        {
+            CropLayer.Show(rect, _zoom);
+        }
+        else
+        {
+            CropLayer.Hide();
+        }
+    }
+
+    private void ConfirmCrop()
+    {
+        if (!_cropping)
+        {
+            return;
+        }
+
+        EndCropDrag();
+        if (_crop.Rectangle is not Rect rect || rect.Width <= 0 || rect.Height <= 0)
+        {
+            return;
+        }
+
+        _cropping = false;
+        _crop.Clear();
+        ApplyCropOverlay();
+        CropConfirmed?.Invoke(this, rect);
+    }
+
+    private void CancelCrop()
+    {
+        if (!_cropping)
+        {
+            return;
+        }
+
+        EndCropDrag();
+        _cropping = false;
+        _crop.Clear();
+        ApplyCropOverlay();
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_cropping)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            ConfirmCrop();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            CancelCrop();
+            e.Handled = true;
+        }
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -169,6 +274,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (_cropping && TryGetPagePoint(e, out var pagePoint))
+        {
+            _crop.Press(pagePoint, PageSize(), CropOverlay.HandleScreenSize / _zoom);
+            _cropDragging = true;
+            ApplyCropOverlay();
+            Viewport.CaptureMouse();
+            e.Handled = true;
+            return;
+        }
+
         _panning = true;
         _panOrigin = e.GetPosition(Viewport);
         _panStartHorizontal = Viewport.HorizontalOffset;
@@ -179,6 +294,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
+        if (_cropDragging)
+        {
+            _crop.Move(ToPage(e.GetPosition(PageImage)), PageSize());
+            ApplyCropOverlay();
+            e.Handled = true;
+            return;
+        }
+
         if (!_panning)
         {
             return;
@@ -192,7 +315,19 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanEnd(object sender, MouseButtonEventArgs e)
     {
-        if (!_panning || e.ChangedButton != MouseButton.Left)
+        if (e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        if (_cropDragging)
+        {
+            EndCropDrag();
+            e.Handled = true;
+            return;
+        }
+
+        if (!_panning)
         {
             return;
         }
@@ -204,6 +339,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
         EndPan();
+        EndCropDrag();
     }
 
     private void EndPan()
@@ -218,6 +354,55 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         {
             Viewport.ReleaseMouseCapture();
         }
+    }
+
+    private void EndCropDrag()
+    {
+        if (!_cropDragging)
+        {
+            return;
+        }
+
+        _cropDragging = false;
+        _crop.Release();
+        ApplyCropOverlay();
+        if (Viewport.IsMouseCaptured)
+        {
+            Viewport.ReleaseMouseCapture();
+        }
+    }
+
+    private bool TryGetPagePoint(MouseEventArgs e, out Point pagePoint)
+    {
+        pagePoint = default;
+        if (PageImage.Source is not BitmapSource bitmap || _zoom <= 0)
+        {
+            return false;
+        }
+
+        var view = e.GetPosition(PageImage);
+        if (view.X < 0 || view.Y < 0 || view.X > bitmap.Width || view.Y > bitmap.Height)
+        {
+            return false;
+        }
+
+        pagePoint = ToPage(view);
+        return true;
+    }
+
+    private Point ToPage(Point viewPoint)
+    {
+        return new Point(viewPoint.X / _zoom, viewPoint.Y / _zoom);
+    }
+
+    private Size PageSize()
+    {
+        if (PageImage.Source is not BitmapSource bitmap || _zoom <= 0)
+        {
+            return new Size(0, 0);
+        }
+
+        return new Size(bitmap.Width / _zoom, bitmap.Height / _zoom);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

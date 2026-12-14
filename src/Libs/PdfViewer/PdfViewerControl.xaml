@@ -1,10 +1,13 @@
 <UserControl x:Class="PdfViewer.PdfViewerControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True">
     <ScrollViewer x:Name="Viewport"
                   HorizontalScrollBarVisibility="Auto"
                   VerticalScrollBarVisibility="Auto"
                   PanningMode="None">
-        <Image x:Name="PageImage" Stretch="None" />
+        <Grid x:Name="PageHost">
+            <Image x:Name="PageImage" Stretch="None" />
+        </Grid>
     </ScrollViewer>
 </UserControl>

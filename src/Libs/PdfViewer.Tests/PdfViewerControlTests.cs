@@ -136,6 +136,175 @@ public sealed class PdfViewerControlTests
         });
     }
 
+    [Fact]
+    public void Drag_then_enter_raises_page_rectangle()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Assert.Equal(new Rect(20, 30, 40, 40), Confirm(control));
+            Assert.False(control.CropLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void East_handle_then_enter_raises_resized_rectangle()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Drag(window, control.PageImage, new Point(60, 50), new Point(80, 50));
+            Assert.Equal(new Rect(20, 30, 60, 40), Confirm(control));
+        });
+    }
+
+    [Fact]
+    public void Move_then_enter_raises_moved_rectangle()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Drag(window, control.PageImage, new Point(40, 50), new Point(50, 55));
+            Assert.Equal(new Rect(30, 35, 40, 40), Confirm(control));
+        });
+    }
+
+    [Fact]
+    public void Escape_removes_rectangle_and_restores_pan()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            window.Width = 120;
+            window.Height = 120;
+            control.UpdateLayout();
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Assert.True(control.CropLayer.IsShown);
+
+            var raised = false;
+            control.CropConfirmed += (_, _) => raised = true;
+            RaiseKey(control, Key.Escape);
+            Assert.False(raised);
+            Assert.False(control.CropLayer.IsShown);
+
+            control.Zoom = 4;
+            control.Viewport.ScrollToHorizontalOffset(80);
+            control.UpdateLayout();
+            var start = control.Viewport.HorizontalOffset;
+            Drag(window, control.Viewport, new Point(40, 40), new Point(110, 40));
+            Assert.True(control.Viewport.HorizontalOffset < start, $"start={start} offset={control.Viewport.HorizontalOffset}");
+        });
+    }
+
+    [Fact]
+    public void Zoom_keeps_page_rectangle_until_enter()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            control.Zoom = 2;
+            Assert.Equal(new Rect(20, 30, 40, 40), Confirm(control));
+        });
+    }
+
+    [Fact]
+    public void Page_change_drops_rectangle_without_confirming()
+    {
+        RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginCrop();
+            Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Assert.True(control.CropLayer.IsShown);
+
+            var raised = false;
+            control.CropConfirmed += (_, _) => raised = true;
+            control.CurrentPage = 2;
+            RaiseKey(control, Key.Enter);
+            Assert.False(raised);
+            Assert.False(control.CropLayer.IsShown);
+        });
+    }
+
+    private static void RunShown(Action<PdfViewerControl> action)
+    {
+        RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            GetCursorPos(out var savedCursor);
+            try
+            {
+                control.Load(SamplePath);
+                window = ShowForPointer(control);
+                action(control);
+            }
+            finally
+            {
+                SetCursorPos(savedCursor.X, savedCursor.Y);
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    private static Rect Confirm(PdfViewerControl control)
+    {
+        Rect? confirmed = null;
+        control.CropConfirmed += (_, rect) => confirmed = rect;
+        RaiseKey(control, Key.Enter);
+        return Assert.IsType<Rect>(confirmed);
+    }
+
+    private static void Drag(Window window, UIElement element, Point from, Point to)
+    {
+        PostPointer(window, element, from, WmLButtonDown, (IntPtr)MkLeft);
+        PostPointer(window, element, to, WmMouseMove, (IntPtr)MkLeft);
+        PostPointer(window, element, to, WmLButtonUp, IntPtr.Zero);
+    }
+
+    private static void RaiseKey(PdfViewerControl control, Key key)
+    {
+        var source = PresentationSource.FromVisual(control)
+            ?? throw new InvalidOperationException("The viewer is not shown.");
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+            Source = control
+        };
+        control.RaiseEvent(args);
+    }
+
+    private static Window ShowForPointer(PdfViewerControl control)
+    {
+        var window = new Window
+        {
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            UseLayoutRounding = true,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = 0,
+            Top = 0,
+            Width = 200,
+            Height = 200,
+            ShowInTaskbar = false,
+            Topmost = true,
+            Content = control
+        };
+        window.Show();
+        control.UpdateLayout();
+        return window;
+    }
+
     private static Window Show(PdfViewerControl control)
     {
         var window = new Window
