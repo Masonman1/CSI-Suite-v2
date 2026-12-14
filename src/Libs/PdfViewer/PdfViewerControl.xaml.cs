@@ -39,6 +39,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private Point _dragOrigin;
     private TextBox? _renameBox;
     private PdfBookmark? _renameTarget;
+    private string? _sourcePath;
 
     public PdfViewerControl()
     {
@@ -177,6 +178,18 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return PdfOutlineWriter.Write(_renderer.CopyDocument(), Bookmarks);
     }
 
+    public IReadOnlyList<string> SplitByPage(string? path = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var source = string.IsNullOrWhiteSpace(path) ? _sourcePath : path;
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            throw new InvalidOperationException("No document is open.");
+        }
+
+        return PdfPageSplitter.Split(source);
+    }
+
     public void BeginCrop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -197,6 +210,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
+        _sourcePath = path;
         _zoom = 1;
         _currentPage = PageCount == 0 ? 0 : 1;
         _cropping = false;
@@ -214,6 +228,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         _disposed = true;
+        _sourcePath = null;
         _panning = false;
         _cropping = false;
         _cropDragging = false;

@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Text;
 using PDFiumCore;
 
 namespace PdfViewer;
@@ -39,30 +37,7 @@ internal static class PdfOutline
 
     private static string Title(FpdfBookmarkT bookmark)
     {
-        var byteCount = fpdf_doc.FPDFBookmarkGetTitle(bookmark, IntPtr.Zero, 0);
-        if (byteCount <= 2 || byteCount > int.MaxValue)
-        {
-            return string.Empty;
-        }
-
-        var buffer = new byte[byteCount];
-        var pin = GCHandle.Alloc(buffer, GCHandleType.Pinned);
-        try
-        {
-            fpdf_doc.FPDFBookmarkGetTitle(bookmark, pin.AddrOfPinnedObject(), byteCount);
-        }
-        finally
-        {
-            pin.Free();
-        }
-
-        var textBytes = (int)byteCount - 2;
-        if ((textBytes & 1) != 0)
-        {
-            textBytes--;
-        }
-
-        return textBytes <= 0 ? string.Empty : Encoding.Unicode.GetString(buffer, 0, textBytes);
+        return PdfText.Read((buffer, length) => fpdf_doc.FPDFBookmarkGetTitle(bookmark, buffer, length));
     }
 
     private static int? Page(FpdfDocumentT document, FpdfBookmarkT bookmark)

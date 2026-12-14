@@ -7,9 +7,6 @@ namespace PdfViewer;
 
 internal static class PdfPageCropper
 {
-    // fpdf_save.h FPDF_NO_INCREMENTAL. A full write, not an append of the source.
-    private const ulong SaveFull = 2;
-
     // pageRectangle is page space: top-left, Y down, DIPs at zoom 1.
     public static byte[] Crop(byte[] pdf, int pageNumber, Rect pageRectangle)
     {
@@ -220,33 +217,7 @@ internal static class PdfPageCropper
 
     private static byte[] Save(FpdfDocumentT document)
     {
-        using var stream = new MemoryStream();
-        using var writer = new FPDF_FILEWRITE_ { Version = 1 };
-        writer.WriteBlock = (_, data, size) =>
-        {
-            if (data == IntPtr.Zero || size == 0)
-            {
-                return 1;
-            }
-
-            if (size > int.MaxValue)
-            {
-                return 0;
-            }
-
-            var count = (int)size;
-            var buffer = new byte[count];
-            Marshal.Copy(data, buffer, 0, count);
-            stream.Write(buffer, 0, count);
-            return 1;
-        };
-
-        if (fpdf_save.FPDF_SaveAsCopy(document, writer, SaveFull) == 0)
-        {
-            throw new InvalidOperationException("PDFium could not save the cropped page.");
-        }
-
-        return stream.ToArray();
+        return PdfFileWriter.SaveCopy(document, "PDFium could not save the cropped page.");
     }
 
     private static bool Misses(PdfRect rect, PdfRect other)
