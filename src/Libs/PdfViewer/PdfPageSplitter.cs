@@ -7,13 +7,6 @@ internal static class PdfPageSplitter
 {
     private const int MaxFileNameLength = 255;
 
-    private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
-    };
-
     public static IReadOnlyList<string> Split(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -62,7 +55,7 @@ internal static class PdfPageSplitter
             return stem;
         }
 
-        stem = Sanitize(PdfText.Read((buffer, length) => fpdf_doc.FPDF_GetPageLabel(document, page - 1, buffer, length)));
+        stem = PdfFileName.Sanitize(PdfText.Read((buffer, length) => fpdf_doc.FPDF_GetPageLabel(document, page - 1, buffer, length)));
         return stem.Length > 0 ? stem : $"Page {page}";
     }
 
@@ -72,7 +65,7 @@ internal static class PdfPageSplitter
         {
             if (bookmark.Page == page)
             {
-                var stem = Sanitize(bookmark.Title);
+                var stem = PdfFileName.Sanitize(bookmark.Title);
                 if (stem.Length > 0)
                 {
                     return stem;
@@ -122,38 +115,5 @@ internal static class PdfPageSplitter
         }
 
         return stem + suffix;
-    }
-
-    private static string Sanitize(string title)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = title.ToCharArray();
-        for (var i = 0; i < chars.Length; i++)
-        {
-            if (Array.IndexOf(invalid, chars[i]) >= 0)
-            {
-                chars[i] = '_';
-            }
-        }
-
-        var stem = new string(chars).Trim().TrimEnd('.');
-        if (stem.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var device = stem;
-        var dot = stem.IndexOf('.');
-        if (dot >= 0)
-        {
-            device = stem[..dot];
-        }
-
-        if (ReservedNames.Contains(device))
-        {
-            stem += "_";
-        }
-
-        return stem;
     }
 }
