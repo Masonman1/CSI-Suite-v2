@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using PDFiumCore;
 
@@ -16,21 +15,12 @@ internal static class PdfPageCropper
             throw new ArgumentOutOfRangeException(nameof(pageRectangle));
         }
 
-        PdfLibrary.EnsureInitialized();
-        var pin = GCHandle.Alloc(pdf, GCHandleType.Pinned);
-        FpdfDocumentT? source = null;
+        using var source = PdfMemDocument.Open(pdf);
         FpdfDocumentT? destination = null;
         FpdfPageT? page = null;
         try
         {
-            source = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), pdf.Length, null);
-            if (source is null)
-            {
-                throw new InvalidDataException(
-                    $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            var pageCount = fpdfview.FPDF_GetPageCount(source);
+            var pageCount = fpdfview.FPDF_GetPageCount(source.Handle);
             if (pageNumber < 1 || pageNumber > pageCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(pageNumber));
@@ -42,7 +32,7 @@ internal static class PdfPageCropper
                 throw new InvalidOperationException("PDFium could not create a document.");
             }
 
-            if (fpdf_ppo.FPDF_ImportPages(destination, source, pageNumber.ToString(), 0) == 0)
+            if (fpdf_ppo.FPDF_ImportPages(destination, source.Handle, pageNumber.ToString(), 0) == 0)
             {
                 throw new InvalidDataException(
                     $"Page {pageNumber} could not be imported (PDFium error {fpdfview.FPDF_GetLastError()}).");
@@ -89,13 +79,6 @@ internal static class PdfPageCropper
             {
                 fpdfview.FPDF_CloseDocument(destination);
             }
-
-            if (source is not null)
-            {
-                fpdfview.FPDF_CloseDocument(source);
-            }
-
-            pin.Free();
         }
     }
 

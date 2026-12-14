@@ -126,11 +126,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public byte[] CreateCroppedPdf(Rect pageRectangle)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (PageCount == 0)
-        {
-            throw new InvalidOperationException("No document is open.");
-        }
-
+        EnsureDocument();
         return PdfPageCropper.Crop(_renderer.CopyDocument(), _currentPage, pageRectangle);
     }
 
@@ -185,7 +181,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         var source = string.IsNullOrWhiteSpace(path) ? _sourcePath : path;
         if (string.IsNullOrWhiteSpace(source))
         {
-            throw new InvalidOperationException("No document is open.");
+            throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         }
 
         return PdfPageSplitter.Split(source);
@@ -213,11 +209,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public void BeginCrop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (PageCount == 0)
-        {
-            throw new InvalidOperationException("No document is open.");
-        }
-
+        EnsureDocument();
         CloseRename();
         EndCropDrag();
         _cropping = true;
@@ -283,7 +275,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         if (PageCount == 0)
         {
-            throw new InvalidOperationException("No document is open.");
+            throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         }
     }
 
@@ -578,7 +570,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         var image = _renderer.Render(_currentPage, _zoom);
-        var bitmap = new WriteableBitmap(image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null);
+        var bitmap = new WriteableBitmap(image.Width, image.Height, PdfLibrary.DipPerInch, PdfLibrary.DipPerInch, PixelFormats.Bgra32, null);
         bitmap.WritePixels(
             new Int32Rect(0, 0, image.Width, image.Height),
             image.Pixels,

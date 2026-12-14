@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using PDFiumCore;
 
 namespace PdfViewer;
@@ -34,47 +33,25 @@ internal static class PdfPageSplitter
         var folder = Path.Combine(directory, Path.GetFileNameWithoutExtension(fullPath));
         Directory.CreateDirectory(folder);
 
-        PdfLibrary.EnsureInitialized();
-        var bytes = File.ReadAllBytes(fullPath);
-        var pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        FpdfDocumentT? source = null;
-        try
+        using var source = PdfMemDocument.Open(File.ReadAllBytes(fullPath));
+        var pageCount = fpdfview.FPDF_GetPageCount(source.Handle);
+        if (pageCount == 0)
         {
-            source = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), bytes.Length, null);
-            if (source is null)
-            {
-                throw new InvalidDataException(
-                    $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            var pageCount = fpdfview.FPDF_GetPageCount(source);
-            if (pageCount == 0)
-            {
-                return Array.Empty<string>();
-            }
-
-            var bookmarks = PdfOutline.Read(source);
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var written = new string[pageCount];
-            for (var page = 1; page <= pageCount; page++)
-            {
-                var fileName = UniqueName(StemFor(source, bookmarks, page), used);
-                var output = Path.Combine(folder, fileName);
-                File.WriteAllBytes(output, PdfPageExtractor.Extract(source, new[] { page }));
-                written[page - 1] = output;
-            }
-
-            return written;
+            return Array.Empty<string>();
         }
-        finally
+
+        var bookmarks = PdfOutline.Read(source.Handle);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var written = new string[pageCount];
+        for (var page = 1; page <= pageCount; page++)
         {
-            if (source is not null)
-            {
-                fpdfview.FPDF_CloseDocument(source);
-            }
-
-            pin.Free();
+            var fileName = UniqueName(StemFor(source.Handle, bookmarks, page), used);
+            var output = Path.Combine(folder, fileName);
+            File.WriteAllBytes(output, PdfPageExtractor.Extract(source.Handle, new[] { page }));
+            written[page - 1] = output;
         }
+
+        return written;
     }
 
     private static string StemFor(FpdfDocumentT document, IReadOnlyList<PdfBookmark> bookmarks, int page)

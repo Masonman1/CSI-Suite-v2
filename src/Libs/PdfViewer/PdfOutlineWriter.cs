@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
-using PDFiumCore;
 
 namespace PdfViewer;
 
@@ -27,29 +25,8 @@ internal static class PdfOutlineWriter
 
     private static byte[] Normalize(byte[] pdf)
     {
-        PdfLibrary.EnsureInitialized();
-        var pin = GCHandle.Alloc(pdf, GCHandleType.Pinned);
-        FpdfDocumentT? document = null;
-        try
-        {
-            document = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), pdf.Length, null);
-            if (document is null)
-            {
-                throw new InvalidDataException(
-                    $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            return PdfFileWriter.SaveVersion(document, Pdf14, "PDFium could not save the document.");
-        }
-        finally
-        {
-            if (document is not null)
-            {
-                fpdfview.FPDF_CloseDocument(document);
-            }
-
-            pin.Free();
-        }
+        using var document = PdfMemDocument.Open(pdf);
+        return PdfFileWriter.SaveVersion(document.Handle, Pdf14, "PDFium could not save the document.");
     }
 
     private static Outline OutlineObjects(

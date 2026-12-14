@@ -8,10 +8,11 @@ internal readonly record struct PdfPageImage(int Width, int Height, byte[] Pixel
 
 internal sealed class PdfPageRenderer : IDisposable
 {
+    internal const string NoDocument = "No document is open.";
+
     private const ulong White = 0xFFFFFFFF;
 
-    private FpdfDocumentT? _document;
-    private GCHandle _bufferPin;
+    private PdfMemDocument? _document;
     private bool _disposed;
 
     public int PageCount { get; private set; }
@@ -21,58 +22,22 @@ internal sealed class PdfPageRenderer : IDisposable
     public void Load(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(path);
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            throw new ArgumentException("Path is required.", nameof(path));
-        }
-
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException("PDF file was not found.", path);
-        }
-
         CloseDocument();
-        PdfLibrary.EnsureInitialized();
-
-        var bytes = File.ReadAllBytes(path);
-        var pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        var opened = PdfMemDocument.Open(path);
         var transferred = false;
         try
         {
-            var document = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), bytes.Length, null);
-            if (document is null)
-            {
-                throw new InvalidDataException(
-                    $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            var read = false;
-            IReadOnlyList<PdfBookmark> bookmarks = Array.Empty<PdfBookmark>();
-            try
-            {
-                bookmarks = PdfOutline.Read(document);
-                read = true;
-            }
-            finally
-            {
-                if (!read)
-                {
-                    fpdfview.FPDF_CloseDocument(document);
-                }
-            }
-
-            _document = document;
-            _bufferPin = pin;
-            PageCount = fpdfview.FPDF_GetPageCount(document);
-            Bookmarks = bookmarks;
+            var bookmarks = PdfOutline.Read(opened.Handle);
+            _document = opened;
             transferred = true;
+            PageCount = fpdfview.FPDF_GetPageCount(opened.Handle);
+            Bookmarks = bookmarks;
         }
         finally
         {
             if (!transferred)
             {
-                pin.Free();
+                opened.Dispose();
             }
         }
     }
@@ -82,7 +47,7 @@ internal sealed class PdfPageRenderer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_document is null)
         {
-            throw new InvalidOperationException("No document is open.");
+            throw new InvalidOperationException(NoDocument);
         }
 
         if (currentPage < 1 || currentPage > PageCount)
@@ -90,7 +55,7 @@ internal sealed class PdfPageRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(currentPage));
         }
 
-        var page = fpdfview.FPDF_LoadPage(_document, currentPage - 1);
+        var page = fpdfview.FPDF_LoadPage(_document.Handle, currentPage - 1);
         if (page is null)
         {
             throw new InvalidDataException(
@@ -155,13 +120,8 @@ internal sealed class PdfPageRenderer : IDisposable
     {
         if (_document is not null)
         {
-            fpdfview.FPDF_CloseDocument(_document);
+            _document.Dispose();
             _document = null;
-        }
-
-        if (_bufferPin.IsAllocated)
-        {
-            _bufferPin.Free();
         }
 
         PageCount = 0;
@@ -171,12 +131,12 @@ internal sealed class PdfPageRenderer : IDisposable
     internal byte[] CopyDocument()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_bufferPin.IsAllocated || _bufferPin.Target is not byte[] bytes)
+        if (_document is null)
         {
-            throw new InvalidOperationException("No document is open.");
+            throw new InvalidOperationException(NoDocument);
         }
 
-        return bytes.ToArray();
+        return _document.Bytes.ToArray();
     }
 
     private static int Pixels(float points, double zoom)

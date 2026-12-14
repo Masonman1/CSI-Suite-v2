@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using PDFiumCore;
 
@@ -12,29 +11,8 @@ internal static class PdfPageExtractor
     {
         ArgumentNullException.ThrowIfNull(pdf);
         RequirePages(pageNumbers);
-        PdfLibrary.EnsureInitialized();
-        var pin = GCHandle.Alloc(pdf, GCHandleType.Pinned);
-        FpdfDocumentT? source = null;
-        try
-        {
-            source = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), pdf.Length, null);
-            if (source is null)
-            {
-                throw new InvalidDataException(
-                    $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
-            }
-
-            return Extract(source, pageNumbers);
-        }
-        finally
-        {
-            if (source is not null)
-            {
-                fpdfview.FPDF_CloseDocument(source);
-            }
-
-            pin.Free();
-        }
+        using var source = PdfMemDocument.Open(pdf);
+        return Extract(source.Handle, pageNumbers);
     }
 
     public static byte[] Extract(FpdfDocumentT source, IReadOnlyList<int> pageNumbers)
