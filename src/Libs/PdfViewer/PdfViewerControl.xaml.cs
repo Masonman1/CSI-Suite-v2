@@ -563,7 +563,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             && page >= 1
             && page <= PageCount)
         {
-            CurrentPage = page;
+            GoToPage(_active, page);
         }
     }
 
@@ -1299,6 +1299,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             SecondaryPane.Visibility = Visibility.Collapsed;
             SecondaryViewport.Visibility = Visibility.Collapsed;
             SplitBar.Visibility = Visibility.Collapsed;
+            ShowTabClose(false);
             _active = _primary;
             return;
         }
@@ -1306,6 +1307,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         SecondaryPane.Visibility = Visibility.Visible;
         SecondaryViewport.Visibility = Visibility.Visible;
         SplitBar.Visibility = Visibility.Visible;
+        ShowTabClose(true);
         SplitBar.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
         if (kind == SplitKind.Vertical)
         {
@@ -1339,6 +1341,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         {
             CopyPrimaryToSecondary();
         }
+    }
+
+    private void ShowTabClose(bool split)
+    {
+        var visibility = split ? Visibility.Visible : Visibility.Collapsed;
+        PrimaryClose.Visibility = visibility;
+        SecondaryClose.Visibility = visibility;
     }
 
     private void CopyPrimaryToSecondary()

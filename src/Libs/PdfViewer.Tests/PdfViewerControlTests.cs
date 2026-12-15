@@ -644,6 +644,78 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
+    public void Bookmark_selection_navigates_the_active_pane_and_either_close_unsplits()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.AddBookmark(null, "One", 1);
+                control.AddBookmark(null, "Two", 2);
+                control.Zoom = 2;
+                Assert.Equal(Visibility.Collapsed, control.PrimaryClose.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryClose.Visibility);
+
+                Click(control.SplitVerticalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal(Visibility.Visible, control.PrimaryClose.Visibility);
+                Assert.Equal(Visibility.Visible, control.SecondaryClose.Visibility);
+
+                Click(control.SecondaryTab);
+                SelectBookmark(control, 1);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(2, control.SecondaryPage);
+                Assert.Equal("One", control.PrimaryTab.Content);
+                Assert.Equal("Two", control.SecondaryTab.Content);
+
+                SelectBookmark(control, 0);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(1, control.SecondaryPage);
+                Assert.Equal("One", control.SecondaryTab.Content);
+
+                Click(control.PrimaryTab);
+                SelectBookmark(control, 1);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(1, control.SecondaryPage);
+                Assert.Equal("Two", control.PrimaryTab.Content);
+                Assert.Equal("One", control.SecondaryTab.Content);
+
+                var offset = Offset(control.Viewport);
+                Click(control.PrimaryClose);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryPane.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SplitBar.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.PrimaryClose.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryClose.Visibility);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(2d, control.Zoom);
+                Assert.Equal(offset, Offset(control.Viewport));
+
+                Click(control.SplitHorizontalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal(Visibility.Visible, control.PrimaryClose.Visibility);
+                Assert.Equal(Visibility.Visible, control.SecondaryClose.Visibility);
+                Assert.Equal(2, control.CurrentPage);
+                Click(control.SecondaryClose);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryViewport.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SplitBar.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.PrimaryClose.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryClose.Visibility);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(2d, control.Zoom);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
     public void One_full_page_fits_the_primary_page()
     {
         ViewerTestHost.RunSta(() =>
@@ -822,6 +894,14 @@ public sealed class PdfViewerControlTests
     private static void Click(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static void SelectBookmark(PdfViewerControl control, int index)
+    {
+        control.Outline.UpdateLayout();
+        var item = control.Outline.ItemContainerGenerator.ContainerFromIndex(index) as TreeViewItem
+            ?? throw new InvalidOperationException("Bookmark is not in the tree.");
+        item.IsSelected = true;
     }
 
     private static void Activate(ScrollViewer viewport)
