@@ -1,16 +1,14 @@
 using Common.Core;
-using Common.UI;
-using PdfViewer.App;
 using Xunit;
 
-namespace PdfViewer.App.Tests;
+namespace Common.Core.Tests;
 
 public sealed class WindowPlacementTests
 {
     [Fact]
     public async Task Save_then_load_round_trips_bounds_and_state()
     {
-        var path = TempFiles.File("ui.json");
+        var path = NewPath();
         try
         {
             var store = new UIPersistence(path);
@@ -28,7 +26,7 @@ public sealed class WindowPlacementTests
         }
         finally
         {
-            TempFiles.Delete(path);
+            Delete(path);
         }
     }
 
@@ -36,7 +34,7 @@ public sealed class WindowPlacementTests
     public async Task Missing_store_keeps_the_default_size_and_no_position()
     {
         var placement = new WindowPlacement();
-        await placement.LoadAsync(new UIPersistence(TempFiles.File("ui.json")));
+        await placement.LoadAsync(new UIPersistence(NewPath()));
         Assert.False(placement.HasPosition);
         Assert.Equal(WindowSize.Width, placement.Width);
         Assert.Equal(WindowSize.Height, placement.Height);
@@ -46,7 +44,7 @@ public sealed class WindowPlacementTests
     [Fact]
     public async Task Invalid_size_is_ignored_and_a_stored_position_is_kept()
     {
-        var path = TempFiles.File("ui.json");
+        var path = NewPath();
         try
         {
             var store = new UIPersistence(path);
@@ -65,7 +63,7 @@ public sealed class WindowPlacementTests
         }
         finally
         {
-            TempFiles.Delete(path);
+            Delete(path);
         }
     }
 
@@ -75,6 +73,18 @@ public sealed class WindowPlacementTests
         var placement = new WindowPlacement();
         await Assert.ThrowsAsync<ArgumentNullException>(() => placement.SaveAsync(null!, 0, 0, 800, 600, "Normal"));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            placement.SaveAsync(new UIPersistence(TempFiles.File("ui.json")), 0, 0, 0, 600, "Normal"));
+            placement.SaveAsync(new UIPersistence(NewPath()), 0, 0, 0, 600, "Normal"));
+    }
+
+    private static string NewPath() =>
+        Path.Combine(Path.GetTempPath(), "csi-ui-" + Guid.NewGuid().ToString("N"), "ui.json");
+
+    private static void Delete(string path)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (directory is not null && Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

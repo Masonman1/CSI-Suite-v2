@@ -11,7 +11,6 @@ public partial class MainWindow : Window, IPdfHostShell
 {
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
     private const string ImageFilter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
-    private const string DefaultFileName = "document.pdf";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -44,10 +43,10 @@ public partial class MainWindow : Window, IPdfHostShell
     }
 
     string? IPdfHostShell.ChooseSavePath(string? currentPath) =>
-        ChoosePdfTarget(currentPath, "Save", FileNameOrDefault(currentPath, DefaultFileName));
+        ChoosePdfTarget(currentPath, "Save", PdfTargetName.Save(currentPath));
 
     string? IPdfHostShell.ChooseExtractPath(string? currentPath) =>
-        ChoosePdfTarget(currentPath, "Extract", ExtractFileName(currentPath));
+        ChoosePdfTarget(currentPath, "Extract", PdfTargetName.Extract(currentPath));
 
     void IPdfHostShell.Load(string path) => Viewer.Load(path);
 
@@ -157,27 +156,5 @@ public partial class MainWindow : Window, IPdfHostShell
         }
 
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-    }
-
-    private static string FileNameOrDefault(string? currentPath, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(currentPath))
-        {
-            return fallback;
-        }
-
-        var name = Path.GetFileName(currentPath);
-        return name.Length == 0 ? fallback : name;
-    }
-
-    private static string ExtractFileName(string? currentPath)
-    {
-        if (string.IsNullOrWhiteSpace(currentPath))
-        {
-            return "extract.pdf";
-        }
-
-        var name = Path.GetFileNameWithoutExtension(currentPath);
-        return name.Length == 0 ? "extract.pdf" : name + " extract.pdf";
     }
 }

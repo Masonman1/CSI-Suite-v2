@@ -1,8 +1,6 @@
 using System.Globalization;
-using Common.Core;
-using Common.UI;
 
-namespace PdfViewer.App;
+namespace Common.Core;
 
 public sealed class WindowPlacement
 {
