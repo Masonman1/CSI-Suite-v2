@@ -3,11 +3,14 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Libs\Common.UI\Common.UI.csproj" />
     <ProjectReference Include="..\..\Libs\Common.Core\Common.Core.csproj" />
-    <ProjectReference Include="..\..\Libs\PdfViewer\PdfViewer.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Syncfusion.PdfViewer.WPF" Version="35.2.17" />
   </ItemGroup>
 
   <PropertyGroup>
