@@ -14,6 +14,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
     public static readonly double OutlinePaneWidth = 180;
+    public static readonly double OutlineMinWidth = 0;
+    public static readonly double CanvasMinWidth = 180;
+    public static readonly double SplitterWidth = 4;
+    public static readonly Thickness CanvasInset = new(SplitterWidth, 0, 0, 0);
     public static readonly double NavigationIconSize = 24;
     public static readonly double NavigationBarHeight = 32;
     public static readonly double PageNumberWidth = 48;
@@ -403,6 +407,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _crop.Stop();
         _markup.Clear();
         ShowBookmarks(EmptyBookmarks);
+        Outline.IsVisibleChanged -= OnOutlineVisibilityChanged;
         Outline.SelectedItemChanged -= OnBookmarkSelected;
         Outline.PreviewMouseLeftButtonDown -= OnOutlinePress;
         Outline.PreviewMouseMove -= OnOutlineDrag;
@@ -472,6 +477,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         OutlineTree.Select(Outline, bookmarks, _currentPage);
+    }
+
+    private void OnOutlineVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!Outline.IsVisible)
+        {
+            OutlineColumn.Width = new GridLength(0);
+            return;
+        }
+
+        if (OutlineColumn.Width.GridUnitType == GridUnitType.Pixel && OutlineColumn.Width.Value > 0)
+        {
+            return;
+        }
+
+        OutlineColumn.Width = new GridLength(OutlinePaneWidth);
     }
 
     private void OnAddRoot(object sender, RoutedEventArgs e)
