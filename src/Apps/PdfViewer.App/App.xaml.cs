@@ -1,5 +1,3 @@
-using System.IO;
-using System.Text.Json;
 using System.Windows;
 using Common.Core;
 using Common.UI;
@@ -19,15 +17,7 @@ public partial class App : Application
         {
             await placement.LoadAsync(persistence);
         }
-        catch (IOException ex)
-        {
-            placementError = ex.Message;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            placementError = ex.Message;
-        }
-        catch (JsonException ex)
+        catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             placementError = ex.Message;
         }

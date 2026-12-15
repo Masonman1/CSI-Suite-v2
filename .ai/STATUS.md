@@ -1,4 +1,4 @@
-Last completed: Extract shared app helpers into Common.
-Next allowed: No app-local ui.json path or property-change helper.
-Files: src/Libs/Common.Core/UiJsonPath.cs, src/Libs/Common.UI/ObservableObject.cs, src/Libs/Common.Core.Tests/UiJsonPathTests.cs, src/Libs/Common.UI.Tests/ObservableObjectTests.cs, src/Apps/Playground.App/App.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindowViewModel.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: none
+Last completed: Collapse small duplicates.
+Next allowed: No second clamp, default bookmark title, persistence catch, or outline Container/Contains.
+Files: src/Libs/Common.Core/PersistenceFault.cs, src/Libs/Common.Core.Tests/PersistenceFaultTests.cs, src/Libs/PdfViewer/PagePoint.cs, src/Libs/PdfViewer/CropSession.cs, src/Libs/PdfViewer/PdfBookmark.cs, src/Libs/PdfViewer/PdfBookmarkEdits.cs, src/Libs/PdfViewer/OutlineRename.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The shared catch is IOException, UnauthorizedAccessException, and JsonException, the three types both apps already catch.

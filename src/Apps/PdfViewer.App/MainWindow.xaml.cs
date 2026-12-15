@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Common.Core;
 using Microsoft.Win32;
+using PdfViewer;
 
 namespace PdfViewer.App;
 
@@ -54,7 +55,7 @@ public partial class MainWindow : Window, IPdfHostShell
 
     void IPdfHostShell.BeginCrop() => Viewer.BeginCrop();
 
-    void IPdfHostShell.AddBookmark() => Viewer.AddBookmark(null, "Bookmark", Viewer.CurrentPage);
+    void IPdfHostShell.AddBookmark() => Viewer.AddBookmark(null, PdfBookmark.DefaultTitle, Viewer.CurrentPage);
 
     void IPdfHostShell.BeginLine() => Viewer.BeginLine();
 

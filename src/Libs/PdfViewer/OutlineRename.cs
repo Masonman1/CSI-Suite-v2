@@ -83,7 +83,7 @@ internal sealed class OutlineRename
         Commit();
     }
 
-    private static TreeViewItem? Container(ItemsControl parent, PdfBookmark bookmark)
+    internal static TreeViewItem? Container(ItemsControl parent, PdfBookmark bookmark)
     {
         parent.UpdateLayout();
         foreach (var entry in parent.Items)
@@ -98,10 +98,15 @@ internal sealed class OutlineRename
                 return node;
             }
 
-            var nested = Container(node, bookmark);
-            if (nested is not null)
+            if (entry is PdfBookmark child && PdfBookmarkEdits.Contains(child, bookmark))
             {
-                return nested;
+                node.IsExpanded = true;
+                node.UpdateLayout();
+                var nested = Container(node, bookmark);
+                if (nested is not null)
+                {
+                    return nested;
+                }
             }
         }
 

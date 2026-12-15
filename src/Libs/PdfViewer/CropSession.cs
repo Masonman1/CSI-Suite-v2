@@ -39,7 +39,7 @@ internal sealed class CropSession
         if (hit == DragKind.None || Rectangle is not Rect existing)
         {
             _drag = DragKind.Create;
-            _anchor = ClampPoint(pagePoint, pageSize);
+            _anchor = PagePoint.Clamp(pagePoint, pageSize);
             Rectangle = new Rect(_anchor, new Size(0, 0));
             return;
         }
@@ -58,7 +58,7 @@ internal sealed class CropSession
 
         Rectangle = _drag switch
         {
-            DragKind.Create => Normalize(_anchor, ClampPoint(pagePoint, pageSize)),
+            DragKind.Create => Normalize(_anchor, PagePoint.Clamp(pagePoint, pageSize)),
             DragKind.Move => Translate(_origin, pagePoint - _anchor, pageSize),
             _ => Resize(_origin, _drag, pagePoint, pageSize)
         };
@@ -141,22 +141,22 @@ internal sealed class CropSession
 
         if (kind is DragKind.West or DragKind.NorthWest or DragKind.SouthWest)
         {
-            left = Clamp(pagePoint.X, 0, right - MinimumSize);
+            left = PagePoint.Clamp(pagePoint.X, 0, right - MinimumSize);
         }
 
         if (kind is DragKind.East or DragKind.NorthEast or DragKind.SouthEast)
         {
-            right = Clamp(pagePoint.X, left + MinimumSize, pageSize.Width);
+            right = PagePoint.Clamp(pagePoint.X, left + MinimumSize, pageSize.Width);
         }
 
         if (kind is DragKind.North or DragKind.NorthWest or DragKind.NorthEast)
         {
-            top = Clamp(pagePoint.Y, 0, bottom - MinimumSize);
+            top = PagePoint.Clamp(pagePoint.Y, 0, bottom - MinimumSize);
         }
 
         if (kind is DragKind.South or DragKind.SouthWest or DragKind.SouthEast)
         {
-            bottom = Clamp(pagePoint.Y, top + MinimumSize, pageSize.Height);
+            bottom = PagePoint.Clamp(pagePoint.Y, top + MinimumSize, pageSize.Height);
         }
 
         return new Rect(new Point(left, top), new Point(right, bottom));
@@ -164,8 +164,8 @@ internal sealed class CropSession
 
     private static Rect Translate(Rect origin, Vector delta, Size pageSize)
     {
-        var x = Clamp(origin.X + delta.X, 0, Math.Max(0, pageSize.Width - origin.Width));
-        var y = Clamp(origin.Y + delta.Y, 0, Math.Max(0, pageSize.Height - origin.Height));
+        var x = PagePoint.Clamp(origin.X + delta.X, 0, Math.Max(0, pageSize.Width - origin.Width));
+        var y = PagePoint.Clamp(origin.Y + delta.Y, 0, Math.Max(0, pageSize.Height - origin.Height));
         return new Rect(x, y, origin.Width, origin.Height);
     }
 
@@ -174,15 +174,5 @@ internal sealed class CropSession
         return new Rect(
             new Point(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y)),
             new Point(Math.Max(start.X, end.X), Math.Max(start.Y, end.Y)));
-    }
-
-    private static Point ClampPoint(Point pagePoint, Size pageSize)
-    {
-        return new Point(Clamp(pagePoint.X, 0, pageSize.Width), Clamp(pagePoint.Y, 0, pageSize.Height));
-    }
-
-    private static double Clamp(double value, double min, double max)
-    {
-        return Math.Clamp(value, min, max);
     }
 }

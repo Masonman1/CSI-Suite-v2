@@ -9,7 +9,7 @@ internal static class PagePoint
         return new Point(Clamp(pagePoint.X, 0, pageSize.Width), Clamp(pagePoint.Y, 0, pageSize.Height));
     }
 
-    private static double Clamp(double value, double min, double max)
+    public static double Clamp(double value, double min, double max)
     {
         return Math.Clamp(value, min, max);
     }

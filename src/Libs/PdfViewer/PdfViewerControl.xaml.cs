@@ -70,7 +70,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
         _menus = new OutlineMenus(
             CanEditBookmarks,
-            parent => AddBookmark(parent, "Bookmark", CurrentPage),
+            parent => AddBookmark(parent, PdfBookmark.DefaultTitle, CurrentPage),
             bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
             DeleteBookmark);
         MarkupLayer = new MarkupOverlay();
@@ -695,7 +695,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (Container(Outline, bookmark) is TreeViewItem item)
+        if (OutlineRename.Container(Outline, bookmark) is TreeViewItem item)
         {
             item.IsSelected = true;
         }
@@ -718,49 +718,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         return null;
-    }
-
-    private static TreeViewItem? Container(ItemsControl parent, PdfBookmark bookmark)
-    {
-        parent.UpdateLayout();
-        foreach (var entry in parent.Items)
-        {
-            if (parent.ItemContainerGenerator.ContainerFromItem(entry) is not TreeViewItem node)
-            {
-                continue;
-            }
-
-            if (ReferenceEquals(entry, bookmark))
-            {
-                return node;
-            }
-
-            if (entry is PdfBookmark child && Contains(child, bookmark))
-            {
-                node.IsExpanded = true;
-                node.UpdateLayout();
-                var nested = Container(node, bookmark);
-                if (nested is not null)
-                {
-                    return nested;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static bool Contains(PdfBookmark root, PdfBookmark target)
-    {
-        foreach (var child in root.Children)
-        {
-            if (ReferenceEquals(child, target) || Contains(child, target))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private void ArmSharp()

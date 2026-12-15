@@ -2,6 +2,8 @@ namespace PdfViewer;
 
 public sealed class PdfBookmark
 {
+    public const string DefaultTitle = "Bookmark";
+
     internal PdfBookmark(string title, int? page, IReadOnlyList<PdfBookmark> children)
     {
         ArgumentNullException.ThrowIfNull(title);

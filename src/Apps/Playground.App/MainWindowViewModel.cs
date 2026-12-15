@@ -1,5 +1,3 @@
-using System.IO;
-using System.Text.Json;
 using System.Windows.Input;
 using Common.Core;
 using Common.UI;
@@ -54,15 +52,7 @@ public sealed class MainWindowViewModel : ObservableObject
             await _persistence.SaveAsync(NoteKey, Note);
             Status = "Saved";
         }
-        catch (IOException ex)
-        {
-            Status = ex.Message;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Status = ex.Message;
-        }
-        catch (JsonException ex)
+        catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Status = ex.Message;
         }
@@ -85,15 +75,7 @@ public sealed class MainWindowViewModel : ObservableObject
             Note = await _persistence.LoadAsync(NoteKey);
             Status = "Loaded";
         }
-        catch (IOException ex)
-        {
-            Status = ex.Message;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Status = ex.Message;
-        }
-        catch (JsonException ex)
+        catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Status = ex.Message;
         }

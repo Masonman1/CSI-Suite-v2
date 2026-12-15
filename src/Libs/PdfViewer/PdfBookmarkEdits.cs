@@ -286,7 +286,7 @@ internal static class PdfBookmarkEdits
         return false;
     }
 
-    private static bool Contains(PdfBookmark node, PdfBookmark target)
+    internal static bool Contains(PdfBookmark node, PdfBookmark target)
     {
         if (ReferenceEquals(node, target))
         {
