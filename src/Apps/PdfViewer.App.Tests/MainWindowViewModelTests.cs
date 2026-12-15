@@ -1,0 +1,442 @@
+using System.IO;
+using PdfViewer.App;
+using Xunit;
+
+namespace PdfViewer.App.Tests;
+
+public sealed class MainWindowViewModelTests
+{
+    [Fact]
+    public void Constructor_rejects_a_missing_shell()
+    {
+        Assert.Throws<ArgumentNullException>(() => new MainWindowViewModel(null!));
+    }
+
+    [Fact]
+    public void Document_commands_stay_disabled_until_a_document_is_open()
+    {
+        var shell = new FakeShell();
+        var viewModel = new MainWindowViewModel(shell);
+        Assert.True(viewModel.OpenCommand.CanExecute(null));
+        Assert.False(viewModel.HasDocument);
+        AssertDisabled(viewModel);
+
+        viewModel.CropCommand.Execute(null);
+        viewModel.SaveCommand.Execute(null);
+        Assert.Equal(0, shell.CropCalls);
+        Assert.Equal(0, shell.DocumentByteCalls);
+    }
+
+    [Fact]
+    public void Cancelled_open_does_not_load()
+    {
+        var shell = new FakeShell { OpenPath = " " };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        Assert.Equal(0, shell.LoadCalls);
+        Assert.False(viewModel.HasDocument);
+        Assert.Equal(string.Empty, viewModel.Status);
+    }
+
+    [Fact]
+    public void Open_enables_tools_and_each_tool_calls_the_shell_once()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf" };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+
+        Assert.True(viewModel.HasDocument);
+        Assert.Equal("Opened", viewModel.Status);
+        Assert.Equal("a.pdf", shell.LoadedPath);
+        Assert.True(viewModel.SaveCommand.CanExecute(null));
+        Assert.True(viewModel.CropCommand.CanExecute(null));
+        Assert.True(viewModel.BookmarkCommand.CanExecute(null));
+        Assert.True(viewModel.LineCommand.CanExecute(null));
+        Assert.True(viewModel.RectangleCommand.CanExecute(null));
+        Assert.True(viewModel.TypewriterCommand.CanExecute(null));
+        Assert.True(viewModel.TextBoxCommand.CanExecute(null));
+        Assert.True(viewModel.ApprovedStampCommand.CanExecute(null));
+        Assert.True(viewModel.DraftStampCommand.CanExecute(null));
+        Assert.True(viewModel.ConfidentialStampCommand.CanExecute(null));
+        Assert.True(viewModel.FinalStampCommand.CanExecute(null));
+        Assert.True(viewModel.ImageStampCommand.CanExecute(null));
+        Assert.True(viewModel.SplitCommand.CanExecute(null));
+        Assert.True(viewModel.ExtractCommand.CanExecute(null));
+
+        viewModel.CropCommand.Execute(null);
+        viewModel.BookmarkCommand.Execute(null);
+        viewModel.LineCommand.Execute(null);
+        viewModel.RectangleCommand.Execute(null);
+        viewModel.TypewriterCommand.Execute(null);
+        viewModel.TextBoxCommand.Execute(null);
+        viewModel.ApprovedStampCommand.Execute(null);
+        viewModel.DraftStampCommand.Execute(null);
+        viewModel.ConfidentialStampCommand.Execute(null);
+        viewModel.FinalStampCommand.Execute(null);
+        viewModel.ImageStampCommand.Execute(null);
+
+        Assert.Equal(1, shell.CropCalls);
+        Assert.Equal(1, shell.BookmarkCalls);
+        Assert.Equal(1, shell.LineCalls);
+        Assert.Equal(1, shell.RectangleCalls);
+        Assert.Equal(1, shell.TypewriterCalls);
+        Assert.Equal(1, shell.TextBoxCalls);
+        Assert.Equal(1, shell.ApprovedCalls);
+        Assert.Equal(1, shell.DraftCalls);
+        Assert.Equal(1, shell.ConfidentialCalls);
+        Assert.Equal(1, shell.FinalCalls);
+        Assert.Equal(1, shell.ImageCalls);
+    }
+
+    [Fact]
+    public void Failed_open_clears_the_document_and_sets_the_status()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf" };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+
+        shell.LoadError = new InvalidDataException("The file is not a readable PDF.");
+        shell.OpenPath = "b.pdf";
+        viewModel.OpenCommand.Execute(null);
+
+        Assert.False(viewModel.HasDocument);
+        Assert.Equal("The file is not a readable PDF.", viewModel.Status);
+        Assert.False(viewModel.SaveCommand.CanExecute(null));
+        Assert.True(viewModel.OpenCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Save_writes_the_document_bytes_and_not_session_markup()
+    {
+        var path = TempFiles.File("saved.pdf");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var document = "%PDF-session"u8.ToArray();
+        var shell = new FakeShell
+        {
+            OpenPath = "a.pdf",
+            SavePath = path,
+            Bytes = document,
+            MarkupNote = "SECRET-MARKUP"
+        };
+        try
+        {
+            var viewModel = new MainWindowViewModel(shell);
+            viewModel.OpenCommand.Execute(null);
+            viewModel.SaveCommand.Execute(null);
+            await WaitFor(() => viewModel.Status == "Saved");
+
+            var written = await File.ReadAllBytesAsync(path);
+            Assert.Equal(document, written);
+            Assert.DoesNotContain(shell.MarkupNote, Latin1(written));
+            Assert.Equal("a.pdf", shell.SaveSuggestions[0]);
+
+            var next = Path.Combine(Path.GetDirectoryName(path)!, "next.pdf");
+            shell.SavePath = next;
+            viewModel.SaveCommand.Execute(null);
+            Assert.Equal(path, shell.SaveSuggestions[1]);
+            await WaitFor(() => viewModel.SaveCommand.CanExecute(null) && File.Exists(next));
+            Assert.Equal(document, await File.ReadAllBytesAsync(next));
+            Assert.True(viewModel.HasDocument);
+            Assert.True(viewModel.SaveCommand.CanExecute(null));
+            Assert.True(viewModel.OpenCommand.CanExecute(null));
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Cancelled_save_does_not_read_or_write_the_document()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf", SavePath = " " };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal("Opened", viewModel.Status);
+        Assert.Equal(0, shell.DocumentByteCalls);
+        Assert.Equal("a.pdf", shell.SaveSuggestions[0]);
+    }
+
+    [Fact]
+    public async Task Failed_save_sets_the_io_message_and_leaves_the_document_open()
+    {
+        var blocker = TempFiles.File("blocker");
+        Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+        await File.WriteAllTextAsync(blocker, "x");
+        var target = Path.Combine(blocker, "out.pdf");
+        string expected;
+        try
+        {
+            await File.WriteAllBytesAsync(target, [1]);
+            throw new InvalidOperationException("The blocked path should not accept a file.");
+        }
+        catch (IOException ex)
+        {
+            expected = ex.Message;
+        }
+
+        try
+        {
+            var shell = new FakeShell
+            {
+                OpenPath = "a.pdf",
+                SavePath = target,
+                Bytes = [1, 2, 3]
+            };
+            var viewModel = new MainWindowViewModel(shell);
+            viewModel.OpenCommand.Execute(null);
+            viewModel.SaveCommand.Execute(null);
+            await WaitFor(() => viewModel.Status == expected);
+
+            Assert.Equal(expected, viewModel.Status);
+            Assert.True(viewModel.HasDocument);
+            Assert.True(viewModel.SaveCommand.CanExecute(null));
+            Assert.True(viewModel.OpenCommand.CanExecute(null));
+        }
+        finally
+        {
+            TempFiles.Delete(blocker);
+        }
+    }
+
+    [Fact]
+    public void Tool_failure_sets_the_status_and_leaves_the_document_open()
+    {
+        var shell = new FakeShell
+        {
+            OpenPath = "a.pdf",
+            CropError = new InvalidOperationException("No document is open.")
+        };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        viewModel.CropCommand.Execute(null);
+
+        Assert.Equal("No document is open.", viewModel.Status);
+        Assert.True(viewModel.HasDocument);
+        Assert.Equal(1, shell.CropCalls);
+    }
+
+    [Fact]
+    public void Split_reports_the_file_count()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf" };
+        shell.SplitFiles.Add("one.pdf");
+        shell.SplitFiles.Add("two.pdf");
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        viewModel.SplitCommand.Execute(null);
+
+        Assert.Equal("Split 2", viewModel.Status);
+        Assert.Equal(1, shell.SplitCalls);
+        Assert.True(viewModel.HasDocument);
+    }
+
+    [Fact]
+    public void Cancelled_extract_does_not_write()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf", ExtractPath = null };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        viewModel.ExtractCommand.Execute(null);
+
+        Assert.Equal("Opened", viewModel.Status);
+        Assert.Equal(0, shell.ExtractCalls);
+        Assert.Equal("a.pdf", shell.ExtractSuggestions[0]);
+    }
+
+    [Fact]
+    public void Extract_sends_the_chosen_path()
+    {
+        var shell = new FakeShell { OpenPath = "a.pdf", ExtractPath = "out.pdf" };
+        var viewModel = new MainWindowViewModel(shell);
+        viewModel.OpenCommand.Execute(null);
+        viewModel.ExtractCommand.Execute(null);
+
+        Assert.Equal("Extracted", viewModel.Status);
+        Assert.Equal("out.pdf", shell.ExtractedPath);
+        Assert.Equal(1, shell.ExtractCalls);
+    }
+
+    [Fact]
+    public void Report_sets_the_status()
+    {
+        var viewModel = new MainWindowViewModel(new FakeShell());
+        var raised = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.Status))
+            {
+                raised++;
+            }
+        };
+
+        viewModel.Report("placement");
+        viewModel.Report("placement");
+        Assert.Equal(1, raised);
+        Assert.Equal("placement", viewModel.Status);
+    }
+
+    private static void AssertDisabled(MainWindowViewModel viewModel)
+    {
+        Assert.False(viewModel.SaveCommand.CanExecute(null));
+        Assert.False(viewModel.CropCommand.CanExecute(null));
+        Assert.False(viewModel.BookmarkCommand.CanExecute(null));
+        Assert.False(viewModel.LineCommand.CanExecute(null));
+        Assert.False(viewModel.RectangleCommand.CanExecute(null));
+        Assert.False(viewModel.TypewriterCommand.CanExecute(null));
+        Assert.False(viewModel.TextBoxCommand.CanExecute(null));
+        Assert.False(viewModel.ApprovedStampCommand.CanExecute(null));
+        Assert.False(viewModel.DraftStampCommand.CanExecute(null));
+        Assert.False(viewModel.ConfidentialStampCommand.CanExecute(null));
+        Assert.False(viewModel.FinalStampCommand.CanExecute(null));
+        Assert.False(viewModel.ImageStampCommand.CanExecute(null));
+        Assert.False(viewModel.SplitCommand.CanExecute(null));
+        Assert.False(viewModel.ExtractCommand.CanExecute(null));
+    }
+
+    private static async Task WaitFor(Func<bool> ready)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!ready())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException("The view model did not settle.");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
+    private static string Latin1(byte[] bytes) => System.Text.Encoding.Latin1.GetString(bytes);
+
+    private sealed class FakeShell : IPdfHostShell
+    {
+        public string? OpenPath { get; set; }
+
+        public string? SavePath { get; set; }
+
+        public string? ExtractPath { get; set; }
+
+        public byte[] Bytes { get; set; } = "%PDF"u8.ToArray();
+
+        public string MarkupNote { get; set; } = string.Empty;
+
+        public Exception? LoadError { get; set; }
+
+        public Exception? CropError { get; set; }
+
+        public string? LoadedPath { get; private set; }
+
+        public List<string?> SaveSuggestions { get; } = [];
+
+        public List<string?> ExtractSuggestions { get; } = [];
+
+        public List<string> SplitFiles { get; } = [];
+
+        public string? ExtractedPath { get; private set; }
+
+        public int LoadCalls { get; private set; }
+
+        public int DocumentByteCalls { get; private set; }
+
+        public int CropCalls { get; private set; }
+
+        public int BookmarkCalls { get; private set; }
+
+        public int LineCalls { get; private set; }
+
+        public int RectangleCalls { get; private set; }
+
+        public int TypewriterCalls { get; private set; }
+
+        public int TextBoxCalls { get; private set; }
+
+        public int ApprovedCalls { get; private set; }
+
+        public int DraftCalls { get; private set; }
+
+        public int ConfidentialCalls { get; private set; }
+
+        public int FinalCalls { get; private set; }
+
+        public int ImageCalls { get; private set; }
+
+        public int SplitCalls { get; private set; }
+
+        public int ExtractCalls { get; private set; }
+
+        public string? ChooseOpenPath() => OpenPath;
+
+        public string? ChooseSavePath(string? currentPath)
+        {
+            SaveSuggestions.Add(currentPath);
+            return SavePath;
+        }
+
+        public string? ChooseExtractPath(string? currentPath)
+        {
+            ExtractSuggestions.Add(currentPath);
+            return ExtractPath;
+        }
+
+        public void Load(string path)
+        {
+            LoadCalls++;
+            LoadedPath = path;
+            if (LoadError is not null)
+            {
+                throw LoadError;
+            }
+        }
+
+        public byte[] DocumentBytes()
+        {
+            DocumentByteCalls++;
+            return Bytes;
+        }
+
+        public void BeginCrop()
+        {
+            CropCalls++;
+            if (CropError is not null)
+            {
+                throw CropError;
+            }
+        }
+
+        public void AddBookmark() => BookmarkCalls++;
+
+        public void BeginLine() => LineCalls++;
+
+        public void BeginRectangle() => RectangleCalls++;
+
+        public void BeginTypewriter() => TypewriterCalls++;
+
+        public void BeginTextBox() => TextBoxCalls++;
+
+        public void BeginApprovedStamp() => ApprovedCalls++;
+
+        public void BeginDraftStamp() => DraftCalls++;
+
+        public void BeginConfidentialStamp() => ConfidentialCalls++;
+
+        public void BeginFinalStamp() => FinalCalls++;
+
+        public void BeginImageStamp() => ImageCalls++;
+
+        public IReadOnlyList<string> Split()
+        {
+            SplitCalls++;
+            return SplitFiles;
+        }
+
+        public void Extract(string path)
+        {
+            ExtractCalls++;
+            ExtractedPath = path;
+        }
+    }
+}
