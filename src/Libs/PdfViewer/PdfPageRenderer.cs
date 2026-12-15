@@ -44,6 +44,18 @@ internal sealed class PdfPageRenderer : IDisposable
 
     public PdfPageImage Render(int currentPage, double zoom)
     {
+        using var work = Begin(currentPage, zoom, slice: false);
+        while (true)
+        {
+            if (work.Step(out var image))
+            {
+                return image;
+            }
+        }
+    }
+
+    internal PdfPageRenderWork Begin(int currentPage, double zoom, bool slice)
+    {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_document is null)
         {
@@ -63,13 +75,14 @@ internal sealed class PdfPageRenderer : IDisposable
         }
 
         FpdfBitmapT? bitmap = null;
+        IFSDK_PAUSE? pause = null;
+        var transferred = false;
         try
         {
             var widthPoints = fpdfview.FPDF_GetPageWidthF(page);
             var heightPoints = fpdfview.FPDF_GetPageHeightF(page);
             var width = Pixels(widthPoints, zoom);
             var height = Pixels(heightPoints, zoom);
-
             bitmap = fpdfview.FPDFBitmapCreateEx(
                 width,
                 height,
@@ -82,26 +95,24 @@ internal sealed class PdfPageRenderer : IDisposable
             }
 
             fpdfview.FPDFBitmapFillRect(bitmap, 0, 0, width, height, White);
-            fpdfview.FPDF_RenderPageBitmap(
-                bitmap,
-                page,
-                0,
-                0,
-                width,
-                height,
-                0,
-                (int)RenderFlags.OptimizeTextForLcd);
-
-            return new PdfPageImage(width, height, CopyPixels(bitmap, width, height));
+            pause = new IFSDK_PAUSE { Version = 1 };
+            pause.NeedToPauseNow = slice ? static _ => 1 : static _ => 0;
+            var work = new PdfPageRenderWork(page, bitmap, pause, width, height);
+            transferred = true;
+            return work;
         }
         finally
         {
-            if (bitmap is not null)
+            if (!transferred)
             {
-                fpdfview.FPDFBitmapDestroy(bitmap);
-            }
+                pause?.Dispose();
+                if (bitmap is not null)
+                {
+                    fpdfview.FPDFBitmapDestroy(bitmap);
+                }
 
-            fpdfview.FPDF_ClosePage(page);
+                fpdfview.FPDF_ClosePage(page);
+            }
         }
     }
 
@@ -161,5 +172,79 @@ internal sealed class PdfPageRenderer : IDisposable
         }
 
         return pixels;
+    }
+
+    internal sealed class PdfPageRenderWork : IDisposable
+    {
+        // fpdf_progressive.h
+        private const int ToBeContinued = 1;
+        private const int Done = 2;
+
+        private readonly FpdfPageT _page;
+        private readonly FpdfBitmapT _bitmap;
+        private readonly IFSDK_PAUSE _pause;
+        private readonly int _width;
+        private readonly int _height;
+        private bool _started;
+        private bool _disposed;
+
+        internal PdfPageRenderWork(FpdfPageT page, FpdfBitmapT bitmap, IFSDK_PAUSE pause, int width, int height)
+        {
+            _page = page;
+            _bitmap = bitmap;
+            _pause = pause;
+            _width = width;
+            _height = height;
+        }
+
+        internal bool Step(out PdfPageImage image)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var status = _started
+                ? fpdf_progressive.FPDF_RenderPageContinue(_page, _pause)
+                : fpdf_progressive.FPDF_RenderPageBitmapStart(
+                    _bitmap,
+                    _page,
+                    0,
+                    0,
+                    _width,
+                    _height,
+                    0,
+                    (int)RenderFlags.OptimizeTextForLcd,
+                    _pause);
+            _started = true;
+            if (status == ToBeContinued)
+            {
+                image = default;
+                return false;
+            }
+
+            if (status == Done)
+            {
+                image = new PdfPageImage(_width, _height, CopyPixels(_bitmap, _width, _height));
+                return true;
+            }
+
+            throw new InvalidOperationException(
+                $"PDFium could not render the page (status {status}, error {fpdfview.FPDF_GetLastError()}).");
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_started)
+            {
+                fpdf_progressive.FPDF_RenderPageClose(_page);
+            }
+
+            fpdfview.FPDFBitmapDestroy(_bitmap);
+            fpdfview.FPDF_ClosePage(_page);
+            _pause.Dispose();
+        }
     }
 }

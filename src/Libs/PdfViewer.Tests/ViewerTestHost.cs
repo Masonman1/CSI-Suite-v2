@@ -109,6 +109,21 @@ internal static class ViewerTestHost
         Dispatcher.PushFrame(frame);
     }
 
+    internal static void Until(Func<bool> done)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        var deadline = Environment.TickCount64 + 2000;
+        while (!done())
+        {
+            if (Environment.TickCount64 > deadline)
+            {
+                throw new TimeoutException("Timed out waiting for the page bitmap.");
+            }
+
+            Wait(TimeSpan.FromMilliseconds(15));
+        }
+    }
+
     internal static void RaiseWheel(PdfViewerControl control, int delta)
     {
         var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)

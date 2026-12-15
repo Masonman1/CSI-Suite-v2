@@ -28,6 +28,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private readonly PdfPageRenderer _renderer = new();
     private readonly PageImageScale _scale = new();
+    private readonly PageDetailRender _detail;
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
     private readonly TextMarkupEditor _editor;
@@ -46,6 +47,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public PdfViewerControl()
     {
         InitializeComponent();
+        _detail = new PageDetailRender(Dispatcher);
         _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
         _menus = new OutlineMenus(
             CanEditBookmarks,
@@ -403,6 +405,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
+        _detail.Dispose();
         _scale.Clear(PageImage);
         _scale.Dispose();
         _renderer.Dispose();
@@ -501,6 +504,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        _detail.Cancel();
         if (_currentPage < 1)
         {
             _scale.Clear(PageImage);
@@ -509,22 +513,49 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var image = _renderer.Render(_currentPage, PageImageScale.RenderZoom);
-        _scale.Show(PageImage, image, PageImageScale.RenderZoom, _zoom);
+        var image = _renderer.Render(_currentPage, PageDetailRender.PreviewZoom);
+        _scale.Show(PageImage, image, PageDetailRender.PreviewZoom, _zoom);
         ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
+        var page = _currentPage;
+        _detail.Start(_renderer, page, detail =>
+        {
+            if (_disposed || _currentPage != page || PageDetailRender.DetailZoom <= _scale.RenderedZoom)
+            {
+                return;
+            }
+
+            _scale.Replace(PageImage, detail, PageDetailRender.DetailZoom);
+            ArmSharp();
+        });
         ArmSharp();
     }
 
     private void ArmSharp()
     {
         var page = _currentPage;
-        var zoom = _zoom;
-        _scale.Schedule(zoom, () => Sharpen(page, zoom));
+        var target = _zoom;
+        if (target <= _scale.RenderedZoom)
+        {
+            return;
+        }
+
+        if (_scale.RenderedZoom < PageDetailRender.DetailZoom && target <= PageDetailRender.DetailZoom)
+        {
+            return;
+        }
+
+        _scale.Schedule(target, () => Sharpen(page, target));
     }
 
     private void Sharpen(int page, double zoom)
     {
+        if (_disposed || _currentPage != page || _zoom != zoom || zoom <= _scale.RenderedZoom)
+        {
+            return;
+        }
+
+        _detail.Cancel();
         if (_disposed || _currentPage != page || _zoom != zoom || zoom <= _scale.RenderedZoom)
         {
             return;
