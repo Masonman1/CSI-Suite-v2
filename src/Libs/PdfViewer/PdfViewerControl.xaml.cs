@@ -12,7 +12,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MinZoom = 0.25;
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
-    private const string BookmarkDragFormat = "PdfViewer.Bookmark";
 
     private static readonly IReadOnlyList<PdfBookmark> EmptyBookmarks = Array.Empty<PdfBookmark>();
 
@@ -26,25 +25,28 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public static readonly DependencyProperty BookmarksProperty = BookmarksPropertyKey.DependencyProperty;
 
     private readonly PdfPageRenderer _renderer = new();
-    private readonly CropSession _crop = new();
+    private readonly CropMode _crop = new();
+    private readonly OutlineDrag _drag = new();
+    private readonly OutlineRename _rename;
+    private readonly OutlineMenus _menus;
     private int _currentPage;
     private double _zoom = 1;
     private bool _disposed;
     private bool _panning;
-    private bool _cropping;
-    private bool _cropDragging;
     private Point _panOrigin;
     private double _panStartHorizontal;
     private double _panStartVertical;
-    private PdfBookmark? _dragBookmark;
-    private Point _dragOrigin;
-    private TextBox? _renameBox;
-    private PdfBookmark? _renameTarget;
     private string? _sourcePath;
 
     public PdfViewerControl()
     {
         InitializeComponent();
+        _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
+        _menus = new OutlineMenus(
+            CanEditBookmarks,
+            parent => AddBookmark(parent, "Bookmark", CurrentPage),
+            bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
+            DeleteBookmark);
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
         Viewport.PreviewMouseWheel += OnWheel;
@@ -87,10 +89,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             _currentPage = value;
-            if (_cropping)
+            if (_crop.IsActive)
             {
-                EndCropDrag();
-                _crop.Clear();
+                ReleaseCropCapture(_crop.ClearRectangle());
             }
 
             Render();
@@ -123,7 +124,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     public event EventHandler<byte[]>? CropCompleted;
 
-    public byte[] CreateCroppedPdf(Rect pageRectangle)
+    internal byte[] CreateCroppedPdf(Rect pageRectangle)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
@@ -210,11 +211,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
-        CloseRename();
-        EndCropDrag();
-        _cropping = true;
-        _crop.Clear();
-        ApplyCropOverlay();
+        _rename.Close();
+        var ended = _crop.Begin();
+        _crop.Apply(CropLayer, _zoom);
+        ReleaseCropCapture(ended);
         Focus();
     }
 
@@ -225,9 +225,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _sourcePath = path;
         _zoom = 1;
         _currentPage = PageCount == 0 ? 0 : 1;
-        _cropping = false;
-        EndCropDrag();
-        _crop.Clear();
+        ReleaseCropCapture(_crop.Stop());
         ShowBookmarks(_renderer.Bookmarks);
         Render();
     }
@@ -242,8 +240,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _disposed = true;
         _sourcePath = null;
         _panning = false;
-        _cropping = false;
-        _cropDragging = false;
+        _crop.Stop();
         ShowBookmarks(EmptyBookmarks);
         Outline.SelectedItemChanged -= OnBookmarkSelected;
         Outline.PreviewMouseLeftButtonDown -= OnOutlinePress;
@@ -265,10 +262,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             Viewport.ReleaseMouseCapture();
         }
 
-        _crop.Clear();
-        ApplyCropOverlay();
+        _crop.Apply(CropLayer, _zoom);
         _renderer.Dispose();
         PageImage.Source = null;
+    }
+
+    private bool CanEditBookmarks()
+    {
+        return !_disposed && !_crop.IsActive && PageCount > 0;
     }
 
     private void EnsureDocument()
@@ -281,7 +282,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ShowBookmarks(IReadOnlyList<PdfBookmark> bookmarks)
     {
-        CloseRename();
+        _rename.Close();
         SetValue(BookmarksPropertyKey, bookmarks);
         Outline.ItemsSource = bookmarks;
         Outline.Visibility = bookmarks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -289,259 +290,42 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnAddRoot(object sender, RoutedEventArgs e)
     {
-        AddFromUi(null);
-    }
-
-    private void AddFromUi(PdfBookmark? parent)
-    {
-        if (_disposed || _cropping || PageCount == 0)
-        {
-            return;
-        }
-
-        AddBookmark(parent, "Bookmark", CurrentPage);
+        _menus.AddRoot();
     }
 
     private void OnPageMenu(object sender, ContextMenuEventArgs e)
     {
-        if (_disposed || _cropping || PageCount == 0)
-        {
-            e.Handled = true;
-        }
+        _menus.PageOpening(e);
     }
 
     private void OnOutlineMenu(object sender, MouseButtonEventArgs e)
     {
-        if (_cropping)
-        {
-            e.Handled = true;
-            return;
-        }
-
-        Outline.ContextMenu = MenuFor(BookmarkUnder(e.OriginalSource));
-    }
-
-    private ContextMenu MenuFor(PdfBookmark? bookmark)
-    {
-        var menu = new ContextMenu();
-        if (bookmark is null)
-        {
-            menu.Items.Add(Menu("Add bookmark", (_, _) => AddFromUi(null)));
-            return menu;
-        }
-
-        menu.Items.Add(Menu("Rename", (_, _) => BeginRename(bookmark)));
-        menu.Items.Add(Menu("Add bookmark", (_, _) => AddFromUi(bookmark)));
-        menu.Items.Add(Menu("Delete", (_, _) => DeleteBookmark(bookmark)));
-        return menu;
-    }
-
-    private static MenuItem Menu(string header, RoutedEventHandler click)
-    {
-        var item = new MenuItem { Header = header };
-        item.Click += click;
-        return item;
+        _menus.OutlineOpening(Outline, e, _crop.IsActive);
     }
 
     private void OnOutlinePress(object sender, MouseButtonEventArgs e)
     {
-        if (_cropping || e.ChangedButton != MouseButton.Left)
-        {
-            return;
-        }
-
-        _dragBookmark = BookmarkUnder(e.OriginalSource);
-        _dragOrigin = e.GetPosition(Outline);
+        _drag.Press(Outline, e, _crop.IsActive);
     }
 
     private void OnOutlineDrag(object sender, MouseEventArgs e)
     {
-        if (_cropping || _dragBookmark is null || e.LeftButton != MouseButtonState.Pressed)
-        {
-            return;
-        }
-
-        var position = e.GetPosition(Outline);
-        if (Math.Abs(position.X - _dragOrigin.X) < SystemParameters.MinimumHorizontalDragDistance
-            && Math.Abs(position.Y - _dragOrigin.Y) < SystemParameters.MinimumVerticalDragDistance)
-        {
-            return;
-        }
-
-        var bookmark = _dragBookmark;
-        _dragBookmark = null;
-        var data = new DataObject();
-        data.SetData(BookmarkDragFormat, bookmark, false);
-        DragDrop.DoDragDrop(Outline, data, DragDropEffects.Move);
+        _drag.Drag(Outline, e, _crop.IsActive);
     }
 
     private void OnOutlineRelease(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left)
-        {
-            _dragBookmark = null;
-        }
+        _drag.Release(e);
     }
 
     private void OnOutlineDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = DropEffect(e);
-        e.Handled = true;
+        _drag.DragOver(e, Bookmarks, _disposed || _crop.IsActive);
     }
 
     private void OnOutlineDrop(object sender, DragEventArgs e)
     {
-        if (DropEffect(e) != DragDropEffects.Move || e.Data.GetData(BookmarkDragFormat) is not PdfBookmark bookmark)
-        {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
-
-        ReparentBookmark(bookmark, BookmarkUnder(e.OriginalSource));
-        e.Effects = DragDropEffects.Move;
-        e.Handled = true;
-    }
-
-    private DragDropEffects DropEffect(DragEventArgs e)
-    {
-        if (_disposed || _cropping || e.Data.GetData(BookmarkDragFormat) is not PdfBookmark bookmark)
-        {
-            return DragDropEffects.None;
-        }
-
-        return PdfBookmarkEdits.CanReparent(Bookmarks, bookmark, BookmarkUnder(e.OriginalSource))
-            ? DragDropEffects.Move
-            : DragDropEffects.None;
-    }
-
-    private void BeginRename(PdfBookmark bookmark)
-    {
-        if (_disposed || _cropping || PageCount == 0)
-        {
-            return;
-        }
-
-        CloseRename();
-        Outline.UpdateLayout();
-        var item = Container(Outline, bookmark);
-        if (item is null)
-        {
-            return;
-        }
-
-        var text = Header(item, bookmark);
-        if (text?.Parent is not Grid grid)
-        {
-            return;
-        }
-
-        var box = new TextBox { Text = bookmark.Title };
-        box.LostKeyboardFocus += OnRenameLostFocus;
-        _renameBox = box;
-        _renameTarget = bookmark;
-        grid.Children.Add(box);
-        box.Focus();
-        box.SelectAll();
-    }
-
-    private void OnRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        CommitRename();
-    }
-
-    private void CommitRename()
-    {
-        if (_renameBox is null || _renameTarget is null)
-        {
-            return;
-        }
-
-        var bookmark = _renameTarget;
-        var title = _renameBox.Text;
-        CloseRename();
-        RenameBookmark(bookmark, title);
-    }
-
-    private void CloseRename()
-    {
-        if (_renameBox is null)
-        {
-            return;
-        }
-
-        var box = _renameBox;
-        _renameBox = null;
-        _renameTarget = null;
-        box.LostKeyboardFocus -= OnRenameLostFocus;
-        if (box.Parent is Panel panel)
-        {
-            panel.Children.Remove(box);
-        }
-    }
-
-    private static PdfBookmark? BookmarkUnder(object? source)
-    {
-        var current = source as DependencyObject;
-        while (current is not null)
-        {
-            if (current is TreeViewItem item && item.DataContext is PdfBookmark bookmark)
-            {
-                return bookmark;
-            }
-
-            current = current is Visual visual
-                ? VisualTreeHelper.GetParent(visual)
-                : LogicalTreeHelper.GetParent(current);
-        }
-
-        return null;
-    }
-
-    private static TreeViewItem? Container(ItemsControl parent, PdfBookmark bookmark)
-    {
-        parent.UpdateLayout();
-        foreach (var entry in parent.Items)
-        {
-            if (parent.ItemContainerGenerator.ContainerFromItem(entry) is not TreeViewItem node)
-            {
-                continue;
-            }
-
-            if (ReferenceEquals(entry, bookmark))
-            {
-                return node;
-            }
-
-            var nested = Container(node, bookmark);
-            if (nested is not null)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private static TextBlock? Header(DependencyObject parent, PdfBookmark bookmark)
-    {
-        var count = VisualTreeHelper.GetChildrenCount(parent);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is TextBlock text && ReferenceEquals(text.DataContext, bookmark))
-            {
-                return text;
-            }
-
-            var nested = Header(child, bookmark);
-            if (nested is not null)
-            {
-                return nested;
-            }
-        }
-
-        return null;
+        _drag.Drop(e, Bookmarks, _disposed || _crop.IsActive, ReparentBookmark);
     }
 
     private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -565,7 +349,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (_disposed || _currentPage < 1)
         {
             PageImage.Source = null;
-            ApplyCropOverlay();
+            _crop.Apply(CropLayer, _zoom);
             return;
         }
 
@@ -578,83 +362,54 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             0);
         bitmap.Freeze();
         PageImage.Source = bitmap;
-        ApplyCropOverlay();
-    }
-
-    private void ApplyCropOverlay()
-    {
-        if (_crop.Rectangle is Rect rect)
-        {
-            CropLayer.Show(rect, _zoom);
-        }
-        else
-        {
-            CropLayer.Hide();
-        }
-    }
-
-    private void ConfirmCrop()
-    {
-        if (!_cropping)
-        {
-            return;
-        }
-
-        EndCropDrag();
-        if (_crop.Rectangle is not Rect rect || rect.Width <= 0 || rect.Height <= 0)
-        {
-            return;
-        }
-
-        var pdf = CreateCroppedPdf(rect);
-        _cropping = false;
-        _crop.Clear();
-        ApplyCropOverlay();
-        CropConfirmed?.Invoke(this, rect);
-        CropCompleted?.Invoke(this, pdf);
-    }
-
-    private void CancelCrop()
-    {
-        if (!_cropping)
-        {
-            return;
-        }
-
-        EndCropDrag();
-        _cropping = false;
-        _crop.Clear();
-        ApplyCropOverlay();
+        _crop.Apply(CropLayer, _zoom);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_cropping)
+        if (_crop.IsActive)
         {
             if (e.Key == Key.Enter)
             {
-                ConfirmCrop();
+                var confirmed = _crop.TryPrepareConfirm(out var rect, out var endedDrag);
+                if (endedDrag)
+                {
+                    _crop.Apply(CropLayer, _zoom);
+                }
+
+                ReleaseCropCapture(endedDrag);
+                if (confirmed)
+                {
+                    var pdf = CreateCroppedPdf(rect);
+                    _crop.Finish();
+                    _crop.Apply(CropLayer, _zoom);
+                    CropConfirmed?.Invoke(this, rect);
+                    CropCompleted?.Invoke(this, pdf);
+                }
+
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
-                CancelCrop();
+                var ended = _crop.Cancel();
+                _crop.Apply(CropLayer, _zoom);
+                ReleaseCropCapture(ended);
                 e.Handled = true;
             }
 
             return;
         }
 
-        if (_renameBox is not null)
+        if (_rename.IsOpen)
         {
             if (e.Key == Key.Enter)
             {
-                CommitRename();
+                _rename.Commit();
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
-                CloseRename();
+                _rename.Close();
                 e.Handled = true;
             }
 
@@ -668,7 +423,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         if (e.Key == Key.F2 && Outline.SelectedItem is PdfBookmark rename)
         {
-            BeginRename(rename);
+            _rename.Begin(Outline, rename, CanEditBookmarks());
             e.Handled = true;
         }
         else if (e.Key == Key.Delete && Outline.SelectedItem is PdfBookmark remove)
@@ -719,11 +474,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (_cropping && TryGetPagePoint(e, out var pagePoint))
+        if (_crop.IsActive && TryGetPagePoint(e, out var pagePoint))
         {
             _crop.Press(pagePoint, PageSize(), CropOverlay.HandleScreenSize / _zoom);
-            _cropDragging = true;
-            ApplyCropOverlay();
+            _crop.Apply(CropLayer, _zoom);
             Viewport.CaptureMouse();
             e.Handled = true;
             return;
@@ -739,10 +493,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        if (_cropDragging)
+        if (_crop.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
         {
-            _crop.Move(ToPage(e.GetPosition(PageImage)), PageSize());
-            ApplyCropOverlay();
+            _crop.Apply(CropLayer, _zoom);
             e.Handled = true;
             return;
         }
@@ -765,9 +518,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (_cropDragging)
+        if (EndCropDrag())
         {
-            EndCropDrag();
             e.Handled = true;
             return;
         }
@@ -801,17 +553,21 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void EndCropDrag()
+    private bool EndCropDrag()
     {
-        if (!_cropDragging)
+        if (!_crop.Release())
         {
-            return;
+            return false;
         }
 
-        _cropDragging = false;
-        _crop.Release();
-        ApplyCropOverlay();
-        if (Viewport.IsMouseCaptured)
+        _crop.Apply(CropLayer, _zoom);
+        ReleaseCropCapture(true);
+        return true;
+    }
+
+    private void ReleaseCropCapture(bool endedDrag)
+    {
+        if (endedDrag && Viewport.IsMouseCaptured)
         {
             Viewport.ReleaseMouseCapture();
         }
