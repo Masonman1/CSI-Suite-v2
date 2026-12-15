@@ -479,6 +479,247 @@ public sealed class PdfViewerControlTests
         });
     }
 
+    [Fact]
+    public void Page_buttons_move_the_primary_page_and_stop_at_the_ends()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Assert.Equal(1, control.CurrentPage);
+                Click(control.NextPageButton);
+                Assert.Equal(2, control.CurrentPage);
+                Click(control.NextPageButton);
+                Assert.Equal(2, control.CurrentPage);
+                Click(control.PreviousPageButton);
+                Assert.Equal(1, control.CurrentPage);
+                Click(control.PreviousPageButton);
+                Assert.Equal(1, control.CurrentPage);
+                Click(control.LastPageButton);
+                Assert.Equal(2, control.CurrentPage);
+                Click(control.FirstPageButton);
+                Assert.Equal(1, control.CurrentPage);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Split_vertical_keeps_an_independent_secondary_page()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                var primary = control.PageImage.Source;
+                Click(control.SplitVerticalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal(Visibility.Visible, control.SecondaryViewport.Visibility);
+                Assert.Equal(1, control.SecondaryPage);
+                Assert.Equal(1, control.CurrentPage);
+
+                Activate(control.SecondaryViewport);
+                Click(control.NextPageButton);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(2, control.SecondaryPage);
+                Assert.Same(primary, control.PageImage.Source);
+
+                Click(control.UnsplitButton);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryViewport.Visibility);
+                Assert.Equal(1, control.CurrentPage);
+
+                Click(control.SplitHorizontalButton);
+                Assert.Equal(Visibility.Visible, control.SecondaryViewport.Visibility);
+                Assert.Equal(1, control.CurrentPage);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void One_full_page_fits_the_primary_page()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                var width = control.PageImage.Source.Width;
+                var height = control.PageImage.Source.Height;
+                var expected = Math.Clamp(
+                    Math.Min(control.Viewport.ViewportWidth / width, control.Viewport.ViewportHeight / height),
+                    0.25,
+                    4);
+                Click(control.OneFullPageButton);
+                Assert.Equal(expected, control.Zoom, 5);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Scrolling_pages_wheel_moves_the_page_instead_of_zooming()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                var zoom = control.Zoom;
+                var offset = control.Viewport.VerticalOffset;
+                Click(control.ScrollingPagesButton);
+                ViewerTestHost.RaiseWheel(control, -120);
+                Assert.Equal(zoom, control.Zoom);
+                Assert.True(
+                    control.Viewport.VerticalOffset > offset || control.CurrentPage > 1,
+                    $"offset={control.Viewport.VerticalOffset} page={control.CurrentPage}");
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Select_stops_pan_until_pan_is_toggled_back_on()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl { Width = 120, Height = 120 };
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                control.Zoom = 4;
+                window = ViewerTestHost.Show(control);
+                control.Viewport.ScrollToHorizontalOffset(80);
+                control.UpdateLayout();
+                var start = control.Viewport.HorizontalOffset;
+                Click(control.SelectButton);
+                ViewerTestHost.GetCursorPos(out var savedCursor);
+                try
+                {
+                    ViewerTestHost.Drag(window, control.Viewport, new Point(40, 40), new Point(110, 40));
+                    Assert.Equal(start, control.Viewport.HorizontalOffset);
+                    Click(control.PanButton);
+                    control.Viewport.ScrollToHorizontalOffset(80);
+                    control.UpdateLayout();
+                    start = control.Viewport.HorizontalOffset;
+                    ViewerTestHost.Drag(window, control.Viewport, new Point(40, 40), new Point(110, 40));
+                    Assert.True(control.Viewport.HorizontalOffset < start, $"start={start} offset={control.Viewport.HorizontalOffset}");
+                }
+                finally
+                {
+                    ViewerTestHost.SetCursorPos(savedCursor.X, savedCursor.Y);
+                }
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Zoom_tool_click_uses_the_wheel_factor()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Click(control.ZoomToolButton);
+                var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
+                };
+                control.Viewport.RaiseEvent(args);
+                Assert.Equal(1.1, control.Zoom);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Previous_view_restores_page_and_zoom()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.Zoom = 2;
+                control.CurrentPage = 2;
+                Click(control.PreviousViewButton);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(2, control.Zoom);
+                Click(control.PreviousViewButton);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(1, control.Zoom);
+                Click(control.NextViewButton);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(2, control.Zoom);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    private static void Click(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static void Activate(ScrollViewer viewport)
+    {
+        viewport.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseDownEvent
+        });
+    }
+
     private static Rect VisiblePage(PdfViewerControl control)
     {
         var source = control.PageImage.Source ?? throw new InvalidOperationException("The page has no bitmap.");

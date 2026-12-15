@@ -13,6 +13,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MinZoom = 0.25;
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
+    private const double ScrollStep = 48;
+
+    private enum PointerTool
+    {
+        Pan,
+        Select,
+        SelectText,
+        Zoom,
+    }
+
+    private enum SplitKind
+    {
+        None,
+        Vertical,
+        Horizontal,
+    }
     public static readonly double OutlinePaneWidth = 180;
     public static readonly double OutlineMinWidth = 0;
     public static readonly double CanvasMinWidth = 180;
@@ -35,9 +51,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public static readonly DependencyProperty BookmarksProperty = BookmarksPropertyKey.DependencyProperty;
 
     private readonly PdfPageRenderer _renderer = new();
-    private readonly PageImageScale _scale = new();
-    private readonly PageRenderReady _ready = new();
-    private readonly PageDetailRender _detail;
+    private readonly PagePane _primary;
+    private readonly PagePane _secondary;
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
     private readonly TextMarkupEditor _editor;
@@ -45,24 +60,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly OutlineRename _rename;
     private readonly OutlineMenus _menus;
 
-    private int _currentPage;
+    private PagePane _active;
+    private EventHandler? _primaryLayout;
+    private EventHandler? _secondaryLayout;
+    private PointerTool _tool = PointerTool.Pan;
+    private SplitKind _split = SplitKind.None;
     private int _pageNumber = 1;
-    private double _zoom = 1;
-    private int _showDepth;
     private int _bookmarkRefresh;
-    private int _layoutDepth;
-    private bool _paintPending;
     private bool _disposed;
-    private bool _panning;
-    private Point _panOrigin;
-    private double _panStartHorizontal;
-    private double _panStartVertical;
     private string? _sourcePath;
 
     public PdfViewerControl()
     {
         InitializeComponent();
-        _detail = new PageDetailRender(Dispatcher);
+        _primary = new PagePane(Viewport, PageImage, Dispatcher);
+        _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, Dispatcher);
+        _active = _primary;
         _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
         _menus = new OutlineMenus(
             CanEditBookmarks,
@@ -74,14 +87,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
         _editor = new TextMarkupEditor(CommitText);
-        Viewport.SizeChanged += OnViewportSizeChanged;
-        Viewport.LayoutUpdated += OnViewportLayout;
-        Viewport.PreviewMouseWheel += OnWheel;
-        Viewport.PreviewMouseLeftButtonDown += OnPanStart;
-        Viewport.PreviewMouseMove += OnPanMove;
-        Viewport.PreviewMouseLeftButtonUp += OnPanEnd;
-        Viewport.LostMouseCapture += OnLostMouseCapture;
-        Viewport.ContextMenuOpening += OnPageMenu;
+        Wire(_primary, true);
+        Wire(_secondary, false);
         Outline.PreviewMouseLeftButtonDown += OnOutlinePress;
         Outline.PreviewMouseMove += OnOutlineDrag;
         Outline.PreviewMouseLeftButtonUp += OnOutlineRelease;
@@ -90,6 +97,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop += OnOutlineDrop;
         PreviewKeyDown += OnPreviewKeyDown;
     }
+
+    internal int SecondaryPage => _secondary.Page;
 
     internal MarkupOverlay MarkupLayer { get; }
 
@@ -102,7 +111,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     public int CurrentPage
     {
-        get => _currentPage;
+        get => _primary.Page;
         set
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -111,11 +120,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 throw new ArgumentOutOfRangeException(nameof(value));
             }
 
-            if (_currentPage == value)
+            if (_primary.Page == value)
             {
                 return;
             }
 
+            _primary.Remember(_primary.Capture());
             CloseTextEditor();
             if (_crop.IsActive)
             {
@@ -123,7 +133,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             ReleasePointerCapture(_markup.CancelDraft());
-            ShowPage(value);
+            ShowPage(_primary, value);
         }
     }
 
@@ -135,7 +145,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     public double Zoom
     {
-        get => _zoom;
+        get => _primary.Zoom;
         set
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -144,21 +154,23 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 throw new ArgumentOutOfRangeException(nameof(value));
             }
 
-            if (_zoom == value)
+            if (_primary.Zoom == value)
             {
                 return;
             }
 
-            _zoom = value;
-            if (_currentPage < 1)
+            if (_primary.Page >= 1)
+            {
+                _primary.Remember(_primary.Capture());
+            }
+
+            _primary.Zoom = value;
+            if (_primary.Page < 1)
             {
                 return;
             }
 
-            _scale.Apply(PageImage, _zoom);
-            ApplyMarkup();
-            _crop.Apply(CropLayer, _zoom);
-            _ready.Arm(_currentPage, _zoom, _paintPending, _scale, _detail, Sharpen);
+            ApplyZoom(_primary);
         }
     }
 
@@ -171,7 +183,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
-        return PdfPageCropper.Crop(_renderer.CopyDocument(), _currentPage, pageRectangle);
+        return PdfPageCropper.Crop(_renderer.CopyDocument(), _primary.Page, pageRectangle);
     }
 
     public void RenameBookmark(PdfBookmark bookmark, string title)
@@ -356,7 +368,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _rename.Close();
         CloseTextEditor();
         ReleasePointerCapture(_crop.Stop());
-        _crop.Apply(CropLayer, _zoom);
+        _crop.Apply(CropLayer, _primary.Zoom);
         begin();
         ApplyMarkup();
         Focus();
@@ -371,7 +383,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ReleasePointerCapture(_markup.Cancel());
         ApplyMarkup();
         var ended = _crop.Begin();
-        _crop.Apply(CropLayer, _zoom);
+        _crop.Apply(CropLayer, _primary.Zoom);
         ReleasePointerCapture(ended);
         Focus();
     }
@@ -381,16 +393,28 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
         _sourcePath = path;
-        _zoom = 1;
+        ApplySplit(SplitKind.None);
+        _primary.ClearHistory();
+        _secondary.ClearHistory();
+        _secondary.Continuous = false;
+        _secondary.Page = 0;
+        _secondary.Zoom = 1;
+        _secondary.PaintPending = false;
+        _secondary.HasPendingOffset = false;
+        _secondary.Ready.Reset();
+        _secondary.Detail.Cancel();
+        _secondary.Scale.Cancel();
+        _secondary.Scale.Clear(SecondaryPageImage);
+        _primary.Zoom = 1;
         CloseTextEditor();
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
-        _ready.Reset();
-        _detail.Cancel();
-        _scale.Cancel();
-        _scale.Apply(PageImage, _zoom);
-        ShowPage(PageCount == 0 ? 0 : 1);
+        _primary.Ready.Reset();
+        _primary.Detail.Cancel();
+        _primary.Scale.Cancel();
+        _primary.Scale.Apply(PageImage, _primary.Zoom);
+        ShowPage(_primary, PageCount == 0 ? 0 : 1);
     }
 
     public void Dispose()
@@ -402,7 +426,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         _disposed = true;
         _sourcePath = null;
-        _panning = false;
+        _primary.Panning = false;
+        _secondary.Panning = false;
         CloseTextEditor();
         _crop.Stop();
         _markup.Clear();
@@ -417,25 +442,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop -= OnOutlineDrop;
         _menus.Close();
         AddRootItem.Click -= OnAddRoot;
-        Viewport.SizeChanged -= OnViewportSizeChanged;
-        Viewport.LayoutUpdated -= OnViewportLayout;
-        Viewport.PreviewMouseWheel -= OnWheel;
-        Viewport.PreviewMouseLeftButtonDown -= OnPanStart;
-        Viewport.PreviewMouseMove -= OnPanMove;
-        Viewport.PreviewMouseLeftButtonUp -= OnPanEnd;
-        Viewport.LostMouseCapture -= OnLostMouseCapture;
-        Viewport.ContextMenuOpening -= OnPageMenu;
+        Unwire(_primary, true);
+        Unwire(_secondary, false);
         PreviewKeyDown -= OnPreviewKeyDown;
-        if (Viewport.IsMouseCaptured)
-        {
-            Viewport.ReleaseMouseCapture();
-        }
-
         ApplyMarkup();
-        _crop.Apply(CropLayer, _zoom);
-        _detail.Dispose();
-        _scale.Clear(PageImage);
-        _scale.Dispose();
+        _crop.Apply(CropLayer, _primary.Zoom);
+        _primary.Scale.Clear(PageImage);
+        _secondary.Scale.Clear(SecondaryPageImage);
+        _primary.Dispose();
+        _secondary.Dispose();
         _renderer.Dispose();
     }
 
@@ -476,7 +491,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _bookmarkRefresh--;
         }
 
-        OutlineTree.Select(Outline, bookmarks, _currentPage);
+        OutlineTree.Select(Outline, bookmarks, _primary.Page);
     }
 
     private void OnOutlineVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -553,129 +568,140 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_disposed || !_paintPending)
+        var pane = PaneFrom(sender);
+        if (_disposed || !pane.PaintPending)
         {
             return;
         }
 
-        PaintAfterLayout();
+        PaintAfterLayout(pane);
     }
 
-    private void OnViewportLayout(object? sender, EventArgs e)
+    private void PaintAfterLayout(PagePane pane)
     {
-        if (_disposed || !_paintPending || Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
-        {
-            return;
-        }
-
-        PaintAfterLayout();
-    }
-
-    private void PaintAfterLayout()
-    {
-        _layoutDepth++;
+        pane.LayoutDepth++;
         try
         {
-            ShowPage(_currentPage);
+            ShowPage(pane, pane.Page);
         }
         finally
         {
-            _layoutDepth--;
+            pane.LayoutDepth--;
         }
     }
 
-    private void ShowPage(int page)
+    private void ShowPage(PagePane pane, int page)
     {
-        if (_disposed || _showDepth > 0)
+        if (_disposed || pane.ShowDepth > 0)
         {
             return;
         }
 
-        _showDepth++;
+        pane.ShowDepth++;
         try
         {
-            _currentPage = page;
-            OutlineTree.Select(Outline, Bookmarks, page);
-            ApplyMarkup();
-            _crop.Apply(CropLayer, _zoom);
-            if (_ready.TryApply(
-                _currentPage,
-                _zoom,
-                _paintPending,
-                PageImage,
-                _scale,
-                _detail,
+            pane.Page = page;
+            if (pane == _primary)
+            {
+                OutlineTree.Select(Outline, Bookmarks, page);
+                ApplyMarkup();
+                _crop.Apply(CropLayer, pane.Zoom);
+            }
+
+            if (pane.Ready.TryApply(
+                pane.Page,
+                pane.Zoom,
+                pane.PaintPending,
+                pane.PageImage,
+                pane.Scale,
+                pane.Detail,
                 () =>
                 {
-                    ApplyMarkup();
-                    _crop.Apply(CropLayer, _zoom);
+                    if (pane == _primary)
+                    {
+                        ApplyMarkup();
+                        _crop.Apply(CropLayer, pane.Zoom);
+                    }
                 },
-                Sharpen))
+                (shown, viewZoom) => Sharpen(pane, shown, viewZoom)))
             {
+                ApplyPendingOffset(pane);
                 return;
             }
 
             if (page < 1)
             {
-                _paintPending = false;
-                _ready.ClearBase();
-                _detail.Cancel();
-                _scale.Clear(PageImage);
-                ApplyMarkup();
-                _crop.Apply(CropLayer, _zoom);
+                pane.PaintPending = false;
+                pane.HasPendingOffset = false;
+                pane.Ready.ClearBase();
+                pane.Detail.Cancel();
+                pane.Scale.Clear(pane.PageImage);
+                if (pane == _primary)
+                {
+                    ApplyMarkup();
+                    _crop.Apply(CropLayer, pane.Zoom);
+                }
+
                 return;
             }
 
-            if (_layoutDepth == 0 && IsLoaded && (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0))
+            if (pane.LayoutDepth == 0 && IsLoaded && (pane.Viewport.ViewportWidth <= 0 || pane.Viewport.ViewportHeight <= 0))
             {
                 UpdateLayout();
             }
 
-            if (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
+            if (pane.Viewport.ViewportWidth <= 0 || pane.Viewport.ViewportHeight <= 0)
             {
-                _paintPending = true;
+                pane.PaintPending = true;
                 return;
             }
 
-            if (_ready.BasedPage == page && _scale.RenderedZoom > 0)
+            if (pane.Ready.BasedPage == page && pane.Scale.RenderedZoom > 0)
             {
-                _ready.Arm(_currentPage, _zoom, _paintPending, _scale, _detail, Sharpen);
+                pane.Ready.Arm(
+                    pane.Page,
+                    pane.Zoom,
+                    pane.PaintPending,
+                    pane.Scale,
+                    pane.Detail,
+                    (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
+                ApplyPendingOffset(pane);
                 return;
             }
 
-            _detail.Cancel();
-            _scale.Cancel();
-            _ready.ClearBase();
-            _paintPending = false;
+            pane.Detail.Cancel();
+            pane.Scale.Cancel();
+            pane.Ready.ClearBase();
+            pane.PaintPending = false;
             var dips = _renderer.PageDipSize(page);
             var pageSize = new Size(dips.Width, dips.Height);
             var requested = page;
-            _detail.Start(_renderer, requested, PageImageScale.FirstZoom, null, image =>
+            pane.Detail.Start(_renderer, requested, PageImageScale.FirstZoom, null, image =>
             {
-                _ready.StoreBase(image, pageSize, PageImageScale.FirstZoom, requested);
-                ShowPage(_currentPage);
+                pane.Ready.StoreBase(image, pageSize, PageImageScale.FirstZoom, requested);
+                ShowPage(pane, pane.Page);
             });
         }
         finally
         {
-            _showDepth--;
+            pane.ShowDepth--;
         }
     }
 
-    private void Sharpen(int page, double viewZoom)
+    private void Sharpen(PagePane pane, int page, double viewZoom)
     {
-        _ready.Sharpen(
+        pane.Ready.Sharpen(
             page,
             viewZoom,
-            _currentPage,
-            _zoom,
+            pane.Page,
+            pane.Zoom,
             _disposed,
             _renderer,
-            _scale,
-            _detail,
-            new Size(Viewport.ViewportWidth, Viewport.ViewportHeight),
-            new Point(Viewport.HorizontalOffset, Viewport.VerticalOffset),
-            () => ShowPage(_currentPage));
+            pane.Scale,
+            pane.Detail,
+            new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
+            new Point(pane.Viewport.HorizontalOffset, pane.Viewport.VerticalOffset),
+            () => ShowPage(pane, pane.Page));
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -705,7 +731,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 var confirmed = _crop.TryPrepareConfirm(out var rect, out var endedDrag);
                 if (endedDrag)
                 {
-                    _crop.Apply(CropLayer, _zoom);
+                    _crop.Apply(CropLayer, _primary.Zoom);
                 }
 
                 ReleasePointerCapture(endedDrag);
@@ -713,7 +739,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 {
                     var pdf = CreateCroppedPdf(rect);
                     _crop.Finish();
-                    _crop.Apply(CropLayer, _zoom);
+                    _crop.Apply(CropLayer, _primary.Zoom);
                     CropConfirmed?.Invoke(this, rect);
                     CropCompleted?.Invoke(this, pdf);
                 }
@@ -721,7 +747,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             () =>
             {
                 var ended = _crop.Cancel();
-                _crop.Apply(CropLayer, _zoom);
+                _crop.Apply(CropLayer, _primary.Zoom);
                 ReleasePointerCapture(ended);
             },
             () => _rename.Commit(),
@@ -732,31 +758,20 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_disposed || PageCount == 0 || e.Delta == 0)
+        var pane = PaneFrom(sender);
+        _active = pane;
+        if (_disposed || PageCount == 0 || e.Delta == 0 || pane.Page < 1)
         {
             return;
         }
 
-        var pageX = 0d;
-        var pageY = 0d;
-        if (_scale.PageSize.Width > 0 && _scale.PageSize.Height > 0)
+        if (pane.Continuous)
         {
-            var pagePoint = e.GetPosition(PageImage);
-            pageX = pagePoint.X / _scale.PageSize.Width;
-            pageY = pagePoint.Y / _scale.PageSize.Height;
+            ScrollPages(pane, e.Delta);
         }
-
-        var viewportPoint = e.GetPosition(Viewport);
-        var factor = e.Delta > 0 ? WheelFactor : 1d / WheelFactor;
-        var next = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
-        var changed = next != _zoom;
-        Zoom = next;
-        if (changed)
+        else
         {
-            Viewport.UpdateLayout();
-            var display = _scale.DisplaySize;
-            Viewport.ScrollToHorizontalOffset((pageX * display.Width) - viewportPoint.X);
-            Viewport.ScrollToVerticalOffset((pageY * display.Height) - viewportPoint.Y);
+            ZoomAt(pane, e.Delta > 0 ? WheelFactor : 1d / WheelFactor, e);
         }
 
         e.Handled = true;
@@ -764,6 +779,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanStart(object sender, MouseButtonEventArgs e)
     {
+        var pane = PaneFrom(sender);
+        _active = pane;
         if (_disposed || PageCount == 0 || e.ChangedButton != MouseButton.Left)
         {
             return;
@@ -779,64 +796,80 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _editor.Commit();
         }
 
-        if (_markup.IsActive && TryGetPagePoint(e, out var markupPoint))
+        if (pane == _primary && _markup.IsActive && TryGetPagePoint(e, out var markupPoint))
         {
-            if (_markup.TryEdit(markupPoint, _currentPage, out var existing))
+            if (_markup.TryEdit(markupPoint, _primary.Page, out var existing))
             {
                 OpenEditor(existing, existing.Text, true);
                 e.Handled = true;
                 return;
             }
 
-            _markup.Press(markupPoint, _scale.PageSize);
+            _markup.Press(markupPoint, _primary.Scale.PageSize);
             ApplyMarkup();
             Viewport.CaptureMouse();
             e.Handled = true;
             return;
         }
 
-        if (_crop.IsActive && TryGetPagePoint(e, out var pagePoint))
+        if (pane == _primary && _crop.IsActive && TryGetPagePoint(e, out var pagePoint))
         {
-            _crop.Press(pagePoint, _scale.PageSize, OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / _zoom);
-            _crop.Apply(CropLayer, _zoom);
+            _crop.Press(pagePoint, _primary.Scale.PageSize, OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / _primary.Zoom);
+            _crop.Apply(CropLayer, _primary.Zoom);
             Viewport.CaptureMouse();
             e.Handled = true;
             return;
         }
 
-        _panning = true;
-        _panOrigin = e.GetPosition(Viewport);
-        _panStartHorizontal = Viewport.HorizontalOffset;
-        _panStartVertical = Viewport.VerticalOffset;
-        Viewport.CaptureMouse();
+        if (_tool == PointerTool.Zoom)
+        {
+            ZoomAt(pane, WheelFactor, e);
+            e.Handled = true;
+            return;
+        }
+
+        if (_tool != PointerTool.Pan)
+        {
+            return;
+        }
+
+        pane.Panning = true;
+        pane.PanOrigin = e.GetPosition(pane.Viewport);
+        pane.PanStartHorizontal = pane.Viewport.HorizontalOffset;
+        pane.PanStartVertical = pane.Viewport.VerticalOffset;
+        pane.Viewport.CaptureMouse();
         e.Handled = true;
     }
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        var pagePoint = _scale.ToPage(e.GetPosition(PageImage));
-        if (_markup.Move(pagePoint, _scale.PageSize))
+        var pane = PaneFrom(sender);
+        if (pane == _primary)
         {
-            ApplyMarkup();
-            e.Handled = true;
+            var pagePoint = _primary.Scale.ToPage(e.GetPosition(PageImage));
+            if (_markup.Move(pagePoint, _primary.Scale.PageSize))
+            {
+                ApplyMarkup();
+                e.Handled = true;
+                return;
+            }
+
+            if (_crop.Move(pagePoint, _primary.Scale.PageSize))
+            {
+                _crop.Apply(CropLayer, _primary.Zoom);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (!pane.Panning)
+        {
             return;
         }
 
-        if (_crop.Move(pagePoint, _scale.PageSize))
-        {
-            _crop.Apply(CropLayer, _zoom);
-            e.Handled = true;
-            return;
-        }
-
-        if (!_panning)
-        {
-            return;
-        }
-
-        var delta = e.GetPosition(Viewport) - _panOrigin;
-        Viewport.ScrollToHorizontalOffset(_panStartHorizontal - delta.X);
-        Viewport.ScrollToVerticalOffset(_panStartVertical - delta.Y);
+        var delta = e.GetPosition(pane.Viewport) - pane.PanOrigin;
+        pane.Viewport.ScrollToHorizontalOffset(pane.PanStartHorizontal - delta.X);
+        pane.Viewport.ScrollToVerticalOffset(pane.PanStartVertical - delta.Y);
         e.Handled = true;
     }
 
@@ -847,45 +880,60 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (EndMarkupDrag())
+        var pane = PaneFrom(sender);
+        if (pane == _primary)
         {
-            e.Handled = true;
+            if (EndMarkupDrag())
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (EndCropDrag())
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (!pane.Panning)
+        {
             return;
         }
 
-        if (EndCropDrag())
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (!_panning)
-        {
-            return;
-        }
-
-        EndPan();
+        EndPan(pane);
         e.Handled = true;
     }
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
-        EndPan();
-        EndMarkupDrag();
-        EndCropDrag();
+        var pane = PaneFrom(sender);
+        EndPan(pane);
+        if (pane == _primary)
+        {
+            EndMarkupDrag();
+            EndCropDrag();
+        }
     }
 
-    private void EndPan()
+    private void EndPan(PagePane pane)
     {
-        if (!_panning)
+        if (!pane.Panning)
         {
             return;
         }
 
-        _panning = false;
-        if (Viewport.IsMouseCaptured)
+        var startHorizontal = pane.PanStartHorizontal;
+        var startVertical = pane.PanStartVertical;
+        pane.Panning = false;
+        if (pane.Viewport.IsMouseCaptured)
         {
-            Viewport.ReleaseMouseCapture();
+            pane.Viewport.ReleaseMouseCapture();
+        }
+
+        if (pane.Viewport.HorizontalOffset != startHorizontal || pane.Viewport.VerticalOffset != startVertical)
+        {
+            pane.Remember(new ViewSnapshot(pane.Page, pane.Zoom, startHorizontal, startVertical));
         }
     }
 
@@ -896,14 +944,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return false;
         }
 
-        _crop.Apply(CropLayer, _zoom);
+        _crop.Apply(CropLayer, _primary.Zoom);
         ReleasePointerCapture(true);
         return true;
     }
 
     private bool EndMarkupDrag()
     {
-        if (!_markup.Release(_currentPage))
+        if (!_markup.Release(_primary.Page))
         {
             return false;
         }
@@ -929,8 +977,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ApplyMarkup()
     {
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
-        _editor.Apply(_zoom, _markup.FontSize, _markup.Color);
+        _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
+        _editor.Apply(_primary.Zoom, _markup.FontSize, _markup.Color);
     }
 
     private void CommitText(string text)
@@ -941,7 +989,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OpenEditor(TextMarkup placement, string text, bool select)
     {
-        _editor.Open(PageHost, placement, text, select, _zoom, _markup.FontSize, _markup.Color);
+        _editor.Open(PageHost, placement, text, select, _primary.Zoom, _markup.FontSize, _markup.Color);
         ApplyMarkup();
     }
 
@@ -961,66 +1009,488 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private bool TryGetPagePoint(MouseEventArgs e, out Point pagePoint)
     {
-        return _scale.TryToPage(PageImage, e.GetPosition(PageImage), _zoom, out pagePoint);
+        return _primary.Scale.TryToPage(PageImage, e.GetPosition(PageImage), _primary.Zoom, out pagePoint);
     }
 
     private void OnUnsplit(object sender, RoutedEventArgs e)
     {
+        ApplySplit(SplitKind.None);
     }
 
     private void OnSplitVertical(object sender, RoutedEventArgs e)
     {
+        ApplySplit(SplitKind.Vertical);
     }
 
     private void OnSplitHorizontal(object sender, RoutedEventArgs e)
     {
+        ApplySplit(SplitKind.Horizontal);
     }
 
     private void OnOneFullPage(object sender, RoutedEventArgs e)
     {
+        FitPage(_active);
     }
 
     private void OnScrollingPages(object sender, RoutedEventArgs e)
     {
+        if (_disposed || PageCount == 0)
+        {
+            return;
+        }
+
+        _active.Continuous = !_active.Continuous;
     }
 
     private void OnPan(object sender, RoutedEventArgs e)
     {
+        _tool = _tool == PointerTool.Pan ? PointerTool.Select : PointerTool.Pan;
     }
 
     private void OnSelect(object sender, RoutedEventArgs e)
     {
+        _tool = PointerTool.Select;
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)
     {
+        _tool = PointerTool.SelectText;
     }
 
     private void OnZoomTool(object sender, RoutedEventArgs e)
     {
+        _tool = PointerTool.Zoom;
     }
 
     private void OnFirstPage(object sender, RoutedEventArgs e)
     {
+        GoToPage(_active, 1);
     }
 
     private void OnPreviousPage(object sender, RoutedEventArgs e)
     {
+        GoToPage(_active, _active.Page - 1);
     }
 
     private void OnNextPage(object sender, RoutedEventArgs e)
     {
+        GoToPage(_active, _active.Page + 1);
     }
 
     private void OnLastPage(object sender, RoutedEventArgs e)
     {
+        GoToPage(_active, PageCount);
     }
 
     private void OnPreviousView(object sender, RoutedEventArgs e)
     {
+        Travel(_active, true);
     }
 
     private void OnNextView(object sender, RoutedEventArgs e)
     {
+        Travel(_active, false);
+    }
+
+    private void Wire(PagePane pane, bool menu)
+    {
+        var viewport = pane.Viewport;
+        EventHandler layout = (_, _) => OnPaneLayout(pane);
+        if (menu)
+        {
+            _primaryLayout = layout;
+        }
+        else
+        {
+            _secondaryLayout = layout;
+        }
+
+        viewport.SizeChanged += OnViewportSizeChanged;
+        viewport.LayoutUpdated += layout;
+        viewport.PreviewMouseWheel += OnWheel;
+        viewport.PreviewMouseDown += OnViewportInput;
+        viewport.GotKeyboardFocus += OnViewportFocus;
+        viewport.PreviewMouseLeftButtonDown += OnPanStart;
+        viewport.PreviewMouseMove += OnPanMove;
+        viewport.PreviewMouseLeftButtonUp += OnPanEnd;
+        viewport.LostMouseCapture += OnLostMouseCapture;
+        if (menu)
+        {
+            viewport.ContextMenuOpening += OnPageMenu;
+        }
+    }
+
+    private void Unwire(PagePane pane, bool menu)
+    {
+        var viewport = pane.Viewport;
+        var layout = menu ? _primaryLayout : _secondaryLayout;
+        viewport.SizeChanged -= OnViewportSizeChanged;
+        if (layout is not null)
+        {
+            viewport.LayoutUpdated -= layout;
+        }
+
+        viewport.PreviewMouseWheel -= OnWheel;
+        viewport.PreviewMouseDown -= OnViewportInput;
+        viewport.GotKeyboardFocus -= OnViewportFocus;
+        viewport.PreviewMouseLeftButtonDown -= OnPanStart;
+        viewport.PreviewMouseMove -= OnPanMove;
+        viewport.PreviewMouseLeftButtonUp -= OnPanEnd;
+        viewport.LostMouseCapture -= OnLostMouseCapture;
+        if (menu)
+        {
+            viewport.ContextMenuOpening -= OnPageMenu;
+        }
+
+        if (viewport.IsMouseCaptured)
+        {
+            viewport.ReleaseMouseCapture();
+        }
+    }
+
+    private void OnViewportInput(object sender, MouseButtonEventArgs e)
+    {
+        _active = PaneFrom(sender);
+    }
+
+    private void OnViewportFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        _active = PaneFrom(sender);
+    }
+
+    private void OnPaneLayout(PagePane pane)
+    {
+        if (_disposed || !pane.PaintPending || pane.Viewport.ViewportWidth <= 0 || pane.Viewport.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        PaintAfterLayout(pane);
+    }
+
+    private PagePane PaneFrom(object? sender)
+    {
+        if (ReferenceEquals(sender, _secondary.Viewport))
+        {
+            return _secondary;
+        }
+
+        return _primary;
+    }
+
+    private void ApplySplit(SplitKind kind)
+    {
+        if (kind == _split)
+        {
+            return;
+        }
+
+        var entering = _split == SplitKind.None && kind != SplitKind.None;
+        _split = kind;
+        ViewSplit.ColumnDefinitions.Clear();
+        ViewSplit.RowDefinitions.Clear();
+        Grid.SetRow(Viewport, 0);
+        Grid.SetColumn(Viewport, 0);
+        Grid.SetRowSpan(Viewport, 1);
+        Grid.SetColumnSpan(Viewport, 1);
+        Grid.SetRow(SplitBar, 0);
+        Grid.SetColumn(SplitBar, 0);
+        Grid.SetRowSpan(SplitBar, 1);
+        Grid.SetColumnSpan(SplitBar, 1);
+        Grid.SetRow(SecondaryViewport, 0);
+        Grid.SetColumn(SecondaryViewport, 0);
+        Grid.SetRowSpan(SecondaryViewport, 1);
+        Grid.SetColumnSpan(SecondaryViewport, 1);
+        if (kind == SplitKind.None)
+        {
+            SecondaryViewport.Visibility = Visibility.Collapsed;
+            SplitBar.Visibility = Visibility.Collapsed;
+            _active = _primary;
+            return;
+        }
+
+        SecondaryViewport.Visibility = Visibility.Visible;
+        SplitBar.Visibility = Visibility.Visible;
+        SplitBar.ResizeBehavior = GridResizeBehavior.PreviousAndCurrent;
+        if (kind == SplitKind.Vertical)
+        {
+            ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(SplitBar, 1);
+            Grid.SetColumn(SecondaryViewport, 2);
+            SplitBar.ResizeDirection = GridResizeDirection.Columns;
+            SplitBar.HorizontalAlignment = HorizontalAlignment.Center;
+            SplitBar.VerticalAlignment = VerticalAlignment.Stretch;
+            SplitBar.Width = SplitterWidth;
+            SplitBar.Height = double.NaN;
+        }
+        else
+        {
+            ViewSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            ViewSplit.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            ViewSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(SplitBar, 1);
+            Grid.SetRow(SecondaryViewport, 2);
+            SplitBar.ResizeDirection = GridResizeDirection.Rows;
+            SplitBar.HorizontalAlignment = HorizontalAlignment.Stretch;
+            SplitBar.VerticalAlignment = VerticalAlignment.Center;
+            SplitBar.Height = SplitterWidth;
+            SplitBar.Width = double.NaN;
+        }
+
+        UpdateLayout();
+        if (entering)
+        {
+            CopyPrimaryToSecondary();
+        }
+    }
+
+    private void CopyPrimaryToSecondary()
+    {
+        _secondary.ClearHistory();
+        _secondary.Continuous = false;
+        _secondary.Zoom = _primary.Zoom;
+        _secondary.Ready.Reset();
+        _secondary.Detail.Cancel();
+        _secondary.Scale.Cancel();
+        _secondary.HasPendingOffset = true;
+        _secondary.ApplyHorizontal = true;
+        _secondary.PendingVerticalFromBottom = false;
+        _secondary.PendingHorizontal = _primary.Viewport.HorizontalOffset;
+        _secondary.PendingVertical = _primary.Viewport.VerticalOffset;
+        ShowPage(_secondary, _primary.Page);
+    }
+
+    private void FitPage(PagePane pane)
+    {
+        if (_disposed || PageCount == 0 || pane.Page < 1 || pane.Viewport.ViewportWidth <= 0 || pane.Viewport.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        var dips = _renderer.PageDipSize(pane.Page);
+        if (dips.Width <= 0 || dips.Height <= 0)
+        {
+            return;
+        }
+
+        var fit = Math.Min(pane.Viewport.ViewportWidth / dips.Width, pane.Viewport.ViewportHeight / dips.Height);
+        SetZoom(pane, Math.Clamp(fit, MinZoom, MaxZoom));
+    }
+
+    private void GoToPage(PagePane pane, int page)
+    {
+        if (_disposed || page < 1 || page > PageCount || page == pane.Page)
+        {
+            return;
+        }
+
+        if (pane == _primary)
+        {
+            CurrentPage = page;
+            return;
+        }
+
+        pane.Remember(pane.Capture());
+        ShowPage(pane, page);
+    }
+
+    private void ScrollPages(PagePane pane, int delta)
+    {
+        var next = pane.Viewport.VerticalOffset + (delta > 0 ? -ScrollStep : ScrollStep);
+        var limit = pane.Viewport.ScrollableHeight;
+        if (next < 0)
+        {
+            if (pane.Page <= 1)
+            {
+                pane.Viewport.ScrollToVerticalOffset(0);
+                return;
+            }
+
+            pane.HasPendingOffset = true;
+            pane.ApplyHorizontal = false;
+            pane.PendingVerticalFromBottom = true;
+            pane.PendingVertical = -next;
+            GoToPage(pane, pane.Page - 1);
+            return;
+        }
+
+        if (next > limit)
+        {
+            if (pane.Page >= PageCount)
+            {
+                pane.Viewport.ScrollToVerticalOffset(limit);
+                return;
+            }
+
+            pane.HasPendingOffset = true;
+            pane.ApplyHorizontal = false;
+            pane.PendingVerticalFromBottom = false;
+            pane.PendingVertical = next - limit;
+            GoToPage(pane, pane.Page + 1);
+            return;
+        }
+
+        pane.Viewport.ScrollToVerticalOffset(next);
+    }
+
+    private void Travel(PagePane pane, bool back)
+    {
+        if (_disposed || pane.Page < 1)
+        {
+            return;
+        }
+
+        if (back)
+        {
+            if (!pane.TryBack(out var snapshot))
+            {
+                return;
+            }
+
+            var current = pane.Capture();
+            Restore(pane, snapshot);
+            pane.PushForward(current);
+            return;
+        }
+
+        if (!pane.TryForward(out var forward))
+        {
+            return;
+        }
+
+        var present = pane.Capture();
+        Restore(pane, forward);
+        pane.PushBack(present);
+    }
+
+    private void Restore(PagePane pane, ViewSnapshot snapshot)
+    {
+        pane.SuppressHistory = true;
+        try
+        {
+            var pageChanges = snapshot.Page != pane.Page && snapshot.Page >= 1 && snapshot.Page <= PageCount;
+            if (pageChanges)
+            {
+                pane.HasPendingOffset = true;
+                pane.ApplyHorizontal = true;
+                pane.PendingVerticalFromBottom = false;
+                pane.PendingHorizontal = snapshot.HorizontalOffset;
+                pane.PendingVertical = snapshot.VerticalOffset;
+                if (pane == _primary)
+                {
+                    CurrentPage = snapshot.Page;
+                }
+                else
+                {
+                    ShowPage(pane, snapshot.Page);
+                }
+            }
+
+            if (snapshot.Zoom != pane.Zoom)
+            {
+                SetZoom(pane, snapshot.Zoom);
+            }
+        }
+        finally
+        {
+            pane.SuppressHistory = false;
+        }
+    }
+
+    private void SetZoom(PagePane pane, double zoom)
+    {
+        if (double.IsNaN(zoom))
+        {
+            return;
+        }
+
+        zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
+        if (pane == _primary)
+        {
+            Zoom = zoom;
+            return;
+        }
+
+        if (pane.Zoom == zoom)
+        {
+            return;
+        }
+
+        if (pane.Page >= 1)
+        {
+            pane.Remember(pane.Capture());
+        }
+
+        pane.Zoom = zoom;
+        if (pane.Page < 1)
+        {
+            return;
+        }
+
+        ApplyZoom(pane);
+    }
+
+    private void ApplyZoom(PagePane pane)
+    {
+        pane.Scale.Apply(pane.PageImage, pane.Zoom);
+        if (pane == _primary)
+        {
+            ApplyMarkup();
+            _crop.Apply(CropLayer, pane.Zoom);
+        }
+
+        pane.Ready.Arm(
+            pane.Page,
+            pane.Zoom,
+            pane.PaintPending,
+            pane.Scale,
+            pane.Detail,
+            (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
+    }
+
+    private void ZoomAt(PagePane pane, double factor, MouseEventArgs e)
+    {
+        var pageX = 0d;
+        var pageY = 0d;
+        if (pane.Scale.PageSize.Width > 0 && pane.Scale.PageSize.Height > 0)
+        {
+            var pagePoint = e.GetPosition(pane.PageImage);
+            pageX = pagePoint.X / pane.Scale.PageSize.Width;
+            pageY = pagePoint.Y / pane.Scale.PageSize.Height;
+        }
+
+        var viewportPoint = e.GetPosition(pane.Viewport);
+        var next = Math.Clamp(pane.Zoom * factor, MinZoom, MaxZoom);
+        var changed = next != pane.Zoom;
+        SetZoom(pane, next);
+        if (changed)
+        {
+            pane.Viewport.UpdateLayout();
+            var display = pane.Scale.DisplaySize;
+            pane.Viewport.ScrollToHorizontalOffset((pageX * display.Width) - viewportPoint.X);
+            pane.Viewport.ScrollToVerticalOffset((pageY * display.Height) - viewportPoint.Y);
+        }
+    }
+
+    private void ApplyPendingOffset(PagePane pane)
+    {
+        if (!pane.HasPendingOffset || pane.Viewport.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        pane.Viewport.UpdateLayout();
+        if (pane.ApplyHorizontal)
+        {
+            pane.Viewport.ScrollToHorizontalOffset(pane.PendingHorizontal);
+        }
+
+        var vertical = pane.PendingVerticalFromBottom
+            ? Math.Max(0, pane.Viewport.ScrollableHeight - pane.PendingVertical)
+            : pane.PendingVertical;
+        pane.HasPendingOffset = false;
+        pane.Viewport.ScrollToVerticalOffset(vertical);
     }
 }

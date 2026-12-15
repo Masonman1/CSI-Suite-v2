@@ -31,20 +31,37 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ScrollViewer x:Name="Viewport"
-                          Grid.Row="0"
-                          HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Auto"
-                          PanningMode="None">
-                <ScrollViewer.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem x:Name="AddRootItem" Header="Add bookmark" Click="OnAddRoot" />
-                    </ContextMenu>
-                </ScrollViewer.ContextMenu>
-                <Grid x:Name="PageHost">
-                    <Image x:Name="PageImage" Stretch="None" />
-                </Grid>
-            </ScrollViewer>
+            <Grid x:Name="ViewSplit" Grid.Row="0">
+                <ScrollViewer x:Name="Viewport"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto"
+                              PanningMode="None">
+                    <ScrollViewer.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="AddRootItem" Header="Add bookmark" Click="OnAddRoot" />
+                        </ContextMenu>
+                    </ScrollViewer.ContextMenu>
+                    <Grid x:Name="PageHost">
+                        <Image x:Name="PageImage" Stretch="None" />
+                    </Grid>
+                </ScrollViewer>
+                <GridSplitter x:Name="SplitBar"
+                              Width="{x:Static local:PdfViewerControl.SplitterWidth}"
+                              Visibility="Collapsed"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Stretch"
+                              ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndCurrent" />
+                <ScrollViewer x:Name="SecondaryViewport"
+                              Visibility="Collapsed"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto"
+                              PanningMode="None">
+                    <Grid>
+                        <Image x:Name="SecondaryPageImage" Stretch="None" />
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
             <Grid Grid.Row="1" Height="{x:Static local:PdfViewerControl.NavigationBarHeight}">
                 <Grid.Resources>
                     <Style x:Key="NavButton" TargetType="Button">
@@ -68,27 +85,27 @@
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
-                    <Button Style="{StaticResource NavButton}" Click="OnPan">
+                    <Button x:Name="PanButton" Style="{StaticResource NavButton}" Click="OnPan">
                         <Image Source="Assets/Navigation/pan.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnSelect">
+                    <Button x:Name="SelectButton" Style="{StaticResource NavButton}" Click="OnSelect">
                         <Image Source="Assets/Navigation/select.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnSelectText">
+                    <Button x:Name="SelectTextButton" Style="{StaticResource NavButton}" Click="OnSelectText">
                         <Image Source="Assets/Navigation/select-text.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnZoomTool">
+                    <Button x:Name="ZoomToolButton" Style="{StaticResource NavButton}" Click="OnZoomTool">
                         <Image Source="Assets/Navigation/zoom.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
-                               Fill="{StaticResource App.Foreground}"
+                               Fill="{DynamicResource App.Foreground}"
                                VerticalAlignment="Center" />
-                    <Button Style="{StaticResource NavButton}" Click="OnFirstPage">
+                    <Button x:Name="FirstPageButton" Style="{StaticResource NavButton}" Click="OnFirstPage">
                         <Image Source="Assets/Navigation/first-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnPreviousPage">
+                    <Button x:Name="PreviousPageButton" Style="{StaticResource NavButton}" Click="OnPreviousPage">
                         <Image Source="Assets/Navigation/previous-page.png" Stretch="Uniform" />
                     </Button>
                     <TextBox Width="{x:Static local:PdfViewerControl.PageNumberWidth}"
@@ -96,46 +113,46 @@
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
                              Text="{Binding PageNumber, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <Button Style="{StaticResource NavButton}" Click="OnNextPage">
+                    <Button x:Name="NextPageButton" Style="{StaticResource NavButton}" Click="OnNextPage">
                         <Image Source="Assets/Navigation/next-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnLastPage">
+                    <Button x:Name="LastPageButton" Style="{StaticResource NavButton}" Click="OnLastPage">
                         <Image Source="Assets/Navigation/last-page.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
-                               Fill="{StaticResource App.Foreground}"
+                               Fill="{DynamicResource App.Foreground}"
                                VerticalAlignment="Center" />
-                    <Button Style="{StaticResource NavButton}" Click="OnPreviousView">
+                    <Button x:Name="PreviousViewButton" Style="{StaticResource NavButton}" Click="OnPreviousView">
                         <Image Source="Assets/Navigation/previous-view.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnNextView">
+                    <Button x:Name="NextViewButton" Style="{StaticResource NavButton}" Click="OnNextView">
                         <Image Source="Assets/Navigation/next-view.png" Stretch="Uniform" />
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center">
-                    <Button Style="{StaticResource NavButton}" Click="OnUnsplit">
+                    <Button x:Name="UnsplitButton" Style="{StaticResource NavButton}" Click="OnUnsplit">
                         <Image Source="Assets/Navigation/unsplit.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnSplitVertical">
+                    <Button x:Name="SplitVerticalButton" Style="{StaticResource NavButton}" Click="OnSplitVertical">
                         <Image Source="Assets/Navigation/split-vertical.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnSplitHorizontal">
+                    <Button x:Name="SplitHorizontalButton" Style="{StaticResource NavButton}" Click="OnSplitHorizontal">
                         <Image Source="Assets/Navigation/split-horizontal.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnOneFullPage">
+                    <Button x:Name="OneFullPageButton" Style="{StaticResource NavButton}" Click="OnOneFullPage">
                         <Image Source="Assets/Navigation/one-full-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button Style="{StaticResource NavButton}" Click="OnScrollingPages">
+                    <Button x:Name="ScrollingPagesButton" Style="{StaticResource NavButton}" Click="OnScrollingPages">
                         <Image Source="Assets/Navigation/scrolling-pages.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
-                               Fill="{StaticResource App.Foreground}"
+                               Fill="{DynamicResource App.Foreground}"
                                VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
