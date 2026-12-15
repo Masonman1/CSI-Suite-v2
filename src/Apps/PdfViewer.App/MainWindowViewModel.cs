@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Input;
@@ -6,7 +5,7 @@ using Common.UI;
 
 namespace PdfViewer.App;
 
-public sealed class MainWindowViewModel : INotifyPropertyChanged
+public sealed class MainWindowViewModel : ObservableObject
 {
     private readonly IPdfHostShell _shell;
     private readonly RelayCommand _openCommand;
@@ -68,21 +67,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         ];
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     public string Status
     {
         get => _status;
-        private set
-        {
-            if (_status == value)
-            {
-                return;
-            }
-
-            _status = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
-        }
+        private set => SetField(ref _status, value);
     }
 
     public bool HasDocument => _hasDocument;
@@ -288,13 +276,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void SetDocument(bool value)
     {
-        if (_hasDocument == value)
+        if (!SetField(ref _hasDocument, value, nameof(HasDocument)))
         {
             return;
         }
 
-        _hasDocument = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasDocument)));
         RaiseDocumentCommands();
     }
 

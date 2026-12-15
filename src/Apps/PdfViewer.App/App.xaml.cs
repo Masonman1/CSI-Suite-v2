@@ -8,18 +8,11 @@ namespace PdfViewer.App;
 
 public partial class App : Application
 {
-    private static string StorePath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CSI Suite",
-            "PdfViewer",
-            "ui.json");
-
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         ThemeManager.Apply(Resources);
-        var persistence = new UIPersistence(StorePath);
+        var persistence = new UIPersistence(UiJsonPath.Build("PdfViewer"));
         var placement = new WindowPlacement();
         string? placementError = null;
         try

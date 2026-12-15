@@ -1,6 +1,4 @@
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Input;
 using Common.Core;
@@ -8,7 +6,7 @@ using Common.UI;
 
 namespace Playground.App;
 
-public sealed class MainWindowViewModel : INotifyPropertyChanged
+public sealed class MainWindowViewModel : ObservableObject
 {
     private const string NoteKey = "Note";
 
@@ -26,8 +24,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         _saveCommand = new RelayCommand(SaveAsync, () => !_busy);
         _loadCommand = new RelayCommand(LoadAsync, () => !_busy);
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Note
     {
@@ -112,16 +108,5 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         _busy = busy;
         _saveCommand.RaiseCanExecuteChanged();
         _loadCommand.RaiseCanExecuteChanged();
-    }
-
-    private void SetField(ref string field, string value, [CallerMemberName] string? propertyName = null)
-    {
-        if (field == value)
-        {
-            return;
-        }
-
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
