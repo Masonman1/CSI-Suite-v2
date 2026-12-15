@@ -1,4 +1,4 @@
-Last completed: App shell cleanup.
-Next allowed: Window placement lives in Common. Filename logic is no longer in the code-behind. Shell is thin.
-Files: src/Libs/Common.Core/WindowPlacement.cs, src/Libs/Common.Core/WindowSize.cs, src/Libs/Common.Core.Tests/WindowPlacementTests.cs, src/Libs/Common.UI/WindowSize.cs, src/Libs/PdfViewer/PdfTargetName.cs, src/Libs/PdfViewer.Tests/PdfTargetNameTests.cs, src/Apps/PdfViewer.App/MainWindow.xaml, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/PdfViewer.App/WindowPlacement.cs, src/Apps/PdfViewer.App.Tests/WindowPlacementTests.cs, src/Apps/Playground.App/MainWindow.xaml, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: WindowSize moved to Common.Core so WindowPlacement can keep that default without a WPF reference.
+Last completed: PdfViewer navigation toolbar icons.
+Next allowed: Icons live in PdfViewer/Assets/Navigation as 32x32 PNGs and are not wired into XAML.
+Files: src/Libs/PdfViewer/Assets/Navigation/unsplit.png, src/Libs/PdfViewer/Assets/Navigation/split-vertical.png, src/Libs/PdfViewer/Assets/Navigation/split-horizontal.png, src/Libs/PdfViewer/Assets/Navigation/one-full-page.png, src/Libs/PdfViewer/Assets/Navigation/scrolling-pages.png, src/Libs/PdfViewer/Assets/Navigation/pan.png, src/Libs/PdfViewer/Assets/Navigation/select.png, src/Libs/PdfViewer/Assets/Navigation/select-text.png, src/Libs/PdfViewer/Assets/Navigation/zoom.png, src/Libs/PdfViewer/Assets/Navigation/first-page.png, src/Libs/PdfViewer/Assets/Navigation/previous-page.png, src/Libs/PdfViewer/Assets/Navigation/next-page.png, src/Libs/PdfViewer/Assets/Navigation/last-page.png, src/Libs/PdfViewer/Assets/Navigation/previous-view.png, src/Libs/PdfViewer/Assets/Navigation/next-view.png, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: none
