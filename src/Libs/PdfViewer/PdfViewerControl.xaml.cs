@@ -18,14 +18,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double WheelFactor = 1.1;
     private const double ScrollStep = 48;
 
-    private enum PointerTool
-    {
-        Pan,
-        Select,
-        SelectText,
-        Zoom,
-    }
-
     private enum SplitKind
     {
         None,
@@ -82,7 +74,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly PointerOverlay _secondaryOverlay = new();
     private readonly List<PageChar> _chars = [];
 
-    private PointerTool _tool = PointerTool.Pan;
+    private readonly PanTool _pan;
+    private readonly SelectTool _select;
+    private readonly ZoomTool _zoom;
+    private IPointerTool? _currentTool;
     private SplitKind _split = SplitKind.None;
     private int _bookmarkRefresh;
     private bool _disposed;
@@ -126,6 +121,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop += OnOutlineDrop;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
+        _pan = new PanTool(EndPan, WheelZoom);
+        _select = new SelectTool(BeginBand, WheelZoom);
+        _zoom = new ZoomTool(WheelFactor, ZoomAt, () => ZoomOutActive, WheelZoom);
+        _currentTool = _pan;
+        _currentTool.OnActivated();
         ApplyPointers();
     }
 
@@ -878,12 +878,21 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         {
             ScrollPages(pane, e.Delta);
         }
+        else if (_currentTool is not null)
+        {
+            _currentTool.OnWheel(pane, e);
+        }
         else
         {
-            ZoomAt(pane, e.Delta > 0 ? WheelFactor : 1d / WheelFactor, e);
+            WheelZoom(pane, e);
         }
 
         e.Handled = true;
+    }
+
+    private void WheelZoom(PagePane pane, MouseWheelEventArgs e)
+    {
+        ZoomAt(pane, e.Delta > 0 ? WheelFactor : 1d / WheelFactor, e);
     }
 
     private void OnPanStart(object sender, MouseButtonEventArgs e)
@@ -930,38 +939,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (_tool == PointerTool.Zoom)
-        {
-            ZoomAt(pane, ZoomOutActive ? 1d / WheelFactor : WheelFactor, e);
-            e.Handled = true;
-            return;
-        }
-
-        if (_tool == PointerTool.Select)
-        {
-            BeginBand(pane, e.GetPosition(pane.PageImage));
-            e.Handled = true;
-            return;
-        }
-
-        if (_tool == PointerTool.SelectText)
+        if (_currentTool is null)
         {
             BeginTextSelection(pane, e.GetPosition(pane.PageImage));
             e.Handled = true;
             return;
         }
 
-        if (_tool != PointerTool.Pan)
-        {
-            return;
-        }
-
-        pane.Panning = true;
-        pane.PanOrigin = e.GetPosition(pane.Viewport);
-        pane.PanStartHorizontal = pane.Viewport.HorizontalOffset;
-        pane.PanStartVertical = pane.Viewport.VerticalOffset;
-        pane.Viewport.CaptureMouse();
-        e.Handled = true;
+        _currentTool.OnPointerDown(pane, e);
     }
 
     private void OnPanMove(object sender, MouseEventArgs e)
@@ -999,15 +984,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (!pane.Panning)
-        {
-            return;
-        }
-
-        var delta = e.GetPosition(pane.Viewport) - pane.PanOrigin;
-        pane.Viewport.ScrollToHorizontalOffset(pane.PanStartHorizontal - delta.X);
-        pane.Viewport.ScrollToVerticalOffset(pane.PanStartVertical - delta.Y);
-        e.Handled = true;
+        _currentTool?.OnPointerMove(pane, e);
     }
 
     private void OnPanEnd(object sender, MouseButtonEventArgs e)
@@ -1039,13 +1016,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (!pane.Panning)
-        {
-            return;
-        }
-
-        EndPan(pane);
-        e.Handled = true;
+        _currentTool?.OnPointerUp(pane, e);
     }
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
@@ -1200,22 +1171,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPan(object sender, RoutedEventArgs e)
     {
-        SetTool(_tool == PointerTool.Pan ? PointerTool.Select : PointerTool.Pan);
+        SetTool(_currentTool is PanTool ? _select : _pan);
     }
 
     private void OnSelect(object sender, RoutedEventArgs e)
     {
-        SetTool(PointerTool.Select);
+        SetTool(_select);
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)
     {
-        SetTool(PointerTool.SelectText);
+        SetTool(null);
     }
 
     private void OnZoomTool(object sender, RoutedEventArgs e)
     {
-        SetTool(PointerTool.Zoom);
+        SetTool(_zoom);
     }
 
     private void OnFirstPage(object sender, RoutedEventArgs e)
@@ -1799,12 +1770,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void SetTool(PointerTool tool)
+    private void SetTool(IPointerTool? tool)
     {
-        var changed = _tool != tool;
-        _tool = tool;
+        var changed = !ReferenceEquals(_currentTool, tool);
         if (changed)
         {
+            _currentTool?.OnDeactivated();
+            _currentTool = tool;
+            _currentTool?.OnActivated();
             ClearBand();
             ClearTextHighlight();
         }
@@ -1827,19 +1800,19 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         if (ReferenceEquals(pane, _active))
         {
-            if (_tool == PointerTool.Zoom)
+            if (_currentTool is ZoomTool)
             {
                 return ZoomOutActive ? ZoomOutCursor : ZoomInCursor;
             }
 
-            if (_tool == PointerTool.SelectText)
+            if (_currentTool is null)
             {
                 return Cursors.IBeam;
             }
 
-            if (_tool == PointerTool.Pan)
+            if (_currentTool.Cursor is Cursor cursor)
             {
-                return Cursors.Hand;
+                return cursor;
             }
         }
 
@@ -1850,7 +1823,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private bool IsCopy(KeyEventArgs e)
     {
-        if (e.Key != Key.C || _tool != PointerTool.SelectText || _editor.IsOpen || _selectedText.Length == 0)
+        if (e.Key != Key.C || _currentTool is not null || _editor.IsOpen || _selectedText.Length == 0)
         {
             return false;
         }

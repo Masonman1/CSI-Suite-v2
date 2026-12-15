@@ -1,7 +1,7 @@
-Success: Show a hand cursor when the Pan tool is active.
-Files: src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Create the `refactor/tool-strategy` branch. Introduce `IPointerTool` and the first three concrete tools (`PanTool`, `SelectTool`, `ZoomTool`). `PdfViewerControl` holds one current tool and forwards pointer and wheel events to it. Observable behavior is unchanged.
+Files: src/Libs/PdfViewer/IPointerTool.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTool.cs, src/Libs/PdfViewer/ZoomTool.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- Pan sets the active viewport cursor to Cursors.Hand. Zoom, Select Text, and the continuous-pane hand cursor stay as they are.
-- The Pan button still toggles with Select. The hand cursor appears when the active tool is Pan.
-- CurrentPage and Zoom stay on the primary pane.
+- A null current tool is Select Text. Text highlight, the IBeam cursor, and copy stay on the control.
+- Cursor assignment, continuous scroll, and EndPan history stay on the control.
+- The Pan button still toggles with Select.
