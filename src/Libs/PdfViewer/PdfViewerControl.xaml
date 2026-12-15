@@ -200,7 +200,8 @@
                     <Button x:Name="PreviousPageButton" Style="{StaticResource NavButton}" Click="OnPreviousPage">
                         <Image Source="Assets/Navigation/previous-page.png" Stretch="Uniform" />
                     </Button>
-                    <TextBox Width="{x:Static local:PdfViewerControl.PageNumberWidth}"
+                    <TextBox x:Name="PageNumberBox"
+                             Width="{x:Static local:PdfViewerControl.PageNumberWidth}"
                              Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"

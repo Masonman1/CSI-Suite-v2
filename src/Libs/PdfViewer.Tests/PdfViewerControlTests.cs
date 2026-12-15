@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -885,6 +888,196 @@ public sealed class PdfViewerControlTests
                 control.Dispose();
             }
         });
+    }
+
+    [Fact]
+    public void Scrolling_pages_sets_the_hand_cursor()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Click(control.ScrollingPagesButton);
+                Assert.Equal(Cursors.Hand, control.Viewport.Cursor);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Select_drag_produces_a_selection_rectangle()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Click(control.SelectButton);
+                ViewerTestHost.GetCursorPos(out var savedCursor);
+                try
+                {
+                    ViewerTestHost.Drag(window, control.Viewport, new Point(20, 20), new Point(70, 60));
+                    Assert.True(control.SelectionBand.Width > 0, $"width={control.SelectionBand.Width}");
+                    Assert.True(control.SelectionBand.Height > 0, $"height={control.SelectionBand.Height}");
+                }
+                finally
+                {
+                    ViewerTestHost.SetCursorPos(savedCursor.X, savedCursor.Y);
+                }
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Select_text_drag_highlights_text_and_ctrl_c_copies_it()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
+            File.WriteAllBytes(path, HelloPdf());
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(path);
+                window = ViewerTestHost.Show(control);
+                Click(control.SelectTextButton);
+                Assert.Equal(Cursors.IBeam, control.Viewport.Cursor);
+                ViewerTestHost.GetCursorPos(out var savedCursor);
+                try
+                {
+                    ViewerTestHost.Drag(window, control.PageImage, new Point(0, 0), new Point(90, 90));
+                    Assert.True(control.TextHighlightCount > 0, $"highlights={control.TextHighlightCount}");
+                    Clipboard.SetText(string.Empty);
+                    ViewerTestHost.RaiseKey(control, Key.LeftCtrl);
+                    ViewerTestHost.RaiseKey(control, Key.C);
+                    Assert.Contains("Hello", Clipboard.GetText(), StringComparison.Ordinal);
+                    Click(control.SelectButton);
+                    Assert.Equal(0, control.TextHighlightCount);
+                }
+                finally
+                {
+                    ViewerTestHost.SetCursorPos(savedCursor.X, savedCursor.Y);
+                }
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+                File.Delete(path);
+            }
+        });
+    }
+
+    [Fact]
+    public void Zoom_tool_pointer_shows_plus_and_ctrl_zooms_out()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Click(control.ZoomToolButton);
+                Assert.Same(PdfViewerControl.ZoomInCursor, control.Viewport.Cursor);
+                ViewerTestHost.RaiseKey(control, Key.LeftCtrl);
+                Assert.Same(PdfViewerControl.ZoomOutCursor, control.Viewport.Cursor);
+                control.Viewport.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
+                });
+                Assert.Equal(1d / 1.1, control.Zoom);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Page_textbox_navigates_the_active_pane_and_shows_page_of_total()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Assert.Equal("1 (1 of 2)", control.PageNumberBox.Text);
+                Click(control.SplitVerticalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Click(control.SecondaryTab);
+                control.PageNumberBox.Text = "2";
+                Assert.Equal(2, control.SecondaryPage);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal("2 (2 of 2)", control.PageNumberBox.Text);
+                Click(control.PrimaryTab);
+                Assert.Equal("1 (1 of 2)", control.PageNumberBox.Text);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    private static byte[] HelloPdf()
+    {
+        using var body = new MemoryStream();
+        void Write(string text)
+        {
+            var bytes = Encoding.ASCII.GetBytes(text);
+            body.Write(bytes, 0, bytes.Length);
+        }
+
+        Write("%PDF-1.4\n");
+        var offsets = new long[6];
+        offsets[1] = body.Position;
+        Write("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+        offsets[2] = body.Position;
+        Write("2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n");
+        offsets[3] = body.Position;
+        Write("3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 72 72]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n");
+        var stream = Encoding.ASCII.GetBytes("BT /F1 12 Tf 8 52 Td (Hello) Tj ET\n");
+        offsets[4] = body.Position;
+        Write($"4 0 obj<</Length {stream.Length.ToString(CultureInfo.InvariantCulture)}>>stream\n");
+        body.Write(stream, 0, stream.Length);
+        Write("endstream\nendobj\n");
+        offsets[5] = body.Position;
+        Write("5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n");
+        var xref = body.Position;
+        Write("xref\n0 6\n");
+        Write("0000000000 65535 f \n");
+        for (var index = 1; index <= 5; index++)
+        {
+            Write(string.Create(CultureInfo.InvariantCulture, $"{offsets[index]:0000000000} 00000 n \n"));
+        }
+
+        Write($"trailer<</Size 6/Root 1 0 R>>\nstartxref\n{xref.ToString(CultureInfo.InvariantCulture)}\n%%EOF\n");
+        return body.ToArray();
     }
 
     private static Size PageSize(Image image)
