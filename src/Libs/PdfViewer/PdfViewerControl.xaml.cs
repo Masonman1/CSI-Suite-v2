@@ -28,6 +28,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private readonly PdfPageRenderer _renderer = new();
     private readonly PageImageScale _scale = new();
+    private readonly PageRenderReady _ready = new();
     private readonly PageDetailRender _detail;
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
@@ -35,22 +36,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
     private readonly OutlineMenus _menus;
-    private enum ReadyKind
-    {
-        None,
-        Base,
-        Clip,
-    }
 
     private int _currentPage;
-    private int _basedPage;
-    private ReadyKind _readyKind;
-    private PdfPageImage _readyImage;
-    private Size _readyPageSize;
-    private Rect _readyClip;
-    private double _readyZoom;
-    private int _readyPage;
-    private double _readyViewZoom;
     private double _zoom = 1;
     private int _showDepth;
     private int _bookmarkRefresh;
@@ -156,7 +143,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _scale.Apply(PageImage, _zoom);
             ApplyMarkup();
             _crop.Apply(CropLayer, _zoom);
-            ArmSharp();
+            _ready.Arm(_currentPage, _zoom, _paintPending, _scale, _detail, Sharpen);
         }
     }
 
@@ -384,8 +371,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
-        _basedPage = 0;
-        _readyKind = ReadyKind.None;
+        _ready.Reset();
         _detail.Cancel();
         _scale.Cancel();
         _scale.Apply(PageImage, _zoom);
@@ -474,7 +460,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _bookmarkRefresh--;
         }
 
-        SelectBookmark(_currentPage);
+        OutlineTree.Select(Outline, bookmarks, _currentPage);
     }
 
     private void OnAddRoot(object sender, RoutedEventArgs e)
@@ -577,10 +563,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         try
         {
             _currentPage = page;
-            SelectBookmark(page);
+            OutlineTree.Select(Outline, Bookmarks, page);
             ApplyMarkup();
             _crop.Apply(CropLayer, _zoom);
-            if (TryApplyReady())
+            if (_ready.TryApply(
+                _currentPage,
+                _zoom,
+                _paintPending,
+                PageImage,
+                _scale,
+                _detail,
+                () =>
+                {
+                    ApplyMarkup();
+                    _crop.Apply(CropLayer, _zoom);
+                },
+                Sharpen))
             {
                 return;
             }
@@ -588,7 +586,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             if (page < 1)
             {
                 _paintPending = false;
-                _basedPage = 0;
+                _ready.ClearBase();
                 _detail.Cancel();
                 _scale.Clear(PageImage);
                 ApplyMarkup();
@@ -607,26 +605,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 return;
             }
 
-            if (_basedPage == page && _scale.RenderedZoom > 0)
+            if (_ready.BasedPage == page && _scale.RenderedZoom > 0)
             {
-                ArmSharp();
+                _ready.Arm(_currentPage, _zoom, _paintPending, _scale, _detail, Sharpen);
                 return;
             }
 
             _detail.Cancel();
             _scale.Cancel();
-            _basedPage = 0;
+            _ready.ClearBase();
             _paintPending = false;
             var dips = _renderer.PageDipSize(page);
             var pageSize = new Size(dips.Width, dips.Height);
             var requested = page;
             _detail.Start(_renderer, requested, PageImageScale.FirstZoom, null, image =>
             {
-                _readyKind = ReadyKind.Base;
-                _readyImage = image;
-                _readyPageSize = pageSize;
-                _readyZoom = PageImageScale.FirstZoom;
-                _readyPage = requested;
+                _ready.StoreBase(image, pageSize, PageImageScale.FirstZoom, requested);
                 ShowPage(_currentPage);
             });
         }
@@ -636,186 +630,45 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private bool TryApplyReady()
-    {
-        if (_readyKind == ReadyKind.None)
-        {
-            return false;
-        }
-
-        var kind = _readyKind;
-        var image = _readyImage;
-        var pageSize = _readyPageSize;
-        var clip = _readyClip;
-        var zoom = _readyZoom;
-        var page = _readyPage;
-        var viewZoom = _readyViewZoom;
-        _readyKind = ReadyKind.None;
-        if (page != _currentPage || _currentPage < 1)
-        {
-            return false;
-        }
-
-        if (kind == ReadyKind.Base)
-        {
-            _scale.Show(PageImage, image, pageSize, zoom, _zoom);
-            _basedPage = page;
-            ApplyMarkup();
-            _crop.Apply(CropLayer, _zoom);
-            ArmSharp();
-            return true;
-        }
-
-        if (viewZoom != _zoom || zoom <= _scale.RenderedZoom || _scale.RenderedZoom <= 0)
-        {
-            ArmSharp();
-            return true;
-        }
-
-        _scale.Composite(PageImage, image, clip, zoom);
-        ArmSharp();
-        return true;
-    }
-
-    private void SelectBookmark(int page)
-    {
-        if (page < 1 || Outline.Items.Count == 0)
-        {
-            return;
-        }
-
-        if (Outline.SelectedItem is PdfBookmark selected && selected.Page == page)
-        {
-            return;
-        }
-
-        var bookmark = FindPage(Bookmarks, page);
-        if (bookmark is null)
-        {
-            return;
-        }
-
-        if (OutlineRename.Container(Outline, bookmark) is TreeViewItem item)
-        {
-            item.IsSelected = true;
-        }
-    }
-
-    private static PdfBookmark? FindPage(IReadOnlyList<PdfBookmark> bookmarks, int page)
-    {
-        foreach (var bookmark in bookmarks)
-        {
-            if (bookmark.Page == page)
-            {
-                return bookmark;
-            }
-
-            var nested = FindPage(bookmark.Children, page);
-            if (nested is not null)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private void ArmSharp()
-    {
-        var page = _currentPage;
-        var viewZoom = _zoom;
-        if (_basedPage != page)
-        {
-            _scale.Cancel();
-            return;
-        }
-
-        _detail.Cancel();
-        if (_paintPending || _scale.RenderedZoom <= 0 || _scale.TargetZoom(viewZoom) <= _scale.RenderedZoom)
-        {
-            _scale.Cancel();
-            return;
-        }
-
-        _scale.Schedule(viewZoom, () => Sharpen(page, viewZoom));
-    }
-
     private void Sharpen(int page, double viewZoom)
     {
-        if (_disposed || _currentPage != page || _zoom != viewZoom)
-        {
-            return;
-        }
-
-        var target = _scale.TargetZoom(viewZoom);
-        if (target <= _scale.RenderedZoom || _scale.PageSize.Width <= 0 || _scale.PageSize.Height <= 0)
-        {
-            return;
-        }
-
-        if (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
-        {
-            return;
-        }
-
-        var clipRect = _scale.ViewportClip(
-            _scale.PageSize,
+        _ready.Sharpen(
+            page,
+            viewZoom,
+            _currentPage,
+            _zoom,
+            _disposed,
+            _renderer,
+            _scale,
+            _detail,
             new Size(Viewport.ViewportWidth, Viewport.ViewportHeight),
             new Point(Viewport.HorizontalOffset, Viewport.VerticalOffset),
-            viewZoom);
-        if (clipRect.IsEmpty)
-        {
-            return;
-        }
-
-        var clip = new PdfPageClip(clipRect.X, clipRect.Y, clipRect.Width, clipRect.Height);
-        _detail.Start(_renderer, page, target, clip, image =>
-        {
-            _readyKind = ReadyKind.Clip;
-            _readyImage = image;
-            _readyClip = clipRect;
-            _readyZoom = target;
-            _readyPage = page;
-            _readyViewZoom = viewZoom;
-            ShowPage(_currentPage);
-        });
+            () => ShowPage(_currentPage));
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_editor.IsOpen)
-        {
-            if (e.Key == Key.Enter)
-            {
-                _editor.Commit();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Escape)
+        ViewerKeys.Route(
+            e,
+            _editor.IsOpen,
+            _markup.IsActive,
+            _crop.IsActive,
+            _rename.IsOpen,
+            Outline.IsKeyboardFocusWithin,
+            Outline.SelectedItem as PdfBookmark,
+            () => _editor.Commit(),
+            () =>
             {
                 CloseTextEditor();
                 ApplyMarkup();
-                e.Handled = true;
-            }
-
-            return;
-        }
-
-        if (_markup.IsActive)
-        {
-            if (e.Key == Key.Escape)
+            },
+            () =>
             {
                 var ended = _markup.Cancel();
                 ApplyMarkup();
                 ReleasePointerCapture(ended);
-            }
-
-            e.Handled = true;
-            return;
-        }
-
-        if (_crop.IsActive)
-        {
-            if (e.Key == Key.Enter)
+            },
+            () =>
             {
                 var confirmed = _crop.TryPrepareConfirm(out var rect, out var endedDrag);
                 if (endedDrag)
@@ -832,51 +685,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                     CropConfirmed?.Invoke(this, rect);
                     CropCompleted?.Invoke(this, pdf);
                 }
-
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Escape)
+            },
+            () =>
             {
                 var ended = _crop.Cancel();
                 _crop.Apply(CropLayer, _zoom);
                 ReleasePointerCapture(ended);
-                e.Handled = true;
-            }
-
-            return;
-        }
-
-        if (_rename.IsOpen)
-        {
-            if (e.Key == Key.Enter)
-            {
-                _rename.Commit();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Escape)
-            {
-                _rename.Close();
-                e.Handled = true;
-            }
-
-            return;
-        }
-
-        if (!Outline.IsKeyboardFocusWithin)
-        {
-            return;
-        }
-
-        if (e.Key == Key.F2 && Outline.SelectedItem is PdfBookmark rename)
-        {
-            _rename.Begin(Outline, rename, CanEditBookmarks());
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Delete && Outline.SelectedItem is PdfBookmark remove)
-        {
-            DeleteBookmark(remove);
-            e.Handled = true;
-        }
+            },
+            () => _rename.Commit(),
+            () => _rename.Close(),
+            bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
+            DeleteBookmark);
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)

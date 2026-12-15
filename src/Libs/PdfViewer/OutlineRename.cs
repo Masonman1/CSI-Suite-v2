@@ -27,7 +27,7 @@ internal sealed class OutlineRename
 
         Close();
         outline.UpdateLayout();
-        var item = Container(outline, bookmark);
+        var item = OutlineTree.Container(outline, bookmark);
         if (item is null)
         {
             return;
@@ -81,36 +81,6 @@ internal sealed class OutlineRename
     private void OnLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         Commit();
-    }
-
-    internal static TreeViewItem? Container(ItemsControl parent, PdfBookmark bookmark)
-    {
-        parent.UpdateLayout();
-        foreach (var entry in parent.Items)
-        {
-            if (parent.ItemContainerGenerator.ContainerFromItem(entry) is not TreeViewItem node)
-            {
-                continue;
-            }
-
-            if (ReferenceEquals(entry, bookmark))
-            {
-                return node;
-            }
-
-            if (entry is PdfBookmark child && PdfBookmarkEdits.Contains(child, bookmark))
-            {
-                node.IsExpanded = true;
-                node.UpdateLayout();
-                var nested = Container(node, bookmark);
-                if (nested is not null)
-                {
-                    return nested;
-                }
-            }
-        }
-
-        return null;
     }
 
     private static TextBlock? Header(DependencyObject parent, PdfBookmark bookmark)
