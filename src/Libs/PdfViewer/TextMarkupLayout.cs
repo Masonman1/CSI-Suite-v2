@@ -6,16 +6,13 @@ namespace PdfViewer;
 
 internal static class TextMarkupLayout
 {
-    internal const string FontFamily = "Segoe UI";
-    internal const double BorderDip = 1;
-
     internal static FormattedText Create(string text, double emSize, Brush foreground, double pixelsPerDip, double? maxWidth, double? maxHeight)
     {
         var formatted = new FormattedText(
             text,
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
-            new Typeface(FontFamily),
+            new Typeface(OverlayResources.Get<string>(OverlayResources.FontFamilyKey)),
             emSize,
             foreground,
             pixelsPerDip);

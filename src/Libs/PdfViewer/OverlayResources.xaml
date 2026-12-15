@@ -1,0 +1,14 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <SolidColorBrush x:Key="Overlay.Crop" Color="#FF1E90FF" />
+    <SolidColorBrush x:Key="Overlay.HandleStroke" Color="#FF000000" />
+    <SolidColorBrush x:Key="Overlay.HandleFill" Color="#FFFFFFFF" />
+    <sys:Double x:Key="Overlay.HandleSize">8</sys:Double>
+    <sys:Double x:Key="Overlay.PenWidth">1</sys:Double>
+    <sys:String x:Key="Overlay.FontFamily">Segoe UI</sys:String>
+    <sys:Double x:Key="Overlay.StampWidth">120</sys:Double>
+    <sys:Double x:Key="Overlay.StampHeight">36</sys:Double>
+    <sys:Double x:Key="Overlay.StampLabelSize">14</sys:Double>
+    <SolidColorBrush x:Key="Overlay.StampInk" Color="#FFFF0000" />
+</ResourceDictionary>

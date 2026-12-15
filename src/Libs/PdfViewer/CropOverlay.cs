@@ -5,13 +5,10 @@ namespace PdfViewer;
 
 internal sealed class CropOverlay : FrameworkElement
 {
-    internal const double HandleScreenSize = 8;
-
-    private const double PenThickness = 1;
-
-    private static readonly SolidColorBrush RectangleBrush = Freeze(Color.FromRgb(0x1E, 0x90, 0xFF));
-    private static readonly SolidColorBrush HandleStrokeBrush = Freeze(Colors.Black);
-    private static readonly SolidColorBrush HandleFillBrush = Freeze(Colors.White);
+    private static readonly SolidColorBrush RectangleBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.CropBrushKey);
+    private static readonly SolidColorBrush HandleStrokeBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleStrokeKey);
+    private static readonly SolidColorBrush HandleFillBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleFillKey);
+    private static readonly double HandleSize = OverlayResources.Get<double>(OverlayResources.HandleSizeKey);
     private static readonly Pen RectanglePen = CreatePen(RectangleBrush);
     private static readonly Pen HandlePen = CreatePen(HandleStrokeBrush);
 
@@ -55,7 +52,7 @@ internal sealed class CropOverlay : FrameworkElement
             _pageRectangle.Height * _zoom);
         drawingContext.DrawRectangle(null, RectanglePen, rect);
 
-        var half = HandleScreenSize / 2;
+        var half = HandleSize / 2;
         DrawHandle(drawingContext, rect.TopLeft, half);
         DrawHandle(drawingContext, new Point(rect.Left + (rect.Width / 2), rect.Top), half);
         DrawHandle(drawingContext, rect.TopRight, half);
@@ -71,19 +68,12 @@ internal sealed class CropOverlay : FrameworkElement
         drawingContext.DrawRectangle(
             HandleFillBrush,
             HandlePen,
-            new Rect(center.X - half, center.Y - half, HandleScreenSize, HandleScreenSize));
-    }
-
-    private static SolidColorBrush Freeze(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
+            new Rect(center.X - half, center.Y - half, HandleSize, HandleSize));
     }
 
     private static Pen CreatePen(Brush brush)
     {
-        var pen = new Pen(brush, PenThickness);
+        var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey));
         pen.Freeze();
         return pen;
     }

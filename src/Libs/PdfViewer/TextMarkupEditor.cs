@@ -34,7 +34,7 @@ internal sealed class TextMarkupEditor
             Text = text,
             AcceptsReturn = false,
             Background = Brushes.Transparent,
-            BorderThickness = _textBox ? new Thickness(TextMarkupLayout.BorderDip) : new Thickness(0),
+            BorderThickness = _textBox ? new Thickness(OverlayResources.Get<double>(OverlayResources.PenWidthKey)) : new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             TextWrapping = _textBox ? TextWrapping.Wrap : TextWrapping.NoWrap
@@ -59,7 +59,7 @@ internal sealed class TextMarkupEditor
 
         var brush = new SolidColorBrush(color);
         brush.Freeze();
-        _box.FontFamily = new FontFamily(TextMarkupLayout.FontFamily);
+        _box.FontFamily = new FontFamily(OverlayResources.Get<string>(OverlayResources.FontFamilyKey));
         _box.FontSize = fontSize * zoom;
         _box.Foreground = brush;
         _box.CaretBrush = brush;

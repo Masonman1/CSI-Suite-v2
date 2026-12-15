@@ -765,7 +765,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         if (_crop.IsActive && TryGetPagePoint(e, out var pagePoint))
         {
-            _crop.Press(pagePoint, _scale.PageSize, CropOverlay.HandleScreenSize / _zoom);
+            _crop.Press(pagePoint, _scale.PageSize, OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / _zoom);
             _crop.Apply(CropLayer, _zoom);
             Viewport.CaptureMouse();
             e.Handled = true;

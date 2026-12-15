@@ -1,4 +1,5 @@
 using Common.Core;
+using Common.UI;
 using PdfViewer.App;
 using Xunit;
 
@@ -37,8 +38,8 @@ public sealed class WindowPlacementTests
         var placement = new WindowPlacement();
         await placement.LoadAsync(new UIPersistence(TempFiles.File("ui.json")));
         Assert.False(placement.HasPosition);
-        Assert.Equal(WindowPlacement.DefaultWidth, placement.Width);
-        Assert.Equal(WindowPlacement.DefaultHeight, placement.Height);
+        Assert.Equal(WindowSize.Width, placement.Width);
+        Assert.Equal(WindowSize.Height, placement.Height);
         Assert.Equal(string.Empty, placement.State);
     }
 
@@ -59,8 +60,8 @@ public sealed class WindowPlacementTests
             Assert.True(placement.HasPosition);
             Assert.Equal(12, placement.Left);
             Assert.Equal(24, placement.Top);
-            Assert.Equal(WindowPlacement.DefaultWidth, placement.Width);
-            Assert.Equal(WindowPlacement.DefaultHeight, placement.Height);
+            Assert.Equal(WindowSize.Width, placement.Width);
+            Assert.Equal(WindowSize.Height, placement.Height);
         }
         finally
         {

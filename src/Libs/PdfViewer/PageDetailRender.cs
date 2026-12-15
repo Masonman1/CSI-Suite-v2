@@ -82,6 +82,7 @@ internal sealed class PageDetailRender : IDisposable
         {
             _work?.Dispose();
             _work = null;
+            throw;
         }
     }
 }

@@ -94,7 +94,7 @@ internal sealed class MarkupOverlay : FrameworkElement
         {
             var end = new Point(markup.End.X * _zoom, markup.End.Y * _zoom);
             var rect = new Rect(origin, end);
-            var pen = new Pen(brush, TextMarkupLayout.BorderDip * _zoom);
+            var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * _zoom);
             pen.Freeze();
             drawingContext.DrawRectangle(null, pen, rect);
             DrawFormatted(drawingContext, markup, brush, origin, rect.Width, rect.Height, rect);
@@ -113,13 +113,13 @@ internal sealed class MarkupOverlay : FrameworkElement
             return;
         }
 
-        var brush = Freeze(StampMarkupLayout.Ink);
-        var pen = new Pen(brush, TextMarkupLayout.BorderDip * _zoom);
+        var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.StampInkKey);
+        var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * _zoom);
         pen.Freeze();
         drawingContext.DrawRectangle(null, pen, bounds);
         var formatted = TextMarkupLayout.Create(
             StampMarkupLayout.Label(markup.Kind!.Value),
-            StampMarkupLayout.LabelSize * markup.Scale * _zoom,
+            OverlayResources.Get<double>(OverlayResources.StampLabelSizeKey) * markup.Scale * _zoom,
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             bounds.Width,

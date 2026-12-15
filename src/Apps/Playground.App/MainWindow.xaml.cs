@@ -5,9 +5,6 @@ namespace Playground.App;
 
 public partial class MainWindow : Window
 {
-    public static readonly double InitialWidth = 960;
-    public static readonly double InitialHeight = 720;
-
     public MainWindow()
     {
         InitializeComponent();

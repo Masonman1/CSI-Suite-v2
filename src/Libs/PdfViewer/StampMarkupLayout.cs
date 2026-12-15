@@ -1,17 +1,10 @@
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
 
 internal static class StampMarkupLayout
 {
-    internal const double Width = 120;
-    internal const double Height = 36;
-    internal const double LabelSize = 14;
-
-    internal static readonly Color Ink = Colors.Red;
-
     internal static string Label(StampKind kind)
     {
         return kind switch
@@ -32,7 +25,9 @@ internal static class StampMarkupLayout
             return new Size(image.PixelWidth, image.PixelHeight);
         }
 
-        return new Size(Width, Height);
+        return new Size(
+            OverlayResources.Get<double>(OverlayResources.StampWidthKey),
+            OverlayResources.Get<double>(OverlayResources.StampHeightKey));
     }
 
     internal static Rect Bounds(StampMarkup markup, double zoom)

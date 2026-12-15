@@ -1,13 +1,11 @@
 using System.Globalization;
 using Common.Core;
+using Common.UI;
 
 namespace PdfViewer.App;
 
 public sealed class WindowPlacement
 {
-    public const double DefaultWidth = 960;
-    public const double DefaultHeight = 720;
-
     private const string LeftKey = "Left";
     private const string TopKey = "Top";
     private const string WidthKey = "Width";
@@ -18,9 +16,9 @@ public sealed class WindowPlacement
 
     public double Top { get; private set; }
 
-    public double Width { get; private set; } = DefaultWidth;
+    public double Width { get; private set; } = WindowSize.Width;
 
-    public double Height { get; private set; } = DefaultHeight;
+    public double Height { get; private set; } = WindowSize.Height;
 
     public string State { get; private set; } = string.Empty;
 

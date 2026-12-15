@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:pdf="clr-namespace:PdfViewer;assembly=PdfViewer"
-        xmlns:local="clr-namespace:Playground.App"
+        xmlns:ui="clr-namespace:Common.UI;assembly=Common.UI"
         Title="Playground"
-        Width="{x:Static local:MainWindow.InitialWidth}"
-        Height="{x:Static local:MainWindow.InitialHeight}"
+        Width="{x:Static ui:WindowSize.Width}"
+        Height="{x:Static ui:WindowSize.Height}"
         Background="{StaticResource App.Background}"
         Foreground="{StaticResource App.Foreground}"
         FontSize="{StaticResource App.FontSize}">

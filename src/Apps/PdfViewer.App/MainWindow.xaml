@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:pdf="clr-namespace:PdfViewer;assembly=PdfViewer"
-        xmlns:local="clr-namespace:PdfViewer.App"
+        xmlns:ui="clr-namespace:Common.UI;assembly=Common.UI"
         Title="PDF Viewer"
-        Width="{x:Static local:WindowPlacement.DefaultWidth}"
-        Height="{x:Static local:WindowPlacement.DefaultHeight}"
+        Width="{x:Static ui:WindowSize.Width}"
+        Height="{x:Static ui:WindowSize.Height}"
         Background="{StaticResource App.Background}"
         Foreground="{StaticResource App.Foreground}"
         FontSize="{StaticResource App.FontSize}">

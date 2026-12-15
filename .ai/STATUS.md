@@ -1,4 +1,4 @@
-Last completed: Dead-code and event cleanup.
-Next allowed: CropConfirmed and CropCompleted stay public. MarkupColor, MarkupFontSize, and MarkupThickness stay internal.
-Files: src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Last completed: Magic values and silent catches.
+Next allowed: Overlay constants stay in resources. PageDetailRender does not swallow failures. Window size stays shared.
+Files: src/Libs/PdfViewer/OverlayResources.xaml, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/CropOverlay.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/TextMarkupLayout.cs, src/Libs/PdfViewer/TextMarkupEditor.cs, src/Libs/PdfViewer/StampMarkupLayout.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PageDetailRender.cs, src/Libs/Common.UI/WindowSize.cs, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml, src/Apps/PdfViewer.App/WindowPlacement.cs, src/Apps/PdfViewer.App.Tests/WindowPlacementTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
