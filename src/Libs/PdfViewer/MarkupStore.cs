@@ -4,9 +4,11 @@ internal sealed class MarkupStore
 {
     private static readonly IReadOnlyList<PdfMarkup> EmptyStrokes = Array.Empty<PdfMarkup>();
     private static readonly IReadOnlyList<TextMarkup> EmptyText = Array.Empty<TextMarkup>();
+    private static readonly IReadOnlyList<StampMarkup> EmptyStamps = Array.Empty<StampMarkup>();
 
     private readonly Dictionary<int, List<PdfMarkup>> _pages = new();
     private readonly Dictionary<int, List<TextMarkup>> _text = new();
+    private readonly Dictionary<int, List<StampMarkup>> _stamps = new();
 
     public void Add(PdfMarkup markup)
     {
@@ -18,6 +20,12 @@ internal sealed class MarkupStore
     {
         ArgumentNullException.ThrowIfNull(markup);
         AddPage(_text, markup.Page, markup);
+    }
+
+    public void Add(StampMarkup markup)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        AddPage(_stamps, markup.Page, markup);
     }
 
     public void Replace(TextMarkup current, TextMarkup updated)
@@ -53,10 +61,16 @@ internal sealed class MarkupStore
         return Page(_text, page, EmptyText);
     }
 
+    public IReadOnlyList<StampMarkup> StampsForPage(int page)
+    {
+        return Page(_stamps, page, EmptyStamps);
+    }
+
     public void Clear()
     {
         _pages.Clear();
         _text.Clear();
+        _stamps.Clear();
     }
 
     private static void AddPage<T>(Dictionary<int, List<T>> pages, int page, T markup)

@@ -252,25 +252,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal IReadOnlyList<PdfMarkup> MarkupsOn(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        EnsureDocument();
-        if (page < 1 || page > PageCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(page));
-        }
-
+        EnsurePage(page);
         return _markup.On(page);
     }
 
     internal IReadOnlyList<TextMarkup> TextMarkupsOn(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        EnsureDocument();
-        if (page < 1 || page > PageCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(page));
-        }
-
+        EnsurePage(page);
         return _markup.TextOn(page);
+    }
+
+    internal IReadOnlyList<StampMarkup> StampsOn(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsurePage(page);
+        return _markup.StampsOn(page);
     }
 
     public void BeginLine()
@@ -291,6 +288,32 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public void BeginTextBox()
     {
         BeginMarkup(() => _markup.BeginText(TextMarkupKind.TextBox));
+    }
+
+    public void BeginApprovedStamp()
+    {
+        BeginMarkup(() => _markup.BeginStamp(StampKind.Approved));
+    }
+
+    public void BeginDraftStamp()
+    {
+        BeginMarkup(() => _markup.BeginStamp(StampKind.Draft));
+    }
+
+    public void BeginConfidentialStamp()
+    {
+        BeginMarkup(() => _markup.BeginStamp(StampKind.Confidential));
+    }
+
+    public void BeginFinalStamp()
+    {
+        BeginMarkup(() => _markup.BeginStamp(StampKind.Final));
+    }
+
+    public void BeginImageStamp(BitmapSource image)
+    {
+        var frozen = StampMarkup.Freeze(image);
+        BeginMarkup(() => _markup.BeginImageStamp(frozen));
     }
 
     private void BeginMarkup(Action begin)
@@ -385,6 +408,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (PageCount == 0)
         {
             throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        }
+    }
+
+    private void EnsurePage(int page)
+    {
+        EnsureDocument();
+        if (page < 1 || page > PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
         }
     }
 

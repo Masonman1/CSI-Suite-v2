@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
 
@@ -9,12 +10,16 @@ internal sealed class MarkupMode
 
     private readonly MarkupSession _session = new();
     private readonly TextMarkupSession _textSession = new();
+    private readonly StampMarkupSession _stampSession = new();
     private readonly MarkupStore _store = new();
     private bool _active;
     private bool _dragging;
     private bool _textTool;
+    private bool _stampTool;
     private MarkupKind _kind = MarkupKind.Line;
     private TextMarkupKind _textKind = TextMarkupKind.Typewriter;
+    private StampKind? _stampKind;
+    private BitmapSource? _stampImage;
     private TextMarkup? _pending;
     private TextMarkup? _editing;
     private int _epoch;
@@ -66,6 +71,7 @@ internal sealed class MarkupMode
         Abandon();
         _active = true;
         _textTool = false;
+        _stampTool = false;
         _kind = kind;
     }
 
@@ -75,7 +81,31 @@ internal sealed class MarkupMode
         Abandon();
         _active = true;
         _textTool = true;
+        _stampTool = false;
         _textKind = kind;
+    }
+
+    public void BeginStamp(StampKind kind)
+    {
+        CancelDraft();
+        Abandon();
+        _active = true;
+        _textTool = false;
+        _stampTool = true;
+        _stampKind = kind;
+        _stampImage = null;
+    }
+
+    public void BeginImageStamp(BitmapSource image)
+    {
+        var frozen = StampMarkup.Freeze(image);
+        CancelDraft();
+        Abandon();
+        _active = true;
+        _textTool = false;
+        _stampTool = true;
+        _stampKind = null;
+        _stampImage = frozen;
     }
 
     public bool Cancel()
@@ -103,6 +133,11 @@ internal sealed class MarkupMode
     public IReadOnlyList<TextMarkup> TextOn(int page)
     {
         return _store.TextForPage(page);
+    }
+
+    public IReadOnlyList<StampMarkup> StampsOn(int page)
+    {
+        return _store.StampsForPage(page);
     }
 
     public bool TryEdit(Point pagePoint, int page, out TextMarkup markup)
@@ -141,6 +176,10 @@ internal sealed class MarkupMode
         {
             _textSession.Press(pagePoint, pageSize);
         }
+        else if (_stampTool)
+        {
+            _stampSession.Press(pagePoint, pageSize);
+        }
         else
         {
             _session.Press(pagePoint, pageSize);
@@ -159,6 +198,10 @@ internal sealed class MarkupMode
         if (_textTool)
         {
             _textSession.Move(pagePoint, pageSize);
+        }
+        else if (_stampTool)
+        {
+            _stampSession.Move(pagePoint, pageSize);
         }
         else
         {
@@ -179,6 +222,17 @@ internal sealed class MarkupMode
         if (_textTool)
         {
             _pending = _textSession.Release(_textKind, page, _color, _fontSize);
+            return true;
+        }
+
+        if (_stampTool)
+        {
+            var stamp = CaptureStamp(page, commit: true);
+            if (stamp is not null)
+            {
+                _store.Add(stamp);
+            }
+
             return true;
         }
 
@@ -236,6 +290,7 @@ internal sealed class MarkupMode
         _dragging = false;
         _session.Cancel();
         _textSession.Cancel();
+        _stampSession.Cancel();
         return true;
     }
 
@@ -244,13 +299,19 @@ internal sealed class MarkupMode
         ArgumentNullException.ThrowIfNull(overlay);
         var strokes = page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>();
         var text = page >= 1 ? VisibleText(page) : Array.Empty<TextMarkup>();
+        var stamps = page >= 1 ? _store.StampsForPage(page) : Array.Empty<StampMarkup>();
         PdfMarkup? draft = null;
         TextMarkup? textDraft = null;
+        StampMarkup? stampDraft = null;
         if (page >= 1 && _dragging)
         {
             if (_textTool)
             {
                 textDraft = _textSession.Draft(_textKind, page, _color, _fontSize);
+            }
+            else if (_stampTool)
+            {
+                stampDraft = CaptureStamp(page, commit: false);
             }
             else
             {
@@ -258,7 +319,22 @@ internal sealed class MarkupMode
             }
         }
 
-        overlay.Show(strokes, text, draft, textDraft, zoom);
+        overlay.Show(strokes, text, stamps, draft, textDraft, stampDraft, zoom);
+    }
+
+    private StampMarkup? CaptureStamp(int page, bool commit)
+    {
+        if (_stampImage is BitmapSource image)
+        {
+            return commit ? _stampSession.Release(image, page) : _stampSession.Draft(image, page);
+        }
+
+        if (_stampKind is not StampKind kind)
+        {
+            throw new InvalidOperationException("Stamp tool has no stamp.");
+        }
+
+        return commit ? _stampSession.Release(kind, page) : _stampSession.Draft(kind, page);
     }
 
     private IReadOnlyList<TextMarkup> VisibleText(int page)

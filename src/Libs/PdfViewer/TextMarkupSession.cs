@@ -14,7 +14,7 @@ internal sealed class TextMarkupSession
     public void Press(Point pagePoint, Size pageSize)
     {
         _dragging = true;
-        _anchor = ClampPoint(pagePoint, pageSize);
+        _anchor = PagePoint.Clamp(pagePoint, pageSize);
         _current = _anchor;
     }
 
@@ -25,7 +25,7 @@ internal sealed class TextMarkupSession
             return;
         }
 
-        _current = ClampPoint(pagePoint, pageSize);
+        _current = PagePoint.Clamp(pagePoint, pageSize);
     }
 
     public TextMarkup? Draft(TextMarkupKind kind, int page, Color color, double fontSize)
@@ -76,15 +76,5 @@ internal sealed class TextMarkupSession
         var start = new Point(Math.Min(anchor.X, current.X), Math.Min(anchor.Y, current.Y));
         var end = new Point(Math.Max(anchor.X, current.X), Math.Max(anchor.Y, current.Y));
         return (start, end);
-    }
-
-    private static Point ClampPoint(Point pagePoint, Size pageSize)
-    {
-        return new Point(Clamp(pagePoint.X, 0, pageSize.Width), Clamp(pagePoint.Y, 0, pageSize.Height));
-    }
-
-    private static double Clamp(double value, double min, double max)
-    {
-        return Math.Clamp(value, min, max);
     }
 }

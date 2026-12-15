@@ -14,7 +14,7 @@ internal sealed class MarkupSession
     public void Press(Point pagePoint, Size pageSize)
     {
         _dragging = true;
-        _anchor = ClampPoint(pagePoint, pageSize);
+        _anchor = PagePoint.Clamp(pagePoint, pageSize);
         _current = _anchor;
     }
 
@@ -25,7 +25,7 @@ internal sealed class MarkupSession
             return;
         }
 
-        _current = ClampPoint(pagePoint, pageSize);
+        _current = PagePoint.Clamp(pagePoint, pageSize);
     }
 
     public PdfMarkup? Draft(MarkupKind kind, int page, Color color, double thickness)
@@ -82,15 +82,5 @@ internal sealed class MarkupSession
         }
 
         return Math.Sqrt((width * width) + (height * height)) >= MinimumSize;
-    }
-
-    private static Point ClampPoint(Point pagePoint, Size pageSize)
-    {
-        return new Point(Clamp(pagePoint.X, 0, pageSize.Width), Clamp(pagePoint.Y, 0, pageSize.Height));
-    }
-
-    private static double Clamp(double value, double min, double max)
-    {
-        return Math.Clamp(value, min, max);
     }
 }

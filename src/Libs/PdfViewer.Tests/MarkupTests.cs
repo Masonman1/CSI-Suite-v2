@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using PdfViewer;
 using Xunit;
 
@@ -443,6 +444,207 @@ public sealed class MarkupTests
             control.Load(ViewerTestHost.SamplePath);
             Assert.Throws<ArgumentOutOfRangeException>(() => control.MarkupFontSize = 0);
             Assert.Throws<ArgumentOutOfRangeException>(() => control.MarkupFontSize = -1);
+        });
+    }
+
+    [Fact]
+    public void Click_places_an_approved_stamp()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginApprovedStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+
+            var stamp = Assert.Single(control.StampsOn(1));
+            Assert.Equal(StampKind.Approved, stamp.Kind);
+            Assert.Null(stamp.Image);
+            AssertNear(stamp.Position, new Point(20, 30));
+            Assert.Equal(StampMarkup.DefaultScale, stamp.Scale);
+            Assert.True(control.MarkupLayer.IsShown);
+            Assert.Empty(control.MarkupsOn(1));
+            Assert.Empty(control.TextMarkupsOn(1));
+        });
+    }
+
+    [Fact]
+    public void Drag_sets_the_stamp_scale_from_the_pointer_distance()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginDraftStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 30));
+
+            var stamp = Assert.Single(control.StampsOn(1));
+            Assert.Equal(StampKind.Draft, stamp.Kind);
+            AssertNear(stamp.Position, new Point(20, 30));
+            Assert.True(Math.Abs(stamp.Scale - 40) < 2, $"scale={stamp.Scale}");
+            Assert.True(control.MarkupLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void Click_places_a_frozen_copy_of_an_image_stamp()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            var image = new WriteableBitmap(4, 2, 96, 96, PixelFormats.Bgra32, null);
+            control.BeginImageStamp(image);
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+
+            var stamp = Assert.Single(control.StampsOn(1));
+            Assert.Null(stamp.Kind);
+            var stored = Assert.IsAssignableFrom<BitmapSource>(stamp.Image);
+            Assert.True(stored.IsFrozen);
+            Assert.False(image.IsFrozen);
+            Assert.NotSame(image, stored);
+            Assert.Equal(4, stored.PixelWidth);
+            Assert.Equal(2, stored.PixelHeight);
+            AssertNear(stamp.Position, new Point(20, 30));
+            Assert.Equal(StampMarkup.DefaultScale, stamp.Scale);
+            Assert.True(control.MarkupLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void Image_stamp_rejects_a_missing_image()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            using var control = new PdfViewerControl();
+            control.Load(ViewerTestHost.SamplePath);
+            Assert.Throws<ArgumentNullException>(() => control.BeginImageStamp(null!));
+        });
+    }
+
+    [Fact]
+    public void Page_change_keeps_the_stamp_on_its_page()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginConfidentialStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 30));
+            var created = Assert.Single(control.StampsOn(1));
+
+            control.CurrentPage = 2;
+            Assert.Empty(control.StampsOn(2));
+            Assert.False(control.MarkupLayer.IsShown);
+
+            control.CurrentPage = 1;
+            var kept = Assert.Single(control.StampsOn(1));
+            Assert.Equal(created.Kind, kept.Kind);
+            Assert.Equal(created.Position, kept.Position);
+            Assert.Equal(created.Scale, kept.Scale);
+            Assert.True(control.MarkupLayer.IsShown);
+
+            control.Zoom = 2;
+            kept = Assert.Single(control.StampsOn(1));
+            Assert.Equal(created.Position, kept.Position);
+            Assert.Equal(created.Scale, kept.Scale);
+            Assert.True(control.MarkupLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void Load_clears_stamps()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginApprovedStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+            Assert.Single(control.StampsOn(1));
+            control.Load(ViewerTestHost.SamplePath);
+            Assert.Empty(control.StampsOn(1));
+            Assert.False(control.MarkupLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void Save_split_and_extract_leave_stamps_off_the_file()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginApprovedStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+
+            Assert.DoesNotContain("APPROVED", Latin1(control.Save()));
+            Assert.DoesNotContain("APPROVED", Latin1(control.ExtractPages(1)));
+            var kept = Assert.Single(control.StampsOn(1));
+
+            var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "book.pdf");
+            File.Copy(ViewerTestHost.SamplePath, path);
+            try
+            {
+                foreach (var file in control.SplitByPage(path))
+                {
+                    Assert.DoesNotContain("APPROVED", Latin1(File.ReadAllBytes(file)));
+                }
+
+                var stamp = Assert.Single(control.StampsOn(1));
+                Assert.Equal(kept.Kind, stamp.Kind);
+                Assert.Equal(kept.Position, stamp.Position);
+                Assert.Equal(kept.Scale, stamp.Scale);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        });
+    }
+
+    [Fact]
+    public void Stamp_leaves_line_and_crop_working()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginFinalStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(12, 16), new Point(12, 16));
+
+            control.BeginLine();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            var line = Assert.Single(control.MarkupsOn(1));
+            Assert.Equal(MarkupKind.Line, line.Kind);
+            Assert.Equal(StampKind.Final, Assert.Single(control.StampsOn(1)).Kind);
+
+            control.BeginCrop();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+            Rect? confirmed = null;
+            control.CropConfirmed += (_, rect) => confirmed = rect;
+            ViewerTestHost.RaiseKey(control, Key.Enter);
+            Assert.True(confirmed is Rect rect && rect.Width > 1 && rect.Height > 1);
+            Assert.Equal(StampKind.Final, Assert.Single(control.StampsOn(1)).Kind);
+            Assert.Single(control.MarkupsOn(1));
+        });
+    }
+
+    [Fact]
+    public void Escape_keeps_the_stamp_and_restores_pan()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            window.Width = 120;
+            window.Height = 120;
+            control.UpdateLayout();
+            control.BeginApprovedStamp();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+
+            Assert.Single(control.StampsOn(1));
+            control.Zoom = 4;
+            control.Viewport.ScrollToHorizontalOffset(80);
+            control.UpdateLayout();
+            var start = control.Viewport.HorizontalOffset;
+            ViewerTestHost.Drag(window, control.Viewport, new Point(40, 40), new Point(110, 40));
+            Assert.True(control.Viewport.HorizontalOffset < start, $"start={start} offset={control.Viewport.HorizontalOffset}");
         });
     }
 

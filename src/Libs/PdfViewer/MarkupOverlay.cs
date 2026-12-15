@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
 
@@ -7,8 +8,10 @@ internal sealed class MarkupOverlay : FrameworkElement
 {
     private IReadOnlyList<PdfMarkup> _markups = Array.Empty<PdfMarkup>();
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
+    private IReadOnlyList<StampMarkup> _stamps = Array.Empty<StampMarkup>();
     private PdfMarkup? _draft;
     private TextMarkup? _textDraft;
+    private StampMarkup? _stampDraft;
     private double _zoom = 1;
 
     public MarkupOverlay()
@@ -17,16 +20,19 @@ internal sealed class MarkupOverlay : FrameworkElement
         SnapsToDevicePixels = true;
     }
 
-    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _draft is not null || _textDraft is not null;
+    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null;
 
-    public void Show(IReadOnlyList<PdfMarkup> markups, IReadOnlyList<TextMarkup> text, PdfMarkup? draft, TextMarkup? textDraft, double zoom)
+    public void Show(IReadOnlyList<PdfMarkup> markups, IReadOnlyList<TextMarkup> text, IReadOnlyList<StampMarkup> stamps, PdfMarkup? draft, TextMarkup? textDraft, StampMarkup? stampDraft, double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(stamps);
         _markups = markups;
         _text = text;
+        _stamps = stamps;
         _draft = draft;
         _textDraft = textDraft;
+        _stampDraft = stampDraft;
         _zoom = zoom;
         InvalidateVisual();
     }
@@ -51,6 +57,16 @@ internal sealed class MarkupOverlay : FrameworkElement
         if (_textDraft is TextMarkup textDraft)
         {
             DrawText(drawingContext, textDraft);
+        }
+
+        foreach (var markup in _stamps)
+        {
+            DrawStamp(drawingContext, markup);
+        }
+
+        if (_stampDraft is StampMarkup stampDraft)
+        {
+            DrawStamp(drawingContext, stampDraft);
         }
     }
 
@@ -86,6 +102,34 @@ internal sealed class MarkupOverlay : FrameworkElement
         }
 
         DrawFormatted(drawingContext, markup, brush, origin, null, null, null);
+    }
+
+    private void DrawStamp(DrawingContext drawingContext, StampMarkup markup)
+    {
+        var bounds = StampMarkupLayout.Bounds(markup, _zoom);
+        if (markup.Image is BitmapSource image)
+        {
+            drawingContext.DrawImage(image, bounds);
+            return;
+        }
+
+        var brush = Freeze(StampMarkupLayout.Ink);
+        var pen = new Pen(brush, TextMarkupLayout.BorderDip * _zoom);
+        pen.Freeze();
+        drawingContext.DrawRectangle(null, pen, bounds);
+        var formatted = TextMarkupLayout.Create(
+            StampMarkupLayout.Label(markup.Kind!.Value),
+            StampMarkupLayout.LabelSize * markup.Scale * _zoom,
+            brush,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip,
+            bounds.Width,
+            bounds.Height);
+        var origin = new Point(
+            bounds.X + Math.Max(0, (bounds.Width - formatted.Width) / 2),
+            bounds.Y + Math.Max(0, (bounds.Height - formatted.Height) / 2));
+        drawingContext.PushClip(new RectangleGeometry(bounds));
+        drawingContext.DrawText(formatted, origin);
+        drawingContext.Pop();
     }
 
     private void DrawFormatted(DrawingContext drawingContext, TextMarkup markup, Brush brush, Point origin, double? maxWidth, double? maxHeight, Rect? clip)
