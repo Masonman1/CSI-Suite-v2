@@ -492,6 +492,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         OutlineTree.Select(Outline, bookmarks, _primary.Page);
+        UpdateTabs();
     }
 
     private void OnOutlineVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -569,12 +570,45 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var pane = PaneFrom(sender);
-        if (_disposed || !pane.PaintPending)
+        if (_disposed)
         {
             return;
         }
 
-        PaintAfterLayout(pane);
+        if (pane.PaintPending)
+        {
+            PaintAfterLayout(pane);
+            return;
+        }
+
+        if (pane.LayoutDepth > 0
+            || pane.Page < 1
+            || pane.Ready.BasedPage != pane.Page
+            || pane.Viewport.ViewportWidth <= 0
+            || pane.Viewport.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        RefreshShown(pane);
+    }
+
+    private void RefreshShown(PagePane pane)
+    {
+        pane.LayoutDepth++;
+        try
+        {
+            var horizontal = pane.Viewport.HorizontalOffset;
+            var vertical = pane.Viewport.VerticalOffset;
+            pane.Scale.Apply(pane.PageImage, pane.Zoom);
+            ShowPage(pane, pane.Page);
+            pane.Viewport.ScrollToHorizontalOffset(horizontal);
+            pane.Viewport.ScrollToVerticalOffset(vertical);
+        }
+        finally
+        {
+            pane.LayoutDepth--;
+        }
     }
 
     private void PaintAfterLayout(PagePane pane)
@@ -601,6 +635,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         try
         {
             pane.Page = page;
+            UpdateTab(pane);
             if (pane == _primary)
             {
                 OutlineTree.Select(Outline, Bookmarks, page);
@@ -1158,6 +1193,64 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _active = PaneFrom(sender);
     }
 
+    private void OnPrimaryTab(object sender, RoutedEventArgs e)
+    {
+        Activate(_primary);
+    }
+
+    private void OnSecondaryTab(object sender, RoutedEventArgs e)
+    {
+        Activate(_secondary);
+    }
+
+    private void Activate(PagePane pane)
+    {
+        _active = pane;
+        pane.Viewport.Focus();
+    }
+
+    private void UpdateTabs()
+    {
+        UpdateTab(_primary);
+        UpdateTab(_secondary);
+    }
+
+    private void UpdateTab(PagePane pane)
+    {
+        var tab = pane == _primary ? PrimaryTab : SecondaryTab;
+        tab.Content = PageTitle(pane.Page);
+    }
+
+    private string PageTitle(int page)
+    {
+        if (page < 1)
+        {
+            return string.Empty;
+        }
+
+        var title = FindTitle(Bookmarks, page);
+        return string.IsNullOrWhiteSpace(title) ? $"Page {page}" : title;
+    }
+
+    private static string? FindTitle(IReadOnlyList<PdfBookmark> bookmarks, int page)
+    {
+        foreach (var bookmark in bookmarks)
+        {
+            if (bookmark.Page == page && !string.IsNullOrWhiteSpace(bookmark.Title))
+            {
+                return bookmark.Title;
+            }
+
+            var nested = FindTitle(bookmark.Children, page);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
+    }
+
     private void OnPaneLayout(PagePane pane)
     {
         if (_disposed || !pane.PaintPending || pane.Viewport.ViewportWidth <= 0 || pane.Viewport.ViewportHeight <= 0)
@@ -1189,36 +1282,38 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _split = kind;
         ViewSplit.ColumnDefinitions.Clear();
         ViewSplit.RowDefinitions.Clear();
-        Grid.SetRow(Viewport, 0);
-        Grid.SetColumn(Viewport, 0);
-        Grid.SetRowSpan(Viewport, 1);
-        Grid.SetColumnSpan(Viewport, 1);
+        Grid.SetRow(PrimaryPane, 0);
+        Grid.SetColumn(PrimaryPane, 0);
+        Grid.SetRowSpan(PrimaryPane, 1);
+        Grid.SetColumnSpan(PrimaryPane, 1);
         Grid.SetRow(SplitBar, 0);
         Grid.SetColumn(SplitBar, 0);
         Grid.SetRowSpan(SplitBar, 1);
         Grid.SetColumnSpan(SplitBar, 1);
-        Grid.SetRow(SecondaryViewport, 0);
-        Grid.SetColumn(SecondaryViewport, 0);
-        Grid.SetRowSpan(SecondaryViewport, 1);
-        Grid.SetColumnSpan(SecondaryViewport, 1);
+        Grid.SetRow(SecondaryPane, 0);
+        Grid.SetColumn(SecondaryPane, 0);
+        Grid.SetRowSpan(SecondaryPane, 1);
+        Grid.SetColumnSpan(SecondaryPane, 1);
         if (kind == SplitKind.None)
         {
+            SecondaryPane.Visibility = Visibility.Collapsed;
             SecondaryViewport.Visibility = Visibility.Collapsed;
             SplitBar.Visibility = Visibility.Collapsed;
             _active = _primary;
             return;
         }
 
+        SecondaryPane.Visibility = Visibility.Visible;
         SecondaryViewport.Visibility = Visibility.Visible;
         SplitBar.Visibility = Visibility.Visible;
-        SplitBar.ResizeBehavior = GridResizeBehavior.PreviousAndCurrent;
+        SplitBar.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
         if (kind == SplitKind.Vertical)
         {
             ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             ViewSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(SplitBar, 1);
-            Grid.SetColumn(SecondaryViewport, 2);
+            Grid.SetColumn(SecondaryPane, 2);
             SplitBar.ResizeDirection = GridResizeDirection.Columns;
             SplitBar.HorizontalAlignment = HorizontalAlignment.Center;
             SplitBar.VerticalAlignment = VerticalAlignment.Stretch;
@@ -1231,7 +1326,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ViewSplit.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             ViewSplit.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetRow(SplitBar, 1);
-            Grid.SetRow(SecondaryViewport, 2);
+            Grid.SetRow(SecondaryPane, 2);
             SplitBar.ResizeDirection = GridResizeDirection.Rows;
             SplitBar.HorizontalAlignment = HorizontalAlignment.Stretch;
             SplitBar.VerticalAlignment = VerticalAlignment.Center;

@@ -58,6 +58,16 @@ public sealed class PdfBookmarkTests
     }
 
     [Fact]
+    public void Pane_tab_uses_the_bookmark_title()
+    {
+        UseShown(BuildOutlinePdf(), control =>
+        {
+            ViewerTestHost.Until(() => control.PageImage.Source is not null);
+            Assert.Equal("Chapter", control.PrimaryTab.Content);
+        });
+    }
+
+    [Fact]
     public void Selecting_a_bookmark_opens_its_page_without_changing_zoom()
     {
         UseShown(BuildOutlinePdf(), control =>

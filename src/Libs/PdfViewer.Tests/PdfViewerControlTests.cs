@@ -553,6 +553,97 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
+    public void Split_resize_keeps_each_page_at_its_zoom()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.Zoom = 2;
+                Click(control.SplitVerticalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal(GridResizeBehavior.PreviousAndNext, control.SplitBar.ResizeBehavior);
+                var verticalPrimary = PageSize(control.PageImage);
+                var verticalSecondary = PageSize(control.SecondaryPageImage);
+                var verticalPrimaryOffset = Offset(control.Viewport);
+                var verticalSecondaryOffset = Offset(control.SecondaryViewport);
+
+                control.ViewSplit.ColumnDefinitions[0].Width = new GridLength(80);
+                control.UpdateLayout();
+                AssertHeld(control.PageImage, control.Zoom, verticalPrimary);
+                AssertHeld(control.SecondaryPageImage, control.Zoom, verticalSecondary);
+                Assert.Equal(verticalPrimaryOffset, Offset(control.Viewport));
+                Assert.Equal(verticalSecondaryOffset, Offset(control.SecondaryViewport));
+
+                Click(control.UnsplitButton);
+                Click(control.SplitHorizontalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal(GridResizeBehavior.PreviousAndNext, control.SplitBar.ResizeBehavior);
+                var horizontalPrimary = PageSize(control.PageImage);
+                var horizontalSecondary = PageSize(control.SecondaryPageImage);
+                var horizontalPrimaryOffset = Offset(control.Viewport);
+                var horizontalSecondaryOffset = Offset(control.SecondaryViewport);
+
+                control.ViewSplit.RowDefinitions[0].Height = new GridLength(40);
+                control.UpdateLayout();
+                AssertHeld(control.PageImage, control.Zoom, horizontalPrimary);
+                AssertHeld(control.SecondaryPageImage, control.Zoom, horizontalSecondary);
+                Assert.Equal(horizontalPrimaryOffset, Offset(control.Viewport));
+                Assert.Equal(horizontalSecondaryOffset, Offset(control.SecondaryViewport));
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Pane_tab_shows_the_page_name_and_activates_that_pane()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                Assert.Equal("Page 1", control.PrimaryTab.Content);
+                Assert.Equal(Visibility.Visible, control.PrimaryTab.Visibility);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryPane.Visibility);
+
+                Click(control.SplitVerticalButton);
+                ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
+                Assert.Equal("Page 1", control.PrimaryTab.Content);
+                Assert.Equal("Page 1", control.SecondaryTab.Content);
+                Assert.True(control.SecondaryTab.IsVisible);
+
+                Click(control.SecondaryTab);
+                Click(control.NextPageButton);
+                Assert.Equal(1, control.CurrentPage);
+                Assert.Equal(2, control.SecondaryPage);
+                Assert.Equal("Page 1", control.PrimaryTab.Content);
+                Assert.Equal("Page 2", control.SecondaryTab.Content);
+
+                Click(control.UnsplitButton);
+                Assert.Equal(Visibility.Collapsed, control.SecondaryPane.Visibility);
+                Assert.False(control.SecondaryTab.IsVisible);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
     public void One_full_page_fits_the_primary_page()
     {
         ViewerTestHost.RunSta(() =>
@@ -705,6 +796,27 @@ public sealed class PdfViewerControlTests
                 control.Dispose();
             }
         });
+    }
+
+    private static Size PageSize(Image image)
+    {
+        Assert.NotNull(image.Source);
+        Assert.True(image.ActualWidth > 0 && image.ActualHeight > 0);
+        return new Size(image.ActualWidth, image.ActualHeight);
+    }
+
+    private static void AssertHeld(Image image, double zoom, Size size)
+    {
+        Assert.NotNull(image.Source);
+        Assert.Equal(size, PageSize(image));
+        var scale = Assert.IsType<ScaleTransform>(image.LayoutTransform);
+        Assert.Equal(zoom, scale.ScaleX);
+        Assert.Equal(zoom, scale.ScaleY);
+    }
+
+    private static Point Offset(ScrollViewer viewport)
+    {
+        return new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
     }
 
     private static void Click(Button button)

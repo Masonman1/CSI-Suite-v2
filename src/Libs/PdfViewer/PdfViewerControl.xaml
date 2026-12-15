@@ -32,35 +32,77 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid x:Name="ViewSplit" Grid.Row="0">
-                <ScrollViewer x:Name="Viewport"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Auto"
-                              PanningMode="None">
-                    <ScrollViewer.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem x:Name="AddRootItem" Header="Add bookmark" Click="OnAddRoot" />
-                        </ContextMenu>
-                    </ScrollViewer.ContextMenu>
-                    <Grid x:Name="PageHost">
-                        <Image x:Name="PageImage" Stretch="None" />
-                    </Grid>
-                </ScrollViewer>
+                <Grid.Resources>
+                    <Style x:Key="PaneTab" TargetType="Button">
+                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="Padding" Value="{x:Static local:PdfViewerControl.NavigationGroupMargin}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{DynamicResource App.Background}"
+                                            BorderBrush="{DynamicResource App.Foreground}"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                          VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Grid.Resources>
+                <Grid x:Name="PrimaryPane">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="PrimaryTab"
+                            Grid.Row="0"
+                            Style="{StaticResource PaneTab}"
+                            Click="OnPrimaryTab" />
+                    <ScrollViewer x:Name="Viewport"
+                                  Grid.Row="1"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto"
+                                  PanningMode="None">
+                        <ScrollViewer.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="AddRootItem" Header="Add bookmark" Click="OnAddRoot" />
+                            </ContextMenu>
+                        </ScrollViewer.ContextMenu>
+                        <Grid x:Name="PageHost">
+                            <Image x:Name="PageImage" Stretch="None" />
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
                 <GridSplitter x:Name="SplitBar"
                               Width="{x:Static local:PdfViewerControl.SplitterWidth}"
                               Visibility="Collapsed"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Stretch"
                               ResizeDirection="Columns"
-                              ResizeBehavior="PreviousAndCurrent" />
-                <ScrollViewer x:Name="SecondaryViewport"
-                              Visibility="Collapsed"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Auto"
-                              PanningMode="None">
-                    <Grid>
-                        <Image x:Name="SecondaryPageImage" Stretch="None" />
-                    </Grid>
-                </ScrollViewer>
+                              ResizeBehavior="PreviousAndNext" />
+                <Grid x:Name="SecondaryPane" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="SecondaryTab"
+                            Grid.Row="0"
+                            Style="{StaticResource PaneTab}"
+                            Click="OnSecondaryTab" />
+                    <ScrollViewer x:Name="SecondaryViewport"
+                                  Grid.Row="1"
+                                  Visibility="Collapsed"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto"
+                                  PanningMode="None">
+                        <Grid>
+                            <Image x:Name="SecondaryPageImage" Stretch="None" />
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
             <Grid Grid.Row="1" Height="{x:Static local:PdfViewerControl.NavigationBarHeight}">
                 <Grid.Resources>
