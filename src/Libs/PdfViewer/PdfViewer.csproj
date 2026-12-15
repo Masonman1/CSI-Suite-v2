@@ -15,4 +15,9 @@
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\Navigation\*.png" />
+    <None Remove="Assets\Navigation\*.png" />
+  </ItemGroup>
+
 </Project>

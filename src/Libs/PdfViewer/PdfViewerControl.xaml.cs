@@ -14,6 +14,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
     public static readonly double OutlinePaneWidth = 180;
+    public static readonly double NavigationIconSize = 24;
+    public static readonly double NavigationBarHeight = 32;
+    public static readonly double PageNumberWidth = 48;
+    public static readonly Thickness NavigationGroupMargin = new(6, 0, 6, 0);
 
     private static readonly IReadOnlyList<PdfBookmark> EmptyBookmarks = Array.Empty<PdfBookmark>();
 
@@ -38,6 +42,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly OutlineMenus _menus;
 
     private int _currentPage;
+    private int _pageNumber = 1;
     private double _zoom = 1;
     private int _showDepth;
     private int _bookmarkRefresh;
@@ -116,6 +121,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ReleasePointerCapture(_markup.CancelDraft());
             ShowPage(value);
         }
+    }
+
+    public int PageNumber
+    {
+        get => _pageNumber;
+        set => _pageNumber = value;
     }
 
     public double Zoom
@@ -930,5 +941,65 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private bool TryGetPagePoint(MouseEventArgs e, out Point pagePoint)
     {
         return _scale.TryToPage(PageImage, e.GetPosition(PageImage), _zoom, out pagePoint);
+    }
+
+    private void OnUnsplit(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnSplitVertical(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnSplitHorizontal(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnOneFullPage(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnScrollingPages(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnPan(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnSelect(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnSelectText(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnZoomTool(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnFirstPage(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnPreviousPage(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnNextPage(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnLastPage(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnPreviousView(object sender, RoutedEventArgs e)
+    {
+    }
+
+    private void OnNextView(object sender, RoutedEventArgs e)
+    {
     }
 }

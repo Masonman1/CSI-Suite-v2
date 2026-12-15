@@ -34,7 +34,6 @@
                 <MenuItem Header="_Extract..." Command="{Binding ExtractCommand}" />
             </MenuItem>
         </Menu>
-        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" />
         <pdf:PdfViewerControl x:Name="Viewer" />
     </DockPanel>
 </Window>
