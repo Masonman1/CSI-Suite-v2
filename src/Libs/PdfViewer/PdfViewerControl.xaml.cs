@@ -27,6 +27,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private readonly PdfPageRenderer _renderer = new();
     private readonly CropMode _crop = new();
+    private readonly MarkupMode _markup = new();
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
     private readonly OutlineMenus _menus;
@@ -48,6 +49,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             parent => AddBookmark(parent, "Bookmark", CurrentPage),
             bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
             DeleteBookmark);
+        MarkupLayer = new MarkupOverlay();
+        PageHost.Children.Add(MarkupLayer);
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
         Viewport.PreviewMouseWheel += OnWheel;
@@ -64,6 +67,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop += OnOutlineDrop;
         PreviewKeyDown += OnPreviewKeyDown;
     }
+
+    internal MarkupOverlay MarkupLayer { get; }
 
     internal CropOverlay CropLayer { get; }
 
@@ -91,9 +96,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _currentPage = value;
             if (_crop.IsActive)
             {
-                ReleaseCropCapture(_crop.ClearRectangle());
+                ReleasePointerCapture(_crop.ClearRectangle());
             }
 
+            ReleasePointerCapture(_markup.CancelDraft());
             Render();
         }
     }
@@ -207,14 +213,70 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         File.WriteAllBytes(path, ExtractPages(pageNumbers));
     }
 
+    public Color MarkupColor
+    {
+        get => _markup.Color;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _markup.Color = value;
+        }
+    }
+
+    public double MarkupThickness
+    {
+        get => _markup.Thickness;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _markup.Thickness = value;
+        }
+    }
+
+    internal IReadOnlyList<PdfMarkup> MarkupsOn(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsureDocument();
+        if (page < 1 || page > PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        return _markup.On(page);
+    }
+
+    public void BeginLine()
+    {
+        BeginMarkup(MarkupKind.Line);
+    }
+
+    public void BeginRectangle()
+    {
+        BeginMarkup(MarkupKind.Rectangle);
+    }
+
+    private void BeginMarkup(MarkupKind kind)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsureDocument();
+        _rename.Close();
+        ReleasePointerCapture(_crop.Stop());
+        _crop.Apply(CropLayer, _zoom);
+        _markup.Begin(kind);
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        Focus();
+    }
+
     public void BeginCrop()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
         _rename.Close();
+        ReleasePointerCapture(_markup.Cancel());
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
         var ended = _crop.Begin();
         _crop.Apply(CropLayer, _zoom);
-        ReleaseCropCapture(ended);
+        ReleasePointerCapture(ended);
         Focus();
     }
 
@@ -225,7 +287,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _sourcePath = path;
         _zoom = 1;
         _currentPage = PageCount == 0 ? 0 : 1;
-        ReleaseCropCapture(_crop.Stop());
+        var ended = _crop.Stop();
+        ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
         Render();
     }
@@ -241,6 +304,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _sourcePath = null;
         _panning = false;
         _crop.Stop();
+        _markup.Clear();
         ShowBookmarks(EmptyBookmarks);
         Outline.SelectedItemChanged -= OnBookmarkSelected;
         Outline.PreviewMouseLeftButtonDown -= OnOutlinePress;
@@ -263,6 +327,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             Viewport.ReleaseMouseCapture();
         }
 
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
         _crop.Apply(CropLayer, _zoom);
         _renderer.Dispose();
         PageImage.Source = null;
@@ -350,6 +415,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (_disposed || _currentPage < 1)
         {
             PageImage.Source = null;
+            _markup.Apply(MarkupLayer, _currentPage, _zoom);
             _crop.Apply(CropLayer, _zoom);
             return;
         }
@@ -363,11 +429,25 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             0);
         bitmap.Freeze();
         PageImage.Source = bitmap;
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
         _crop.Apply(CropLayer, _zoom);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_markup.IsActive)
+        {
+            if (e.Key == Key.Escape)
+            {
+                var ended = _markup.Cancel();
+                _markup.Apply(MarkupLayer, _currentPage, _zoom);
+                ReleasePointerCapture(ended);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (_crop.IsActive)
         {
             if (e.Key == Key.Enter)
@@ -378,7 +458,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                     _crop.Apply(CropLayer, _zoom);
                 }
 
-                ReleaseCropCapture(endedDrag);
+                ReleasePointerCapture(endedDrag);
                 if (confirmed)
                 {
                     var pdf = CreateCroppedPdf(rect);
@@ -394,7 +474,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             {
                 var ended = _crop.Cancel();
                 _crop.Apply(CropLayer, _zoom);
-                ReleaseCropCapture(ended);
+                ReleasePointerCapture(ended);
                 e.Handled = true;
             }
 
@@ -475,6 +555,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (_markup.IsActive && TryGetPagePoint(e, out var markupPoint))
+        {
+            _markup.Press(markupPoint, PageSize());
+            _markup.Apply(MarkupLayer, _currentPage, _zoom);
+            Viewport.CaptureMouse();
+            e.Handled = true;
+            return;
+        }
+
         if (_crop.IsActive && TryGetPagePoint(e, out var pagePoint))
         {
             _crop.Press(pagePoint, PageSize(), CropOverlay.HandleScreenSize / _zoom);
@@ -494,6 +583,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
+        if (_markup.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
+        {
+            _markup.Apply(MarkupLayer, _currentPage, _zoom);
+            e.Handled = true;
+            return;
+        }
+
         if (_crop.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
         {
             _crop.Apply(CropLayer, _zoom);
@@ -519,6 +615,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (EndMarkupDrag())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (EndCropDrag())
         {
             e.Handled = true;
@@ -537,6 +639,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
         EndPan();
+        EndMarkupDrag();
         EndCropDrag();
     }
 
@@ -562,11 +665,23 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         _crop.Apply(CropLayer, _zoom);
-        ReleaseCropCapture(true);
+        ReleasePointerCapture(true);
         return true;
     }
 
-    private void ReleaseCropCapture(bool endedDrag)
+    private bool EndMarkupDrag()
+    {
+        if (!_markup.Release(_currentPage))
+        {
+            return false;
+        }
+
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        ReleasePointerCapture(true);
+        return true;
+    }
+
+    private void ReleasePointerCapture(bool endedDrag)
     {
         if (endedDrag && Viewport.IsMouseCaptured)
         {
