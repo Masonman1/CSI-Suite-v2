@@ -1,7 +1,7 @@
-Success: Collapse small duplicates.
-Files: src/Libs/Common.Core/PersistenceFault.cs, src/Libs/Common.Core.Tests/PersistenceFaultTests.cs, src/Libs/PdfViewer/PagePoint.cs, src/Libs/PdfViewer/CropSession.cs, src/Libs/PdfViewer/PdfBookmark.cs, src/Libs/PdfViewer/PdfBookmarkEdits.cs, src/Libs/PdfViewer/OutlineRename.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: The shared catch is IOException, UnauthorizedAccessException, and JsonException, the three types both apps already catch.
+Success: Thin PdfLibrary and PdfPageRenderer.
+Files: src/Libs/PdfViewer/PdfLibrary.cs, src/Libs/PdfViewer/PdfUnits.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfPageImage.cs, src/Libs/PdfViewer/PdfPageSize.cs, src/Libs/PdfViewer/PdfPageClip.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PdfPageCropper.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: none
 Notes for next session:
-- Clamp, default bookmark title, three-type catch, and Container/Contains now have one owner each.
-- PersistenceFault matches IOException, UnauthorizedAccessException, and JsonException.
-- PdfBookmark.DefaultTitle is the only default bookmark title.
+- Unit conversion lives in PdfUnits. PdfLibrary keeps process init.
+- PdfPageImage, PdfPageSize, and PdfPageClip each live in their own file.
+- PdfPageRenderer keeps the raster path.

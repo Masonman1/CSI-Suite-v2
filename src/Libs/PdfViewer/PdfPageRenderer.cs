@@ -4,12 +4,6 @@ using PDFiumCore;
 
 namespace PdfViewer;
 
-internal readonly record struct PdfPageImage(int Width, int Height, byte[] Pixels);
-
-internal readonly record struct PdfPageSize(double Width, double Height);
-
-internal readonly record struct PdfPageClip(double X, double Y, double Width, double Height);
-
 internal sealed class PdfPageRenderer : IDisposable
 {
     internal const string NoDocument = "No document is open.";
@@ -64,7 +58,7 @@ internal sealed class PdfPageRenderer : IDisposable
         var page = LoadPage(currentPage);
         try
         {
-            return new PdfPageSize(Dips(fpdfview.FPDF_GetPageWidthF(page)), Dips(fpdfview.FPDF_GetPageHeightF(page)));
+            return new PdfPageSize(PdfUnits.ToDips(fpdfview.FPDF_GetPageWidthF(page)), PdfUnits.ToDips(fpdfview.FPDF_GetPageHeightF(page)));
         }
         finally
         {
@@ -81,8 +75,8 @@ internal sealed class PdfPageRenderer : IDisposable
         var transferred = false;
         try
         {
-            var pageWidth = Dips(fpdfview.FPDF_GetPageWidthF(page));
-            var pageHeight = Dips(fpdfview.FPDF_GetPageHeightF(page));
+            var pageWidth = PdfUnits.ToDips(fpdfview.FPDF_GetPageWidthF(page));
+            var pageHeight = PdfUnits.ToDips(fpdfview.FPDF_GetPageHeightF(page));
             var fullWidth = Pixels(pageWidth, zoom);
             var fullHeight = Pixels(pageHeight, zoom);
             var area = clip ?? new PdfPageClip(0, 0, pageWidth, pageHeight);
@@ -195,11 +189,6 @@ internal sealed class PdfPageRenderer : IDisposable
         }
 
         return _document.Bytes.ToArray();
-    }
-
-    private static double Dips(float points)
-    {
-        return points / PdfLibrary.PointsPerInch * PdfLibrary.DipPerInch;
     }
 
     private static int Pixels(double dips, double zoom)

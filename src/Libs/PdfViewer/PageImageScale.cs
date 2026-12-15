@@ -14,9 +14,9 @@ internal sealed class PageImageScale : IDisposable
 
     internal static readonly TimeSpan SettleInterval = TimeSpan.FromMilliseconds(150);
 
-    internal static double FirstZoom => FirstDpi / PdfLibrary.DipPerInch;
+    internal static double FirstZoom => FirstDpi / PdfUnits.DipPerInch;
 
-    internal static double RenderZoom => RenderDpi / PdfLibrary.DipPerInch;
+    internal static double RenderZoom => RenderDpi / PdfUnits.DipPerInch;
 
     private readonly DispatcherTimer _timer;
     private BitmapSource? _base;
@@ -214,8 +214,8 @@ internal sealed class PageImageScale : IDisposable
 
     private static BitmapSource Freeze(PdfPageImage raster, Rect rect)
     {
-        var dpiX = rect.Width > 0 ? raster.Width / rect.Width * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
-        var dpiY = rect.Height > 0 ? raster.Height / rect.Height * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
+        var dpiX = rect.Width > 0 ? raster.Width / rect.Width * PdfUnits.DipPerInch : PdfUnits.DipPerInch;
+        var dpiY = rect.Height > 0 ? raster.Height / rect.Height * PdfUnits.DipPerInch : PdfUnits.DipPerInch;
         var bitmap = new WriteableBitmap(
             raster.Width,
             raster.Height,

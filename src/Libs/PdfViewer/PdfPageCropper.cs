@@ -104,10 +104,10 @@ internal static class PdfPageCropper
 
     private static PdfRect ToPdf(PdfRect view, Rect pageRectangle)
     {
-        var left = view.Left + PdfLibrary.ToPoints(pageRectangle.X);
-        var top = view.Top - PdfLibrary.ToPoints(pageRectangle.Y);
-        var width = PdfLibrary.ToPoints(pageRectangle.Width);
-        var height = PdfLibrary.ToPoints(pageRectangle.Height);
+        var left = view.Left + PdfUnits.ToPoints(pageRectangle.X);
+        var top = view.Top - PdfUnits.ToPoints(pageRectangle.Y);
+        var width = PdfUnits.ToPoints(pageRectangle.Width);
+        var height = PdfUnits.ToPoints(pageRectangle.Height);
         return new PdfRect(left, top - height, left + width, top);
     }
 

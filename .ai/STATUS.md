@@ -1,4 +1,4 @@
-Last completed: Collapse small duplicates.
-Next allowed: No second clamp, default bookmark title, persistence catch, or outline Container/Contains.
-Files: src/Libs/Common.Core/PersistenceFault.cs, src/Libs/Common.Core.Tests/PersistenceFaultTests.cs, src/Libs/PdfViewer/PagePoint.cs, src/Libs/PdfViewer/CropSession.cs, src/Libs/PdfViewer/PdfBookmark.cs, src/Libs/PdfViewer/PdfBookmarkEdits.cs, src/Libs/PdfViewer/OutlineRename.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: The shared catch is IOException, UnauthorizedAccessException, and JsonException, the three types both apps already catch.
+Last completed: Thin PdfLibrary and PdfPageRenderer.
+Next allowed: No DIP conversion on PdfLibrary, and no page image, size, or clip type on PdfPageRenderer.
+Files: src/Libs/PdfViewer/PdfLibrary.cs, src/Libs/PdfViewer/PdfUnits.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfPageImage.cs, src/Libs/PdfViewer/PdfPageSize.cs, src/Libs/PdfViewer/PdfPageClip.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PdfPageCropper.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: none
