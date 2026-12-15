@@ -235,7 +235,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         File.WriteAllBytes(path, ExtractPages(pageNumbers));
     }
 
-    public Color MarkupColor
+    internal Color MarkupColor
     {
         get => _markup.Color;
         set
@@ -246,7 +246,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    public double MarkupFontSize
+    internal double MarkupFontSize
     {
         get => _markup.FontSize;
         set
@@ -257,7 +257,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    public double MarkupThickness
+    internal double MarkupThickness
     {
         get => _markup.Thickness;
         set
