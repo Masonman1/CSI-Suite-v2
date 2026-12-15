@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace PdfViewer;
 
@@ -28,6 +29,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly PdfPageRenderer _renderer = new();
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
+    private readonly TextMarkupEditor _editor;
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
     private readonly OutlineMenus _menus;
@@ -53,6 +55,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         PageHost.Children.Add(MarkupLayer);
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
+        _editor = new TextMarkupEditor(CommitText);
         Viewport.PreviewMouseWheel += OnWheel;
         Viewport.PreviewMouseLeftButtonDown += OnPanStart;
         Viewport.PreviewMouseMove += OnPanMove;
@@ -94,6 +97,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             _currentPage = value;
+            CloseTextEditor();
             if (_crop.IsActive)
             {
                 ReleasePointerCapture(_crop.ClearRectangle());
@@ -220,6 +224,18 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _markup.Color = value;
+            ApplyMarkup();
+        }
+    }
+
+    public double MarkupFontSize
+    {
+        get => _markup.FontSize;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _markup.FontSize = value;
+            ApplyMarkup();
         }
     }
 
@@ -245,25 +261,48 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return _markup.On(page);
     }
 
+    internal IReadOnlyList<TextMarkup> TextMarkupsOn(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsureDocument();
+        if (page < 1 || page > PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        return _markup.TextOn(page);
+    }
+
     public void BeginLine()
     {
-        BeginMarkup(MarkupKind.Line);
+        BeginMarkup(() => _markup.Begin(MarkupKind.Line));
     }
 
     public void BeginRectangle()
     {
-        BeginMarkup(MarkupKind.Rectangle);
+        BeginMarkup(() => _markup.Begin(MarkupKind.Rectangle));
     }
 
-    private void BeginMarkup(MarkupKind kind)
+    public void BeginTypewriter()
+    {
+        BeginMarkup(() => _markup.BeginText(TextMarkupKind.Typewriter));
+    }
+
+    public void BeginTextBox()
+    {
+        BeginMarkup(() => _markup.BeginText(TextMarkupKind.TextBox));
+    }
+
+    private void BeginMarkup(Action begin)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
         _rename.Close();
+        CloseTextEditor();
         ReleasePointerCapture(_crop.Stop());
         _crop.Apply(CropLayer, _zoom);
-        _markup.Begin(kind);
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        begin();
+        ApplyMarkup();
         Focus();
     }
 
@@ -272,8 +311,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
         _rename.Close();
+        CloseTextEditor();
         ReleasePointerCapture(_markup.Cancel());
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        ApplyMarkup();
         var ended = _crop.Begin();
         _crop.Apply(CropLayer, _zoom);
         ReleasePointerCapture(ended);
@@ -287,6 +327,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _sourcePath = path;
         _zoom = 1;
         _currentPage = PageCount == 0 ? 0 : 1;
+        CloseTextEditor();
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
@@ -303,6 +344,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _disposed = true;
         _sourcePath = null;
         _panning = false;
+        CloseTextEditor();
         _crop.Stop();
         _markup.Clear();
         ShowBookmarks(EmptyBookmarks);
@@ -327,7 +369,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             Viewport.ReleaseMouseCapture();
         }
 
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
         _renderer.Dispose();
         PageImage.Source = null;
@@ -415,7 +457,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (_disposed || _currentPage < 1)
         {
             PageImage.Source = null;
-            _markup.Apply(MarkupLayer, _currentPage, _zoom);
+            ApplyMarkup();
             _crop.Apply(CropLayer, _zoom);
             return;
         }
@@ -429,18 +471,35 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             0);
         bitmap.Freeze();
         PageImage.Source = bitmap;
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_editor.IsOpen)
+        {
+            if (e.Key == Key.Enter)
+            {
+                _editor.Commit();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                CloseTextEditor();
+                ApplyMarkup();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (_markup.IsActive)
         {
             if (e.Key == Key.Escape)
             {
                 var ended = _markup.Cancel();
-                _markup.Apply(MarkupLayer, _currentPage, _zoom);
+                ApplyMarkup();
                 ReleasePointerCapture(ended);
             }
 
@@ -555,10 +614,27 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (_editor.ContainsSource(e.OriginalSource))
+        {
+            return;
+        }
+
+        if (_editor.IsOpen)
+        {
+            _editor.Commit();
+        }
+
         if (_markup.IsActive && TryGetPagePoint(e, out var markupPoint))
         {
+            if (_markup.TryEdit(markupPoint, _currentPage, out var existing))
+            {
+                OpenEditor(existing, existing.Text, true);
+                e.Handled = true;
+                return;
+            }
+
             _markup.Press(markupPoint, PageSize());
-            _markup.Apply(MarkupLayer, _currentPage, _zoom);
+            ApplyMarkup();
             Viewport.CaptureMouse();
             e.Handled = true;
             return;
@@ -585,7 +661,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         if (_markup.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
         {
-            _markup.Apply(MarkupLayer, _currentPage, _zoom);
+            ApplyMarkup();
             e.Handled = true;
             return;
         }
@@ -676,9 +752,47 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return false;
         }
 
-        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        ApplyMarkup();
         ReleasePointerCapture(true);
+        if (_markup.TakePlacement() is TextMarkup placement)
+        {
+            var epoch = _markup.Epoch;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (_disposed || _markup.Epoch != epoch)
+                {
+                    return;
+                }
+
+                OpenEditor(placement, string.Empty, false);
+            });
+        }
+
         return true;
+    }
+
+    private void ApplyMarkup()
+    {
+        _markup.Apply(MarkupLayer, _currentPage, _zoom);
+        _editor.Apply(_zoom, _markup.FontSize, _markup.Color);
+    }
+
+    private void CommitText(string text)
+    {
+        _markup.Commit(text);
+        ApplyMarkup();
+    }
+
+    private void OpenEditor(TextMarkup placement, string text, bool select)
+    {
+        _editor.Open(PageHost, placement, text, select, _zoom, _markup.FontSize, _markup.Color);
+        ApplyMarkup();
+    }
+
+    private void CloseTextEditor()
+    {
+        _editor.Close();
+        _markup.Abandon();
     }
 
     private void ReleasePointerCapture(bool endedDrag)

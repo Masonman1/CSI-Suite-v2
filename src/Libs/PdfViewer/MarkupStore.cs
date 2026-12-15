@@ -2,34 +2,81 @@ namespace PdfViewer;
 
 internal sealed class MarkupStore
 {
-    private static readonly IReadOnlyList<PdfMarkup> Empty = Array.Empty<PdfMarkup>();
+    private static readonly IReadOnlyList<PdfMarkup> EmptyStrokes = Array.Empty<PdfMarkup>();
+    private static readonly IReadOnlyList<TextMarkup> EmptyText = Array.Empty<TextMarkup>();
 
     private readonly Dictionary<int, List<PdfMarkup>> _pages = new();
+    private readonly Dictionary<int, List<TextMarkup>> _text = new();
 
     public void Add(PdfMarkup markup)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        if (!_pages.TryGetValue(markup.Page, out var page))
+        AddPage(_pages, markup.Page, markup);
+    }
+
+    public void Add(TextMarkup markup)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        AddPage(_text, markup.Page, markup);
+    }
+
+    public void Replace(TextMarkup current, TextMarkup updated)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(updated);
+        if (current.Page != updated.Page)
         {
-            page = new List<PdfMarkup>();
-            _pages.Add(markup.Page, page);
+            throw new ArgumentException("A markup stays on its page.", nameof(updated));
         }
 
-        page.Add(markup);
+        if (!_text.TryGetValue(current.Page, out var page))
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        var index = page.IndexOf(current);
+        if (index < 0)
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        page[index] = updated;
     }
 
     public IReadOnlyList<PdfMarkup> ForPage(int page)
+    {
+        return Page(_pages, page, EmptyStrokes);
+    }
+
+    public IReadOnlyList<TextMarkup> TextForPage(int page)
+    {
+        return Page(_text, page, EmptyText);
+    }
+
+    public void Clear()
+    {
+        _pages.Clear();
+        _text.Clear();
+    }
+
+    private static void AddPage<T>(Dictionary<int, List<T>> pages, int page, T markup)
+    {
+        if (!pages.TryGetValue(page, out var list))
+        {
+            list = new List<T>();
+            pages.Add(page, list);
+        }
+
+        list.Add(markup);
+    }
+
+    private static IReadOnlyList<T> Page<T>(Dictionary<int, List<T>> pages, int page, IReadOnlyList<T> empty)
     {
         if (page < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(page));
         }
 
-        return _pages.TryGetValue(page, out var markups) ? markups.ToArray() : Empty;
-    }
-
-    public void Clear()
-    {
-        _pages.Clear();
+        return pages.TryGetValue(page, out var list) ? list.ToArray() : empty;
     }
 }
