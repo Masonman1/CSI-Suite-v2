@@ -598,10 +598,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         pane.LayoutDepth++;
         try
         {
+            var pending = pane.HasPendingOffset;
             var horizontal = pane.Viewport.HorizontalOffset;
             var vertical = pane.Viewport.VerticalOffset;
             pane.Scale.Apply(pane.PageImage, pane.Zoom);
             ShowPage(pane, pane.Page);
+            if (pending)
+            {
+                return;
+            }
+
             pane.Viewport.ScrollToHorizontalOffset(horizontal);
             pane.Viewport.ScrollToVerticalOffset(vertical);
         }
@@ -1052,6 +1058,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ApplySplit(SplitKind.None);
     }
 
+    private void OnCloseTab(object sender, RoutedEventArgs e)
+    {
+        if (_split != SplitKind.None && ReferenceEquals(sender, PrimaryClose))
+        {
+            PromoteSecondary();
+        }
+
+        ApplySplit(SplitKind.None);
+    }
+
     private void OnSplitVertical(object sender, RoutedEventArgs e)
     {
         ApplySplit(SplitKind.Vertical);
@@ -1207,6 +1223,62 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         _active = pane;
         pane.Viewport.Focus();
+        SelectOutline(pane.Page);
+    }
+
+    private void SelectOutline(int page)
+    {
+        _bookmarkRefresh++;
+        try
+        {
+            OutlineTree.Select(Outline, Bookmarks, page);
+        }
+        finally
+        {
+            _bookmarkRefresh--;
+        }
+    }
+
+    private void PromoteSecondary()
+    {
+        var page = _secondary.Page;
+        var zoom = _secondary.Zoom;
+        var horizontal = _secondary.Viewport.HorizontalOffset;
+        var vertical = _secondary.Viewport.VerticalOffset;
+        _primary.Continuous = _secondary.Continuous;
+        _primary.SuppressHistory = true;
+        try
+        {
+            if (page >= 1 && page <= PageCount && page != _primary.Page)
+            {
+                if (!double.IsNaN(zoom))
+                {
+                    _primary.Zoom = zoom;
+                }
+
+                _primary.HasPendingOffset = true;
+                _primary.ApplyHorizontal = true;
+                _primary.PendingVerticalFromBottom = false;
+                _primary.PendingHorizontal = horizontal;
+                _primary.PendingVertical = vertical;
+                CurrentPage = page;
+                return;
+            }
+
+            if (!double.IsNaN(zoom) && _primary.Zoom != zoom)
+            {
+                _primary.Zoom = zoom;
+                ApplyZoom(_primary);
+            }
+
+            _primary.Viewport.UpdateLayout();
+            _primary.Viewport.ScrollToHorizontalOffset(horizontal);
+            _primary.Viewport.ScrollToVerticalOffset(vertical);
+        }
+        finally
+        {
+            _primary.SuppressHistory = false;
+        }
     }
 
     private void UpdateTabs()
@@ -1301,6 +1373,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             SplitBar.Visibility = Visibility.Collapsed;
             ShowTabClose(false);
             _active = _primary;
+            SelectOutline(_primary.Page);
             return;
         }
 

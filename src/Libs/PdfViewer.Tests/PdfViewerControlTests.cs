@@ -671,6 +671,7 @@ public sealed class PdfViewerControlTests
                 Assert.Equal(2, control.SecondaryPage);
                 Assert.Equal("One", control.PrimaryTab.Content);
                 Assert.Equal("Two", control.SecondaryTab.Content);
+                Assert.Equal("Two", BookmarkTitle(control));
 
                 SelectBookmark(control, 0);
                 Assert.Equal(1, control.CurrentPage);
@@ -678,27 +679,41 @@ public sealed class PdfViewerControlTests
                 Assert.Equal("One", control.SecondaryTab.Content);
 
                 Click(control.PrimaryTab);
+                Assert.Equal("One", BookmarkTitle(control));
                 SelectBookmark(control, 1);
                 Assert.Equal(2, control.CurrentPage);
                 Assert.Equal(1, control.SecondaryPage);
                 Assert.Equal("Two", control.PrimaryTab.Content);
                 Assert.Equal("One", control.SecondaryTab.Content);
+                Assert.Equal("Two", BookmarkTitle(control));
 
-                var offset = Offset(control.Viewport);
+                Click(control.SecondaryTab);
+                Assert.Equal("One", BookmarkTitle(control));
+                Click(control.PrimaryTab);
+                Assert.Equal("Two", BookmarkTitle(control));
+
+                var secondaryOffset = Offset(control.SecondaryViewport);
                 Click(control.PrimaryClose);
                 Assert.Equal(Visibility.Collapsed, control.SecondaryPane.Visibility);
                 Assert.Equal(Visibility.Collapsed, control.SplitBar.Visibility);
                 Assert.Equal(Visibility.Collapsed, control.PrimaryClose.Visibility);
                 Assert.Equal(Visibility.Collapsed, control.SecondaryClose.Visibility);
-                Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(1, control.CurrentPage);
                 Assert.Equal(2d, control.Zoom);
-                Assert.Equal(offset, Offset(control.Viewport));
+                Assert.Equal("One", control.PrimaryTab.Content);
+                Assert.Equal("One", BookmarkTitle(control));
+                ViewerTestHost.Until(() => Offset(control.Viewport) == secondaryOffset);
 
                 Click(control.SplitHorizontalButton);
                 ViewerTestHost.Until(() => control.SecondaryPageImage.Source is not null);
                 Assert.Equal(Visibility.Visible, control.PrimaryClose.Visibility);
                 Assert.Equal(Visibility.Visible, control.SecondaryClose.Visibility);
+                Assert.Equal(1, control.CurrentPage);
+                Click(control.PrimaryTab);
+                SelectBookmark(control, 1);
                 Assert.Equal(2, control.CurrentPage);
+                Assert.Equal(1, control.SecondaryPage);
+                var primaryOffset = Offset(control.Viewport);
                 Click(control.SecondaryClose);
                 Assert.Equal(Visibility.Collapsed, control.SecondaryViewport.Visibility);
                 Assert.Equal(Visibility.Collapsed, control.SplitBar.Visibility);
@@ -706,6 +721,8 @@ public sealed class PdfViewerControlTests
                 Assert.Equal(Visibility.Collapsed, control.SecondaryClose.Visibility);
                 Assert.Equal(2, control.CurrentPage);
                 Assert.Equal(2d, control.Zoom);
+                Assert.Equal("Two", BookmarkTitle(control));
+                Assert.Equal(primaryOffset, Offset(control.Viewport));
             }
             finally
             {
@@ -894,6 +911,11 @@ public sealed class PdfViewerControlTests
     private static void Click(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static string BookmarkTitle(PdfViewerControl control)
+    {
+        return Assert.IsType<PdfBookmark>(control.Outline.SelectedItem).Title;
     }
 
     private static void SelectBookmark(PdfViewerControl control, int index)

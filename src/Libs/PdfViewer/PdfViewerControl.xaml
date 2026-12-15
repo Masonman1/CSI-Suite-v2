@@ -94,7 +94,7 @@
                                 Grid.Column="1"
                                 Style="{StaticResource CloseTab}"
                                 Visibility="Collapsed"
-                                Click="OnUnsplit" />
+                                Click="OnCloseTab" />
                     </Grid>
                     <ScrollViewer x:Name="Viewport"
                                   Grid.Row="1"
@@ -140,7 +140,7 @@
                                 Grid.Column="1"
                                 Style="{StaticResource CloseTab}"
                                 Visibility="Collapsed"
-                                Click="OnUnsplit" />
+                                Click="OnCloseTab" />
                     </Grid>
                     <ScrollViewer x:Name="SecondaryViewport"
                                   Grid.Row="1"
