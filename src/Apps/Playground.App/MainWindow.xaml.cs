@@ -12,11 +12,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Closed += OnClosed;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
-        pdfViewer.Load(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+        Viewer.Load(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        Closed -= OnClosed;
+        Viewer.Dispose();
     }
 }

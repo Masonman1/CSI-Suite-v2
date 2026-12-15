@@ -1,4 +1,4 @@
-Last completed: Full-page base plus high-res clip, and immediate page selection.
+Last completed: Remove Syncfusion from Playground.
 Next allowed: No PDF feature until a plan asks for one.
-Files: src/Libs/PdfViewer/PageDetailRender.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfBookmarkTests.cs, src/Libs/PdfViewer.Tests/PdfCropTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Files: src/Apps/Playground.App/Playground.App.csproj, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
