@@ -1,7 +1,7 @@
-Success: Add the correct pointers and behaviors for the remaining toolbar tools. Select Text highlights text and supports Ctrl+C. The page-number textbox navigates the active pane and displays in the form `4 (4 of 125)`.
-Files: src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: PdfViewerControlTests was not in the file list; tests were added for the tool pointers, Select Text, and the page textbox.
+Success: Show a hand cursor when the Pan tool is active.
+Files: src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: none
 Notes for next session:
-- Scrolling Pages shows the hand cursor while that pane is continuous. Select Text uses the I-beam. The zoom cursor is an in-memory magnifier, and Ctrl zooms out.
-- Select Text reads PDFium character boxes from a short-lived copy of the open document. The renderer is unchanged.
-- PageNumber is the active pane's `n (n of total)` string. CurrentPage and Zoom stay on the primary pane.
+- Pan sets the active viewport cursor to Cursors.Hand. Zoom, Select Text, and the continuous-pane hand cursor stay as they are.
+- The Pan button still toggles with Select. The hand cursor appears when the active tool is Pan.
+- CurrentPage and Zoom stay on the primary pane.

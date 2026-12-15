@@ -1836,6 +1836,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             {
                 return Cursors.IBeam;
             }
+
+            if (_tool == PointerTool.Pan)
+            {
+                return Cursors.Hand;
+            }
         }
 
         return pane.Continuous ? Cursors.Hand : null;
