@@ -1,6 +1,7 @@
 <UserControl x:Class="PdfViewer.PdfViewerControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PdfViewer"
              Focusable="True">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -9,7 +10,7 @@
         </Grid.ColumnDefinitions>
         <TreeView x:Name="Outline"
                   Grid.Column="0"
-                  Width="180"
+                  Width="{x:Static local:PdfViewerControl.OutlinePaneWidth}"
                   Visibility="Collapsed"
                   AllowDrop="True"
                   VirtualizingPanel.IsVirtualizing="False"
@@ -29,7 +30,7 @@
                       PanningMode="None">
             <ScrollViewer.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Add bookmark" Click="OnAddRoot" />
+                    <MenuItem x:Name="AddRootItem" Header="Add bookmark" Click="OnAddRoot" />
                 </ContextMenu>
             </ScrollViewer.ContextMenu>
             <Grid x:Name="PageHost">

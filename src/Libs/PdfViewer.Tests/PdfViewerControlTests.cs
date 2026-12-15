@@ -4,6 +4,7 @@ using PdfViewer;
 using Xunit;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -232,6 +233,51 @@ public sealed class PdfViewerControlTests
             RaiseKey(control, Key.Enter);
             Assert.False(raised);
             Assert.False(control.CropLayer.IsShown);
+        });
+    }
+
+    [Fact]
+    public void Closing_the_host_does_not_dispose_the_control()
+    {
+        RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(SamplePath);
+                window = Show(control);
+                window.Close();
+                window = null;
+                Assert.Equal(2, control.PageCount);
+                control.CurrentPage = 2;
+                Assert.Equal(2, control.CurrentPage);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Disposed_page_menu_click_does_not_throw()
+    {
+        RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            try
+            {
+                control.Load(SamplePath);
+                var item = Assert.IsType<MenuItem>(control.Viewport.ContextMenu.Items[0]);
+                control.Dispose();
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
+            }
+            finally
+            {
+                control.Dispose();
+            }
         });
     }
 

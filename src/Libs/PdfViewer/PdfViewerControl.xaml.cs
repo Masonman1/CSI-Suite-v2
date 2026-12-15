@@ -12,6 +12,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private const double MinZoom = 0.25;
     private const double MaxZoom = 4;
     private const double WheelFactor = 1.1;
+    public static readonly double OutlinePaneWidth = 180;
 
     private static readonly IReadOnlyList<PdfBookmark> EmptyBookmarks = Array.Empty<PdfBookmark>();
 
@@ -62,7 +63,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.DragOver += OnOutlineDragOver;
         Outline.Drop += OnOutlineDrop;
         PreviewKeyDown += OnPreviewKeyDown;
-        Unloaded += OnUnloaded;
     }
 
     internal CropOverlay CropLayer { get; }
@@ -249,7 +249,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.PreviewMouseRightButtonDown -= OnOutlineMenu;
         Outline.DragOver -= OnOutlineDragOver;
         Outline.Drop -= OnOutlineDrop;
-        Unloaded -= OnUnloaded;
+        _menus.Close();
+        AddRootItem.Click -= OnAddRoot;
         Viewport.PreviewMouseWheel -= OnWheel;
         Viewport.PreviewMouseLeftButtonDown -= OnPanStart;
         Viewport.PreviewMouseMove -= OnPanMove;
@@ -604,10 +605,5 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         return new Size(bitmap.Width / _zoom, bitmap.Height / _zoom);
-    }
-
-    private void OnUnloaded(object sender, RoutedEventArgs e)
-    {
-        Dispose();
     }
 }

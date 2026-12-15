@@ -10,6 +10,7 @@ internal sealed class OutlineMenus
     private readonly Action<PdfBookmark?> _add;
     private readonly Action<PdfBookmark> _beginRename;
     private readonly Action<PdfBookmark> _delete;
+    private readonly List<(MenuItem Item, RoutedEventHandler Handler)> _clicks = [];
 
     public OutlineMenus(
         Func<bool> allowed,
@@ -36,6 +37,16 @@ internal sealed class OutlineMenus
         Add(null);
     }
 
+    public void Close()
+    {
+        foreach (var (item, handler) in _clicks)
+        {
+            item.Click -= handler;
+        }
+
+        _clicks.Clear();
+    }
+
     public void OutlineOpening(TreeView outline, MouseButtonEventArgs e, bool cropping)
     {
         if (cropping)
@@ -59,6 +70,7 @@ internal sealed class OutlineMenus
 
     private ContextMenu MenuFor(PdfBookmark? bookmark)
     {
+        Close();
         var menu = new ContextMenu();
         if (bookmark is null)
         {
@@ -78,10 +90,11 @@ internal sealed class OutlineMenus
         return menu;
     }
 
-    private static MenuItem Item(string header, RoutedEventHandler click)
+    private MenuItem Item(string header, RoutedEventHandler click)
     {
         var item = new MenuItem { Header = header };
         item.Click += click;
+        _clicks.Add((item, click));
         return item;
     }
 }

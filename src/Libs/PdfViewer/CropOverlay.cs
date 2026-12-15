@@ -7,9 +7,13 @@ internal sealed class CropOverlay : FrameworkElement
 {
     internal const double HandleScreenSize = 8;
 
-    private static readonly Pen RectanglePen = CreatePen(Brushes.DodgerBlue);
-    private static readonly Pen HandlePen = CreatePen(Brushes.Black);
-    private static readonly Brush HandleFill = Brushes.White;
+    private const double PenThickness = 1;
+
+    private static readonly SolidColorBrush RectangleBrush = Freeze(Color.FromRgb(0x1E, 0x90, 0xFF));
+    private static readonly SolidColorBrush HandleStrokeBrush = Freeze(Colors.Black);
+    private static readonly SolidColorBrush HandleFillBrush = Freeze(Colors.White);
+    private static readonly Pen RectanglePen = CreatePen(RectangleBrush);
+    private static readonly Pen HandlePen = CreatePen(HandleStrokeBrush);
 
     private Rect _pageRectangle;
     private double _zoom = 1;
@@ -65,14 +69,21 @@ internal sealed class CropOverlay : FrameworkElement
     private static void DrawHandle(DrawingContext drawingContext, Point center, double half)
     {
         drawingContext.DrawRectangle(
-            HandleFill,
+            HandleFillBrush,
             HandlePen,
             new Rect(center.X - half, center.Y - half, HandleScreenSize, HandleScreenSize));
     }
 
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     private static Pen CreatePen(Brush brush)
     {
-        var pen = new Pen(brush, 1);
+        var pen = new Pen(brush, PenThickness);
         pen.Freeze();
         return pen;
     }

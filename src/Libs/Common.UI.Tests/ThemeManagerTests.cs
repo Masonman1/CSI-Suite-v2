@@ -1,0 +1,107 @@
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Common.UI;
+using Xunit;
+
+namespace Common.UI.Tests;
+
+public sealed class ThemeManagerTests
+{
+    [Fact]
+    public void Apply_null_throws()
+    {
+        RunSta(() => Assert.Throws<ArgumentNullException>(() => ThemeManager.Apply(null!)));
+    }
+
+    [Fact]
+    public void Apply_merges_theme_values()
+    {
+        RunSta(() =>
+        {
+            var resources = new ResourceDictionary();
+            ThemeManager.Apply(resources);
+            var background = Assert.IsType<SolidColorBrush>(resources["App.Background"]);
+            var foreground = Assert.IsType<SolidColorBrush>(resources["App.Foreground"]);
+            Assert.Equal(Color.FromRgb(0xF3, 0xF0, 0xE8), background.Color);
+            Assert.Equal(Color.FromRgb(0x1A, 0x1A, 0x1A), foreground.Color);
+            Assert.Equal(16d, Assert.IsType<double>(resources["App.FontSize"]));
+            Assert.Equal(280d, Assert.IsType<double>(resources["App.FieldWidth"]));
+            Assert.Equal(new Thickness(16), resources["App.Padding"]);
+        });
+    }
+
+    private static readonly object PackGate = new();
+    private static bool _packReady;
+
+    private static void EnsurePack()
+    {
+        lock (PackGate)
+        {
+            if (_packReady)
+            {
+                return;
+            }
+
+            Exception? failure = null;
+            using var ready = new ManualResetEventSlim(false);
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+
+                ready.Set();
+                if (failure is null)
+                {
+                    Dispatcher.Run();
+                }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            ready.Wait();
+            if (failure is not null)
+            {
+                ExceptionDispatchInfo.Capture(failure).Throw();
+            }
+
+            _packReady = true;
+        }
+    }
+
+    private static void RunSta(Action action)
+    {
+        EnsurePack();
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            finally
+            {
+                Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+}

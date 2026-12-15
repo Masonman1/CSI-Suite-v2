@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\Apps\Playground.App\sample.pdf" Link="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
