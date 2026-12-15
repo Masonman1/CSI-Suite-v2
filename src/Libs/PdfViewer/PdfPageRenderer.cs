@@ -6,6 +6,10 @@ namespace PdfViewer;
 
 internal readonly record struct PdfPageImage(int Width, int Height, byte[] Pixels);
 
+internal readonly record struct PdfPageSize(double Width, double Height);
+
+internal readonly record struct PdfPageClip(double X, double Y, double Width, double Height);
+
 internal sealed class PdfPageRenderer : IDisposable
 {
     internal const string NoDocument = "No document is open.";
@@ -44,19 +48,90 @@ internal sealed class PdfPageRenderer : IDisposable
 
     public PdfPageImage Render(int currentPage, double zoom)
     {
-        using var work = Begin(currentPage, zoom, slice: false);
-        while (true)
+        using var work = Begin(currentPage, zoom, slice: false, clip: null);
+        return Finish(work);
+    }
+
+    public PdfPageImage Render(int currentPage, double zoom, PdfPageClip clip)
+    {
+        using var work = Begin(currentPage, zoom, slice: false, clip);
+        return Finish(work);
+    }
+
+    internal PdfPageSize PageDipSize(int currentPage)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var page = LoadPage(currentPage);
+        try
         {
-            if (work.Step(out var image))
+            return new PdfPageSize(Dips(fpdfview.FPDF_GetPageWidthF(page)), Dips(fpdfview.FPDF_GetPageHeightF(page)));
+        }
+        finally
+        {
+            fpdfview.FPDF_ClosePage(page);
+        }
+    }
+
+    internal PdfPageRenderWork Begin(int currentPage, double zoom, bool slice, PdfPageClip? clip)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var page = LoadPage(currentPage);
+        FpdfBitmapT? bitmap = null;
+        IFSDK_PAUSE? pause = null;
+        var transferred = false;
+        try
+        {
+            var pageWidth = Dips(fpdfview.FPDF_GetPageWidthF(page));
+            var pageHeight = Dips(fpdfview.FPDF_GetPageHeightF(page));
+            var fullWidth = Pixels(pageWidth, zoom);
+            var fullHeight = Pixels(pageHeight, zoom);
+            var area = clip ?? new PdfPageClip(0, 0, pageWidth, pageHeight);
+            var width = Pixels(area.Width, zoom);
+            var height = Pixels(area.Height, zoom);
+            bitmap = fpdfview.FPDFBitmapCreateEx(
+                width,
+                height,
+                (int)FPDFBitmapFormat.BGRA,
+                IntPtr.Zero,
+                0);
+            if (bitmap is null)
             {
-                return image;
+                throw new InvalidOperationException("PDFium could not allocate a page bitmap.");
+            }
+
+            fpdfview.FPDFBitmapFillRect(bitmap, 0, 0, width, height, White);
+            pause = new IFSDK_PAUSE { Version = 1 };
+            pause.NeedToPauseNow = slice ? static _ => 1 : static _ => 0;
+            var work = new PdfPageRenderWork(
+                page,
+                bitmap,
+                pause,
+                width,
+                height,
+                -Origin(area.X, zoom),
+                -Origin(area.Y, zoom),
+                fullWidth,
+                fullHeight);
+            transferred = true;
+            return work;
+        }
+        finally
+        {
+            if (!transferred)
+            {
+                pause?.Dispose();
+                if (bitmap is not null)
+                {
+                    fpdfview.FPDFBitmapDestroy(bitmap);
+                }
+
+                fpdfview.FPDF_ClosePage(page);
             }
         }
     }
 
-    internal PdfPageRenderWork Begin(int currentPage, double zoom, bool slice)
+    private FpdfPageT LoadPage(int currentPage)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_document is null)
         {
             throw new InvalidOperationException(NoDocument);
@@ -74,44 +149,16 @@ internal sealed class PdfPageRenderer : IDisposable
                 $"Page {currentPage} could not be loaded (PDFium error {fpdfview.FPDF_GetLastError()}).");
         }
 
-        FpdfBitmapT? bitmap = null;
-        IFSDK_PAUSE? pause = null;
-        var transferred = false;
-        try
-        {
-            var widthPoints = fpdfview.FPDF_GetPageWidthF(page);
-            var heightPoints = fpdfview.FPDF_GetPageHeightF(page);
-            var width = Pixels(widthPoints, zoom);
-            var height = Pixels(heightPoints, zoom);
-            bitmap = fpdfview.FPDFBitmapCreateEx(
-                width,
-                height,
-                (int)FPDFBitmapFormat.BGRA,
-                IntPtr.Zero,
-                0);
-            if (bitmap is null)
-            {
-                throw new InvalidOperationException("PDFium could not allocate a page bitmap.");
-            }
+        return page;
+    }
 
-            fpdfview.FPDFBitmapFillRect(bitmap, 0, 0, width, height, White);
-            pause = new IFSDK_PAUSE { Version = 1 };
-            pause.NeedToPauseNow = slice ? static _ => 1 : static _ => 0;
-            var work = new PdfPageRenderWork(page, bitmap, pause, width, height);
-            transferred = true;
-            return work;
-        }
-        finally
+    private static PdfPageImage Finish(PdfPageRenderWork work)
+    {
+        while (true)
         {
-            if (!transferred)
+            if (work.Step(out var image))
             {
-                pause?.Dispose();
-                if (bitmap is not null)
-                {
-                    fpdfview.FPDFBitmapDestroy(bitmap);
-                }
-
-                fpdfview.FPDF_ClosePage(page);
+                return image;
             }
         }
     }
@@ -150,9 +197,19 @@ internal sealed class PdfPageRenderer : IDisposable
         return _document.Bytes.ToArray();
     }
 
-    private static int Pixels(float points, double zoom)
+    private static double Dips(float points)
     {
-        return Math.Max(1, (int)Math.Ceiling(points / PdfLibrary.PointsPerInch * PdfLibrary.DipPerInch * zoom));
+        return points / PdfLibrary.PointsPerInch * PdfLibrary.DipPerInch;
+    }
+
+    private static int Pixels(double dips, double zoom)
+    {
+        return Math.Max(1, (int)Math.Ceiling(dips * zoom));
+    }
+
+    private static int Origin(double dips, double zoom)
+    {
+        return Math.Max(0, (int)Math.Floor(dips * zoom));
     }
 
     private static byte[] CopyPixels(FpdfBitmapT bitmap, int width, int height)
@@ -185,16 +242,33 @@ internal sealed class PdfPageRenderer : IDisposable
         private readonly IFSDK_PAUSE _pause;
         private readonly int _width;
         private readonly int _height;
+        private readonly int _startX;
+        private readonly int _startY;
+        private readonly int _sizeX;
+        private readonly int _sizeY;
         private bool _started;
         private bool _disposed;
 
-        internal PdfPageRenderWork(FpdfPageT page, FpdfBitmapT bitmap, IFSDK_PAUSE pause, int width, int height)
+        internal PdfPageRenderWork(
+            FpdfPageT page,
+            FpdfBitmapT bitmap,
+            IFSDK_PAUSE pause,
+            int width,
+            int height,
+            int startX,
+            int startY,
+            int sizeX,
+            int sizeY)
         {
             _page = page;
             _bitmap = bitmap;
             _pause = pause;
             _width = width;
             _height = height;
+            _startX = startX;
+            _startY = startY;
+            _sizeX = sizeX;
+            _sizeY = sizeY;
         }
 
         internal bool Step(out PdfPageImage image)
@@ -205,10 +279,10 @@ internal sealed class PdfPageRenderer : IDisposable
                 : fpdf_progressive.FPDF_RenderPageBitmapStart(
                     _bitmap,
                     _page,
-                    0,
-                    0,
-                    _width,
-                    _height,
+                    _startX,
+                    _startY,
+                    _sizeX,
+                    _sizeY,
                     0,
                     (int)RenderFlags.OptimizeTextForLcd,
                     _pause);

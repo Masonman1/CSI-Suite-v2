@@ -78,15 +78,15 @@ internal static class ViewerTestHost
         return window;
     }
 
-    internal static Window Show(PdfViewerControl control)
+    internal static Window Show(PdfViewerControl control, double width = 240, double height = 240)
     {
         var window = new Window
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = 80,
             Top = 80,
-            Width = 240,
-            Height = 240,
+            Width = width,
+            Height = height,
             ShowInTaskbar = false,
             Topmost = true,
             Content = control

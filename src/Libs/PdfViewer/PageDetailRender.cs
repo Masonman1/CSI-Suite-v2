@@ -5,14 +5,6 @@ namespace PdfViewer;
 
 internal sealed class PageDetailRender : IDisposable
 {
-    internal const double PreviewDpi = 72;
-
-    internal const double DetailDpi = 144;
-
-    internal static double PreviewZoom => PreviewDpi / PdfLibrary.DipPerInch;
-
-    internal static double DetailZoom => DetailDpi / PdfLibrary.DipPerInch;
-
     private readonly Dispatcher _dispatcher;
     private PdfPageRenderer.PdfPageRenderWork? _work;
     private int _ticket;
@@ -24,14 +16,14 @@ internal sealed class PageDetailRender : IDisposable
         _dispatcher = dispatcher;
     }
 
-    public void Start(PdfPageRenderer renderer, int page, Action<PdfPageImage> apply)
+    public void Start(PdfPageRenderer renderer, int page, double zoom, PdfPageClip clip, Action<PdfPageImage> apply)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(apply);
         Cancel();
         var ticket = _ticket;
-        _dispatcher.BeginInvoke(DispatcherPriority.Background, () => Step(renderer, page, ticket, apply));
+        _dispatcher.BeginInvoke(DispatcherPriority.Background, () => Step(renderer, page, zoom, clip, ticket, apply));
     }
 
     public void Cancel()
@@ -52,7 +44,7 @@ internal sealed class PageDetailRender : IDisposable
         Cancel();
     }
 
-    private void Step(PdfPageRenderer renderer, int page, int ticket, Action<PdfPageImage> apply)
+    private void Step(PdfPageRenderer renderer, int page, double zoom, PdfPageClip clip, int ticket, Action<PdfPageImage> apply)
     {
         if (_disposed || ticket != _ticket)
         {
@@ -61,7 +53,7 @@ internal sealed class PageDetailRender : IDisposable
 
         try
         {
-            _work ??= renderer.Begin(page, DetailZoom, slice: true);
+            _work ??= renderer.Begin(page, zoom, slice: true, clip);
             if (ticket != _ticket || _work is null)
             {
                 return;
@@ -69,7 +61,7 @@ internal sealed class PageDetailRender : IDisposable
 
             if (!_work.Step(out var image))
             {
-                _dispatcher.BeginInvoke(DispatcherPriority.Background, () => Step(renderer, page, ticket, apply));
+                _dispatcher.BeginInvoke(DispatcherPriority.Background, () => Step(renderer, page, zoom, clip, ticket, apply));
                 return;
             }
 

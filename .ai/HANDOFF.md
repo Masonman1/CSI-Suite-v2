@@ -1,6 +1,7 @@
-Success: Host Syncfusion PDF Viewer in Playground
-Files: src/Apps/Playground.App/Playground.App.csproj, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Viewport-first page render at 120 DPI.
+Files: src/Libs/PdfViewer/PageDetailRender.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfPageRendererTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- Syncfusion.PdfViewer.WPF is referenced only by Playground.App.
-- The control loads sample.pdf on startup.
+- First paint is a 120 DPI viewport clip.
+- Higher zoom re-renders only the visible clip.
+- Crop and markup stay in page space.

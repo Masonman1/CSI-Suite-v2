@@ -37,6 +37,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly OutlineMenus _menus;
     private int _currentPage;
     private double _zoom = 1;
+    private int _showDepth;
+    private int _layoutDepth;
+    private bool _paintPending;
     private bool _disposed;
     private bool _panning;
     private Point _panOrigin;
@@ -59,6 +62,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
         _editor = new TextMarkupEditor(CommitText);
+        Viewport.SizeChanged += OnViewportSizeChanged;
+        Viewport.LayoutUpdated += OnViewportLayout;
         Viewport.PreviewMouseWheel += OnWheel;
         Viewport.PreviewMouseLeftButtonDown += OnPanStart;
         Viewport.PreviewMouseMove += OnPanMove;
@@ -391,6 +396,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop -= OnOutlineDrop;
         _menus.Close();
         AddRootItem.Click -= OnAddRoot;
+        Viewport.SizeChanged -= OnViewportSizeChanged;
+        Viewport.LayoutUpdated -= OnViewportLayout;
         Viewport.PreviewMouseWheel -= OnWheel;
         Viewport.PreviewMouseLeftButtonDown -= OnPanStart;
         Viewport.PreviewMouseMove -= OnPanMove;
@@ -497,72 +504,178 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void ShowPage()
+    private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_disposed)
+        if (_disposed || !_paintPending)
         {
             return;
         }
 
-        _detail.Cancel();
-        if (_currentPage < 1)
+        PaintAfterLayout();
+    }
+
+    private void OnViewportLayout(object? sender, EventArgs e)
+    {
+        if (_disposed || !_paintPending || Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
         {
-            _scale.Clear(PageImage);
+            return;
+        }
+
+        PaintAfterLayout();
+    }
+
+    private void PaintAfterLayout()
+    {
+        _layoutDepth++;
+        try
+        {
+            ShowPage();
+        }
+        finally
+        {
+            _layoutDepth--;
+        }
+    }
+
+    private void ShowPage()
+    {
+        if (_disposed || _showDepth > 0)
+        {
+            return;
+        }
+
+        _showDepth++;
+        try
+        {
+            _detail.Cancel();
+            _scale.Cancel();
+            if (_currentPage < 1)
+            {
+                _paintPending = false;
+                _scale.Clear(PageImage);
+                ApplyMarkup();
+                _crop.Apply(CropLayer, _zoom);
+                return;
+            }
+
+            if (_layoutDepth == 0 && IsLoaded && (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0))
+            {
+                UpdateLayout();
+            }
+
+            if (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
+            {
+                _paintPending = true;
+                if (_layoutDepth == 0)
+                {
+                    _scale.Clear(PageImage);
+                    ApplyMarkup();
+                    _crop.Apply(CropLayer, _zoom);
+                }
+
+                return;
+            }
+
+            var dips = _renderer.PageDipSize(_currentPage);
+            var pageSize = new Size(dips.Width, dips.Height);
+            var clipRect = _scale.ViewportClip(
+                pageSize,
+                new Size(Viewport.ViewportWidth, Viewport.ViewportHeight),
+                new Point(Viewport.HorizontalOffset, Viewport.VerticalOffset),
+                _zoom);
+            if (clipRect.IsEmpty)
+            {
+                _paintPending = false;
+                _scale.Clear(PageImage);
+                ApplyMarkup();
+                _crop.Apply(CropLayer, _zoom);
+                return;
+            }
+
+            _paintPending = false;
+            var clip = new PdfPageClip(clipRect.X, clipRect.Y, clipRect.Width, clipRect.Height);
+            var image = _renderer.Render(_currentPage, PageImageScale.FirstZoom, clip);
+            Present(image, pageSize, clipRect, PageImageScale.FirstZoom, initial: true);
+            ArmSharp();
+        }
+        finally
+        {
+            _showDepth--;
+        }
+    }
+
+    private void Present(PdfPageImage image, Size pageSize, Rect clip, double renderedZoom, bool initial)
+    {
+        if (_disposed || _currentPage < 1)
+        {
+            return;
+        }
+
+        if (initial)
+        {
+            _scale.Show(PageImage, image, pageSize, clip, renderedZoom, _zoom);
             ApplyMarkup();
             _crop.Apply(CropLayer, _zoom);
             return;
         }
 
-        var image = _renderer.Render(_currentPage, PageDetailRender.PreviewZoom);
-        _scale.Show(PageImage, image, PageDetailRender.PreviewZoom, _zoom);
-        ApplyMarkup();
-        _crop.Apply(CropLayer, _zoom);
-        var page = _currentPage;
-        _detail.Start(_renderer, page, detail =>
-        {
-            if (_disposed || _currentPage != page || PageDetailRender.DetailZoom <= _scale.RenderedZoom)
-            {
-                return;
-            }
-
-            _scale.Replace(PageImage, detail, PageDetailRender.DetailZoom);
-            ArmSharp();
-        });
-        ArmSharp();
+        _scale.Replace(PageImage, image, clip, renderedZoom);
     }
 
     private void ArmSharp()
     {
         var page = _currentPage;
-        var target = _zoom;
-        if (target <= _scale.RenderedZoom)
+        var viewZoom = _zoom;
+        _detail.Cancel();
+        if (_paintPending || _scale.RenderedZoom <= 0 || _scale.TargetZoom(viewZoom) <= _scale.RenderedZoom)
         {
+            _scale.Cancel();
             return;
         }
 
-        if (_scale.RenderedZoom < PageDetailRender.DetailZoom && target <= PageDetailRender.DetailZoom)
-        {
-            return;
-        }
-
-        _scale.Schedule(target, () => Sharpen(page, target));
+        _scale.Schedule(viewZoom, () => Sharpen(page, viewZoom));
     }
 
-    private void Sharpen(int page, double zoom)
+    private void Sharpen(int page, double viewZoom)
     {
-        if (_disposed || _currentPage != page || _zoom != zoom || zoom <= _scale.RenderedZoom)
+        if (_disposed || _currentPage != page || _zoom != viewZoom)
         {
             return;
         }
 
-        _detail.Cancel();
-        if (_disposed || _currentPage != page || _zoom != zoom || zoom <= _scale.RenderedZoom)
+        var target = _scale.TargetZoom(viewZoom);
+        if (target <= _scale.RenderedZoom || _scale.PageSize.Width <= 0 || _scale.PageSize.Height <= 0)
         {
             return;
         }
 
-        var image = _renderer.Render(page, zoom);
-        _scale.Replace(PageImage, image, zoom);
+        if (Viewport.ViewportWidth <= 0 || Viewport.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        var clipRect = _scale.ViewportClip(
+            _scale.PageSize,
+            new Size(Viewport.ViewportWidth, Viewport.ViewportHeight),
+            new Point(Viewport.HorizontalOffset, Viewport.VerticalOffset),
+            viewZoom);
+        if (clipRect.IsEmpty)
+        {
+            return;
+        }
+
+        var clip = new PdfPageClip(clipRect.X, clipRect.Y, clipRect.Width, clipRect.Height);
+        var pageSize = _scale.PageSize;
+        _detail.Start(_renderer, page, target, clip, image =>
+        {
+            if (_disposed || _currentPage != page || _zoom != viewZoom || target <= _scale.RenderedZoom)
+            {
+                return;
+            }
+
+            Present(image, pageSize, clipRect, target, initial: false);
+            ArmSharp();
+        });
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

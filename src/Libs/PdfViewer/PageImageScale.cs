@@ -8,9 +8,13 @@ namespace PdfViewer;
 
 internal sealed class PageImageScale : IDisposable
 {
+    internal const double FirstDpi = 120;
+
     internal const double RenderDpi = 288;
 
     internal static readonly TimeSpan SettleInterval = TimeSpan.FromMilliseconds(150);
+
+    internal static double FirstZoom => FirstDpi / PdfLibrary.DipPerInch;
 
     internal static double RenderZoom => RenderDpi / PdfLibrary.DipPerInch;
 
@@ -35,25 +39,46 @@ internal sealed class PageImageScale : IDisposable
 
     public double RenderedZoom => _renderedZoom;
 
-    public void Show(Image target, PdfPageImage raster, double renderedZoom, double viewZoom)
+    public Rect ViewportClip(Size page, Size viewport, Point offset, double viewZoom)
+    {
+        if (viewZoom <= 0 || page.Width <= 0 || page.Height <= 0 || viewport.Width <= 0 || viewport.Height <= 0)
+        {
+            return Rect.Empty;
+        }
+
+        var visible = new Rect(
+            offset.X / viewZoom,
+            offset.Y / viewZoom,
+            viewport.Width / viewZoom,
+            viewport.Height / viewZoom);
+        visible.Intersect(new Rect(page));
+        return visible;
+    }
+
+    public double TargetZoom(double viewZoom)
+    {
+        return Math.Min(viewZoom, RenderZoom);
+    }
+
+    public void Show(Image target, PdfPageImage raster, Size pageSize, Rect clip, double renderedZoom, double viewZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
         Cancel();
-        _pageSize = new Size(raster.Width / renderedZoom, raster.Height / renderedZoom);
+        _pageSize = pageSize;
         _renderedZoom = renderedZoom;
         target.Stretch = Stretch.None;
-        Assign(target, raster);
+        Assign(target, raster, clip);
         Apply(target, viewZoom);
     }
 
-    public void Replace(Image target, PdfPageImage raster, double renderedZoom)
+    public void Replace(Image target, PdfPageImage raster, Rect clip, double renderedZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
         Cancel();
         _renderedZoom = renderedZoom;
-        Assign(target, raster);
+        Assign(target, raster, clip);
     }
 
     public void Apply(Image target, double viewZoom)
@@ -87,7 +112,7 @@ internal sealed class PageImageScale : IDisposable
     {
         ArgumentNullException.ThrowIfNull(target);
         page = default;
-        if (viewZoom <= 0 || target.Source is not BitmapSource || _pageSize.Width <= 0 || _pageSize.Height <= 0)
+        if (viewZoom <= 0 || target.Source is null || _pageSize.Width <= 0 || _pageSize.Height <= 0)
         {
             return false;
         }
@@ -106,7 +131,7 @@ internal sealed class PageImageScale : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(sharpen);
         Cancel();
-        if (viewZoom <= _renderedZoom)
+        if (TargetZoom(viewZoom) <= _renderedZoom)
         {
             return;
         }
@@ -148,10 +173,10 @@ internal sealed class PageImageScale : IDisposable
         sharpen?.Invoke();
     }
 
-    private void Assign(Image target, PdfPageImage raster)
+    private void Assign(Image target, PdfPageImage raster, Rect clip)
     {
-        var dpiX = _pageSize.Width > 0 ? raster.Width / _pageSize.Width * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
-        var dpiY = _pageSize.Height > 0 ? raster.Height / _pageSize.Height * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
+        var dpiX = clip.Width > 0 ? raster.Width / clip.Width * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
+        var dpiY = clip.Height > 0 ? raster.Height / clip.Height * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
         var bitmap = new WriteableBitmap(
             raster.Width,
             raster.Height,
@@ -165,6 +190,18 @@ internal sealed class PageImageScale : IDisposable
             raster.Width * 4,
             0);
         bitmap.Freeze();
-        target.Source = bitmap;
+        var sheet = new RectangleGeometry(new Rect(_pageSize));
+        sheet.Freeze();
+        var page = new GeometryDrawing(Brushes.White, null, sheet);
+        page.Freeze();
+        var placed = new ImageDrawing(bitmap, clip);
+        placed.Freeze();
+        var group = new DrawingGroup();
+        group.Children.Add(page);
+        group.Children.Add(placed);
+        group.Freeze();
+        var drawing = new DrawingImage(group);
+        drawing.Freeze();
+        target.Source = drawing;
     }
 }
