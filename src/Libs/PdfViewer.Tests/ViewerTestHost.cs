@@ -96,6 +96,19 @@ internal static class ViewerTestHost
         return window;
     }
 
+    internal static void Wait(TimeSpan time)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = time };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
     internal static void RaiseWheel(PdfViewerControl control, int delta)
     {
         var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
@@ -131,6 +144,7 @@ internal static class ViewerTestHost
         {
             try
             {
+                UseDipInput();
                 action();
             }
             catch (Exception ex)
@@ -152,7 +166,16 @@ internal static class ViewerTestHost
         }
     }
 
+    internal static void UseDipInput()
+    {
+        // DPI_AWARENESS_CONTEXT_UNAWARE. Posted pointer coordinates stay in DIPs.
+        SetThreadDpiAwarenessContext(new IntPtr(-1));
+    }
+
     internal static string SamplePath => Path.Combine(AppContext.BaseDirectory, "sample.pdf");
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
 
     [DllImport("user32.dll")]
     internal static extern bool SetCursorPos(int x, int y);

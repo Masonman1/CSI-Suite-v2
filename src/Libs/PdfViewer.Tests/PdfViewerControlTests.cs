@@ -21,8 +21,8 @@ public sealed class PdfViewerControlTests
             Assert.Equal(1, control.CurrentPage);
             Assert.Equal(1d, control.Zoom);
             var bitmap = Assert.IsAssignableFrom<BitmapSource>(control.PageImage.Source);
-            Assert.Equal(96, bitmap.PixelWidth);
-            Assert.Equal(96, bitmap.PixelHeight);
+            Assert.Equal(SamplePixels, bitmap.PixelWidth);
+            Assert.Equal(SamplePixels, bitmap.PixelHeight);
         });
     }
 
@@ -41,19 +41,102 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Zoom_rerenders_and_rejects_out_of_range()
+    public void Zoom_scales_the_page_and_rejects_out_of_range()
     {
         ViewerTestHost.RunSta(() =>
         {
             using var control = new PdfViewerControl();
             control.Load(ViewerTestHost.SamplePath);
+            var bitmap = Assert.IsAssignableFrom<BitmapSource>(control.PageImage.Source);
             control.Zoom = 2;
             Assert.Equal(2d, control.Zoom);
-            var bitmap = Assert.IsAssignableFrom<BitmapSource>(control.PageImage.Source);
-            Assert.Equal(192, bitmap.PixelWidth);
-            Assert.Equal(192, bitmap.PixelHeight);
+            Assert.Same(bitmap, control.PageImage.Source);
+            Assert.Equal(SamplePixels, bitmap.PixelWidth);
+            Assert.Equal(SamplePixels, bitmap.PixelHeight);
+            var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
+            Assert.Equal(2d, scale.ScaleX);
+            Assert.Equal(2d, scale.ScaleY);
             Assert.Throws<ArgumentOutOfRangeException>(() => control.Zoom = 0);
             Assert.Throws<ArgumentOutOfRangeException>(() => control.Zoom = 4.1);
+        });
+    }
+
+    [Fact]
+    public void Wheel_zoom_keeps_the_prerendered_bitmap()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                var first = control.PageImage.Source;
+                for (var notch = 0; notch < 5; notch++)
+                {
+                    ViewerTestHost.RaiseWheel(control, 120);
+                }
+
+                Assert.True(control.Zoom <= PageImageScale.RenderZoom);
+                Assert.Same(first, control.PageImage.Source);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                Assert.Same(first, control.PageImage.Source);
+
+                control.Zoom = 1;
+                control.CurrentPage = 2;
+                var second = control.PageImage.Source;
+                var page = Assert.IsAssignableFrom<BitmapSource>(second);
+                Assert.NotSame(first, second);
+                Assert.Equal(SamplePixels, page.PixelWidth);
+                Assert.Equal(SamplePixels, page.PixelHeight);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                Assert.Same(second, control.PageImage.Source);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Wheel_zoom_past_the_prerender_renders_once_after_settle()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                var first = Assert.IsAssignableFrom<BitmapSource>(control.PageImage.Source);
+                var notches = 0;
+                while (control.Zoom <= PageImageScale.RenderZoom)
+                {
+                    ViewerTestHost.RaiseWheel(control, 120);
+                    notches++;
+                    Assert.True(notches < 40);
+                }
+
+                Assert.Same(first, control.PageImage.Source);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var sharp = Assert.IsAssignableFrom<BitmapSource>(control.PageImage.Source);
+                Assert.NotSame(first, sharp);
+                Assert.True(sharp.PixelWidth > first.PixelWidth);
+                Assert.True(sharp.PixelHeight > first.PixelHeight);
+
+                ViewerTestHost.RaiseWheel(control, -120);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                Assert.Same(sharp, control.PageImage.Source);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
         });
     }
 
@@ -276,4 +359,6 @@ public sealed class PdfViewerControlTests
         ViewerTestHost.RaiseKey(control, Key.Enter);
         return Assert.IsType<Rect>(confirmed);
     }
+
+    private static int SamplePixels => (int)Math.Ceiling(PdfLibrary.DipPerInch * PageImageScale.RenderZoom);
 }

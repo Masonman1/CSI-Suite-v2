@@ -376,6 +376,7 @@ public sealed class PdfCropTests
         {
             try
             {
+                ViewerTestHost.UseDipInput();
                 action();
             }
             catch (Exception ex)

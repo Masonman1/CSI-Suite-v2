@@ -27,6 +27,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public static readonly DependencyProperty BookmarksProperty = BookmarksPropertyKey.DependencyProperty;
 
     private readonly PdfPageRenderer _renderer = new();
+    private readonly PageImageScale _scale = new();
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
     private readonly TextMarkupEditor _editor;
@@ -104,7 +105,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             ReleasePointerCapture(_markup.CancelDraft());
-            Render();
+            ShowPage();
         }
     }
 
@@ -125,7 +126,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             _zoom = value;
-            Render();
+            if (_currentPage < 1)
+            {
+                return;
+            }
+
+            _scale.Apply(PageImage, _zoom);
+            ApplyMarkup();
+            _crop.Apply(CropLayer, _zoom);
+            ArmSharp();
         }
     }
 
@@ -354,7 +363,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
-        Render();
+        ShowPage();
     }
 
     public void Dispose()
@@ -394,8 +403,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
+        _scale.Clear(PageImage);
+        _scale.Dispose();
         _renderer.Dispose();
-        PageImage.Source = null;
     }
 
     private bool CanEditBookmarks()
@@ -484,27 +494,44 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void Render()
+    private void ShowPage()
     {
-        if (_disposed || _currentPage < 1)
+        if (_disposed)
         {
-            PageImage.Source = null;
+            return;
+        }
+
+        if (_currentPage < 1)
+        {
+            _scale.Clear(PageImage);
             ApplyMarkup();
             _crop.Apply(CropLayer, _zoom);
             return;
         }
 
-        var image = _renderer.Render(_currentPage, _zoom);
-        var bitmap = new WriteableBitmap(image.Width, image.Height, PdfLibrary.DipPerInch, PdfLibrary.DipPerInch, PixelFormats.Bgra32, null);
-        bitmap.WritePixels(
-            new Int32Rect(0, 0, image.Width, image.Height),
-            image.Pixels,
-            image.Width * 4,
-            0);
-        bitmap.Freeze();
-        PageImage.Source = bitmap;
+        var image = _renderer.Render(_currentPage, PageImageScale.RenderZoom);
+        _scale.Show(PageImage, image, PageImageScale.RenderZoom, _zoom);
         ApplyMarkup();
         _crop.Apply(CropLayer, _zoom);
+        ArmSharp();
+    }
+
+    private void ArmSharp()
+    {
+        var page = _currentPage;
+        var zoom = _zoom;
+        _scale.Schedule(zoom, () => Sharpen(page, zoom));
+    }
+
+    private void Sharpen(int page, double zoom)
+    {
+        if (_disposed || _currentPage != page || _zoom != zoom || zoom <= _scale.RenderedZoom)
+        {
+            return;
+        }
+
+        var image = _renderer.Render(page, zoom);
+        _scale.Replace(PageImage, image, zoom);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -614,11 +641,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         var pageX = 0d;
         var pageY = 0d;
-        if (PageImage.ActualWidth > 0 && PageImage.ActualHeight > 0)
+        if (_scale.PageSize.Width > 0 && _scale.PageSize.Height > 0)
         {
             var pagePoint = e.GetPosition(PageImage);
-            pageX = pagePoint.X / PageImage.ActualWidth;
-            pageY = pagePoint.Y / PageImage.ActualHeight;
+            pageX = pagePoint.X / _scale.PageSize.Width;
+            pageY = pagePoint.Y / _scale.PageSize.Height;
         }
 
         var viewportPoint = e.GetPosition(Viewport);
@@ -629,11 +656,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         if (changed)
         {
             Viewport.UpdateLayout();
-            if (PageImage.Source is BitmapSource bitmap)
-            {
-                Viewport.ScrollToHorizontalOffset((pageX * bitmap.Width) - viewportPoint.X);
-                Viewport.ScrollToVerticalOffset((pageY * bitmap.Height) - viewportPoint.Y);
-            }
+            var display = _scale.DisplaySize;
+            Viewport.ScrollToHorizontalOffset((pageX * display.Width) - viewportPoint.X);
+            Viewport.ScrollToVerticalOffset((pageY * display.Height) - viewportPoint.Y);
         }
 
         e.Handled = true;
@@ -665,7 +690,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 return;
             }
 
-            _markup.Press(markupPoint, PageSize());
+            _markup.Press(markupPoint, _scale.PageSize);
             ApplyMarkup();
             Viewport.CaptureMouse();
             e.Handled = true;
@@ -674,7 +699,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         if (_crop.IsActive && TryGetPagePoint(e, out var pagePoint))
         {
-            _crop.Press(pagePoint, PageSize(), CropOverlay.HandleScreenSize / _zoom);
+            _crop.Press(pagePoint, _scale.PageSize, CropOverlay.HandleScreenSize / _zoom);
             _crop.Apply(CropLayer, _zoom);
             Viewport.CaptureMouse();
             e.Handled = true;
@@ -691,14 +716,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        if (_markup.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
+        var pagePoint = _scale.ToPage(e.GetPosition(PageImage));
+        if (_markup.Move(pagePoint, _scale.PageSize))
         {
             ApplyMarkup();
             e.Handled = true;
             return;
         }
 
-        if (_crop.Move(ToPage(e.GetPosition(PageImage)), PageSize()))
+        if (_crop.Move(pagePoint, _scale.PageSize))
         {
             _crop.Apply(CropLayer, _zoom);
             e.Handled = true;
@@ -837,34 +863,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private bool TryGetPagePoint(MouseEventArgs e, out Point pagePoint)
     {
-        pagePoint = default;
-        if (PageImage.Source is not BitmapSource bitmap || _zoom <= 0)
-        {
-            return false;
-        }
-
-        var view = e.GetPosition(PageImage);
-        if (view.X < 0 || view.Y < 0 || view.X > bitmap.Width || view.Y > bitmap.Height)
-        {
-            return false;
-        }
-
-        pagePoint = ToPage(view);
-        return true;
-    }
-
-    private Point ToPage(Point viewPoint)
-    {
-        return new Point(viewPoint.X / _zoom, viewPoint.Y / _zoom);
-    }
-
-    private Size PageSize()
-    {
-        if (PageImage.Source is not BitmapSource bitmap || _zoom <= 0)
-        {
-            return new Size(0, 0);
-        }
-
-        return new Size(bitmap.Width / _zoom, bitmap.Height / _zoom);
+        return _scale.TryToPage(PageImage, e.GetPosition(PageImage), _zoom, out pagePoint);
     }
 }
