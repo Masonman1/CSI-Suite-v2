@@ -19,6 +19,9 @@ internal sealed class PageImageScale : IDisposable
     internal static double RenderZoom => RenderDpi / PdfLibrary.DipPerInch;
 
     private readonly DispatcherTimer _timer;
+    private BitmapSource? _base;
+    private BitmapSource? _clip;
+    private Rect _clipRect;
     private Size _pageSize;
     private double _renderedZoom;
     private double _viewZoom = 1;
@@ -60,25 +63,35 @@ internal sealed class PageImageScale : IDisposable
         return Math.Min(viewZoom, RenderZoom);
     }
 
-    public void Show(Image target, PdfPageImage raster, Size pageSize, Rect clip, double renderedZoom, double viewZoom)
+    public void Show(Image target, PdfPageImage raster, Size pageSize, double renderedZoom, double viewZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
         Cancel();
         _pageSize = pageSize;
         _renderedZoom = renderedZoom;
+        _clip = null;
+        _clipRect = Rect.Empty;
+        _base = Freeze(raster, new Rect(pageSize));
         target.Stretch = Stretch.None;
-        Assign(target, raster, clip);
+        Publish(target);
         Apply(target, viewZoom);
     }
 
-    public void Replace(Image target, PdfPageImage raster, Rect clip, double renderedZoom)
+    public void Composite(Image target, PdfPageImage raster, Rect clip, double renderedZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
+        if (_base is null)
+        {
+            throw new InvalidOperationException("A page base is required before a clip.");
+        }
+
         Cancel();
         _renderedZoom = renderedZoom;
-        Assign(target, raster, clip);
+        _clipRect = clip;
+        _clip = Freeze(raster, clip);
+        Publish(target);
     }
 
     public void Apply(Image target, double viewZoom)
@@ -98,6 +111,9 @@ internal sealed class PageImageScale : IDisposable
         Cancel();
         target.Source = null;
         target.LayoutTransform = Transform.Identity;
+        _base = null;
+        _clip = null;
+        _clipRect = Rect.Empty;
         _pageSize = default;
         _renderedZoom = 0;
         _viewZoom = 1;
@@ -173,10 +189,33 @@ internal sealed class PageImageScale : IDisposable
         sharpen?.Invoke();
     }
 
-    private void Assign(Image target, PdfPageImage raster, Rect clip)
+    private void Publish(Image target)
     {
-        var dpiX = clip.Width > 0 ? raster.Width / clip.Width * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
-        var dpiY = clip.Height > 0 ? raster.Height / clip.Height * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
+        var group = new DrawingGroup();
+        if (_base is not null)
+        {
+            var page = new ImageDrawing(_base, new Rect(_pageSize));
+            page.Freeze();
+            group.Children.Add(page);
+        }
+
+        if (_clip is not null && !_clipRect.IsEmpty)
+        {
+            var placed = new ImageDrawing(_clip, _clipRect);
+            placed.Freeze();
+            group.Children.Add(placed);
+        }
+
+        group.Freeze();
+        var drawing = new DrawingImage(group);
+        drawing.Freeze();
+        target.Source = drawing;
+    }
+
+    private static BitmapSource Freeze(PdfPageImage raster, Rect rect)
+    {
+        var dpiX = rect.Width > 0 ? raster.Width / rect.Width * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
+        var dpiY = rect.Height > 0 ? raster.Height / rect.Height * PdfLibrary.DipPerInch : PdfLibrary.DipPerInch;
         var bitmap = new WriteableBitmap(
             raster.Width,
             raster.Height,
@@ -190,18 +229,6 @@ internal sealed class PageImageScale : IDisposable
             raster.Width * 4,
             0);
         bitmap.Freeze();
-        var sheet = new RectangleGeometry(new Rect(_pageSize));
-        sheet.Freeze();
-        var page = new GeometryDrawing(Brushes.White, null, sheet);
-        page.Freeze();
-        var placed = new ImageDrawing(bitmap, clip);
-        placed.Freeze();
-        var group = new DrawingGroup();
-        group.Children.Add(page);
-        group.Children.Add(placed);
-        group.Freeze();
-        var drawing = new DrawingImage(group);
-        drawing.Freeze();
-        target.Source = drawing;
+        return bitmap;
     }
 }

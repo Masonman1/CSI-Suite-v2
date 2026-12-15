@@ -75,6 +75,7 @@ internal static class ViewerTestHost
         };
         window.Show();
         control.UpdateLayout();
+        WaitForPage(control);
         return window;
     }
 
@@ -93,7 +94,16 @@ internal static class ViewerTestHost
         };
         window.Show();
         control.UpdateLayout();
+        WaitForPage(control);
         return window;
+    }
+
+    private static void WaitForPage(PdfViewerControl control)
+    {
+        if (control.PageCount > 0)
+        {
+            Until(() => control.PageImage.Source is not null);
+        }
     }
 
     internal static void Wait(TimeSpan time)

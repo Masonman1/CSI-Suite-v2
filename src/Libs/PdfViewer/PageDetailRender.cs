@@ -16,7 +16,7 @@ internal sealed class PageDetailRender : IDisposable
         _dispatcher = dispatcher;
     }
 
-    public void Start(PdfPageRenderer renderer, int page, double zoom, PdfPageClip clip, Action<PdfPageImage> apply)
+    public void Start(PdfPageRenderer renderer, int page, double zoom, PdfPageClip? clip, Action<PdfPageImage> apply)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(renderer);
@@ -44,7 +44,7 @@ internal sealed class PageDetailRender : IDisposable
         Cancel();
     }
 
-    private void Step(PdfPageRenderer renderer, int page, double zoom, PdfPageClip clip, int ticket, Action<PdfPageImage> apply)
+    private void Step(PdfPageRenderer renderer, int page, double zoom, PdfPageClip? clip, int ticket, Action<PdfPageImage> apply)
     {
         if (_disposed || ticket != _ticket)
         {

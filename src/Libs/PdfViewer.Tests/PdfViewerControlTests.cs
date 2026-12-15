@@ -28,14 +28,12 @@ public sealed class PdfViewerControlTests
                 Assert.NotNull(page);
                 Assert.Equal(96d, page.Width);
                 Assert.Equal(96d, page.Height);
-                var visible = VisiblePage(control);
-                var bitmap = ClipBitmap(page);
-                Assert.Equal(Pixels(visible.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
-                Assert.True(visible.Width < page.Width || visible.Height < page.Height);
-                Assert.True(
-                    bitmap.PixelWidth < Pixels(page.Width, PageImageScale.FirstZoom)
-                    || bitmap.PixelHeight < Pixels(page.Height, PageImageScale.FirstZoom));
+                Assert.Single(Drawings(page));
+                var bitmap = BaseBitmap(page);
+                Assert.Equal(Pixels(page.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
+                Assert.Equal(Pixels(page.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
+                Assert.Equal(PageImageScale.FirstDpi, bitmap.DpiX);
+                Assert.Equal(PageImageScale.FirstDpi, bitmap.DpiY);
             }
             finally
             {
@@ -70,14 +68,17 @@ public sealed class PdfViewerControlTests
                 Assert.Equal(2d, scale.ScaleY);
 
                 ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, page));
-                var sharp = ClipBitmap(control.PageImage.Source);
+                var sharpSource = control.PageImage.Source;
+                Assert.Equal(2, Drawings(sharpSource).Count);
+                Assert.Same(first, BaseBitmap(sharpSource));
+                var sharp = ClipBitmap(sharpSource);
                 Assert.NotSame(first, sharp);
                 var visible = VisiblePage(control);
                 var target = Math.Min(control.Zoom, PageImageScale.RenderZoom);
                 Assert.Equal(Pixels(visible.Width, target), sharp.PixelWidth);
                 Assert.Equal(Pixels(visible.Height, target), sharp.PixelHeight);
-                Assert.Equal(width, control.PageImage.Source.Width);
-                Assert.Equal(height, control.PageImage.Source.Height);
+                Assert.Equal(width, sharpSource.Width);
+                Assert.Equal(height, sharpSource.Height);
                 var after = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
                 Assert.Equal(scale.ScaleX, after.ScaleX);
                 Assert.Equal(scale.ScaleY, after.ScaleY);
@@ -153,12 +154,16 @@ public sealed class PdfViewerControlTests
                 Assert.Same(detail, control.PageImage.Source);
 
                 control.Zoom = 1;
+                var before = control.PageImage.Source;
                 control.CurrentPage = 2;
-                var page = ClipBitmap(control.PageImage.Source);
-                Assert.NotSame(detail, control.PageImage.Source);
-                var visible = VisiblePage(control);
-                Assert.Equal(Pixels(visible.Width, PageImageScale.FirstZoom), page.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, PageImageScale.FirstZoom), page.PixelHeight);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Same(before, control.PageImage.Source);
+                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, before));
+                var page = BaseBitmap(control.PageImage.Source);
+                Assert.Equal(Pixels(control.PageImage.Source.Width, PageImageScale.FirstZoom), page.PixelWidth);
+                Assert.Equal(Pixels(control.PageImage.Source.Height, PageImageScale.FirstZoom), page.PixelHeight);
+                Assert.Equal(PageImageScale.FirstDpi, page.DpiX);
+                Assert.Equal(PageImageScale.FirstDpi, page.DpiY);
             }
             finally
             {
@@ -196,6 +201,7 @@ public sealed class PdfViewerControlTests
                 ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, first));
                 var sharpSource = control.PageImage.Source;
                 Assert.NotSame(first, sharpSource);
+                Assert.Same(BaseBitmap(first), BaseBitmap(sharpSource));
                 var visible = VisiblePage(control);
                 var target = Math.Min(control.Zoom, PageImageScale.RenderZoom);
                 var sharp = ClipBitmap(sharpSource);
@@ -453,13 +459,15 @@ public sealed class PdfViewerControlTests
                 var first = control.PageImage.Source;
                 control.Zoom = 2;
                 control.CurrentPage = 2;
-                var second = control.PageImage.Source;
-                Assert.NotSame(first, second);
-                var visible = VisiblePage(control);
-                var bitmap = ClipBitmap(second);
-                Assert.Equal(Pixels(visible.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
+                Assert.Equal(2, control.CurrentPage);
+                Assert.Same(first, control.PageImage.Source);
                 control.Zoom = 1;
+                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, first));
+                var second = control.PageImage.Source;
+                Assert.Single(Drawings(second));
+                var bitmap = BaseBitmap(second);
+                Assert.Equal(Pixels(second.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
+                Assert.Equal(Pixels(second.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
                 ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
                 Assert.Same(second, control.PageImage.Source);
             }
@@ -484,12 +492,25 @@ public sealed class PdfViewerControlTests
         return visible;
     }
 
-    private static BitmapSource ClipBitmap(ImageSource? source)
+    private static List<ImageDrawing> Drawings(ImageSource? source)
     {
         var drawing = Assert.IsType<DrawingImage>(source);
         var group = Assert.IsType<DrawingGroup>(drawing.Drawing);
-        var placed = Assert.Single(group.Children.OfType<ImageDrawing>());
-        return Assert.IsAssignableFrom<BitmapSource>(placed.ImageSource);
+        return group.Children.OfType<ImageDrawing>().ToList();
+    }
+
+    private static BitmapSource BaseBitmap(ImageSource? source)
+    {
+        var drawings = Drawings(source);
+        Assert.NotEmpty(drawings);
+        return Assert.IsAssignableFrom<BitmapSource>(drawings[0].ImageSource);
+    }
+
+    private static BitmapSource ClipBitmap(ImageSource? source)
+    {
+        var drawings = Drawings(source);
+        Assert.NotEmpty(drawings);
+        return Assert.IsAssignableFrom<BitmapSource>(drawings[^1].ImageSource);
     }
 
     private static int Pixels(double dips, double zoom)

@@ -348,6 +348,11 @@ public sealed class PdfCropTests
         };
         window.Show();
         control.UpdateLayout();
+        if (control.PageCount > 0)
+        {
+            ViewerTestHost.Until(() => control.PageImage.Source is not null);
+        }
+
         return window;
     }
 

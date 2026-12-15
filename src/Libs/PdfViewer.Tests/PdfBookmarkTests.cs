@@ -74,6 +74,23 @@ public sealed class PdfBookmarkTests
     }
 
     [Fact]
+    public void Page_change_selects_the_bookmark_before_the_bitmap_changes()
+    {
+        UseShown(BuildOutlinePdf(), control =>
+        {
+            ViewerTestHost.Until(() => control.PageImage.Source is not null);
+            var chapter = Assert.IsType<PdfBookmark>(control.Outline.SelectedItem);
+            Assert.Equal("Chapter", chapter.Title);
+            var first = control.PageImage.Source;
+            control.CurrentPage = 2;
+            Assert.Equal(2, control.CurrentPage);
+            var section = Assert.IsType<PdfBookmark>(control.Outline.SelectedItem);
+            Assert.Equal("Section", section.Title);
+            Assert.Same(first, control.PageImage.Source);
+        });
+    }
+
+    [Fact]
     public void Dispose_clears_bookmarks()
     {
         UsePdf(BuildOutlinePdf(), control =>
