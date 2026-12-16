@@ -82,7 +82,7 @@ internal sealed class SelectTextTool : PointerTool
             return false;
         }
 
-        ClipboardText.Copy(_selectedText);
+        Clipboard.SetText(_selectedText);
         return true;
     }
 

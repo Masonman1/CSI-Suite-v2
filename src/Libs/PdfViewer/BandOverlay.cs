@@ -16,8 +16,7 @@ internal sealed class BandOverlay : PageOverlay
     {
         _band = pageRect;
         _bandShown = true;
-        StoreZoom(zoom);
-        InvalidateVisual();
+        SetZoom(zoom);
     }
 
     public void Hide()

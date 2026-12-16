@@ -18,12 +18,7 @@ internal class PageOverlay : FrameworkElement
 
     public void SetZoom(double zoom)
     {
-        StoreZoom(zoom);
-        InvalidateVisual();
-    }
-
-    protected void StoreZoom(double zoom)
-    {
         _zoom = zoom;
+        InvalidateVisual();
     }
 }

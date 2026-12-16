@@ -26,8 +26,7 @@ internal sealed class MarkupOverlay : PageOverlay
         _draft = draft;
         _textDraft = textDraft;
         _stampDraft = stampDraft;
-        StoreZoom(zoom);
-        InvalidateVisual();
+        SetZoom(zoom);
     }
 
     protected override void OnRender(DrawingContext drawingContext)
@@ -68,25 +67,24 @@ internal sealed class MarkupOverlay : PageOverlay
         var brush = Freeze(markup.Color);
         var pen = new Pen(brush, markup.Thickness * Zoom);
         pen.Freeze();
-        var start = new Point(markup.Start.X * Zoom, markup.Start.Y * Zoom);
-        var end = new Point(markup.End.X * Zoom, markup.End.Y * Zoom);
+        var start = PageSpace.ToView(markup.Start, Zoom);
+        var end = PageSpace.ToView(markup.End, Zoom);
         if (markup.Kind == MarkupKind.Line)
         {
             drawingContext.DrawLine(pen, start, end);
             return;
         }
 
-        drawingContext.DrawRectangle(null, pen, new Rect(start, end));
+        drawingContext.DrawRectangle(null, pen, PageSpace.ToView(new Rect(markup.Start, markup.End), Zoom));
     }
 
     private void DrawText(DrawingContext drawingContext, TextMarkup markup)
     {
         var brush = Freeze(markup.Color);
-        var origin = new Point(markup.Start.X * Zoom, markup.Start.Y * Zoom);
+        var origin = PageSpace.ToView(markup.Start, Zoom);
         if (markup.Kind == TextMarkupKind.TextBox)
         {
-            var end = new Point(markup.End.X * Zoom, markup.End.Y * Zoom);
-            var rect = new Rect(origin, end);
+            var rect = PageSpace.ToView(new Rect(markup.Start, markup.End), Zoom);
             var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * Zoom);
             pen.Freeze();
             drawingContext.DrawRectangle(null, pen, rect);

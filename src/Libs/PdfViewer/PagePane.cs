@@ -6,19 +6,25 @@ namespace PdfViewer;
 
 internal sealed class PagePane : IDisposable
 {
-    private readonly ViewHistory _history = new();
-    private readonly PendingOffset _offsets = new();
-    private Point _panOrigin;
-    private double _panStartHorizontal;
-    private double _panStartVertical;
+    private readonly Action<PagePane, double> _setZoom;
+    private readonly Action<PagePane, int> _showPage;
 
-    public PagePane(ScrollViewer viewport, Image pageImage, Dispatcher dispatcher)
+    public PagePane(
+        ScrollViewer viewport,
+        Image pageImage,
+        Dispatcher dispatcher,
+        Action<PagePane, double> setZoom,
+        Action<PagePane, int> showPage)
     {
         ArgumentNullException.ThrowIfNull(viewport);
         ArgumentNullException.ThrowIfNull(pageImage);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(setZoom);
+        ArgumentNullException.ThrowIfNull(showPage);
         Viewport = viewport;
         PageImage = pageImage;
+        _setZoom = setZoom;
+        _showPage = showPage;
         Scale = new PageImageScale();
         Ready = new PageRenderReady();
         Detail = new PageDetailRender(dispatcher);
@@ -34,6 +40,10 @@ internal sealed class PagePane : IDisposable
 
     public PageDetailRender Detail { get; }
 
+    public PendingOffset Offsets { get; } = new();
+
+    public ViewHistory History { get; } = new();
+
     public int Page { get; private set; }
 
     public double Zoom { get; private set; } = 1;
@@ -46,9 +56,7 @@ internal sealed class PagePane : IDisposable
 
     public bool Continuous { get; private set; }
 
-    public bool Panning { get; private set; }
-
-    public bool HasPendingOffset => _offsets.HasValue;
+    public ViewState View => new(Page, Zoom, HorizontalOffset, VerticalOffset);
 
     public double HorizontalOffset => Viewport.HorizontalOffset;
 
@@ -103,90 +111,30 @@ internal sealed class PagePane : IDisposable
         Viewport.ScrollToVerticalOffset(offset);
     }
 
-    public void QueueOffset(double horizontal, double vertical, bool applyHorizontal, bool fromBottom)
+    public void Travel(bool back, int pageCount)
     {
-        _offsets.Queue(horizontal, vertical, applyHorizontal, fromBottom);
-    }
-
-    public void ClearPendingOffset()
-    {
-        _offsets.Clear();
-    }
-
-    public void ApplyPendingOffset()
-    {
-        _offsets.Apply(Viewport);
-    }
-
-    public void BeginPan(Point origin)
-    {
-        Panning = true;
-        _panOrigin = origin;
-        _panStartHorizontal = HorizontalOffset;
-        _panStartVertical = VerticalOffset;
-    }
-
-    public void MovePan(Point position)
-    {
-        var delta = position - _panOrigin;
-        ScrollTo(_panStartHorizontal - delta.X, _panStartVertical - delta.Y);
-    }
-
-    public void EndPan()
-    {
-        if (!Panning)
+        if (Page < 1 || !History.TryTravel(back, View, out var target))
         {
             return;
         }
 
-        var startHorizontal = _panStartHorizontal;
-        var startVertical = _panStartVertical;
-        Panning = false;
-        ReleaseCapture();
-        if (HorizontalOffset != startHorizontal || VerticalOffset != startVertical)
-        {
-            _history.Remember(new ViewState(Page, Zoom, startHorizontal, startVertical));
-        }
+        Restore(target, pageCount);
     }
 
-    public void RememberCurrent()
+    public void Restore(ViewState view, int pageCount)
     {
-        _history.Remember(Capture());
-    }
-
-    public void ClearHistory()
-    {
-        _history.Clear();
-    }
-
-    public void Travel(bool back, int pageCount, Action<PagePane, int> showPage, Action<PagePane, double> setZoom)
-    {
-        ArgumentNullException.ThrowIfNull(showPage);
-        ArgumentNullException.ThrowIfNull(setZoom);
-        if (Page < 1 || !_history.TryTravel(back, Capture(), out var target))
-        {
-            return;
-        }
-
-        Restore(target, pageCount, showPage, setZoom);
-    }
-
-    public void Restore(ViewState view, int pageCount, Action<PagePane, int> showPage, Action<PagePane, double> setZoom)
-    {
-        ArgumentNullException.ThrowIfNull(showPage);
-        ArgumentNullException.ThrowIfNull(setZoom);
-        _history.Without(() =>
+        History.Without(() =>
         {
             var pageChanges = view.Page != Page && view.Page >= 1 && view.Page <= pageCount;
             if (!double.IsNaN(view.Zoom) && view.Zoom != Zoom)
             {
-                setZoom(this, view.Zoom);
+                _setZoom(this, view.Zoom);
             }
 
             if (pageChanges)
             {
-                _offsets.Queue(view.HorizontalOffset, view.VerticalOffset, true, false);
-                showPage(this, view.Page);
+                Offsets.Queue(view.HorizontalOffset, view.VerticalOffset, true, false);
+                _showPage(this, view.Page);
                 return;
             }
 
@@ -207,10 +155,5 @@ internal sealed class PagePane : IDisposable
     {
         Detail.Dispose();
         Scale.Dispose();
-    }
-
-    private ViewState Capture()
-    {
-        return new ViewState(Page, Zoom, HorizontalOffset, VerticalOffset);
     }
 }

@@ -6,6 +6,7 @@ internal sealed class PanTool : PointerTool
 {
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
+    private readonly PanDrag _drag = new();
 
     public PanTool(
         PagePane primary,
@@ -23,35 +24,35 @@ internal sealed class PanTool : PointerTool
 
     public override void OnDeactivated()
     {
-        _primary.EndPan();
-        _secondary.EndPan();
+        _drag.End(_primary);
+        _drag.End(_secondary);
     }
 
     public override void OnPointerMove(PagePane pane, MouseEventArgs e)
     {
-        if (!pane.Panning)
+        if (!_drag.IsOn(pane))
         {
             return;
         }
 
-        pane.MovePan(e.GetPosition(pane.Viewport));
+        _drag.Move(e.GetPosition(pane.Viewport));
         e.Handled = true;
     }
 
     public override void OnPointerUp(PagePane pane, MouseButtonEventArgs e)
     {
-        if (!pane.Panning)
+        if (!_drag.IsOn(pane))
         {
             return;
         }
 
-        pane.EndPan();
+        _drag.End(pane);
         e.Handled = true;
     }
 
     public override void OnLostCapture(PagePane pane)
     {
-        pane.EndPan();
+        _drag.End(pane);
     }
 
     protected override Cursor? ChooseCursor(PagePane pane)
@@ -61,7 +62,7 @@ internal sealed class PanTool : PointerTool
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)
     {
-        pane.BeginPan(e.GetPosition(pane.Viewport));
+        _drag.Begin(pane, e.GetPosition(pane.Viewport));
         pane.Viewport.CaptureMouse();
         e.Handled = true;
     }

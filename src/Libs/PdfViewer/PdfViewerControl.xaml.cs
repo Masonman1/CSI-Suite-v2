@@ -85,8 +85,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public PdfViewerControl()
     {
         InitializeComponent();
-        _primary = new PagePane(Viewport, PageImage, Dispatcher);
-        _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, Dispatcher);
+        _primary = new PagePane(Viewport, PageImage, Dispatcher, SetZoom, GoToPage);
+        _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, Dispatcher, SetZoom, GoToPage);
         _active = _primary;
         _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
         _menus = new OutlineMenus(
@@ -123,8 +123,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _markup,
             ApplyMarkup,
             OpenEditor,
-            CapturePointer,
-            ReleasePointerCapture,
             SchedulePlacement);
         PageHost.Children.Add(_select.PrimaryOverlay);
         PageHost.Children.Add(_text.PrimaryOverlay);
@@ -444,13 +442,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _renderer.Load(path);
         _sourcePath = path;
         Split(SplitKind.None);
-        _primary.ClearHistory();
-        _secondary.ClearHistory();
+        _primary.History.Clear();
+        _secondary.History.Clear();
         _secondary.DisableContinuous();
         _secondary.SetPage(0);
         _secondary.SetZoom(1);
         _secondary.PaintPending = false;
-        _secondary.ClearPendingOffset();
+        _secondary.Offsets.Clear();
         _secondary.Ready.Reset();
         _secondary.Detail.Cancel();
         _secondary.Scale.Cancel();
@@ -648,7 +646,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         pane.LayoutDepth++;
         try
         {
-            var pending = pane.HasPendingOffset;
+            var pending = pane.Offsets.HasValue;
             var horizontal = pane.HorizontalOffset;
             var vertical = pane.VerticalOffset;
             pane.Scale.Apply(pane.PageImage, pane.Zoom);
@@ -704,6 +702,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
             if (pane == _primary)
             {
+                if (pageChanged)
+                {
+                    CloseTextEditor();
+                    if (_crop.IsActive)
+                    {
+                        ReleasePointerCapture(_crop.ClearRectangle());
+                    }
+
+                    ReleasePointerCapture(_markup.CancelDraft());
+                }
+
                 OutlineTree.Select(Outline, Bookmarks, page);
                 ApplyMarkup();
                 _crop.Apply(CropLayer, pane.Zoom);
@@ -726,14 +735,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 },
                 (shown, viewZoom) => Sharpen(pane, shown, viewZoom)))
             {
-                pane.ApplyPendingOffset();
+                pane.Offsets.Apply(pane.Viewport);
                 return;
             }
 
             if (page < 1)
             {
                 pane.PaintPending = false;
-                pane.ClearPendingOffset();
+                pane.Offsets.Clear();
                 pane.Ready.ClearBase();
                 pane.Detail.Cancel();
                 pane.Scale.Clear(pane.PageImage);
@@ -766,7 +775,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                     pane.Scale,
                     pane.Detail,
                     (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
-                pane.ApplyPendingOffset();
+                pane.Offsets.Apply(pane.Viewport);
                 return;
             }
 
@@ -975,11 +984,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _markup.Abandon();
     }
 
-    private void CapturePointer()
-    {
-        Viewport.CaptureMouse();
-    }
-
     private void ReleasePointerCapture(bool endedDrag)
     {
         if (endedDrag)
@@ -1102,9 +1106,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _primary.CopyContinuousFrom(_secondary);
         _primary.Restore(
             new ViewState(_secondary.Page, _secondary.Zoom, _secondary.HorizontalOffset, _secondary.VerticalOffset),
-            PageCount,
-            GoToPage,
-            SetZoom);
+            PageCount);
     }
 
     private void UpdateTabs()
@@ -1251,13 +1253,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void CopyPrimaryToSecondary()
     {
-        _secondary.ClearHistory();
+        _secondary.History.Clear();
         _secondary.DisableContinuous();
         _secondary.SetZoom(_primary.Zoom);
         _secondary.Ready.Reset();
         _secondary.Detail.Cancel();
         _secondary.Scale.Cancel();
-        _secondary.QueueOffset(_primary.HorizontalOffset, _primary.VerticalOffset, true, false);
+        _secondary.Offsets.Queue(_primary.HorizontalOffset, _primary.VerticalOffset, true, false);
         ShowPage(_secondary, _primary.Page);
     }
 
@@ -1285,18 +1287,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        pane.RememberCurrent();
-        if (pane == _primary)
-        {
-            CloseTextEditor();
-            if (_crop.IsActive)
-            {
-                ReleasePointerCapture(_crop.ClearRectangle());
-            }
-
-            ReleasePointerCapture(_markup.CancelDraft());
-        }
-
+        pane.History.Remember(pane.View);
         ShowPage(pane, page);
     }
 
@@ -1307,7 +1298,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        pane.Travel(back, PageCount, GoToPage, SetZoom);
+        pane.Travel(back, PageCount);
     }
 
     private void SetZoom(PagePane pane, double zoom)
@@ -1329,7 +1320,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         if (pane.Page >= 1)
         {
-            pane.RememberCurrent();
+            pane.History.Remember(pane.View);
         }
 
         pane.SetZoom(zoom);

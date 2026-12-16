@@ -43,7 +43,7 @@ internal sealed class ContinuousScrollTool
                 return;
             }
 
-            pane.QueueOffset(0, -next, false, true);
+            pane.Offsets.Queue(0, -next, false, true);
             _goToPage(pane, pane.Page - 1);
             return;
         }
@@ -56,7 +56,7 @@ internal sealed class ContinuousScrollTool
                 return;
             }
 
-            pane.QueueOffset(0, next - limit, false, false);
+            pane.Offsets.Queue(0, next - limit, false, false);
             _goToPage(pane, pane.Page + 1);
             return;
         }

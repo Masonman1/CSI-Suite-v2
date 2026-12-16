@@ -4,10 +4,6 @@ namespace PdfViewer;
 
 internal sealed class ZoomTool : PointerTool
 {
-    internal static Cursor ZoomInCursor { get; } = MagnifierCursor.ZoomIn;
-
-    internal static Cursor ZoomOutCursor { get; } = MagnifierCursor.ZoomOut;
-
     private readonly double _wheelFactor;
     private readonly Action<PagePane, double, MouseEventArgs> _zoomAt;
     private readonly Func<bool> _zoomOut;
@@ -30,7 +26,7 @@ internal sealed class ZoomTool : PointerTool
 
     protected override Cursor? ChooseCursor(PagePane pane)
     {
-        return _zoomOut() ? ZoomOutCursor : ZoomInCursor;
+        return _zoomOut() ? MagnifierCursor.ZoomOut : MagnifierCursor.ZoomIn;
     }
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)

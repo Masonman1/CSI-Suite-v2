@@ -14,8 +14,6 @@ internal sealed class PointerGate
     private readonly MarkupMode _markup;
     private readonly Action _applyMarkup;
     private readonly Action<TextMarkup, string, bool> _openEditor;
-    private readonly Action _capture;
-    private readonly Action<bool> _releaseCapture;
     private readonly Action<TextMarkup> _schedulePlacement;
 
     public PointerGate(
@@ -27,8 +25,6 @@ internal sealed class PointerGate
         MarkupMode markup,
         Action applyMarkup,
         Action<TextMarkup, string, bool> openEditor,
-        Action capture,
-        Action<bool> releaseCapture,
         Action<TextMarkup> schedulePlacement)
     {
         ArgumentNullException.ThrowIfNull(tool);
@@ -39,8 +35,6 @@ internal sealed class PointerGate
         ArgumentNullException.ThrowIfNull(markup);
         ArgumentNullException.ThrowIfNull(applyMarkup);
         ArgumentNullException.ThrowIfNull(openEditor);
-        ArgumentNullException.ThrowIfNull(capture);
-        ArgumentNullException.ThrowIfNull(releaseCapture);
         ArgumentNullException.ThrowIfNull(schedulePlacement);
         _tool = tool;
         _primary = primary;
@@ -50,8 +44,6 @@ internal sealed class PointerGate
         _markup = markup;
         _applyMarkup = applyMarkup;
         _openEditor = openEditor;
-        _capture = capture;
-        _releaseCapture = releaseCapture;
         _schedulePlacement = schedulePlacement;
     }
 
@@ -72,60 +64,37 @@ internal sealed class PointerGate
     {
         ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(e);
+        if (MovePrimary(pane, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         _tool().OnPointerMove(pane, e);
-        if (e.Handled || pane != _primary)
-        {
-            return;
-        }
-
-        var pagePoint = _primary.Scale.ToPage(e.GetPosition(_pageImage));
-        if (_markup.Move(pagePoint, _primary.Scale.PageSize))
-        {
-            _applyMarkup();
-            e.Handled = true;
-            return;
-        }
-
-        if (_crop.Move(pagePoint, _primary.Scale.PageSize))
-        {
-            _crop.Apply(_cropLayer, _primary.Zoom);
-            e.Handled = true;
-        }
     }
 
     public void Up(PagePane pane, MouseButtonEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(e);
+        if (EndPrimary(pane))
+        {
+            e.Handled = true;
+            return;
+        }
+
         _tool().OnPointerUp(pane, e);
-        if (e.Handled || pane != _primary)
-        {
-            return;
-        }
-
-        if (EndMarkupDrag())
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (EndCropDrag())
-        {
-            e.Handled = true;
-        }
     }
 
     public void Lost(PagePane pane)
     {
         ArgumentNullException.ThrowIfNull(pane);
-        _tool().OnLostCapture(pane);
-        if (pane != _primary)
+        if (EndPrimary(pane))
         {
             return;
         }
 
-        EndMarkupDrag();
-        EndCropDrag();
+        _tool().OnLostCapture(pane);
     }
 
     private bool ClaimDown(PagePane pane, MouseButtonEventArgs e)
@@ -140,7 +109,7 @@ internal sealed class PointerGate
 
             _markup.Press(markupPoint, _primary.Scale.PageSize);
             _applyMarkup();
-            _capture();
+            _primary.Viewport.CaptureMouse();
             return true;
         }
 
@@ -151,11 +120,49 @@ internal sealed class PointerGate
                 _primary.Scale.PageSize,
                 OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / _primary.Zoom);
             _crop.Apply(_cropLayer, _primary.Zoom);
-            _capture();
+            _primary.Viewport.CaptureMouse();
             return true;
         }
 
         return false;
+    }
+
+    private bool MovePrimary(PagePane pane, MouseEventArgs e)
+    {
+        if (pane != _primary)
+        {
+            return false;
+        }
+
+        var pagePoint = _primary.Scale.ToPage(e.GetPosition(_pageImage));
+        if (_markup.Move(pagePoint, _primary.Scale.PageSize))
+        {
+            _applyMarkup();
+            return true;
+        }
+
+        if (_crop.Move(pagePoint, _primary.Scale.PageSize))
+        {
+            _crop.Apply(_cropLayer, _primary.Zoom);
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool EndPrimary(PagePane pane)
+    {
+        if (pane != _primary)
+        {
+            return false;
+        }
+
+        if (EndMarkupDrag())
+        {
+            return true;
+        }
+
+        return EndCropDrag();
     }
 
     private bool EndCropDrag()
@@ -166,7 +173,7 @@ internal sealed class PointerGate
         }
 
         _crop.Apply(_cropLayer, _primary.Zoom);
-        _releaseCapture(true);
+        _primary.ReleaseCapture();
         return true;
     }
 
@@ -178,7 +185,7 @@ internal sealed class PointerGate
         }
 
         _applyMarkup();
-        _releaseCapture(true);
+        _primary.ReleaseCapture();
         if (_markup.TakePlacement() is TextMarkup placement)
         {
             _schedulePlacement(placement);

@@ -15,8 +15,7 @@ internal sealed class TextHighlightOverlay : PageOverlay
     {
         _highlights.Clear();
         _highlights.AddRange(pageRects);
-        StoreZoom(zoom);
-        InvalidateVisual();
+        SetZoom(zoom);
     }
 
     public void Clear()

@@ -20,9 +20,8 @@ internal sealed class CropOverlay : PageOverlay
     public void Show(Rect pageRectangle, double zoom)
     {
         _pageRectangle = pageRectangle;
-        StoreZoom(zoom);
         _shown = true;
-        InvalidateVisual();
+        SetZoom(zoom);
     }
 
     public void Hide()
@@ -38,11 +37,7 @@ internal sealed class CropOverlay : PageOverlay
             return;
         }
 
-        var rect = new Rect(
-            _pageRectangle.X * Zoom,
-            _pageRectangle.Y * Zoom,
-            _pageRectangle.Width * Zoom,
-            _pageRectangle.Height * Zoom);
+        var rect = PageSpace.ToView(_pageRectangle, Zoom);
         drawingContext.DrawRectangle(null, RectanglePen, rect);
 
         var half = HandleSize / 2;
