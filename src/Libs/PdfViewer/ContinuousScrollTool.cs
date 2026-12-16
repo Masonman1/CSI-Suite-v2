@@ -17,23 +17,11 @@ internal sealed class ContinuousScrollTool
         _pageCount = pageCount;
     }
 
-    public void Toggle(PagePane pane)
-    {
-        pane.Continuous = !pane.Continuous;
-    }
-
-    public void Disable(PagePane pane)
-    {
-        pane.Continuous = false;
-    }
-
-    public void Copy(PagePane source, PagePane target)
-    {
-        target.Continuous = source.Continuous;
-    }
-
     public void OnWheel(PagePane pane, MouseWheelEventArgs e, Action<PagePane, MouseWheelEventArgs> wheelZoom)
     {
+        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(wheelZoom);
         if (pane.Continuous)
         {
             ScrollPages(pane, e.Delta);
@@ -41,16 +29,6 @@ internal sealed class ContinuousScrollTool
         }
 
         wheelZoom(pane, e);
-    }
-
-    public Cursor? Resolve(PagePane pane, bool active, Cursor? toolCursor)
-    {
-        if (active && toolCursor is not null)
-        {
-            return toolCursor;
-        }
-
-        return pane.Continuous ? Cursors.Hand : null;
     }
 
     private void ScrollPages(PagePane pane, int delta)

@@ -2,14 +2,11 @@ using System.Windows.Input;
 
 namespace PdfViewer;
 
-internal sealed class PanTool : IPointerTool
+internal sealed class PanTool : PointerTool
 {
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
     private readonly Action<PagePane> _endPan;
-    private readonly ContinuousScrollTool _scroll;
-    private readonly Func<PagePane, bool> _isActive;
-    private readonly Action<PagePane, MouseWheelEventArgs> _wheelZoom;
 
     public PanTool(
         PagePane primary,
@@ -17,48 +14,25 @@ internal sealed class PanTool : IPointerTool
         Action<PagePane> endPan,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom,
+        Func<PagePane, MouseEventArgs, bool> toolHandles)
+        : base(scroll, isActive, wheelZoom, toolHandles)
     {
         ArgumentNullException.ThrowIfNull(primary);
         ArgumentNullException.ThrowIfNull(secondary);
         ArgumentNullException.ThrowIfNull(endPan);
-        ArgumentNullException.ThrowIfNull(scroll);
-        ArgumentNullException.ThrowIfNull(isActive);
-        ArgumentNullException.ThrowIfNull(wheelZoom);
         _primary = primary;
         _secondary = secondary;
         _endPan = endPan;
-        _scroll = scroll;
-        _isActive = isActive;
-        _wheelZoom = wheelZoom;
     }
 
-    public Cursor? CursorFor(PagePane pane)
-    {
-        return _scroll.Resolve(pane, _isActive(pane), Cursors.Hand);
-    }
-
-    public void OnActivated()
-    {
-    }
-
-    public void OnDeactivated()
+    public override void OnDeactivated()
     {
         _endPan(_primary);
         _endPan(_secondary);
     }
 
-    public void OnPointerDown(PagePane pane, MouseButtonEventArgs e)
-    {
-        pane.Panning = true;
-        pane.PanOrigin = e.GetPosition(pane.Viewport);
-        pane.PanStartHorizontal = pane.Viewport.HorizontalOffset;
-        pane.PanStartVertical = pane.Viewport.VerticalOffset;
-        pane.Viewport.CaptureMouse();
-        e.Handled = true;
-    }
-
-    public void OnPointerMove(PagePane pane, MouseEventArgs e)
+    public override void OnPointerMove(PagePane pane, MouseEventArgs e)
     {
         if (!pane.Panning)
         {
@@ -71,7 +45,7 @@ internal sealed class PanTool : IPointerTool
         e.Handled = true;
     }
 
-    public void OnPointerUp(PagePane pane, MouseButtonEventArgs e)
+    public override void OnPointerUp(PagePane pane, MouseButtonEventArgs e)
     {
         if (!pane.Panning)
         {
@@ -82,18 +56,23 @@ internal sealed class PanTool : IPointerTool
         e.Handled = true;
     }
 
-    public void OnLostCapture(PagePane pane)
+    public override void OnLostCapture(PagePane pane)
     {
         _endPan(pane);
     }
 
-    public void OnWheel(PagePane pane, MouseWheelEventArgs e)
+    protected override Cursor? ChooseCursor(PagePane pane)
     {
-        _scroll.OnWheel(pane, e, _wheelZoom);
+        return Cursors.Hand;
     }
 
-    public bool TryCopy(KeyEventArgs e)
+    protected override void Down(PagePane pane, MouseButtonEventArgs e)
     {
-        return false;
+        pane.Panning = true;
+        pane.PanOrigin = e.GetPosition(pane.Viewport);
+        pane.PanStartHorizontal = pane.Viewport.HorizontalOffset;
+        pane.PanStartVertical = pane.Viewport.VerticalOffset;
+        pane.Viewport.CaptureMouse();
+        e.Handled = true;
     }
 }

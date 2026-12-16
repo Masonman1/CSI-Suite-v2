@@ -6,8 +6,6 @@ internal interface IPointerTool
 {
     Cursor? CursorFor(PagePane pane);
 
-    void OnActivated();
-
     void OnDeactivated();
 
     void OnPointerDown(PagePane pane, MouseButtonEventArgs e);
