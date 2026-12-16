@@ -1,14 +1,14 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using System.Windows.Data;
 
 namespace PdfViewer;
 
 public sealed partial class MarkupPropertyBar : UserControl
 {
-    public const double ThicknessMinimum = 0.1;
+    public const double IntegerStep = 1;
+    public const double ThicknessMinimum = IntegerStep;
     public const double ThicknessMaximum = 100;
-    public const double ChannelMaximum = 255;
     public static readonly double OpacityMinimum = MarkupPropertySurface.OpacityMinimum;
     public static readonly double OpacityMaximum = MarkupPropertySurface.OpacityMaximum;
 
@@ -18,7 +18,11 @@ public sealed partial class MarkupPropertyBar : UserControl
         typeof(MarkupPropertyBar),
         new PropertyMetadata(null));
 
-    private bool _channels;
+    public static readonly DependencyProperty ToolProperty = DependencyProperty.Register(
+        nameof(Tool),
+        typeof(MarkupToolState),
+        typeof(MarkupPropertyBar),
+        new PropertyMetadata(null));
 
     public MarkupPropertyBar()
     {
@@ -31,6 +35,31 @@ public sealed partial class MarkupPropertyBar : UserControl
         set => SetValue(SurfaceProperty, value);
     }
 
+    public MarkupToolState? Tool
+    {
+        get => (MarkupToolState?)GetValue(ToolProperty);
+        set => SetValue(ToolProperty, value);
+    }
+
+    internal void ApplyDialog(System.Windows.Forms.ColorDialog dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        if (Surface is null)
+        {
+            return;
+        }
+
+        Surface.Color = MarkupColorDialog.Read(dialog);
+    }
+
+    private void OnStopClick(object sender, RoutedEventArgs e)
+    {
+        if (Tool?.Stop.CanExecute(null) == true)
+        {
+            Tool.Stop.Execute(null);
+        }
+    }
+
     private void OnSwatchClick(object sender, RoutedEventArgs e)
     {
         if (Surface is null)
@@ -38,26 +67,24 @@ public sealed partial class MarkupPropertyBar : UserControl
             return;
         }
 
-        _channels = false;
-        RedChannel.Value = Surface.Color.R;
-        GreenChannel.Value = Surface.Color.G;
-        BlueChannel.Value = Surface.Color.B;
-        _channels = true;
-        Picker.IsOpen = true;
-    }
-
-    private void OnChannelChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (!_channels || Surface is null)
+        using var dialog = MarkupColorDialog.Create(Surface.Color);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
         {
             return;
         }
 
-        Surface.Color = Color.FromRgb(Channel(RedChannel.Value), Channel(GreenChannel.Value), Channel(BlueChannel.Value));
+        ApplyDialog(dialog);
     }
 
-    private static byte Channel(double value)
+    private void OnNumberLostFocus(object sender, RoutedEventArgs e)
     {
-        return (byte)Math.Clamp(Math.Round(value), 0, ChannelMaximum);
+        if (sender is not TextBox box)
+        {
+            return;
+        }
+
+        var expression = BindingOperations.GetBindingExpression(box, TextBox.TextProperty);
+        expression?.UpdateSource();
+        expression?.UpdateTarget();
     }
 }

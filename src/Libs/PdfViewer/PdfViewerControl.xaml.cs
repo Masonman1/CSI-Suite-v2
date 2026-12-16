@@ -133,6 +133,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ExtendDown);
         MarkupProperties = new MarkupPropertySurface();
         MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity);
+        MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
         PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
         PageHost.Children.Add(_text.PrimaryOverlay);
@@ -184,6 +185,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal MarkupOverlay MarkupLayer { get; }
 
     public MarkupPropertySurface MarkupProperties { get; }
+
+    public MarkupToolState MarkupTool { get; }
 
     internal CropOverlay CropLayer { get; }
 
@@ -907,13 +910,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 CloseTextEditor();
                 ApplyMarkup();
             },
-            () =>
-            {
-                _markup.ClearSelection();
-                var ended = _markup.Cancel();
-                ApplyMarkup();
-                ReleasePointerCapture(ended);
-            },
+            CancelMarkup,
             () =>
             {
                 var confirmed = _crop.TryPrepareConfirm(out var rect, out var endedDrag);
@@ -1018,11 +1015,26 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _pointer.Lost(PaneFrom(sender));
     }
 
+    private void CancelMarkup()
+    {
+        _markup.ClearSelection();
+        var ended = _markup.Cancel();
+        ApplyMarkup();
+        ReleasePointerCapture(ended);
+    }
+
     private void ApplyMarkup()
     {
         _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
         _editor.Apply(_primary.Zoom, _markup.FontSize, _markup.Color);
         PublishProperties();
+        PublishTool();
+    }
+
+    private void PublishTool()
+    {
+        MarkupTool.Publish(_markup.Tool);
+        ApplyPointers();
     }
 
     private void PublishProperties()
@@ -1660,7 +1672,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ApplyPointer(PagePane pane)
     {
-        pane.Viewport.Cursor = _currentTool.CursorFor(pane);
+        pane.Viewport.Cursor = MarkupTools.Cursor(_markup.Tool) ?? _currentTool.CursorFor(pane);
     }
 
     private bool ControlDown()

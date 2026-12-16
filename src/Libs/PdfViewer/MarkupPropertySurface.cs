@@ -123,13 +123,30 @@ public sealed class MarkupPropertySurface : DependencyObject
     private static object CoerceThickness(DependencyObject sender, object baseValue)
     {
         var value = (double)baseValue;
-        return PdfMarkup.IsThickness(value) ? value : sender.GetValue(ThicknessProperty);
+        if (!PdfMarkup.IsThickness(value))
+        {
+            return sender.GetValue(ThicknessProperty);
+        }
+
+        var whole = Whole(value);
+        return PdfMarkup.IsThickness(whole) ? whole : sender.GetValue(ThicknessProperty);
     }
 
     private static object CoerceOpacity(DependencyObject sender, object baseValue)
     {
         var value = (double)baseValue;
-        return PdfMarkup.IsOpacity(value) ? value : sender.GetValue(OpacityProperty);
+        if (!PdfMarkup.IsOpacity(value))
+        {
+            return sender.GetValue(OpacityProperty);
+        }
+
+        var whole = Whole(value);
+        return PdfMarkup.IsOpacity(whole) ? whole : sender.GetValue(OpacityProperty);
+    }
+
+    private static double Whole(double value)
+    {
+        return Math.Round(value, MidpointRounding.AwayFromZero);
     }
 
     private static Brush Brush(Color color)

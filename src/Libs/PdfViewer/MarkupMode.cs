@@ -34,6 +34,43 @@ internal sealed class MarkupMode
 
     public bool IsActive => _active;
 
+    public MarkupToolKind Tool
+    {
+        get
+        {
+            if (!_active)
+            {
+                return MarkupToolKind.None;
+            }
+
+            if (_textTool)
+            {
+                return _textKind == TextMarkupKind.TextBox
+                    ? MarkupToolKind.TextBox
+                    : MarkupToolKind.Typewriter;
+            }
+
+            if (_stampTool)
+            {
+                if (_stampImage is not null)
+                {
+                    return MarkupToolKind.Image;
+                }
+
+                return _stampKind switch
+                {
+                    StampKind.Approved => MarkupToolKind.Approved,
+                    StampKind.Draft => MarkupToolKind.Draft,
+                    StampKind.Confidential => MarkupToolKind.Confidential,
+                    StampKind.Final => MarkupToolKind.Final,
+                    _ => MarkupToolKind.Image,
+                };
+            }
+
+            return _kind == MarkupKind.Line ? MarkupToolKind.Line : MarkupToolKind.Rectangle;
+        }
+    }
+
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
     public int Epoch => _epoch;

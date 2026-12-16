@@ -1102,7 +1102,7 @@ public sealed class PdfViewerControlTests
         return new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
     }
 
-    private static void Click(Button button)
+    internal static void Click(Button button)
     {
         var click = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
         click!.Invoke(button, null);

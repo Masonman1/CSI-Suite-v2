@@ -24,7 +24,8 @@
                     Command="{Binding LoadCommand}" />
         </StackPanel>
         <pdf:MarkupPropertyBar Grid.Row="1"
-                               Surface="{Binding MarkupProperties, ElementName=Viewer}" />
+                               Surface="{Binding MarkupProperties, ElementName=Viewer}"
+                               Tool="{Binding MarkupTool, ElementName=Viewer}" />
         <pdf:PdfViewerControl x:Name="Viewer" Grid.Row="2" />
     </Grid>
 </Window>

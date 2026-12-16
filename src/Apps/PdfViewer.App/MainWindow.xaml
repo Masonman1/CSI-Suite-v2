@@ -35,7 +35,8 @@
             </MenuItem>
         </Menu>
         <pdf:MarkupPropertyBar DockPanel.Dock="Top"
-                               Surface="{Binding MarkupProperties, ElementName=Viewer}" />
+                               Surface="{Binding MarkupProperties, ElementName=Viewer}"
+                               Tool="{Binding MarkupTool, ElementName=Viewer}" />
         <pdf:PdfViewerControl x:Name="Viewer" />
     </DockPanel>
 </Window>

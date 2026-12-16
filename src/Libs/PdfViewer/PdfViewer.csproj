@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="PdfViewer.Tests" />
   </ItemGroup>
 
@@ -35,7 +39,9 @@
     <Resource Include="Assets\Navigation\split-vertical.png" />
     <Resource Include="Assets\Navigation\unsplit.png" />
     <Resource Include="Assets\Navigation\zoom.png" />
+    <Resource Include="Assets\stop.png" />
     <None Remove="Assets\Navigation\*.png" />
+    <None Remove="Assets\stop.png" />
   </ItemGroup>
 
 </Project>

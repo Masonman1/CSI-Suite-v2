@@ -61,7 +61,7 @@ public sealed class MarkupPropertyTests
             ViewerTestHost.RaiseKey(control, Key.Escape);
             Assert.Empty(control.SelectedMarkups);
 
-            Click(control.SelectButton);
+            PdfViewerControlTests.Click(control.SelectButton);
             ViewerTestHost.Drag(window, control.PageImage, new Point(10, 20), new Point(65, 60));
             Assert.Equal(2, control.SelectedMarkups.Count);
             Assert.DoesNotContain(control.SelectedMarkups, markup => markup.Kind == MarkupKind.Rectangle);
@@ -102,7 +102,9 @@ public sealed class MarkupPropertyTests
             Assert.Equal(80, control.MarkupOpacity);
 
             var selected = Pixel(control.MarkupLayer, 50, 40);
-            Assert.True(selected.B > selected.R && selected.B > 80 && selected.A is > 80 and < 180, $"selected={selected}");
+            Assert.True(
+                selected.A == 255 && selected.B > 200 && selected.R < 40 && selected.G is > 50 and < 100,
+                $"selected={selected}");
             var other = Pixel(control.MarkupLayer, 50, 80);
             Assert.True(other.R > 140 && other.B < 40, $"other={other}");
             var highlight = Pixel(control.MarkupLayer, 50, 46);
@@ -134,10 +136,130 @@ public sealed class MarkupPropertyTests
             bar.OpacitySlider.Value = 25;
             Assert.Equal(25, control.MarkupOpacity);
 
-            bar.SwatchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            bar.BlueChannel.Value = MarkupPropertyBar.ChannelMaximum;
+            using var dialog = MarkupColorDialog.Create(control.MarkupColor);
+            dialog.Color = System.Drawing.Color.FromArgb(0, 0, 255);
+            bar.ApplyDialog(dialog);
             Assert.Equal(Colors.Blue, control.MarkupColor);
             window.Close();
+        });
+    }
+
+    [Fact]
+    public void Bar_content_follows_tool_activation()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            ShowBar(control, bar =>
+            {
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+                control.BeginLine();
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal("Line", bar.ToolName.Text);
+                control.BeginRectangle();
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal("Rectangle", bar.ToolName.Text);
+                control.BeginTypewriter();
+                Assert.Equal("Typewriter", bar.ToolName.Text);
+            });
+        });
+    }
+
+    [Fact]
+    public void Stop_and_escape_leave_tool_mode()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            ShowBar(control, bar =>
+            {
+                control.BeginLine();
+                Assert.True(control.MarkupTool.IsActive);
+                PdfViewerControlTests.Click(bar.StopButton);
+                Assert.False(control.MarkupTool.IsActive);
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+
+                control.BeginRectangle();
+                Assert.True(control.MarkupTool.IsActive);
+                ViewerTestHost.RaiseKey(control, Key.Escape);
+                Assert.False(control.MarkupTool.IsActive);
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+            });
+        });
+    }
+
+    [Fact]
+    public void Cursor_matches_the_active_markup_tool()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            Assert.Equal(Cursors.Hand, control.Viewport.Cursor);
+            control.BeginLine();
+            Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
+            control.BeginRectangle();
+            Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
+            control.BeginTypewriter();
+            Assert.Equal(Cursors.IBeam, control.Viewport.Cursor);
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+            Assert.Equal(Cursors.Hand, control.Viewport.Cursor);
+        });
+    }
+
+    [Fact]
+    public void Color_dialog_round_trips_the_chosen_color()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var bar = new MarkupPropertyBar { Surface = control.MarkupProperties };
+            var original = Color.FromRgb(12, 34, 56);
+            control.MarkupProperties.Color = original;
+            using var dialog = MarkupColorDialog.Create(control.MarkupColor);
+            Assert.Equal(original, MarkupColorDialog.Read(dialog));
+            dialog.Color = System.Drawing.Color.FromArgb(240, 10, 20);
+            bar.ApplyDialog(dialog);
+            var chosen = Color.FromRgb(240, 10, 20);
+            Assert.Equal(chosen, control.MarkupColor);
+            using var returned = MarkupColorDialog.Create(control.MarkupColor);
+            Assert.Equal(chosen, MarkupColorDialog.Read(returned));
+        });
+    }
+
+    [Fact]
+    public void Thickness_and_opacity_snap_to_integers()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            ShowBar(control, bar =>
+            {
+                control.MarkupProperties.Thickness = 2.4;
+                control.MarkupProperties.Opacity = 25.6;
+                Assert.Equal(2, control.MarkupThickness);
+                Assert.Equal(2, control.MarkupProperties.Thickness);
+                Assert.Equal(26, control.MarkupOpacity);
+                Assert.Equal(26, control.MarkupProperties.Opacity);
+                Assert.Equal("2", bar.ThicknessBox.Text);
+                Assert.Equal("26", bar.OpacityBox.Text);
+
+                control.MarkupProperties.Thickness = 2.5;
+                control.MarkupProperties.Opacity = 10.5;
+                Assert.Equal(3, control.MarkupThickness);
+                Assert.Equal(11, control.MarkupOpacity);
+
+                bar.ThicknessBox.Text = "4.2";
+                bar.ThicknessBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                Assert.Equal(4, control.MarkupThickness);
+                Assert.Equal("4", bar.ThicknessBox.Text);
+
+                bar.OpacityBox.Text = "8.6";
+                bar.OpacityBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                Assert.Equal(9, control.MarkupOpacity);
+                Assert.Equal("9", bar.OpacityBox.Text);
+
+                bar.ThicknessSlider.Value = 6.2;
+                bar.OpacitySlider.Value = 14.4;
+                Assert.Equal(6, control.MarkupThickness);
+                Assert.Equal(14, control.MarkupOpacity);
+                Assert.Equal("6", bar.ThicknessBox.Text);
+                Assert.Equal("14", bar.OpacityBox.Text);
+            });
         });
     }
 
@@ -154,7 +276,7 @@ public sealed class MarkupPropertyTests
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Thickness = 3;
                 control.MarkupProperties.Opacity = 40;
-                WaitForStored(store, Colors.Red, 3, 40);
+                WaitForStored(path, store, Colors.Red, 3, 40);
 
                 var next = new PdfViewerControl();
                 try
@@ -220,7 +342,7 @@ public sealed class MarkupPropertyTests
                 control.MarkupProperties.Thickness = 7;
                 control.MarkupProperties.Opacity = 10;
                 control.MarkupProperties.Opacity = 55;
-                WaitForStored(store, Colors.Blue, 7, 55);
+                WaitForStored(path, store, Colors.Blue, 7, 55);
 
                 var next = new PdfViewerControl();
                 try
@@ -240,22 +362,55 @@ public sealed class MarkupPropertyTests
         {
             if (File.Exists(path))
             {
-                File.Delete(path);
+                ViewerTestHost.Until(() =>
+                {
+                    try
+                    {
+                        File.Delete(path);
+                        return true;
+                    }
+                    catch (IOException)
+                    {
+                        return false;
+                    }
+                });
             }
         }
     }
 
-    private static void WaitForStored(UIPersistence store, Color color, double thickness, double opacity)
+    private static void WaitForStored(string path, UIPersistence store, Color color, double thickness, double opacity)
     {
+        DateTime? stableWrite = null;
         ViewerTestHost.Until(() =>
         {
-            MarkupDefaultValues loaded = default;
-            Await(Load());
-            return loaded.Color == color && loaded.Thickness == thickness && loaded.Opacity == opacity;
-
-            async Task Load()
+            if (!File.Exists(path))
             {
-                loaded = await MarkupDefaults.LoadAsync(store, new MarkupDefaultValues(default, -1, -1));
+                stableWrite = null;
+                return false;
+            }
+
+            var written = File.GetLastWriteTimeUtc(path);
+            if (stableWrite != written)
+            {
+                stableWrite = written;
+                return false;
+            }
+
+            try
+            {
+                MarkupDefaultValues loaded = default;
+                Await(Load());
+                return loaded.Color == color && loaded.Thickness == thickness && loaded.Opacity == opacity;
+
+                async Task Load()
+                {
+                    loaded = await MarkupDefaults.LoadAsync(store, new MarkupDefaultValues(default, -1, -1));
+                }
+            }
+            catch (IOException)
+            {
+                stableWrite = null;
+                return false;
             }
         });
     }
@@ -269,9 +424,33 @@ public sealed class MarkupPropertyTests
         task.GetAwaiter().GetResult();
     }
 
-    private static void Click(Button button)
+    private static void ShowBar(PdfViewerControl control, Action<MarkupPropertyBar> action)
     {
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var bar = new MarkupPropertyBar
+        {
+            Surface = control.MarkupProperties,
+            Tool = control.MarkupTool,
+        };
+        var window = new Window
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = 240,
+            Top = 240,
+            Width = 960,
+            Height = 160,
+            ShowInTaskbar = false,
+            Content = bar,
+        };
+        window.Show();
+        try
+        {
+            bar.UpdateLayout();
+            action(bar);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static Color Pixel(FrameworkElement element, int x, int y)

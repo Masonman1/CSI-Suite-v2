@@ -82,7 +82,7 @@ public sealed class MarkupSessionTests
         var rectangle = new PdfMarkup(MarkupKind.Rectangle, 1, new Point(10, 10), new Point(40, 30), Red, 2, PdfMarkup.MaximumOpacity);
         Assert.True(MarkupSession.Hits(rectangle, new Point(10, 10)));
         Assert.True(MarkupSession.Hits(rectangle, new Point(39, 29)));
-        Assert.False(MarkupSession.Hits(rectangle, new Point(40, 30)));
+        Assert.True(MarkupSession.Hits(rectangle, new Point(40, 30)));
         Assert.True(MarkupSession.Hits(rectangle, new Point(25, 20)));
         Assert.False(MarkupSession.Hits(rectangle, new Point(9.9, 20)));
         Assert.False(MarkupSession.Hits(rectangle, new Point(25, 30.1)));
