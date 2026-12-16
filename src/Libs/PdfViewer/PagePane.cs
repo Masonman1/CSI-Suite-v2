@@ -1,24 +1,30 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
 namespace PdfViewer;
 
-internal readonly record struct ViewSnapshot(int Page, double Zoom, double HorizontalOffset, double VerticalOffset);
-
 internal sealed class PagePane : IDisposable
 {
-    public const int ViewHistoryLimit = 32;
+    private readonly Action<PagePane, double> _setZoom;
+    private readonly Action<PagePane, int> _showPage;
 
-    private readonly List<ViewSnapshot> _back = [];
-    private readonly List<ViewSnapshot> _forward = [];
-
-    public PagePane(ScrollViewer viewport, Image pageImage, Dispatcher dispatcher)
+    public PagePane(
+        ScrollViewer viewport,
+        Image pageImage,
+        Dispatcher dispatcher,
+        Action<PagePane, double> setZoom,
+        Action<PagePane, int> showPage)
     {
         ArgumentNullException.ThrowIfNull(viewport);
         ArgumentNullException.ThrowIfNull(pageImage);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(setZoom);
+        ArgumentNullException.ThrowIfNull(showPage);
         Viewport = viewport;
         PageImage = pageImage;
+        _setZoom = setZoom;
+        _showPage = showPage;
         Scale = new PageImageScale();
         Ready = new PageRenderReady();
         Detail = new PageDetailRender(dispatcher);
@@ -34,9 +40,13 @@ internal sealed class PagePane : IDisposable
 
     public PageDetailRender Detail { get; }
 
-    public int Page { get; set; }
+    public PendingOffset Offsets { get; } = new();
 
-    public double Zoom { get; set; } = 1;
+    public ViewHistory History { get; } = new();
+
+    public int Page { get; private set; }
+
+    public double Zoom { get; private set; } = 1;
 
     public int ShowDepth { get; set; }
 
@@ -44,97 +54,101 @@ internal sealed class PagePane : IDisposable
 
     public bool PaintPending { get; set; }
 
-    public bool Continuous { get; set; }
+    public bool Continuous { get; private set; }
 
-    public bool SuppressHistory { get; set; }
+    public ViewState View => new(Page, Zoom, HorizontalOffset, VerticalOffset);
 
-    public bool Panning { get; set; }
+    public double HorizontalOffset => Viewport.HorizontalOffset;
 
-    public System.Windows.Point PanOrigin { get; set; }
+    public double VerticalOffset => Viewport.VerticalOffset;
 
-    public double PanStartHorizontal { get; set; }
+    public double ScrollableHeight => Viewport.ScrollableHeight;
 
-    public double PanStartVertical { get; set; }
+    public Point ScrollPosition => new(HorizontalOffset, VerticalOffset);
 
-    public bool HasPendingOffset { get; set; }
-
-    public bool ApplyHorizontal { get; set; }
-
-    public bool PendingVerticalFromBottom { get; set; }
-
-    public double PendingHorizontal { get; set; }
-
-    public double PendingVertical { get; set; }
-
-    public ViewSnapshot Capture()
+    public void SetPage(int page)
     {
-        return new ViewSnapshot(Page, Zoom, Viewport.HorizontalOffset, Viewport.VerticalOffset);
+        Page = page;
     }
 
-    public void Remember(ViewSnapshot snapshot)
+    public void SetZoom(double zoom)
     {
-        if (SuppressHistory)
+        Zoom = zoom;
+    }
+
+    public int FirstPage() => 1;
+
+    public int PreviousPage() => Page - 1;
+
+    public int NextPage() => Page + 1;
+
+    public int LastPage(int pageCount) => pageCount;
+
+    public void ToggleContinuous()
+    {
+        Continuous = !Continuous;
+    }
+
+    public void DisableContinuous()
+    {
+        Continuous = false;
+    }
+
+    public void CopyContinuousFrom(PagePane source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Continuous = source.Continuous;
+    }
+
+    public void ScrollTo(double horizontal, double vertical)
+    {
+        Viewport.ScrollToHorizontalOffset(horizontal);
+        Viewport.ScrollToVerticalOffset(vertical);
+    }
+
+    public void ScrollVertical(double offset)
+    {
+        Viewport.ScrollToVerticalOffset(offset);
+    }
+
+    public void Travel(bool back, int pageCount)
+    {
+        if (Page < 1 || !History.TryTravel(back, View, out var target))
         {
             return;
         }
 
-        _back.Add(snapshot);
-        if (_back.Count > ViewHistoryLimit)
-        {
-            _back.RemoveAt(0);
-        }
-
-        _forward.Clear();
+        Restore(target, pageCount);
     }
 
-    public bool TryBack(out ViewSnapshot snapshot)
+    public void Restore(ViewState view, int pageCount)
     {
-        if (_back.Count == 0)
+        History.Without(() =>
         {
-            snapshot = default;
-            return false;
-        }
+            var pageChanges = view.Page != Page && view.Page >= 1 && view.Page <= pageCount;
+            if (!double.IsNaN(view.Zoom) && view.Zoom != Zoom)
+            {
+                _setZoom(this, view.Zoom);
+            }
 
-        snapshot = _back[^1];
-        _back.RemoveAt(_back.Count - 1);
-        return true;
+            if (pageChanges)
+            {
+                Offsets.Queue(view.HorizontalOffset, view.VerticalOffset, true, false);
+                _showPage(this, view.Page);
+                return;
+            }
+
+            Viewport.UpdateLayout();
+            ScrollTo(view.HorizontalOffset, view.VerticalOffset);
+        });
     }
 
-    public bool TryForward(out ViewSnapshot snapshot)
+    public void ReleaseCapture()
     {
-        if (_forward.Count == 0)
+        if (Viewport.IsMouseCaptured)
         {
-            snapshot = default;
-            return false;
+            Viewport.ReleaseMouseCapture();
         }
-
-        snapshot = _forward[^1];
-        _forward.RemoveAt(_forward.Count - 1);
-        return true;
-    }
-
-    public void PushBack(ViewSnapshot snapshot)
-    {
-        _back.Add(snapshot);
-        if (_back.Count > ViewHistoryLimit)
-        {
-            _back.RemoveAt(0);
-        }
-    }
-
-    public void PushForward(ViewSnapshot snapshot)
-    {
-        _forward.Add(snapshot);
-        if (_forward.Count > ViewHistoryLimit)
-        {
-            _forward.RemoveAt(0);
-        }
-    }
-
-    public void ClearHistory()
-    {
-        _back.Clear();
-        _forward.Clear();
     }
 
     public void Dispose()

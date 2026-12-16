@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class CropOverlay : FrameworkElement
+internal sealed class CropOverlay : PageOverlay
 {
     private static readonly SolidColorBrush RectangleBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.CropBrushKey);
     private static readonly SolidColorBrush HandleStrokeBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleStrokeKey);
@@ -13,23 +13,15 @@ internal sealed class CropOverlay : FrameworkElement
     private static readonly Pen HandlePen = CreatePen(HandleStrokeBrush);
 
     private Rect _pageRectangle;
-    private double _zoom = 1;
     private bool _shown;
-
-    public CropOverlay()
-    {
-        IsHitTestVisible = false;
-        SnapsToDevicePixels = true;
-    }
 
     internal bool IsShown => _shown;
 
     public void Show(Rect pageRectangle, double zoom)
     {
         _pageRectangle = pageRectangle;
-        _zoom = zoom;
         _shown = true;
-        InvalidateVisual();
+        SetZoom(zoom);
     }
 
     public void Hide()
@@ -45,11 +37,7 @@ internal sealed class CropOverlay : FrameworkElement
             return;
         }
 
-        var rect = new Rect(
-            _pageRectangle.X * _zoom,
-            _pageRectangle.Y * _zoom,
-            _pageRectangle.Width * _zoom,
-            _pageRectangle.Height * _zoom);
+        var rect = PageSpace.ToView(_pageRectangle, Zoom);
         drawingContext.DrawRectangle(null, RectanglePen, rect);
 
         var half = HandleSize / 2;

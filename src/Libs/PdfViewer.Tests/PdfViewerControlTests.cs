@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -997,9 +998,9 @@ public sealed class PdfViewerControlTests
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
                 Click(control.ZoomToolButton);
-                Assert.Same(PdfViewerControl.ZoomInCursor, control.Viewport.Cursor);
+                Assert.Same(MagnifierCursor.ZoomIn, control.Viewport.Cursor);
                 ViewerTestHost.RaiseKey(control, Key.LeftCtrl);
-                Assert.Same(PdfViewerControl.ZoomOutCursor, control.Viewport.Cursor);
+                Assert.Same(MagnifierCursor.ZoomOut, control.Viewport.Cursor);
                 control.Viewport.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
                 {
                     RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
@@ -1103,7 +1104,8 @@ public sealed class PdfViewerControlTests
 
     private static void Click(Button button)
     {
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var click = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+        click!.Invoke(button, null);
     }
 
     private static string BookmarkTitle(PdfViewerControl control)

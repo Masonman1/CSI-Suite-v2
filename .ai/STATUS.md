@@ -1,4 +1,4 @@
-Last completed: Show a hand cursor when the Pan tool is active.
-Next allowed: Leave rendering, crop, markup, split layout, and the CurrentPage/Zoom contract unchanged.
-Files: src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Last completed: On `refactor/tool-strategy`, clear the remaining low-confidence findings from the last architecture scan. One concern per file, no dual path, no copied helper, no thin wrappers. Observable behavior is unchanged.
+Next allowed: Leave rendering, crop, markup, outline, and the public CurrentPage/Zoom contract unchanged.
+Files: src/Libs/PdfViewer/PanDrag.cs, src/Libs/PdfViewer/ViewState.cs, src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/ViewHistory.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/ContinuousScrollTool.cs, src/Libs/PdfViewer/PointerGate.cs, src/Libs/PdfViewer/PageOverlay.cs, src/Libs/PdfViewer/PageSpace.cs, src/Libs/PdfViewer/CropOverlay.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/BandOverlay.cs, src/Libs/PdfViewer/TextHighlightOverlay.cs, src/Libs/PdfViewer/SelectTextTool.cs, src/Libs/PdfViewer/ToolCursor.cs, src/Libs/PdfViewer/ZoomTool.cs, src/Libs/PdfViewer/ClipboardText.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
