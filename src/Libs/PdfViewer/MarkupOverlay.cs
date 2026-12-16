@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
 
-internal sealed class MarkupOverlay : FrameworkElement
+internal sealed class MarkupOverlay : PageOverlay
 {
     private IReadOnlyList<PdfMarkup> _markups = Array.Empty<PdfMarkup>();
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
@@ -12,13 +12,6 @@ internal sealed class MarkupOverlay : FrameworkElement
     private PdfMarkup? _draft;
     private TextMarkup? _textDraft;
     private StampMarkup? _stampDraft;
-    private double _zoom = 1;
-
-    public MarkupOverlay()
-    {
-        IsHitTestVisible = false;
-        SnapsToDevicePixels = true;
-    }
 
     internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null;
 
@@ -33,7 +26,7 @@ internal sealed class MarkupOverlay : FrameworkElement
         _draft = draft;
         _textDraft = textDraft;
         _stampDraft = stampDraft;
-        _zoom = zoom;
+        StoreZoom(zoom);
         InvalidateVisual();
     }
 
@@ -73,10 +66,10 @@ internal sealed class MarkupOverlay : FrameworkElement
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
     {
         var brush = Freeze(markup.Color);
-        var pen = new Pen(brush, markup.Thickness * _zoom);
+        var pen = new Pen(brush, markup.Thickness * Zoom);
         pen.Freeze();
-        var start = new Point(markup.Start.X * _zoom, markup.Start.Y * _zoom);
-        var end = new Point(markup.End.X * _zoom, markup.End.Y * _zoom);
+        var start = new Point(markup.Start.X * Zoom, markup.Start.Y * Zoom);
+        var end = new Point(markup.End.X * Zoom, markup.End.Y * Zoom);
         if (markup.Kind == MarkupKind.Line)
         {
             drawingContext.DrawLine(pen, start, end);
@@ -89,12 +82,12 @@ internal sealed class MarkupOverlay : FrameworkElement
     private void DrawText(DrawingContext drawingContext, TextMarkup markup)
     {
         var brush = Freeze(markup.Color);
-        var origin = new Point(markup.Start.X * _zoom, markup.Start.Y * _zoom);
+        var origin = new Point(markup.Start.X * Zoom, markup.Start.Y * Zoom);
         if (markup.Kind == TextMarkupKind.TextBox)
         {
-            var end = new Point(markup.End.X * _zoom, markup.End.Y * _zoom);
+            var end = new Point(markup.End.X * Zoom, markup.End.Y * Zoom);
             var rect = new Rect(origin, end);
-            var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * _zoom);
+            var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * Zoom);
             pen.Freeze();
             drawingContext.DrawRectangle(null, pen, rect);
             DrawFormatted(drawingContext, markup, brush, origin, rect.Width, rect.Height, rect);
@@ -106,7 +99,7 @@ internal sealed class MarkupOverlay : FrameworkElement
 
     private void DrawStamp(DrawingContext drawingContext, StampMarkup markup)
     {
-        var bounds = StampMarkupLayout.Bounds(markup, _zoom);
+        var bounds = StampMarkupLayout.Bounds(markup, Zoom);
         if (markup.Image is BitmapSource image)
         {
             drawingContext.DrawImage(image, bounds);
@@ -114,12 +107,12 @@ internal sealed class MarkupOverlay : FrameworkElement
         }
 
         var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.StampInkKey);
-        var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * _zoom);
+        var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * Zoom);
         pen.Freeze();
         drawingContext.DrawRectangle(null, pen, bounds);
         var formatted = TextMarkupLayout.Create(
             StampMarkupLayout.Label(markup.Kind!.Value),
-            OverlayResources.Get<double>(OverlayResources.StampLabelSizeKey) * markup.Scale * _zoom,
+            OverlayResources.Get<double>(OverlayResources.StampLabelSizeKey) * markup.Scale * Zoom,
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             bounds.Width,
@@ -141,7 +134,7 @@ internal sealed class MarkupOverlay : FrameworkElement
 
         var formatted = TextMarkupLayout.Create(
             markup.Text,
-            markup.FontSize * _zoom,
+            markup.FontSize * Zoom,
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             maxWidth,

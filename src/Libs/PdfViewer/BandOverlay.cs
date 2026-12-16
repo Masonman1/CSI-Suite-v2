@@ -3,19 +3,12 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class BandOverlay : FrameworkElement
+internal sealed class BandOverlay : PageOverlay
 {
     private static readonly Pen BandPen = CreateBandPen();
 
     private Rect _band;
     private bool _bandShown;
-    private double _zoom = 1;
-
-    public BandOverlay()
-    {
-        IsHitTestVisible = false;
-        SnapsToDevicePixels = true;
-    }
 
     public Rect Band => _bandShown && _band.Width > 0 && _band.Height > 0 ? _band : Rect.Empty;
 
@@ -23,7 +16,7 @@ internal sealed class BandOverlay : FrameworkElement
     {
         _band = pageRect;
         _bandShown = true;
-        _zoom = zoom;
+        StoreZoom(zoom);
         InvalidateVisual();
     }
 
@@ -34,12 +27,6 @@ internal sealed class BandOverlay : FrameworkElement
         InvalidateVisual();
     }
 
-    public void SetZoom(double zoom)
-    {
-        _zoom = zoom;
-        InvalidateVisual();
-    }
-
     protected override void OnRender(DrawingContext drawingContext)
     {
         if (!_bandShown)
@@ -47,8 +34,7 @@ internal sealed class BandOverlay : FrameworkElement
             return;
         }
 
-        var zoom = _zoom <= 0 ? 1 : _zoom;
-        drawingContext.DrawRectangle(null, BandPen, PageSpace.ToView(_band, zoom));
+        drawingContext.DrawRectangle(null, BandPen, PageSpace.ToView(_band, ViewZoom));
     }
 
     private static Pen CreateBandPen()

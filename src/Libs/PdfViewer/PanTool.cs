@@ -56,7 +56,7 @@ internal sealed class PanTool : PointerTool
 
     protected override Cursor? ChooseCursor(PagePane pane)
     {
-        return Cursors.Hand;
+        return ToolCursor.Pan;
     }
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)

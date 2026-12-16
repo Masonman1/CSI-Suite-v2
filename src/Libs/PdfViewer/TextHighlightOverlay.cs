@@ -3,18 +3,11 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class TextHighlightOverlay : FrameworkElement
+internal sealed class TextHighlightOverlay : PageOverlay
 {
     private static readonly Brush HighlightFill = CreateHighlight();
 
     private readonly List<Rect> _highlights = [];
-    private double _zoom = 1;
-
-    public TextHighlightOverlay()
-    {
-        IsHitTestVisible = false;
-        SnapsToDevicePixels = true;
-    }
 
     public int HighlightCount => _highlights.Count;
 
@@ -22,7 +15,7 @@ internal sealed class TextHighlightOverlay : FrameworkElement
     {
         _highlights.Clear();
         _highlights.AddRange(pageRects);
-        _zoom = zoom;
+        StoreZoom(zoom);
         InvalidateVisual();
     }
 
@@ -32,25 +25,18 @@ internal sealed class TextHighlightOverlay : FrameworkElement
         InvalidateVisual();
     }
 
-    public void SetZoom(double zoom)
-    {
-        _zoom = zoom;
-        InvalidateVisual();
-    }
-
     protected override void OnRender(DrawingContext drawingContext)
     {
-        var zoom = _zoom <= 0 ? 1 : _zoom;
         foreach (var highlight in _highlights)
         {
-            drawingContext.DrawRectangle(HighlightFill, null, PageSpace.ToView(highlight, zoom));
+            drawingContext.DrawRectangle(HighlightFill, null, PageSpace.ToView(highlight, ViewZoom));
         }
     }
 
     private static Brush CreateHighlight()
     {
         var fill = (SolidColorBrush)OverlayResources.Get<SolidColorBrush>(OverlayResources.CropBrushKey).Clone();
-        fill.Opacity = 0.35;
+        fill.Opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
         fill.Freeze();
         return fill;
     }

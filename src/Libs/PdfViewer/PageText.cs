@@ -72,12 +72,6 @@ internal static class PageText
         return chars;
     }
 
-    public static void Copy(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        Clipboard.SetText(text);
-    }
-
     private static Rect ToPageDip(double left, double right, double bottom, double top, float pageHeight)
     {
         var x = PdfUnits.ToDips(Math.Min(left, right));

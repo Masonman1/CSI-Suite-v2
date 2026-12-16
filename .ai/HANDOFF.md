@@ -1,7 +1,7 @@
-Success: On `refactor/tool-strategy`, make `PagePane` the sole owner of its interaction state. Zoom, offsets, continuous flag, and view-history stacks live only on the pane. Tools call pane methods. Dual paths between public setters and pane methods are collapsed while the public primary-pane contract stays intact. Observable behavior is unchanged.
-Files: src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/ContinuousScrollTool.cs, src/Libs/PdfViewer/ContinuousPane.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: On `refactor/tool-strategy`, make the toolbar a pure view. Buttons only set the current tool or invoke high-level commands. Address the remaining medium findings (PagePane size, restore dual path) and the low-confidence leftovers that are local to the tool/pane work. Observable behavior is unchanged.
+Files: src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/ViewHistory.cs, src/Libs/PdfViewer/PendingOffset.cs, src/Libs/PdfViewer/PageOverlay.cs, src/Libs/PdfViewer/ClipboardText.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTextTool.cs, src/Libs/PdfViewer/PageText.cs, src/Libs/PdfViewer/ToolCursor.cs, src/Libs/PdfViewer/MagnifierCursor.cs, src/Libs/PdfViewer/TextHighlightOverlay.cs, src/Libs/PdfViewer/BandOverlay.cs, src/Libs/PdfViewer/CropOverlay.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- PagePane stores zoom, scroll offsets, the continuous flag, and both view-history stacks. Tools and the control call pane methods.
-- Public CurrentPage and Zoom still read and write the primary pane only. Both setters use the same GoToPage and ChangeZoom path as the other pane.
-- View-history push and restore go through PagePane.Travel. ContinuousPane is gone.
+- Toolbar handlers only assign the current tool or call FitPage, GoToPage, Split, Travel, UsePan, or ToggleScrolling.
+- PagePane.Restore is the only view restore. PromoteSecondary calls it. View history lives in ViewHistory and pending scroll lives in PendingOffset.
+- A tool change ends pan only in PanTool.OnDeactivated. Capture release uses PagePane.ReleaseCapture. Clipboard writes use ClipboardText.

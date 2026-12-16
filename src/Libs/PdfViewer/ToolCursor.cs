@@ -4,6 +4,12 @@ namespace PdfViewer;
 
 internal static class ToolCursor
 {
+    public static Cursor Pan { get; } = Cursors.Hand;
+
+    public static Cursor Text { get; } = Cursors.IBeam;
+
+    public static Cursor Continuous { get; } = Cursors.Hand;
+
     public static Cursor? Resolve(PagePane pane, bool active, Cursor? toolCursor)
     {
         ArgumentNullException.ThrowIfNull(pane);
@@ -12,6 +18,6 @@ internal static class ToolCursor
             return toolCursor;
         }
 
-        return pane.Continuous ? Cursors.Hand : null;
+        return pane.Continuous ? Continuous : null;
     }
 }

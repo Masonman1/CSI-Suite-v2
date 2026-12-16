@@ -82,7 +82,7 @@ internal sealed class SelectTextTool : PointerTool
             return false;
         }
 
-        PageText.Copy(_selectedText);
+        ClipboardText.Copy(_selectedText);
         return true;
     }
 
@@ -101,7 +101,7 @@ internal sealed class SelectTextTool : PointerTool
 
     protected override Cursor? ChooseCursor(PagePane pane)
     {
-        return Cursors.IBeam;
+        return ToolCursor.Text;
     }
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)

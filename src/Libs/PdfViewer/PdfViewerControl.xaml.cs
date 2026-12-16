@@ -408,7 +408,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
         _sourcePath = path;
-        ApplySplit(SplitKind.None);
+        Split(SplitKind.None);
         _primary.ClearHistory();
         _secondary.ClearHistory();
         _secondary.DisableContinuous();
@@ -947,15 +947,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ReleasePointerCapture(bool endedDrag)
     {
-        if (endedDrag && Viewport.IsMouseCaptured)
+        if (endedDrag)
         {
-            Viewport.ReleaseMouseCapture();
+            _primary.ReleaseCapture();
         }
     }
 
     private void OnUnsplit(object sender, RoutedEventArgs e)
     {
-        ApplySplit(SplitKind.None);
+        Split(SplitKind.None);
     }
 
     private void OnCloseTab(object sender, RoutedEventArgs e)
@@ -965,17 +965,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             PromoteSecondary();
         }
 
-        ApplySplit(SplitKind.None);
+        Split(SplitKind.None);
     }
 
     private void OnSplitVertical(object sender, RoutedEventArgs e)
     {
-        ApplySplit(SplitKind.Vertical);
+        Split(SplitKind.Vertical);
     }
 
     private void OnSplitHorizontal(object sender, RoutedEventArgs e)
     {
-        ApplySplit(SplitKind.Horizontal);
+        Split(SplitKind.Horizontal);
     }
 
     private void OnOneFullPage(object sender, RoutedEventArgs e)
@@ -984,6 +984,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     }
 
     private void OnScrollingPages(object sender, RoutedEventArgs e)
+    {
+        ToggleScrolling();
+    }
+
+    private void ToggleScrolling()
     {
         if (_disposed || PageCount == 0)
         {
@@ -995,6 +1000,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     }
 
     private void OnPan(object sender, RoutedEventArgs e)
+    {
+        UsePan();
+    }
+
+    private void UsePan()
     {
         SetTool(ReferenceEquals(_currentTool, _pan) ? _select : _pan);
     }
@@ -1094,10 +1104,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             viewport.ContextMenuOpening -= OnPageMenu;
         }
 
-        if (viewport.IsMouseCaptured)
-        {
-            viewport.ReleaseMouseCapture();
-        }
+        pane.ReleaseCapture();
     }
 
     private void OnViewportInput(object sender, MouseButtonEventArgs e)
@@ -1142,33 +1149,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void PromoteSecondary()
     {
-        var page = _secondary.Page;
-        var zoom = _secondary.Zoom;
-        var horizontal = _secondary.HorizontalOffset;
-        var vertical = _secondary.VerticalOffset;
         _primary.CopyContinuousFrom(_secondary);
-        _primary.WithoutHistory(() =>
-        {
-            if (page >= 1 && page <= PageCount && page != _primary.Page)
-            {
-                if (!double.IsNaN(zoom))
-                {
-                    _primary.SetZoom(zoom);
-                }
-
-                _primary.QueueOffset(horizontal, vertical, true, false);
-                CurrentPage = page;
-                return;
-            }
-
-            if (!double.IsNaN(zoom))
-            {
-                ChangeZoom(_primary, zoom);
-            }
-
-            _primary.Viewport.UpdateLayout();
-            _primary.ScrollTo(horizontal, vertical);
-        });
+        _primary.Restore(
+            new ViewState(_secondary.Page, _secondary.Zoom, _secondary.HorizontalOffset, _secondary.VerticalOffset),
+            PageCount,
+            GoToPage,
+            SetZoom);
     }
 
     private void UpdateTabs()
@@ -1233,7 +1219,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return _primary;
     }
 
-    private void ApplySplit(SplitKind kind)
+    private void Split(SplitKind kind)
     {
         if (kind == _split)
         {
@@ -1478,8 +1464,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        _primary.EndPan();
-        _secondary.EndPan();
         _currentTool.OnDeactivated();
         _currentTool = tool;
         ApplyPointers();

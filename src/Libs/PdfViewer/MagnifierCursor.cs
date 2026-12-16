@@ -5,8 +5,6 @@ namespace PdfViewer;
 
 internal static class MagnifierCursor
 {
-    private static readonly List<MemoryStream> Streams = [];
-
     internal static Cursor ZoomIn { get; } = Create(true);
 
     internal static Cursor ZoomOut { get; } = Create(false);
@@ -16,10 +14,9 @@ internal static class MagnifierCursor
         const int size = 32;
         var pixels = new byte[size * size * 4];
         Draw(pixels, size, zoomIn);
-        var stream = new MemoryStream();
+        using var stream = new MemoryStream();
         Write(stream, pixels, size, 10, 10);
         stream.Position = 0;
-        Streams.Add(stream);
         return new Cursor(stream);
     }
 
