@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using PdfViewer;
@@ -231,6 +232,53 @@ public sealed class MarkupEditTests
             Assert.False(IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, 24, 54)));
             Assert.False(IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, 22, 72)));
         });
+    }
+
+    [Fact]
+    public void Selecting_a_markup_moves_keyboard_focus_to_the_viewer()
+    {
+        TextBox host = null!;
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginLine();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 30));
+            Assert.True(host.Focus());
+            Assert.False(control.IsKeyboardFocusWithin);
+
+            ViewerTestHost.Drag(window, control.PageImage, new Point(40, 30), new Point(40, 30));
+            Assert.True(control.IsKeyboardFocused);
+            Assert.Single(control.SelectedMarkups);
+        }, () => host = new TextBox { Width = 80, Height = 24 }, 220, 280);
+    }
+
+    [Fact]
+    public void Delete_removes_the_selection_after_focus_has_left_and_returned()
+    {
+        TextBox host = null!;
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginLine();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 30));
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 50), new Point(60, 50));
+            Assert.True(host.Focus());
+            ViewerTestHost.Drag(window, control.PageImage, new Point(40, 30), new Point(40, 30));
+            Assert.True(control.IsKeyboardFocused);
+            Assert.Single(control.SelectedMarkups);
+
+            Assert.True(host.Focus());
+            Assert.False(control.IsKeyboardFocusWithin);
+            ViewerTestHost.Drag(window, control.PageImage, new Point(40, 50), new Point(40, 50));
+            Assert.True(control.IsKeyboardFocused);
+            Assert.Equal(2, control.MarkupsOn(1).Count);
+
+            var focused = Keyboard.FocusedElement as UIElement
+                ?? throw new InvalidOperationException("Nothing has keyboard focus.");
+            ViewerTestHost.RaiseKey(control, Key.Delete, focused);
+            Assert.Empty(control.SelectedMarkups);
+            Assert.Single(control.MarkupsOn(1));
+        }, () => host = new TextBox { Width = 80, Height = 24 }, 220, 280);
     }
 
     private static PdfMarkup Line(Point start, Point end)

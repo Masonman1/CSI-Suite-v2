@@ -44,6 +44,7 @@ internal sealed class MarkupMode
     private double _thickness = DefaultThickness;
     private double _opacity = DefaultOpacity;
     private double _fontSize = TextMarkup.DefaultFontSize;
+    private bool _claimKeyboard;
 
     public bool IsActive => _active;
 
@@ -85,6 +86,17 @@ internal sealed class MarkupMode
     }
 
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
+
+    internal bool ClaimKeyboard()
+    {
+        if (!_claimKeyboard)
+        {
+            return false;
+        }
+
+        _claimKeyboard = false;
+        return true;
+    }
 
     public int Epoch => _epoch;
 
@@ -140,7 +152,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
-        _selection.Clear();
+        DropSelection();
         _active = true;
         _textTool = false;
         _stampTool = false;
@@ -151,7 +163,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
-        _selection.Clear();
+        DropSelection();
         _active = true;
         _textTool = true;
         _stampTool = false;
@@ -162,7 +174,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
-        _selection.Clear();
+        DropSelection();
         _active = true;
         _textTool = false;
         _stampTool = true;
@@ -175,7 +187,7 @@ internal sealed class MarkupMode
         var frozen = StampMarkup.Freeze(image);
         CancelDraft();
         Abandon();
-        _selection.Clear();
+        DropSelection();
         _active = true;
         _textTool = false;
         _stampTool = true;
@@ -196,7 +208,7 @@ internal sealed class MarkupMode
         var ended = CancelDraft();
         Abandon();
         _active = false;
-        _selection.Clear();
+        DropSelection();
         _store.Clear();
         return ended;
     }
@@ -272,7 +284,7 @@ internal sealed class MarkupMode
         }
         else
         {
-            _selection.Clear();
+            DropSelection();
             _session.Press(pagePoint, pageSize);
         }
 
@@ -336,7 +348,7 @@ internal sealed class MarkupMode
         if (_gesture is StrokeGesture.PendingMove or StrokeGesture.PendingResize)
         {
             ClearGesture();
-            _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
+            NoteSelection(_selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend));
             return true;
         }
 
@@ -349,7 +361,7 @@ internal sealed class MarkupMode
         if (_selecting)
         {
             _selecting = false;
-            _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
+            NoteSelection(_selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend));
             return true;
         }
 
@@ -374,11 +386,11 @@ internal sealed class MarkupMode
         if (markup is not null)
         {
             _store.Add(markup);
-            _selection.Clear();
+            DropSelection();
             return true;
         }
 
-        _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
+        NoteSelection(_selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend));
         return true;
     }
 
@@ -439,7 +451,7 @@ internal sealed class MarkupMode
 
     public void ClearSelection()
     {
-        _selection.Clear();
+        DropSelection();
     }
 
     public void SelectAt(Point pagePoint, int page, bool extend)
@@ -449,7 +461,7 @@ internal sealed class MarkupMode
             return;
         }
 
-        _selection.Click(pagePoint, _store.ForPage(page), extend);
+        NoteSelection(_selection.Click(pagePoint, _store.ForPage(page), extend));
     }
 
     public void SelectIn(Rect pageRect, int page, bool extend)
@@ -459,7 +471,7 @@ internal sealed class MarkupMode
             return;
         }
 
-        _selection.Rectangle(pageRect, _store.ForPage(page), extend);
+        NoteSelection(_selection.Rectangle(pageRect, _store.ForPage(page), extend));
     }
 
     public bool DeleteSelected()
@@ -475,6 +487,7 @@ internal sealed class MarkupMode
             _store.Remove(markup);
         }
 
+        NoteSelection(true);
         return true;
     }
 
@@ -718,6 +731,19 @@ internal sealed class MarkupMode
         }
 
         return delta;
+    }
+
+    private void DropSelection()
+    {
+        NoteSelection(_selection.Clear());
+    }
+
+    private void NoteSelection(bool changed)
+    {
+        if (changed)
+        {
+            _claimKeyboard = true;
+        }
     }
 
     private void Edit(Func<PdfMarkup, PdfMarkup> update)

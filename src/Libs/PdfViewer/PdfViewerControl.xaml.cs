@@ -1029,6 +1029,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _editor.Apply(_primary.Zoom, _markup.FontSize, _markup.Color);
         PublishProperties();
         PublishTool();
+        TakeKeyboard();
+    }
+
+    private void TakeKeyboard()
+    {
+        if (_disposed || !_markup.ClaimKeyboard())
+        {
+            return;
+        }
+
+        Focus();
     }
 
     private void PublishTool()

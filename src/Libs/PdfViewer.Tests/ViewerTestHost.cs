@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -21,7 +22,7 @@ internal static class ViewerTestHost
     internal const int WmLButtonUp = 0x0202;
     internal const int MkLeft = 0x0001;
 
-    internal static void RunShown(Action<PdfViewerControl> action)
+    internal static void RunShown(Action<PdfViewerControl> action, Func<UIElement>? host = null, double width = 200, double height = 200)
     {
         RunSta(() =>
         {
@@ -31,7 +32,7 @@ internal static class ViewerTestHost
             try
             {
                 control.Load(SamplePath);
-                window = ShowForPointer(control);
+                window = ShowForPointer(control, host?.Invoke(), width, height);
                 action(control);
             }
             finally
@@ -50,29 +51,30 @@ internal static class ViewerTestHost
         PostPointer(window, element, to, WmLButtonUp, IntPtr.Zero);
     }
 
-    internal static void RaiseKey(PdfViewerControl control, Key key)
+    internal static void RaiseKey(PdfViewerControl control, Key key, UIElement? target = null)
     {
-        RaiseKey(control, key, Keyboard.PreviewKeyDownEvent);
+        RaiseKey(control, key, Keyboard.PreviewKeyDownEvent, target);
     }
 
     internal static void RaiseKeyUp(PdfViewerControl control, Key key)
     {
-        RaiseKey(control, key, Keyboard.PreviewKeyUpEvent);
+        RaiseKey(control, key, Keyboard.PreviewKeyUpEvent, null);
     }
 
-    private static void RaiseKey(PdfViewerControl control, Key key, RoutedEvent routedEvent)
+    private static void RaiseKey(PdfViewerControl control, Key key, RoutedEvent routedEvent, UIElement? target)
     {
-        var source = PresentationSource.FromVisual(control)
-            ?? throw new InvalidOperationException("The viewer is not shown.");
+        var element = target ?? control;
+        var source = PresentationSource.FromVisual(element)
+            ?? throw new InvalidOperationException(target is null ? "The viewer is not shown." : "The focused element is not shown.");
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
         {
             RoutedEvent = routedEvent,
-            Source = control
+            Source = element
         };
-        control.RaiseEvent(args);
+        element.RaiseEvent(args);
     }
 
-    internal static Window ShowForPointer(PdfViewerControl control)
+    internal static Window ShowForPointer(PdfViewerControl control, UIElement? host = null, double width = 200, double height = 200)
     {
         var window = new Window
         {
@@ -82,11 +84,11 @@ internal static class ViewerTestHost
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = 0,
             Top = 0,
-            Width = 200,
-            Height = 200,
+            Width = width,
+            Height = height,
             ShowInTaskbar = false,
             Topmost = true,
-            Content = control
+            Content = HostedContent(control, host)
         };
         window.Show();
         control.UpdateLayout();
@@ -111,6 +113,20 @@ internal static class ViewerTestHost
         control.UpdateLayout();
         WaitForPage(control);
         return window;
+    }
+
+    private static UIElement HostedContent(PdfViewerControl control, UIElement? host)
+    {
+        if (host is null)
+        {
+            return control;
+        }
+
+        var root = new DockPanel();
+        DockPanel.SetDock(host, Dock.Top);
+        root.Children.Add(host);
+        root.Children.Add(control);
+        return root;
     }
 
     private static void WaitForPage(PdfViewerControl control)
