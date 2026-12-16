@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PdfViewer.App\PdfViewer.App.csproj" />
+    <ProjectReference Include="..\..\Libs\PdfViewer.Tests\PdfViewer.Tests.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -76,6 +76,17 @@ public sealed class WindowPlacementTests
             placement.SaveAsync(new UIPersistence(NewPath()), 0, 0, 0, 600, "Normal"));
     }
 
+    [Fact]
+    public async Task Save_rejects_a_non_finite_position()
+    {
+        var placement = new WindowPlacement();
+        var store = new UIPersistence(NewPath());
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            placement.SaveAsync(store, double.NaN, 0, 800, 600, "Normal"));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            placement.SaveAsync(store, 0, double.PositiveInfinity, 800, 600, "Normal"));
+    }
+
     private static string NewPath() =>
         Path.Combine(Path.GetTempPath(), "csi-ui-" + Guid.NewGuid().ToString("N"), "ui.json");
 

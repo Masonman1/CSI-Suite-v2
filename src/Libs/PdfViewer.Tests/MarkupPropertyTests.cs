@@ -479,7 +479,7 @@ public sealed class MarkupPropertyTests
         });
     }
 
-    private static void Await(Task task)
+    internal static void Await(Task task)
     {
         var dispatcher = Dispatcher.CurrentDispatcher;
         var frame = new DispatcherFrame();

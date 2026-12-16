@@ -17,6 +17,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PdfViewer\PdfViewer.csproj" />
+    <ProjectReference Include="..\Common.UI\Common.UI.csproj" />
+    <ProjectReference Include="..\Common.UI.Tests\Common.UI.Tests.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PdfViewer.App.Tests" />
+    <InternalsVisibleTo Include="Playground.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

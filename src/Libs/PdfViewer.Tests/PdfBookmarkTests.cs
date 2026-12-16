@@ -419,6 +419,7 @@ public sealed class PdfBookmarkTests
 
     private static void RunSta(Action action)
     {
+        Common.UI.Tests.ThemeManagerTests.EnsurePack();
         Exception? failure = null;
         var thread = new Thread(() =>
         {

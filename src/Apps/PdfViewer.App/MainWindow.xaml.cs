@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Common.Core;
+using Common.UI;
 using Microsoft.Win32;
 using PdfViewer;
 
@@ -15,6 +16,9 @@ public partial class MainWindow : Window, IPdfHostShell
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
     private readonly MainWindowViewModel _viewModel;
+    private Task _placementSaved = Task.CompletedTask;
+
+    internal Task PlacementSaved => _placementSaved;
 
     public MainWindow(UIPersistence persistence, WindowPlacement placement)
     {
@@ -23,7 +27,7 @@ public partial class MainWindow : Window, IPdfHostShell
         InitializeComponent();
         _persistence = persistence;
         _placement = placement;
-        ApplyPlacement(placement);
+        WindowBounds.Apply(this, placement);
         _viewModel = new MainWindowViewModel(this);
         DataContext = _viewModel;
         Viewer.PersistenceFault += OnPersistenceFault;
@@ -107,40 +111,26 @@ public partial class MainWindow : Window, IPdfHostShell
     {
         Closed -= OnClosed;
         Viewer.PersistenceFault -= OnPersistenceFault;
-        var bounds = WindowState == WindowState.Normal
-            ? new Rect(Left, Top, Width, Height)
-            : RestoreBounds;
-        var state = WindowState.ToString();
+        var bounds = WindowBounds.Read(this);
         Viewer.Dispose();
-        await _placement.SaveAsync(_persistence, bounds.Left, bounds.Top, bounds.Width, bounds.Height, state);
-    }
-
-    private void ApplyPlacement(WindowPlacement placement)
-    {
-        if (placement.Width > 0)
+        var done = new TaskCompletionSource();
+        _placementSaved = done.Task;
+        try
         {
-            Width = placement.Width;
+            await _placement.LoadAsync(_persistence);
+            var finite = WindowBounds.Finite(bounds.Left, bounds.Top, bounds.Width, bounds.Height, _placement);
+            await _placement.SaveAsync(_persistence, finite.Left, finite.Top, finite.Width, finite.Height, bounds.State);
+            done.TrySetResult();
         }
-
-        if (placement.Height > 0)
+        catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Height = placement.Height;
+            _viewModel.Report(ex.Message);
+            done.TrySetResult();
         }
-
-        if (placement.HasPosition)
+        catch (Exception ex)
         {
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Left = placement.Left;
-            Top = placement.Top;
-        }
-        else
-        {
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        }
-
-        if (Enum.TryParse(placement.State, out WindowState state))
-        {
-            WindowState = state;
+            done.TrySetException(ex);
+            throw;
         }
     }
 

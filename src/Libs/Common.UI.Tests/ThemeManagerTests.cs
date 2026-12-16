@@ -35,7 +35,7 @@ public sealed class ThemeManagerTests
     private static readonly object PackGate = new();
     private static bool _packReady;
 
-    private static void EnsurePack()
+    internal static void EnsurePack()
     {
         lock (PackGate)
         {
@@ -58,10 +58,6 @@ public sealed class ThemeManagerTests
                 }
 
                 ready.Set();
-                if (failure is null)
-                {
-                    Dispatcher.Run();
-                }
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;

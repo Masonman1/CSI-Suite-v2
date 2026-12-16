@@ -11,16 +11,8 @@ public partial class App : Application
         base.OnStartup(e);
         ThemeManager.Apply(Resources);
         var persistence = new UIPersistence(UiJsonPath.Build("PdfViewer"));
-        var placement = new WindowPlacement();
         string? placementError = null;
-        try
-        {
-            await placement.LoadAsync(persistence);
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            placementError = ex.Message;
-        }
+        var placement = await WindowPlacementLoad.LoadAsync(persistence, message => placementError = message);
 
         var window = new MainWindow(persistence, placement);
         if (placementError is not null)

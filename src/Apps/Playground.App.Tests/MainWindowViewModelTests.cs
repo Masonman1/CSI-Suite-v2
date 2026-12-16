@@ -10,7 +10,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public void Note_raises_property_changed_and_ignores_the_same_value()
     {
-        var viewModel = new MainWindowViewModel(new UIPersistence(NewPath()));
+        var viewModel = new MainWindowViewModel(new UIPersistence(TempFiles.NewPath()));
         var raised = 0;
         viewModel.PropertyChanged += (_, args) =>
         {
@@ -29,7 +29,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task Save_then_load_round_trips_the_note()
     {
-        var path = NewPath();
+        var path = TempFiles.NewPath();
         try
         {
             var store = new UIPersistence(path);
@@ -49,7 +49,7 @@ public sealed class MainWindowViewModelTests
         }
         finally
         {
-            Delete(path);
+            TempFiles.Delete(path);
         }
     }
 
@@ -86,18 +86,6 @@ public sealed class MainWindowViewModelTests
             }
 
             await Task.Delay(10);
-        }
-    }
-
-    private static string NewPath() =>
-        Path.Combine(Path.GetTempPath(), "csi-vm-" + Guid.NewGuid().ToString("N"), "ui.json");
-
-    private static void Delete(string path)
-    {
-        var directory = Path.GetDirectoryName(path);
-        if (directory is not null && Directory.Exists(directory))
-        {
-            Directory.Delete(directory, recursive: true);
         }
     }
 }

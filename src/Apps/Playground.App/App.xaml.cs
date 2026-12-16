@@ -6,12 +6,15 @@ namespace Playground.App;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         ThemeManager.Apply(Resources);
         var persistence = new UIPersistence(UiJsonPath.Build("Playground"));
         var viewModel = new MainWindowViewModel(persistence);
-        new MainWindow(persistence) { DataContext = viewModel }.Show();
+        var placement = await WindowPlacementLoad.LoadAsync(persistence, viewModel.Report);
+        var window = new MainWindow(persistence, placement) { DataContext = viewModel };
+
+        window.Show();
     }
 }

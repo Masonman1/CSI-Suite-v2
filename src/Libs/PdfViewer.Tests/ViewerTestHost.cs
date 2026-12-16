@@ -7,6 +7,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Common.UI;
+using Common.Core;
+using Common.UI.Tests;
 using PdfViewer;
 
 namespace PdfViewer.Tests;
@@ -131,6 +134,40 @@ internal static class ViewerTestHost
         Dispatcher.PushFrame(frame);
     }
 
+    internal static void Run(Action action)
+    {
+        Exception? failure = null;
+        using var done = new ManualResetEventSlim(false);
+        AppDispatcher.Value.BeginInvoke(() =>
+        {
+            void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs args)
+            {
+                failure ??= args.Exception;
+                args.Handled = true;
+            }
+
+            Dispatcher.CurrentDispatcher.UnhandledException += OnUnhandled;
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure ??= ex;
+            }
+            finally
+            {
+                Dispatcher.CurrentDispatcher.UnhandledException -= OnUnhandled;
+                done.Set();
+            }
+        });
+        done.Wait();
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
     internal static void Until(Func<bool> done)
     {
         ArgumentNullException.ThrowIfNull(done);
@@ -143,6 +180,39 @@ internal static class ViewerTestHost
             }
 
             Wait(TimeSpan.FromMilliseconds(15));
+        }
+    }
+
+    internal sealed class StateWait
+    {
+        private Task? _pending;
+        private WindowPlacement? _loaded;
+
+        public bool Is(UIPersistence store, string state)
+        {
+            if (_pending is null)
+            {
+                _loaded = new WindowPlacement();
+                _pending = Task.Run(() => _loaded.LoadAsync(store));
+            }
+
+            if (!_pending.IsCompleted)
+            {
+                return false;
+            }
+
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                var match = _loaded!.State == state;
+                _pending = null;
+                return match;
+            }
+            catch (Exception ex) when (PersistenceFault.Is(ex))
+            {
+                _pending = null;
+                return false;
+            }
         }
     }
 
@@ -188,6 +258,7 @@ internal static class ViewerTestHost
 
     internal static void RunSta(Action action)
     {
+        ThemeManagerTests.EnsurePack();
         Exception? failure = null;
         var thread = new Thread(() =>
         {
@@ -219,6 +290,44 @@ internal static class ViewerTestHost
     {
         // DPI_AWARENESS_CONTEXT_UNAWARE. Posted pointer coordinates stay in DIPs.
         SetThreadDpiAwarenessContext(new IntPtr(-1));
+    }
+
+    private static readonly Lazy<Dispatcher> AppDispatcher = new(Start);
+
+    private static Dispatcher Start()
+    {
+        Dispatcher? dispatcher = null;
+        using var ready = new ManualResetEventSlim(false);
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                ThemeManager.Apply(application.Resources);
+                dispatcher = Dispatcher.CurrentDispatcher;
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+
+            ready.Set();
+            if (failure is null)
+            {
+                Dispatcher.Run();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        ready.Wait();
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        return dispatcher!;
     }
 
     internal static string SamplePath => Path.Combine(AppContext.BaseDirectory, "sample.pdf");
