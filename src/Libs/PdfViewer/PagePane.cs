@@ -68,6 +68,14 @@ internal sealed class PagePane : IDisposable
         Zoom = zoom;
     }
 
+    public int FirstPage() => 1;
+
+    public int PreviousPage() => Page - 1;
+
+    public int NextPage() => Page + 1;
+
+    public int LastPage(int pageCount) => pageCount;
+
     public void ToggleContinuous()
     {
         Continuous = !Continuous;

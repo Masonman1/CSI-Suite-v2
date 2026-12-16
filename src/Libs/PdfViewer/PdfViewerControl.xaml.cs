@@ -48,6 +48,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         typeof(PdfViewerControl),
         new FrameworkPropertyMetadata(string.Empty, OnPageNumberChanged));
 
+    public static readonly DependencyProperty CommandsProperty = DependencyProperty.Register(
+        nameof(Commands),
+        typeof(ViewerCommands),
+        typeof(PdfViewerControl),
+        new PropertyMetadata(null));
+
     private readonly PdfPageRenderer _renderer = new();
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
@@ -136,6 +142,29 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         ApplyPointers();
+        Commands = new ViewerCommands
+        {
+            PanCommand = new ViewerCommand(UsePan),
+            SelectCommand = new ViewerCommand(() => SetTool(_select)),
+            SelectTextCommand = new ViewerCommand(() => SetTool(_text)),
+            ZoomToolCommand = new ViewerCommand(() => SetTool(_zoom)),
+            FirstPageCommand = new ViewerCommand(() => GoToPage(_active, _active.FirstPage())),
+            PreviousPageCommand = new ViewerCommand(() => GoToPage(_active, _active.PreviousPage())),
+            NextPageCommand = new ViewerCommand(() => GoToPage(_active, _active.NextPage())),
+            LastPageCommand = new ViewerCommand(() => GoToPage(_active, _active.LastPage(PageCount))),
+            PreviousViewCommand = new ViewerCommand(() => Travel(_active, true)),
+            NextViewCommand = new ViewerCommand(() => Travel(_active, false)),
+            UnsplitCommand = new ViewerCommand(() => Split(SplitKind.None)),
+            SplitVerticalCommand = new ViewerCommand(() => Split(SplitKind.Vertical)),
+            SplitHorizontalCommand = new ViewerCommand(() => Split(SplitKind.Horizontal)),
+            OneFullPageCommand = new ViewerCommand(() => FitPage(_active)),
+            ScrollingPagesCommand = new ViewerCommand(ToggleScrolling),
+            ClosePrimaryCommand = new ViewerCommand(() => PaneClose.Primary(
+                () => _split != SplitKind.None,
+                PromoteSecondary,
+                () => Split(SplitKind.None))),
+            CloseSecondaryCommand = new ViewerCommand(() => PaneClose.Secondary(() => Split(SplitKind.None))),
+        };
     }
 
     internal int SecondaryPage => _secondary.Page;
@@ -187,6 +216,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
             ChangeZoom(_primary, value);
         }
+    }
+
+    public ViewerCommands Commands
+    {
+        get => (ViewerCommands)GetValue(CommandsProperty);
+        private set => SetValue(CommandsProperty, value);
     }
 
     // Page space: top-left of the current page, Y down, DIPs at zoom 1.
@@ -953,41 +988,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void OnUnsplit(object sender, RoutedEventArgs e)
-    {
-        Split(SplitKind.None);
-    }
-
-    private void OnCloseTab(object sender, RoutedEventArgs e)
-    {
-        if (_split != SplitKind.None && ReferenceEquals(sender, PrimaryClose))
-        {
-            PromoteSecondary();
-        }
-
-        Split(SplitKind.None);
-    }
-
-    private void OnSplitVertical(object sender, RoutedEventArgs e)
-    {
-        Split(SplitKind.Vertical);
-    }
-
-    private void OnSplitHorizontal(object sender, RoutedEventArgs e)
-    {
-        Split(SplitKind.Horizontal);
-    }
-
-    private void OnOneFullPage(object sender, RoutedEventArgs e)
-    {
-        FitPage(_active);
-    }
-
-    private void OnScrollingPages(object sender, RoutedEventArgs e)
-    {
-        ToggleScrolling();
-    }
-
     private void ToggleScrolling()
     {
         if (_disposed || PageCount == 0)
@@ -999,59 +999,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ApplyPointers();
     }
 
-    private void OnPan(object sender, RoutedEventArgs e)
-    {
-        UsePan();
-    }
-
     private void UsePan()
     {
         SetTool(ReferenceEquals(_currentTool, _pan) ? _select : _pan);
-    }
-
-    private void OnSelect(object sender, RoutedEventArgs e)
-    {
-        SetTool(_select);
-    }
-
-    private void OnSelectText(object sender, RoutedEventArgs e)
-    {
-        SetTool(_text);
-    }
-
-    private void OnZoomTool(object sender, RoutedEventArgs e)
-    {
-        SetTool(_zoom);
-    }
-
-    private void OnFirstPage(object sender, RoutedEventArgs e)
-    {
-        GoToPage(_active, 1);
-    }
-
-    private void OnPreviousPage(object sender, RoutedEventArgs e)
-    {
-        GoToPage(_active, _active.Page - 1);
-    }
-
-    private void OnNextPage(object sender, RoutedEventArgs e)
-    {
-        GoToPage(_active, _active.Page + 1);
-    }
-
-    private void OnLastPage(object sender, RoutedEventArgs e)
-    {
-        GoToPage(_active, PageCount);
-    }
-
-    private void OnPreviousView(object sender, RoutedEventArgs e)
-    {
-        Travel(_active, true);
-    }
-
-    private void OnNextView(object sender, RoutedEventArgs e)
-    {
-        Travel(_active, false);
     }
 
     private void Wire(PagePane pane, bool menu)

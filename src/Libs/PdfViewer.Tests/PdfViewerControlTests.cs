@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -1103,7 +1104,8 @@ public sealed class PdfViewerControlTests
 
     private static void Click(Button button)
     {
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var click = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+        click!.Invoke(button, null);
     }
 
     private static string BookmarkTitle(PdfViewerControl control)

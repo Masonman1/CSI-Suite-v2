@@ -1,7 +1,7 @@
-Success: On `refactor/tool-strategy`, make the toolbar a pure view. Buttons only set the current tool or invoke high-level commands. Address the remaining medium findings (PagePane size, restore dual path) and the low-confidence leftovers that are local to the tool/pane work. Observable behavior is unchanged.
-Files: src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/ViewHistory.cs, src/Libs/PdfViewer/PendingOffset.cs, src/Libs/PdfViewer/PageOverlay.cs, src/Libs/PdfViewer/ClipboardText.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTextTool.cs, src/Libs/PdfViewer/PageText.cs, src/Libs/PdfViewer/ToolCursor.cs, src/Libs/PdfViewer/MagnifierCursor.cs, src/Libs/PdfViewer/TextHighlightOverlay.cs, src/Libs/PdfViewer/BandOverlay.cs, src/Libs/PdfViewer/CropOverlay.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, .ai/STATUS.md, .ai/HANDOFF.md
+Success: On `refactor/tool-strategy`, replace the toolbar’s `Click=` handlers with commands. The toolbar becomes a pure view. Observable behavior is unchanged.
+Files: src/Libs/PdfViewer/ViewerCommand.cs, src/Libs/PdfViewer/ViewerCommands.cs, src/Libs/PdfViewer/PaneClose.cs, src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- Toolbar handlers only assign the current tool or call FitPage, GoToPage, Split, Travel, UsePan, or ToggleScrolling.
-- PagePane.Restore is the only view restore. PromoteSecondary calls it. View history lives in ViewHistory and pending scroll lives in PendingOffset.
-- A tool change ends pan only in PanTool.OnDeactivated. Capture release uses PagePane.ReleaseCapture. Clipboard writes use ClipboardText.
+- Toolbar and close buttons bind to ViewerCommands. The toolbar has no Click handlers.
+- Page targets come from PagePane. PaneClose promotes the secondary view only when the primary pane closes while split.
+- Commands call SetTool, UsePan, FitPage, GoToPage, Split, Travel, or ToggleScrolling.

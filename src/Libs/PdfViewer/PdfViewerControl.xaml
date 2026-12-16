@@ -94,7 +94,7 @@
                                 Grid.Column="1"
                                 Style="{StaticResource CloseTab}"
                                 Visibility="Collapsed"
-                                Click="OnCloseTab" />
+                                Command="{Binding Commands.ClosePrimaryCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}" />
                     </Grid>
                     <ScrollViewer x:Name="Viewport"
                                   Grid.Row="1"
@@ -140,7 +140,7 @@
                                 Grid.Column="1"
                                 Style="{StaticResource CloseTab}"
                                 Visibility="Collapsed"
-                                Click="OnCloseTab" />
+                                Command="{Binding Commands.CloseSecondaryCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}" />
                     </Grid>
                     <ScrollViewer x:Name="SecondaryViewport"
                                   Grid.Row="1"
@@ -177,16 +177,24 @@
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
-                    <Button x:Name="PanButton" Style="{StaticResource NavButton}" Click="OnPan">
+                    <Button x:Name="PanButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.PanCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/pan.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="SelectButton" Style="{StaticResource NavButton}" Click="OnSelect">
+                    <Button x:Name="SelectButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.SelectCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/select.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="SelectTextButton" Style="{StaticResource NavButton}" Click="OnSelectText">
+                    <Button x:Name="SelectTextButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.SelectTextCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/select-text.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="ZoomToolButton" Style="{StaticResource NavButton}" Click="OnZoomTool">
+                    <Button x:Name="ZoomToolButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.ZoomToolCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/zoom.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
@@ -194,10 +202,14 @@
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
                                Fill="{DynamicResource App.Foreground}"
                                VerticalAlignment="Center" />
-                    <Button x:Name="FirstPageButton" Style="{StaticResource NavButton}" Click="OnFirstPage">
+                    <Button x:Name="FirstPageButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.FirstPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/first-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="PreviousPageButton" Style="{StaticResource NavButton}" Click="OnPreviousPage">
+                    <Button x:Name="PreviousPageButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.PreviousPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/previous-page.png" Stretch="Uniform" />
                     </Button>
                     <TextBox x:Name="PageNumberBox"
@@ -206,10 +218,14 @@
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
                              Text="{Binding PageNumber, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <Button x:Name="NextPageButton" Style="{StaticResource NavButton}" Click="OnNextPage">
+                    <Button x:Name="NextPageButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.NextPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/next-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="LastPageButton" Style="{StaticResource NavButton}" Click="OnLastPage">
+                    <Button x:Name="LastPageButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.LastPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/last-page.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
@@ -217,29 +233,43 @@
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
                                Fill="{DynamicResource App.Foreground}"
                                VerticalAlignment="Center" />
-                    <Button x:Name="PreviousViewButton" Style="{StaticResource NavButton}" Click="OnPreviousView">
+                    <Button x:Name="PreviousViewButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.PreviousViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/previous-view.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="NextViewButton" Style="{StaticResource NavButton}" Click="OnNextView">
+                    <Button x:Name="NextViewButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.NextViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/next-view.png" Stretch="Uniform" />
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center">
-                    <Button x:Name="UnsplitButton" Style="{StaticResource NavButton}" Click="OnUnsplit">
+                    <Button x:Name="UnsplitButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.UnsplitCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/unsplit.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="SplitVerticalButton" Style="{StaticResource NavButton}" Click="OnSplitVertical">
+                    <Button x:Name="SplitVerticalButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.SplitVerticalCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/split-vertical.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="SplitHorizontalButton" Style="{StaticResource NavButton}" Click="OnSplitHorizontal">
+                    <Button x:Name="SplitHorizontalButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.SplitHorizontalCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/split-horizontal.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="OneFullPageButton" Style="{StaticResource NavButton}" Click="OnOneFullPage">
+                    <Button x:Name="OneFullPageButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.OneFullPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/one-full-page.png" Stretch="Uniform" />
                     </Button>
-                    <Button x:Name="ScrollingPagesButton" Style="{StaticResource NavButton}" Click="OnScrollingPages">
+                    <Button x:Name="ScrollingPagesButton"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding Commands.ScrollingPagesCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/scrolling-pages.png" Stretch="Uniform" />
                     </Button>
                     <Rectangle Width="1"
