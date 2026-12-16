@@ -20,7 +20,9 @@ internal static class ViewerKeys
         Action commitRename,
         Action closeRename,
         Action<PdfBookmark> renameBookmark,
-        Action<PdfBookmark> deleteBookmark)
+        Action<PdfBookmark> deleteBookmark,
+        Action clearSelection,
+        Action deleteSelection)
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(commitText);
@@ -32,6 +34,8 @@ internal static class ViewerKeys
         ArgumentNullException.ThrowIfNull(closeRename);
         ArgumentNullException.ThrowIfNull(renameBookmark);
         ArgumentNullException.ThrowIfNull(deleteBookmark);
+        ArgumentNullException.ThrowIfNull(clearSelection);
+        ArgumentNullException.ThrowIfNull(deleteSelection);
         if (textOpen)
         {
             if (e.Key == Key.Enter)
@@ -53,6 +57,10 @@ internal static class ViewerKeys
             if (e.Key == Key.Escape)
             {
                 cancelMarkup();
+            }
+            else if (e.Key == Key.Delete)
+            {
+                deleteSelection();
             }
 
             e.Handled = true;
@@ -88,6 +96,20 @@ internal static class ViewerKeys
                 e.Handled = true;
             }
 
+            return;
+        }
+
+        if (e.Key == Key.Delete && !outlineFocused)
+        {
+            deleteSelection();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            clearSelection();
+            e.Handled = true;
             return;
         }
 

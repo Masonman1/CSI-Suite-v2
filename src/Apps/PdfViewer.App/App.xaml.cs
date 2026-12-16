@@ -28,6 +28,7 @@ public partial class App : Application
             window.Report(placementError);
         }
 
+        await window.RestoreMarkupDefaultsAsync();
         window.Show();
     }
 }

@@ -12,9 +12,10 @@
     <Grid Margin="{StaticResource App.Padding}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel>
+        <StackPanel Grid.Row="0">
             <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
                      MinWidth="{StaticResource App.FieldWidth}" />
             <Button Content="Save"
@@ -22,6 +23,8 @@
             <Button Content="Load"
                     Command="{Binding LoadCommand}" />
         </StackPanel>
-        <pdf:PdfViewerControl x:Name="Viewer" Grid.Row="1" />
+        <pdf:MarkupPropertyBar Grid.Row="1"
+                               Surface="{Binding MarkupProperties, ElementName=Viewer}" />
+        <pdf:PdfViewerControl x:Name="Viewer" Grid.Row="2" />
     </Grid>
 </Window>

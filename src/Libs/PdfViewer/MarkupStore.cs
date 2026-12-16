@@ -28,6 +28,46 @@ internal sealed class MarkupStore
         AddPage(_stamps, markup.Page, markup);
     }
 
+    public void Replace(PdfMarkup current, PdfMarkup updated)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(updated);
+        if (current.Page != updated.Page)
+        {
+            throw new ArgumentException("A markup stays on its page.", nameof(updated));
+        }
+
+        if (!_pages.TryGetValue(current.Page, out var page))
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        var index = page.IndexOf(current);
+        if (index < 0)
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        page[index] = updated;
+    }
+
+    public void Remove(PdfMarkup markup)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (!_pages.TryGetValue(markup.Page, out var page))
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(markup));
+        }
+
+        var index = page.IndexOf(markup);
+        if (index < 0)
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(markup));
+        }
+
+        page.RemoveAt(index);
+    }
+
     public void Replace(TextMarkup current, TextMarkup updated)
     {
         ArgumentNullException.ThrowIfNull(current);

@@ -5,7 +5,8 @@ namespace PdfViewer;
 
 internal sealed class MarkupSession
 {
-    private const double MinimumSize = 1;
+    internal const double MinimumSize = 1;
+    internal const double HitSlop = 3;
 
     private bool _dragging;
     private Point _anchor;
@@ -28,17 +29,17 @@ internal sealed class MarkupSession
         _current = PagePoint.Clamp(pagePoint, pageSize);
     }
 
-    public PdfMarkup? Draft(MarkupKind kind, int page, Color color, double thickness)
+    public PdfMarkup? Draft(MarkupKind kind, int page, Color color, double thickness, double opacity)
     {
         if (!_dragging)
         {
             return null;
         }
 
-        return Create(kind, page, color, thickness);
+        return Create(kind, page, color, thickness, opacity);
     }
 
-    public PdfMarkup? Release(MarkupKind kind, int page, Color color, double thickness)
+    public PdfMarkup? Release(MarkupKind kind, int page, Color color, double thickness, double opacity)
     {
         if (!_dragging)
         {
@@ -51,7 +52,36 @@ internal sealed class MarkupSession
             return null;
         }
 
-        return Create(kind, page, color, thickness);
+        return Create(kind, page, color, thickness, opacity);
+    }
+
+    public static bool Hits(PdfMarkup markup, Point pagePoint)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (markup.Kind == MarkupKind.Rectangle)
+        {
+            return Bounds(markup).Contains(pagePoint);
+        }
+
+        return DistanceToSegment(pagePoint, markup.Start, markup.End) <= Tolerance(markup);
+    }
+
+    public static bool Hits(PdfMarkup markup, Rect pageRect)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (pageRect.Width < 0 || pageRect.Height < 0)
+        {
+            return false;
+        }
+
+        if (markup.Kind == MarkupKind.Rectangle)
+        {
+            return Bounds(markup).IntersectsWith(pageRect);
+        }
+
+        var hit = pageRect;
+        hit.Inflate(Tolerance(markup), Tolerance(markup));
+        return SegmentIntersectsRect(markup.Start, markup.End, hit);
     }
 
     public void Cancel()
@@ -59,7 +89,7 @@ internal sealed class MarkupSession
         _dragging = false;
     }
 
-    private PdfMarkup Create(MarkupKind kind, int page, Color color, double thickness)
+    private PdfMarkup Create(MarkupKind kind, int page, Color color, double thickness, double opacity)
     {
         var start = _anchor;
         var end = _current;
@@ -69,7 +99,7 @@ internal sealed class MarkupSession
             end = new Point(Math.Max(_anchor.X, _current.X), Math.Max(_anchor.Y, _current.Y));
         }
 
-        return new PdfMarkup(kind, page, start, end, color, thickness);
+        return new PdfMarkup(kind, page, start, end, color, thickness, opacity);
     }
 
     private static bool IsKept(MarkupKind kind, Point start, Point end)
@@ -82,5 +112,93 @@ internal sealed class MarkupSession
         }
 
         return Math.Sqrt((width * width) + (height * height)) >= MinimumSize;
+    }
+
+    private static double Tolerance(PdfMarkup markup)
+    {
+        return Math.Max(markup.Thickness / 2, HitSlop);
+    }
+
+    private static Rect Bounds(PdfMarkup markup)
+    {
+        return new Rect(markup.Start, markup.End);
+    }
+
+    private static double DistanceToSegment(Point point, Point start, Point end)
+    {
+        var dx = end.X - start.X;
+        var dy = end.Y - start.Y;
+        var lengthSquared = (dx * dx) + (dy * dy);
+        if (lengthSquared == 0)
+        {
+            return Distance(point, start);
+        }
+
+        var t = (((point.X - start.X) * dx) + ((point.Y - start.Y) * dy)) / lengthSquared;
+        t = Math.Clamp(t, 0, 1);
+        return Distance(point, new Point(start.X + (t * dx), start.Y + (t * dy)));
+    }
+
+    private static double Distance(Point first, Point second)
+    {
+        var dx = first.X - second.X;
+        var dy = first.Y - second.Y;
+        return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private static bool SegmentIntersectsRect(Point start, Point end, Rect rect)
+    {
+        if (rect.Contains(start) || rect.Contains(end))
+        {
+            return true;
+        }
+
+        return SegmentsIntersect(start, end, rect.TopLeft, rect.TopRight)
+            || SegmentsIntersect(start, end, rect.TopRight, rect.BottomRight)
+            || SegmentsIntersect(start, end, rect.BottomRight, rect.BottomLeft)
+            || SegmentsIntersect(start, end, rect.BottomLeft, rect.TopLeft);
+    }
+
+    private static bool SegmentsIntersect(Point a, Point b, Point c, Point d)
+    {
+        var first = Cross(c, d, a);
+        var second = Cross(c, d, b);
+        var third = Cross(a, b, c);
+        var fourth = Cross(a, b, d);
+        if (((first > 0 && second < 0) || (first < 0 && second > 0))
+            && ((third > 0 && fourth < 0) || (third < 0 && fourth > 0)))
+        {
+            return true;
+        }
+
+        if (first == 0 && OnSegment(c, d, a))
+        {
+            return true;
+        }
+
+        if (second == 0 && OnSegment(c, d, b))
+        {
+            return true;
+        }
+
+        if (third == 0 && OnSegment(a, b, c))
+        {
+            return true;
+        }
+
+        return fourth == 0 && OnSegment(a, b, d);
+    }
+
+    private static double Cross(Point origin, Point end, Point point)
+    {
+        return ((point.X - origin.X) * (end.Y - origin.Y)) - ((point.Y - origin.Y) * (end.X - origin.X));
+    }
+
+    private static bool OnSegment(Point start, Point end, Point point)
+    {
+        return point.X >= Math.Min(start.X, end.X)
+            && point.X <= Math.Max(start.X, end.X)
+            && point.Y >= Math.Min(start.Y, end.Y)
+            && point.Y <= Math.Max(start.Y, end.Y);
     }
 }

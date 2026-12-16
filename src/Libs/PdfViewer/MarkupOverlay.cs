@@ -12,20 +12,23 @@ internal sealed class MarkupOverlay : PageOverlay
     private PdfMarkup? _draft;
     private TextMarkup? _textDraft;
     private StampMarkup? _stampDraft;
+    private IReadOnlyList<PdfMarkup> _selected = Array.Empty<PdfMarkup>();
 
     internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null;
 
-    public void Show(IReadOnlyList<PdfMarkup> markups, IReadOnlyList<TextMarkup> text, IReadOnlyList<StampMarkup> stamps, PdfMarkup? draft, TextMarkup? textDraft, StampMarkup? stampDraft, double zoom)
+    public void Show(IReadOnlyList<PdfMarkup> markups, IReadOnlyList<TextMarkup> text, IReadOnlyList<StampMarkup> stamps, PdfMarkup? draft, TextMarkup? textDraft, StampMarkup? stampDraft, IReadOnlyList<PdfMarkup> selected, double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(stamps);
+        ArgumentNullException.ThrowIfNull(selected);
         _markups = markups;
         _text = text;
         _stamps = stamps;
         _draft = draft;
         _textDraft = textDraft;
         _stampDraft = stampDraft;
+        _selected = selected;
         SetZoom(zoom);
     }
 
@@ -33,6 +36,11 @@ internal sealed class MarkupOverlay : PageOverlay
     {
         foreach (var markup in _markups)
         {
+            if (IsSelected(markup))
+            {
+                DrawSelection(drawingContext, markup);
+            }
+
             Draw(drawingContext, markup);
         }
 
@@ -62,25 +70,50 @@ internal sealed class MarkupOverlay : PageOverlay
         }
     }
 
+    private void DrawSelection(DrawingContext drawingContext, PdfMarkup markup)
+    {
+        var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey);
+        var extra = OverlayResources.Get<double>(OverlayResources.SelectionExtraKey);
+        var pen = new Pen(brush, (markup.Thickness + extra) * Zoom);
+        pen.Freeze();
+        DrawStroke(drawingContext, markup, pen);
+    }
+
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
     {
-        var brush = Freeze(markup.Color);
+        var brush = Freeze(markup.Color, markup.Opacity);
         var pen = new Pen(brush, markup.Thickness * Zoom);
         pen.Freeze();
-        var start = PageSpace.ToView(markup.Start, Zoom);
-        var end = PageSpace.ToView(markup.End, Zoom);
+        DrawStroke(drawingContext, markup, pen);
+    }
+
+    private void DrawStroke(DrawingContext drawingContext, PdfMarkup markup, Pen pen)
+    {
         if (markup.Kind == MarkupKind.Line)
         {
-            drawingContext.DrawLine(pen, start, end);
+            drawingContext.DrawLine(pen, PageSpace.ToView(markup.Start, Zoom), PageSpace.ToView(markup.End, Zoom));
             return;
         }
 
         drawingContext.DrawRectangle(null, pen, PageSpace.ToView(new Rect(markup.Start, markup.End), Zoom));
     }
 
+    private bool IsSelected(PdfMarkup markup)
+    {
+        foreach (var selected in _selected)
+        {
+            if (ReferenceEquals(selected, markup))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void DrawText(DrawingContext drawingContext, TextMarkup markup)
     {
-        var brush = Freeze(markup.Color);
+        var brush = Freeze(markup.Color, PdfMarkup.MaximumOpacity);
         var origin = PageSpace.ToView(markup.Start, Zoom);
         if (markup.Kind == TextMarkupKind.TextBox)
         {
@@ -148,9 +181,9 @@ internal sealed class MarkupOverlay : PageOverlay
         drawingContext.DrawText(formatted, origin);
     }
 
-    private static SolidColorBrush Freeze(Color color)
+    private static SolidColorBrush Freeze(Color color, double opacity)
     {
-        var brush = new SolidColorBrush(color);
+        var brush = new SolidColorBrush(color) { Opacity = opacity / PdfMarkup.MaximumOpacity };
         brush.Freeze();
         return brush;
     }

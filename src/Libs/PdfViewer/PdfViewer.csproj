@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Common.Core\Common.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />
   </ItemGroup>
 

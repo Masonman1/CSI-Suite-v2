@@ -1,0 +1,76 @@
+<UserControl x:Class="PdfViewer.MarkupPropertyBar"
+             x:Name="Bar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PdfViewer"
+             Background="{DynamicResource App.Background}"
+             Foreground="{DynamicResource App.Foreground}"
+             Padding="{DynamicResource App.BarPadding}">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="SwatchButton"
+                Width="{DynamicResource App.SwatchSize}"
+                Height="{DynamicResource App.SwatchSize}"
+                Margin="{DynamicResource App.ItemMargin}"
+                VerticalAlignment="Center"
+                Background="{Binding Surface.Swatch, ElementName=Bar}"
+                BorderBrush="{DynamicResource App.Foreground}"
+                BorderThickness="{DynamicResource App.SwatchBorder}"
+                Click="OnSwatchClick" />
+        <Popup x:Name="Picker"
+               PlacementTarget="{Binding ElementName=SwatchButton}"
+               Placement="Bottom"
+               StaysOpen="False">
+            <StackPanel Background="{DynamicResource App.Background}"
+                        Margin="{DynamicResource App.BarPadding}">
+                <Slider x:Name="RedChannel"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Minimum="0"
+                        Maximum="{x:Static local:MarkupPropertyBar.ChannelMaximum}"
+                        ValueChanged="OnChannelChanged" />
+                <Slider x:Name="GreenChannel"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Minimum="0"
+                        Maximum="{x:Static local:MarkupPropertyBar.ChannelMaximum}"
+                        ValueChanged="OnChannelChanged" />
+                <Slider x:Name="BlueChannel"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Minimum="0"
+                        Maximum="{x:Static local:MarkupPropertyBar.ChannelMaximum}"
+                        ValueChanged="OnChannelChanged" />
+            </StackPanel>
+        </Popup>
+        <TextBlock Text="Thickness"
+                   VerticalAlignment="Center"
+                   Margin="{DynamicResource App.ItemMargin}" />
+        <TextBox x:Name="ThicknessBox"
+                 Width="{DynamicResource App.NumberWidth}"
+                 Margin="{DynamicResource App.ItemMargin}"
+                 VerticalAlignment="Center"
+                 Text="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+        <Slider x:Name="ThicknessSlider"
+                Width="{DynamicResource App.SliderWidth}"
+                Margin="{DynamicResource App.ItemMargin}"
+                VerticalAlignment="Center"
+                Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
+                Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
+                Value="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay}" />
+        <TextBlock Text="Opacity"
+                   VerticalAlignment="Center"
+                   Margin="{DynamicResource App.ItemMargin}" />
+        <TextBox x:Name="OpacityBox"
+                 Width="{DynamicResource App.NumberWidth}"
+                 Margin="{DynamicResource App.ItemMargin}"
+                 VerticalAlignment="Center"
+                 Text="{Binding Surface.Opacity, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+        <Slider x:Name="OpacitySlider"
+                Width="{DynamicResource App.SliderWidth}"
+                Margin="{DynamicResource App.ItemMargin}"
+                VerticalAlignment="Center"
+                Minimum="{x:Static local:MarkupPropertyBar.OpacityMinimum}"
+                Maximum="{x:Static local:MarkupPropertyBar.OpacityMaximum}"
+                Value="{Binding Surface.Opacity, ElementName=Bar, Mode=TwoWay}" />
+        <TextBlock Text="%"
+                   VerticalAlignment="Center"
+                   Margin="{DynamicResource App.ItemMargin}" />
+    </StackPanel>
+</UserControl>

@@ -15,6 +15,7 @@ internal sealed class PointerGate
     private readonly Action _applyMarkup;
     private readonly Action<TextMarkup, string, bool> _openEditor;
     private readonly Action<TextMarkup> _schedulePlacement;
+    private readonly Func<bool> _extend;
 
     public PointerGate(
         Func<IPointerTool> tool,
@@ -25,7 +26,8 @@ internal sealed class PointerGate
         MarkupMode markup,
         Action applyMarkup,
         Action<TextMarkup, string, bool> openEditor,
-        Action<TextMarkup> schedulePlacement)
+        Action<TextMarkup> schedulePlacement,
+        Func<bool> extend)
     {
         ArgumentNullException.ThrowIfNull(tool);
         ArgumentNullException.ThrowIfNull(primary);
@@ -36,6 +38,7 @@ internal sealed class PointerGate
         ArgumentNullException.ThrowIfNull(applyMarkup);
         ArgumentNullException.ThrowIfNull(openEditor);
         ArgumentNullException.ThrowIfNull(schedulePlacement);
+        ArgumentNullException.ThrowIfNull(extend);
         _tool = tool;
         _primary = primary;
         _pageImage = pageImage;
@@ -45,6 +48,7 @@ internal sealed class PointerGate
         _applyMarkup = applyMarkup;
         _openEditor = openEditor;
         _schedulePlacement = schedulePlacement;
+        _extend = extend;
     }
 
     public void Down(PagePane pane, MouseButtonEventArgs e)
@@ -107,7 +111,7 @@ internal sealed class PointerGate
                 return true;
             }
 
-            _markup.Press(markupPoint, _primary.Scale.PageSize);
+            _markup.Press(markupPoint, _primary.Scale.PageSize, _primary.Page);
             _applyMarkup();
             _primary.Viewport.CaptureMouse();
             return true;
@@ -179,7 +183,7 @@ internal sealed class PointerGate
 
     private bool EndMarkupDrag()
     {
-        if (!_markup.Release(_primary.Page))
+        if (!_markup.Release(_primary.Page, _extend()))
         {
             return false;
         }

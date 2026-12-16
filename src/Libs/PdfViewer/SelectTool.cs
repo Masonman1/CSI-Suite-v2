@@ -7,6 +7,7 @@ internal sealed class SelectTool : PointerTool
 {
     private readonly PanePair<BandOverlay> _overlays;
     private readonly DragCapture _drag = new();
+    private readonly Action<PagePane, Point, Rect> _chosen;
 
     private Point _bandOrigin;
 
@@ -14,11 +15,14 @@ internal sealed class SelectTool : PointerTool
         PagePane secondary,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom,
+        Action<PagePane, Point, Rect> chosen)
         : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(secondary);
+        ArgumentNullException.ThrowIfNull(chosen);
         _overlays = new PanePair<BandOverlay>(secondary, new BandOverlay(), new BandOverlay());
+        _chosen = chosen;
     }
 
     public BandOverlay PrimaryOverlay => _overlays.Primary;
@@ -45,10 +49,13 @@ internal sealed class SelectTool : PointerTool
 
     public override void OnPointerUp(PagePane pane, MouseButtonEventArgs e)
     {
-        if (_drag.End(pane))
+        if (!_drag.End(pane))
         {
-            e.Handled = true;
+            return;
         }
+
+        e.Handled = true;
+        _chosen(pane, _bandOrigin, _overlays.For(pane).Band);
     }
 
     public override void OnLostCapture(PagePane pane)

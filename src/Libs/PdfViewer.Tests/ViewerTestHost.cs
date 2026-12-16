@@ -47,11 +47,21 @@ internal static class ViewerTestHost
 
     internal static void RaiseKey(PdfViewerControl control, Key key)
     {
+        RaiseKey(control, key, Keyboard.PreviewKeyDownEvent);
+    }
+
+    internal static void RaiseKeyUp(PdfViewerControl control, Key key)
+    {
+        RaiseKey(control, key, Keyboard.PreviewKeyUpEvent);
+    }
+
+    private static void RaiseKey(PdfViewerControl control, Key key, RoutedEvent routedEvent)
+    {
         var source = PresentationSource.FromVisual(control)
             ?? throw new InvalidOperationException("The viewer is not shown.");
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
         {
-            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+            RoutedEvent = routedEvent,
             Source = control
         };
         control.RaiseEvent(args);

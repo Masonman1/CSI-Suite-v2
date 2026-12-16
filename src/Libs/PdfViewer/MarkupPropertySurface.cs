@@ -1,0 +1,141 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+public sealed class MarkupPropertySurface : DependencyObject
+{
+    public static readonly double OpacityMinimum = PdfMarkup.MinimumOpacity;
+    public static readonly double OpacityMaximum = PdfMarkup.MaximumOpacity;
+
+    public static readonly DependencyProperty ColorProperty = DependencyProperty.Register(
+        nameof(Color),
+        typeof(Color),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Colors.Black, OnColorChanged));
+
+    public static readonly DependencyProperty ThicknessProperty = DependencyProperty.Register(
+        nameof(Thickness),
+        typeof(double),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(MarkupMode.DefaultThickness, OnThicknessChanged, CoerceThickness));
+
+    public static readonly DependencyProperty OpacityProperty = DependencyProperty.Register(
+        nameof(Opacity),
+        typeof(double),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(PdfMarkup.MaximumOpacity, OnOpacityChanged, CoerceOpacity));
+
+    private static readonly DependencyPropertyKey SwatchPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(Swatch),
+        typeof(Brush),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Brush(Colors.Black)));
+
+    public static readonly DependencyProperty SwatchProperty = SwatchPropertyKey.DependencyProperty;
+
+    private Action<Color>? _colorEdited;
+    private Action<double>? _thicknessEdited;
+    private Action<double>? _opacityEdited;
+    private bool _push;
+
+    public Color Color
+    {
+        get => (Color)GetValue(ColorProperty);
+        set => SetValue(ColorProperty, value);
+    }
+
+    public double Thickness
+    {
+        get => (double)GetValue(ThicknessProperty);
+        set => SetValue(ThicknessProperty, value);
+    }
+
+    public double Opacity
+    {
+        get => (double)GetValue(OpacityProperty);
+        set => SetValue(OpacityProperty, value);
+    }
+
+    public Brush Swatch => (Brush)GetValue(SwatchProperty);
+
+    internal void Bind(Action<Color> colorEdited, Action<double> thicknessEdited, Action<double> opacityEdited)
+    {
+        ArgumentNullException.ThrowIfNull(colorEdited);
+        ArgumentNullException.ThrowIfNull(thicknessEdited);
+        ArgumentNullException.ThrowIfNull(opacityEdited);
+        _colorEdited = colorEdited;
+        _thicknessEdited = thicknessEdited;
+        _opacityEdited = opacityEdited;
+    }
+
+    internal void Push(Color color, double thickness, double opacity)
+    {
+        _push = true;
+        try
+        {
+            SetCurrentValue(ColorProperty, color);
+            SetCurrentValue(ThicknessProperty, thickness);
+            SetCurrentValue(OpacityProperty, opacity);
+            SetValue(SwatchPropertyKey, Brush(color));
+        }
+        finally
+        {
+            _push = false;
+        }
+    }
+
+    private static void OnColorChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        var color = (Color)e.NewValue;
+        surface.SetValue(SwatchPropertyKey, Brush(color));
+        surface._colorEdited?.Invoke(color);
+    }
+
+    private static void OnThicknessChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._thicknessEdited?.Invoke((double)e.NewValue);
+    }
+
+    private static void OnOpacityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._opacityEdited?.Invoke((double)e.NewValue);
+    }
+
+    private static object CoerceThickness(DependencyObject sender, object baseValue)
+    {
+        var value = (double)baseValue;
+        return PdfMarkup.IsThickness(value) ? value : sender.GetValue(ThicknessProperty);
+    }
+
+    private static object CoerceOpacity(DependencyObject sender, object baseValue)
+    {
+        var value = (double)baseValue;
+        return PdfMarkup.IsOpacity(value) ? value : sender.GetValue(OpacityProperty);
+    }
+
+    private static Brush Brush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+}

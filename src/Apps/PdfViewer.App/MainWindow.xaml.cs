@@ -26,10 +26,16 @@ public partial class MainWindow : Window, IPdfHostShell
         ApplyPlacement(placement);
         _viewModel = new MainWindowViewModel(this);
         DataContext = _viewModel;
+        Viewer.PersistenceFault += OnPersistenceFault;
         Closed += OnClosed;
     }
 
     public void Report(string message) => _viewModel.Report(message);
+
+    private void OnPersistenceFault(object? sender, PersistenceFault fault)
+    {
+        _viewModel.Report(fault.Exception.Message);
+    }
 
     string? IPdfHostShell.ChooseOpenPath()
     {
@@ -100,6 +106,7 @@ public partial class MainWindow : Window, IPdfHostShell
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        Viewer.PersistenceFault -= OnPersistenceFault;
         var bounds = WindowState == WindowState.Normal
             ? new Rect(Left, Top, Width, Height)
             : RestoreBounds;
@@ -156,5 +163,17 @@ public partial class MainWindow : Window, IPdfHostShell
         }
 
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    public async Task RestoreMarkupDefaultsAsync()
+    {
+        try
+        {
+            await Viewer.RestoreMarkupDefaultsAsync(_persistence);
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            _viewModel.Report(ex.Message);
+        }
     }
 }

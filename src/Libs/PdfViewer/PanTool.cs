@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Input;
 
 namespace PdfViewer;
@@ -6,6 +7,7 @@ internal sealed class PanTool : PointerTool
 {
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
+    private readonly Action<PagePane, Point> _clicked;
     private readonly PanDrag _drag = new();
 
     public PanTool(
@@ -13,13 +15,16 @@ internal sealed class PanTool : PointerTool
         PagePane secondary,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom,
+        Action<PagePane, Point> clicked)
         : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(primary);
         ArgumentNullException.ThrowIfNull(secondary);
+        ArgumentNullException.ThrowIfNull(clicked);
         _primary = primary;
         _secondary = secondary;
+        _clicked = clicked;
     }
 
     public override void OnDeactivated()
@@ -46,8 +51,14 @@ internal sealed class PanTool : PointerTool
             return;
         }
 
+        var moved = _drag.Moved;
+        var point = e.GetPosition(pane.PageImage);
         _drag.End(pane);
         e.Handled = true;
+        if (!moved)
+        {
+            _clicked(pane, point);
+        }
     }
 
     public override void OnLostCapture(PagePane pane)

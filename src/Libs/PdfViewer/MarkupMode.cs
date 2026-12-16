@@ -7,13 +7,17 @@ namespace PdfViewer;
 internal sealed class MarkupMode
 {
     public const double DefaultThickness = 1;
+    public const double DefaultOpacity = PdfMarkup.MaximumOpacity;
 
     private readonly MarkupSession _session = new();
     private readonly TextMarkupSession _textSession = new();
     private readonly StampMarkupSession _stampSession = new();
     private readonly MarkupStore _store = new();
+    private readonly MarkupSelection _selection = new();
     private bool _active;
     private bool _dragging;
+    private bool _selecting;
+    private Point _pressPoint;
     private bool _textTool;
     private bool _stampTool;
     private MarkupKind _kind = MarkupKind.Line;
@@ -25,9 +29,12 @@ internal sealed class MarkupMode
     private int _epoch;
     private Color _color = Colors.Black;
     private double _thickness = DefaultThickness;
+    private double _opacity = DefaultOpacity;
     private double _fontSize = TextMarkup.DefaultFontSize;
 
     public bool IsActive => _active;
+
+    public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
     public int Epoch => _epoch;
 
@@ -51,6 +58,20 @@ internal sealed class MarkupMode
         }
     }
 
+    public double Opacity
+    {
+        get => _opacity;
+        set
+        {
+            if (!PdfMarkup.IsOpacity(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _opacity = value;
+        }
+    }
+
     public double FontSize
     {
         get => _fontSize;
@@ -69,6 +90,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
+        _selection.Clear();
         _active = true;
         _textTool = false;
         _stampTool = false;
@@ -79,6 +101,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
+        _selection.Clear();
         _active = true;
         _textTool = true;
         _stampTool = false;
@@ -89,6 +112,7 @@ internal sealed class MarkupMode
     {
         CancelDraft();
         Abandon();
+        _selection.Clear();
         _active = true;
         _textTool = false;
         _stampTool = true;
@@ -101,6 +125,7 @@ internal sealed class MarkupMode
         var frozen = StampMarkup.Freeze(image);
         CancelDraft();
         Abandon();
+        _selection.Clear();
         _active = true;
         _textTool = false;
         _stampTool = true;
@@ -121,6 +146,7 @@ internal sealed class MarkupMode
         var ended = CancelDraft();
         Abandon();
         _active = false;
+        _selection.Clear();
         _store.Clear();
         return ended;
     }
@@ -165,13 +191,15 @@ internal sealed class MarkupMode
         return false;
     }
 
-    public void Press(Point pagePoint, Size pageSize)
+    public void Press(Point pagePoint, Size pageSize, int page)
     {
         if (!_active)
         {
             return;
         }
 
+        _pressPoint = pagePoint;
+        _selecting = false;
         if (_textTool)
         {
             _textSession.Press(pagePoint, pageSize);
@@ -180,8 +208,13 @@ internal sealed class MarkupMode
         {
             _stampSession.Press(pagePoint, pageSize);
         }
+        else if (page >= 1 && MarkupSelection.Hit(pagePoint, _store.ForPage(page)) is not null)
+        {
+            _selecting = true;
+        }
         else
         {
+            _selection.Clear();
             _session.Press(pagePoint, pageSize);
         }
 
@@ -190,9 +223,9 @@ internal sealed class MarkupMode
 
     public bool Move(Point pagePoint, Size pageSize)
     {
-        if (!_dragging)
+        if (!_dragging || _selecting)
         {
-            return false;
+            return _dragging;
         }
 
         if (_textTool)
@@ -211,7 +244,7 @@ internal sealed class MarkupMode
         return true;
     }
 
-    public bool Release(int page)
+    public bool Release(int page, bool extend)
     {
         if (!_dragging)
         {
@@ -219,6 +252,13 @@ internal sealed class MarkupMode
         }
 
         _dragging = false;
+        if (_selecting)
+        {
+            _selecting = false;
+            _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
+            return true;
+        }
+
         if (_textTool)
         {
             _pending = _textSession.Release(_textKind, page, _color, _fontSize);
@@ -236,12 +276,15 @@ internal sealed class MarkupMode
             return true;
         }
 
-        var markup = _session.Release(_kind, page, _color, _thickness);
+        var markup = _session.Release(_kind, page, _color, _thickness, _opacity);
         if (markup is not null)
         {
             _store.Add(markup);
+            _selection.Clear();
+            return true;
         }
 
+        _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
         return true;
     }
 
@@ -288,10 +331,102 @@ internal sealed class MarkupMode
         }
 
         _dragging = false;
+        _selecting = false;
         _session.Cancel();
         _textSession.Cancel();
         _stampSession.Cancel();
         return true;
+    }
+
+    public void ClearSelection()
+    {
+        _selection.Clear();
+    }
+
+    public void SelectAt(Point pagePoint, int page, bool extend)
+    {
+        if (page < 1)
+        {
+            return;
+        }
+
+        _selection.Click(pagePoint, _store.ForPage(page), extend);
+    }
+
+    public void SelectIn(Rect pageRect, int page, bool extend)
+    {
+        if (page < 1)
+        {
+            return;
+        }
+
+        _selection.Rectangle(pageRect, _store.ForPage(page), extend);
+    }
+
+    public bool DeleteSelected()
+    {
+        var selected = _selection.Take();
+        if (selected.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var markup in selected)
+        {
+            _store.Remove(markup);
+        }
+
+        return true;
+    }
+
+    public void ApplyColor(Color color)
+    {
+        if (_selection.Items.Count == 0)
+        {
+            Color = color;
+            return;
+        }
+
+        Edit((markup) => markup.With(color, markup.Thickness, markup.Opacity));
+    }
+
+    public void ApplyThickness(double thickness)
+    {
+        if (!PdfMarkup.IsThickness(thickness))
+        {
+            throw new ArgumentOutOfRangeException(nameof(thickness));
+        }
+
+        if (_selection.Items.Count == 0)
+        {
+            Thickness = thickness;
+            return;
+        }
+
+        Edit((markup) => markup.With(markup.Color, thickness, markup.Opacity));
+    }
+
+    public void ApplyOpacity(double opacity)
+    {
+        if (!PdfMarkup.IsOpacity(opacity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity));
+        }
+
+        if (_selection.Items.Count == 0)
+        {
+            Opacity = opacity;
+            return;
+        }
+
+        Edit((markup) => markup.With(markup.Color, markup.Thickness, opacity));
+    }
+
+    public void SetDefaults(MarkupDefaultValues values)
+    {
+        Color = values.Color;
+        Thickness = values.Thickness;
+        Opacity = values.Opacity;
     }
 
     public void Apply(MarkupOverlay overlay, int page, double zoom)
@@ -303,7 +438,7 @@ internal sealed class MarkupMode
         PdfMarkup? draft = null;
         TextMarkup? textDraft = null;
         StampMarkup? stampDraft = null;
-        if (page >= 1 && _dragging)
+        if (page >= 1 && _dragging && !_selecting)
         {
             if (_textTool)
             {
@@ -315,11 +450,21 @@ internal sealed class MarkupMode
             }
             else
             {
-                draft = _session.Draft(_kind, page, _color, _thickness);
+                draft = _session.Draft(_kind, page, _color, _thickness, _opacity);
             }
         }
 
-        overlay.Show(strokes, text, stamps, draft, textDraft, stampDraft, zoom);
+        overlay.Show(strokes, text, stamps, draft, textDraft, stampDraft, _selection.Items.ToArray(), zoom);
+    }
+
+    private void Edit(Func<PdfMarkup, PdfMarkup> update)
+    {
+        foreach (var markup in _selection.Items.ToArray())
+        {
+            var updated = update(markup);
+            _store.Replace(markup, updated);
+            _selection.Replace(markup, updated);
+        }
     }
 
     private StampMarkup? CaptureStamp(int page, bool commit)

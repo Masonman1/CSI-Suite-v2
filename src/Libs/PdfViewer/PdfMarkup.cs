@@ -11,7 +11,10 @@ internal enum MarkupKind
 
 internal sealed class PdfMarkup
 {
-    public PdfMarkup(MarkupKind kind, int page, Point start, Point end, Color color, double thickness)
+    internal const double MinimumOpacity = 0;
+    internal const double MaximumOpacity = 100;
+
+    public PdfMarkup(MarkupKind kind, int page, Point start, Point end, Color color, double thickness, double opacity)
     {
         if (page < 1)
         {
@@ -23,12 +26,18 @@ internal sealed class PdfMarkup
             throw new ArgumentOutOfRangeException(nameof(thickness));
         }
 
+        if (!IsOpacity(opacity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity));
+        }
+
         Kind = kind;
         Page = page;
         Start = start;
         End = end;
         Color = color;
         Thickness = thickness;
+        Opacity = opacity;
     }
 
     public MarkupKind Kind { get; }
@@ -43,8 +52,20 @@ internal sealed class PdfMarkup
 
     public double Thickness { get; }
 
+    public double Opacity { get; }
+
+    public PdfMarkup With(Color color, double thickness, double opacity)
+    {
+        return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity);
+    }
+
     internal static bool IsThickness(double thickness)
     {
         return !double.IsNaN(thickness) && !double.IsInfinity(thickness) && thickness > 0;
+    }
+
+    internal static bool IsOpacity(double opacity)
+    {
+        return !double.IsNaN(opacity) && !double.IsInfinity(opacity) && opacity >= MinimumOpacity && opacity <= MaximumOpacity;
     }
 }

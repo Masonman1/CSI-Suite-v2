@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Windows;
+using Common.Core;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -79,6 +81,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private int _bookmarkRefresh;
     private bool _disposed;
     private bool _ctrl;
+    private bool _shift;
+    private UIPersistence? _markupDefaults;
+    private MarkupDefaultValues? _pendingDefaults;
+    private bool _writingDefaults;
     private bool _pageNumberEdit;
     private string? _sourcePath;
 
@@ -101,8 +107,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _editor = new TextMarkupEditor(CommitText);
         _scroll = new ContinuousScrollTool(GoToPage, () => PageCount);
         Func<PagePane, bool> active = pane => ReferenceEquals(pane, _active);
-        _pan = new PanTool(_primary, _secondary, _scroll, active, WheelZoom);
-        _select = new SelectTool(_secondary, _scroll, active, WheelZoom);
+        _pan = new PanTool(_primary, _secondary, _scroll, active, WheelZoom, ClickPage);
+        _select = new SelectTool(_secondary, _scroll, active, WheelZoom, ChooseBand);
         _text = new SelectTextTool(
             _secondary,
             _scroll,
@@ -123,7 +129,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _markup,
             ApplyMarkup,
             OpenEditor,
-            SchedulePlacement);
+            SchedulePlacement,
+            ExtendDown);
+        MarkupProperties = new MarkupPropertySurface();
+        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity);
+        PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
         PageHost.Children.Add(_text.PrimaryOverlay);
         var secondaryHost = (Panel)SecondaryPageImage.Parent;
@@ -172,6 +182,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal int TextHighlightCount => _text.HighlightCount;
 
     internal MarkupOverlay MarkupLayer { get; }
+
+    public MarkupPropertySurface MarkupProperties { get; }
 
     internal CropOverlay CropLayer { get; }
 
@@ -226,6 +238,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public event EventHandler<Rect>? CropConfirmed;
 
     public event EventHandler<byte[]>? CropCompleted;
+
+    public event EventHandler<PersistenceFault>? PersistenceFault;
 
     internal byte[] CreateCroppedPdf(Rect pageRectangle)
     {
@@ -339,7 +353,43 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _markup.Thickness = value;
+            ApplyMarkup();
         }
+    }
+
+    internal double MarkupOpacity
+    {
+        get => _markup.Opacity;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _markup.Opacity = value;
+            ApplyMarkup();
+        }
+    }
+
+    internal IReadOnlyList<PdfMarkup> SelectedMarkups
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _markup.Selected;
+        }
+    }
+
+    public async Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(store);
+        _markupDefaults = store;
+        var loaded = await MarkupDefaults.LoadAsync(store, CurrentDefaults(), cancellationToken).ConfigureAwait(false);
+        if (Dispatcher.CheckAccess())
+        {
+            ApplyDefaults(loaded);
+            return;
+        }
+
+        await Dispatcher.InvokeAsync(() => ApplyDefaults(loaded));
     }
 
     internal IReadOnlyList<PdfMarkup> MarkupsOn(int page)
@@ -705,6 +755,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 if (pageChanged)
                 {
                     CloseTextEditor();
+                    _markup.ClearSelection();
                     if (_crop.IsActive)
                     {
                         ReleasePointerCapture(_crop.ClearRectangle());
@@ -823,6 +874,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (e.Key is Key.LeftShift or Key.RightShift)
+        {
+            _shift = true;
+            return;
+        }
+
         if (e.Key == Key.Enter && PageNumberBox.IsKeyboardFocusWithin)
         {
             CommitPageNumber();
@@ -852,6 +909,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             },
             () =>
             {
+                _markup.ClearSelection();
                 var ended = _markup.Cancel();
                 ApplyMarkup();
                 ReleasePointerCapture(ended);
@@ -876,14 +934,28 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             },
             () =>
             {
+                _markup.ClearSelection();
                 var ended = _crop.Cancel();
                 _crop.Apply(CropLayer, _primary.Zoom);
                 ReleasePointerCapture(ended);
+                ApplyMarkup();
             },
             () => _rename.Commit(),
             () => _rename.Close(),
             bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
-            DeleteBookmark);
+            DeleteBookmark,
+            () =>
+            {
+                _markup.ClearSelection();
+                ApplyMarkup();
+            },
+            () =>
+            {
+                if (_markup.DeleteSelected())
+                {
+                    ApplyMarkup();
+                }
+            });
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -950,6 +1022,172 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
         _editor.Apply(_primary.Zoom, _markup.FontSize, _markup.Color);
+        PublishProperties();
+    }
+
+    private void PublishProperties()
+    {
+        if (_markup.Selected.Count == 0)
+        {
+            MarkupProperties.Push(_markup.Color, _markup.Thickness, _markup.Opacity);
+            return;
+        }
+
+        var first = _markup.Selected[0];
+        MarkupProperties.Push(first.Color, first.Thickness, first.Opacity);
+    }
+
+    private void OnSurfaceColor(Color color)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = _markup.Selected.Count == 0;
+        _markup.ApplyColor(color);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceThickness(double thickness)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = _markup.Selected.Count == 0;
+        _markup.ApplyThickness(thickness);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceOpacity(double opacity)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = _markup.Selected.Count == 0;
+        _markup.ApplyOpacity(opacity);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void SaveChangedDefaults()
+    {
+        if (_markupDefaults is null)
+        {
+            return;
+        }
+
+        _pendingDefaults = CurrentDefaults();
+        if (_writingDefaults)
+        {
+            return;
+        }
+
+        _writingDefaults = true;
+        var write = WriteDefaults();
+        write.ContinueWith(
+            completed =>
+            {
+                var exception = completed.Exception?.GetBaseException();
+                if (exception is null)
+                {
+                    return;
+                }
+
+                Dispatcher.BeginInvoke(() => ExceptionDispatchInfo.Capture(exception).Throw());
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
+    }
+
+    private async Task WriteDefaults()
+    {
+        try
+        {
+            while (true)
+            {
+                if (_markupDefaults is not UIPersistence store || _pendingDefaults is not MarkupDefaultValues values)
+                {
+                    return;
+                }
+
+                _pendingDefaults = null;
+                try
+                {
+                    await MarkupDefaults.SaveAsync(store, values).ConfigureAwait(true);
+                }
+                catch (Exception ex) when (Common.Core.PersistenceFault.Is(ex))
+                {
+                    PersistenceFault?.Invoke(this, new Common.Core.PersistenceFault(ex));
+                }
+            }
+        }
+        finally
+        {
+            _writingDefaults = false;
+        }
+    }
+
+    private void ClickPage(PagePane pane, Point viewPoint)
+    {
+        if (!ReferenceEquals(pane, _primary) || _disposed || _markup.IsActive)
+        {
+            return;
+        }
+
+        _markup.SelectAt(pane.Scale.ToPage(viewPoint), pane.Page, ExtendDown());
+        ApplyMarkup();
+    }
+
+    private void ChooseBand(PagePane pane, Point origin, Rect band)
+    {
+        if (!ReferenceEquals(pane, _primary) || _disposed)
+        {
+            return;
+        }
+
+        if (band.IsEmpty)
+        {
+            _markup.SelectAt(origin, pane.Page, ExtendDown());
+        }
+        else
+        {
+            _markup.SelectIn(band, pane.Page, ExtendDown());
+        }
+
+        ApplyMarkup();
+    }
+
+    private void ApplyDefaults(MarkupDefaultValues values)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _markup.SetDefaults(values);
+        PublishProperties();
+    }
+
+    private MarkupDefaultValues CurrentDefaults()
+    {
+        return new MarkupDefaultValues(_markup.Color, _markup.Thickness, _markup.Opacity);
     }
 
     private void CommitText(string text)
@@ -1377,13 +1615,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPreviewKeyUp(object sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.LeftCtrl or Key.RightCtrl))
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
         {
+            _ctrl = false;
+            ApplyPointers();
             return;
         }
 
-        _ctrl = false;
-        ApplyPointers();
+        if (e.Key is Key.LeftShift or Key.RightShift)
+        {
+            _shift = false;
+        }
     }
 
     private void ActivatePane(PagePane pane)
@@ -1424,6 +1666,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private bool ControlDown()
     {
         return _ctrl || (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+    }
+
+    private bool ShiftDown()
+    {
+        return _shift || (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+    }
+
+    private bool ExtendDown()
+    {
+        return ControlDown() || ShiftDown();
     }
 
     private static void OnPageNumberChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)

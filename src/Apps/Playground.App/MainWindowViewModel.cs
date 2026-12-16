@@ -35,6 +35,12 @@ public sealed class MainWindowViewModel : ObservableObject
         private set => SetField(ref _status, value);
     }
 
+    public void Report(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        Status = message;
+    }
+
     public ICommand SaveCommand => _saveCommand;
 
     public ICommand LoadCommand => _loadCommand;

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Common.Core;
 
 public sealed class WindowPlacement
@@ -32,19 +30,19 @@ public sealed class WindowPlacement
         var height = await store.LoadAsync(HeightKey, cancellationToken);
         var state = await store.LoadAsync(StateKey, cancellationToken);
 
-        if (TryRead(left, out var storedLeft) && TryRead(top, out var storedTop))
+        if (InvariantNumber.TryRead(left, out var storedLeft) && InvariantNumber.TryRead(top, out var storedTop))
         {
             Left = storedLeft;
             Top = storedTop;
             HasPosition = true;
         }
 
-        if (TryRead(width, out var storedWidth) && storedWidth > 0)
+        if (InvariantNumber.TryRead(width, out var storedWidth) && storedWidth > 0)
         {
             Width = storedWidth;
         }
 
-        if (TryRead(height, out var storedHeight) && storedHeight > 0)
+        if (InvariantNumber.TryRead(height, out var storedHeight) && storedHeight > 0)
         {
             Height = storedHeight;
         }
@@ -83,16 +81,10 @@ public sealed class WindowPlacement
             throw new ArgumentOutOfRangeException(nameof(height));
         }
 
-        await store.SaveAsync(LeftKey, Text(left), cancellationToken);
-        await store.SaveAsync(TopKey, Text(top), cancellationToken);
-        await store.SaveAsync(WidthKey, Text(width), cancellationToken);
-        await store.SaveAsync(HeightKey, Text(height), cancellationToken);
+        await store.SaveAsync(LeftKey, InvariantNumber.Text(left), cancellationToken);
+        await store.SaveAsync(TopKey, InvariantNumber.Text(top), cancellationToken);
+        await store.SaveAsync(WidthKey, InvariantNumber.Text(width), cancellationToken);
+        await store.SaveAsync(HeightKey, InvariantNumber.Text(height), cancellationToken);
         await store.SaveAsync(StateKey, state, cancellationToken);
     }
-
-    private static string Text(double value) => value.ToString("R", CultureInfo.InvariantCulture);
-
-    private static bool TryRead(string stored, out double value) =>
-        double.TryParse(stored, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-        && double.IsFinite(value);
 }

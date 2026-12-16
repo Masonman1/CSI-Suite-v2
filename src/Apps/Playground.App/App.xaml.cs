@@ -12,6 +12,6 @@ public partial class App : Application
         ThemeManager.Apply(Resources);
         var persistence = new UIPersistence(UiJsonPath.Build("Playground"));
         var viewModel = new MainWindowViewModel(persistence);
-        new MainWindow { DataContext = viewModel }.Show();
+        new MainWindow(persistence) { DataContext = viewModel }.Show();
     }
 }

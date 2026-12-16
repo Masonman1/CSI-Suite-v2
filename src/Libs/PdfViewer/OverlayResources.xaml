@@ -12,4 +12,6 @@
     <sys:Double x:Key="Overlay.StampHeight">36</sys:Double>
     <sys:Double x:Key="Overlay.StampLabelSize">14</sys:Double>
     <SolidColorBrush x:Key="Overlay.StampInk" Color="#FFFF0000" />
+    <SolidColorBrush x:Key="Overlay.Selection" Color="#FF1E90FF" />
+    <sys:Double x:Key="Overlay.SelectionExtra">8</sys:Double>
 </ResourceDictionary>

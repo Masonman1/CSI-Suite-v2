@@ -9,6 +9,8 @@ internal sealed class PanDrag
     private double _startHorizontal;
     private double _startVertical;
 
+    public bool Moved { get; private set; }
+
     public bool IsOn(PagePane pane)
     {
         return ReferenceEquals(_pane, pane);
@@ -17,6 +19,7 @@ internal sealed class PanDrag
     public void Begin(PagePane pane, Point origin)
     {
         ArgumentNullException.ThrowIfNull(pane);
+        Moved = false;
         _pane = pane;
         _origin = origin;
         _startHorizontal = pane.HorizontalOffset;
@@ -31,6 +34,12 @@ internal sealed class PanDrag
         }
 
         var delta = position - _origin;
+        if (Math.Abs(delta.X) >= SystemParameters.MinimumHorizontalDragDistance
+            || Math.Abs(delta.Y) >= SystemParameters.MinimumVerticalDragDistance)
+        {
+            Moved = true;
+        }
+
         _pane.ScrollTo(_startHorizontal - delta.X, _startVertical - delta.Y);
     }
 
