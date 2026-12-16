@@ -22,12 +22,11 @@ internal sealed class SelectTextTool : PointerTool
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
         Action<PagePane, MouseWheelEventArgs> wheelZoom,
-        Func<PagePane, MouseEventArgs, bool> toolHandles,
         Func<bool> controlDown,
         Func<bool> editorOpen,
         Func<byte[]> copyDocument,
         Func<int> pageCount)
-        : base(scroll, isActive, wheelZoom, toolHandles)
+        : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(secondary);
         ArgumentNullException.ThrowIfNull(controlDown);

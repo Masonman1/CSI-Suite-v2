@@ -14,9 +14,8 @@ internal sealed class SelectTool : PointerTool
         PagePane secondary,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom,
-        Func<PagePane, MouseEventArgs, bool> toolHandles)
-        : base(scroll, isActive, wheelZoom, toolHandles)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom)
+        : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(secondary);
         _overlays = new PanePair<BandOverlay>(secondary, new BandOverlay(), new BandOverlay());

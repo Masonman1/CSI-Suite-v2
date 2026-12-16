@@ -67,6 +67,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly SelectTool _select;
     private readonly SelectTextTool _text;
     private readonly ZoomTool _zoom;
+    private readonly PointerGate _pointer;
     private IPointerTool _currentTool;
     private SplitKind _split = SplitKind.None;
     private int _bookmarkRefresh;
@@ -94,20 +95,31 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _editor = new TextMarkupEditor(CommitText);
         _scroll = new ContinuousScrollTool(GoToPage, () => PageCount);
         Func<PagePane, bool> active = pane => ReferenceEquals(pane, _active);
-        Func<PagePane, MouseEventArgs, bool> handles = ToolHandles;
-        _pan = new PanTool(_primary, _secondary, EndPan, _scroll, active, WheelZoom, handles);
-        _select = new SelectTool(_secondary, _scroll, active, WheelZoom, handles);
+        _pan = new PanTool(_primary, _secondary, EndPan, _scroll, active, WheelZoom);
+        _select = new SelectTool(_secondary, _scroll, active, WheelZoom);
         _text = new SelectTextTool(
             _secondary,
             _scroll,
             active,
             WheelZoom,
-            handles,
             ControlDown,
             () => _editor.IsOpen,
             () => _renderer.CopyDocument(),
             () => PageCount);
-        _zoom = new ZoomTool(WheelFactor, ZoomAt, ControlDown, _scroll, active, WheelZoom, handles);
+        _zoom = new ZoomTool(WheelFactor, ZoomAt, ControlDown, _scroll, active, WheelZoom);
+        _currentTool = _pan;
+        _pointer = new PointerGate(
+            () => _currentTool,
+            _primary,
+            PageImage,
+            _crop,
+            CropLayer,
+            _markup,
+            ApplyMarkup,
+            OpenEditor,
+            CapturePointer,
+            ReleasePointerCapture,
+            SchedulePlacement);
         PageHost.Children.Add(_select.PrimaryOverlay);
         PageHost.Children.Add(_text.PrimaryOverlay);
         var secondaryHost = (Panel)SecondaryPageImage.Parent;
@@ -123,7 +135,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Outline.Drop += OnOutlineDrop;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
-        _currentTool = _pan;
         ApplyPointers();
     }
 
@@ -898,59 +909,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _editor.Commit();
         }
 
-        _currentTool.OnPointerDown(pane, e);
-        if (e.Handled)
-        {
-            return;
-        }
-
-        if (pane == _primary && _markup.IsActive && TryGetPagePoint(e, out var markupPoint))
-        {
-            if (_markup.TryEdit(markupPoint, _primary.Page, out var existing))
-            {
-                OpenEditor(existing, existing.Text, true);
-                e.Handled = true;
-                return;
-            }
-
-            _markup.Press(markupPoint, _primary.Scale.PageSize);
-            ApplyMarkup();
-            Viewport.CaptureMouse();
-            e.Handled = true;
-            return;
-        }
-
-        if (pane == _primary && _crop.IsActive && TryGetPagePoint(e, out var pagePoint))
-        {
-            _crop.Press(pagePoint, _primary.Scale.PageSize, OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / _primary.Zoom);
-            _crop.Apply(CropLayer, _primary.Zoom);
-            Viewport.CaptureMouse();
-            e.Handled = true;
-        }
+        _pointer.Down(pane, e);
     }
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        var pane = PaneFrom(sender);
-        _currentTool.OnPointerMove(pane, e);
-        if (e.Handled || pane != _primary)
-        {
-            return;
-        }
-
-        var pagePoint = _primary.Scale.ToPage(e.GetPosition(PageImage));
-        if (_markup.Move(pagePoint, _primary.Scale.PageSize))
-        {
-            ApplyMarkup();
-            e.Handled = true;
-            return;
-        }
-
-        if (_crop.Move(pagePoint, _primary.Scale.PageSize))
-        {
-            _crop.Apply(CropLayer, _primary.Zoom);
-            e.Handled = true;
-        }
+        _pointer.Move(PaneFrom(sender), e);
     }
 
     private void OnPanEnd(object sender, MouseButtonEventArgs e)
@@ -960,34 +924,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var pane = PaneFrom(sender);
-        _currentTool.OnPointerUp(pane, e);
-        if (e.Handled || pane != _primary)
-        {
-            return;
-        }
-
-        if (EndMarkupDrag())
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (EndCropDrag())
-        {
-            e.Handled = true;
-        }
+        _pointer.Up(PaneFrom(sender), e);
     }
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
-        var pane = PaneFrom(sender);
-        _currentTool.OnLostCapture(pane);
-        if (pane == _primary)
-        {
-            EndMarkupDrag();
-            EndCropDrag();
-        }
+        _pointer.Lost(PaneFrom(sender));
     }
 
     private void EndPan(PagePane pane)
@@ -1008,44 +950,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private bool EndCropDrag()
-    {
-        if (!_crop.Release())
-        {
-            return false;
-        }
-
-        _crop.Apply(CropLayer, _primary.Zoom);
-        ReleasePointerCapture(true);
-        return true;
-    }
-
-    private bool EndMarkupDrag()
-    {
-        if (!_markup.Release(_primary.Page))
-        {
-            return false;
-        }
-
-        ApplyMarkup();
-        ReleasePointerCapture(true);
-        if (_markup.TakePlacement() is TextMarkup placement)
-        {
-            var epoch = _markup.Epoch;
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-            {
-                if (_disposed || _markup.Epoch != epoch)
-                {
-                    return;
-                }
-
-                OpenEditor(placement, string.Empty, false);
-            });
-        }
-
-        return true;
-    }
-
     private void ApplyMarkup()
     {
         _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
@@ -1056,6 +960,20 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         _markup.Commit(text);
         ApplyMarkup();
+    }
+
+    private void SchedulePlacement(TextMarkup placement)
+    {
+        var epoch = _markup.Epoch;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (_disposed || _markup.Epoch != epoch)
+            {
+                return;
+            }
+
+            OpenEditor(placement, string.Empty, false);
+        });
     }
 
     private void OpenEditor(TextMarkup placement, string text, bool select)
@@ -1070,17 +988,17 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _markup.Abandon();
     }
 
+    private void CapturePointer()
+    {
+        Viewport.CaptureMouse();
+    }
+
     private void ReleasePointerCapture(bool endedDrag)
     {
         if (endedDrag && Viewport.IsMouseCaptured)
         {
             Viewport.ReleaseMouseCapture();
         }
-    }
-
-    private bool TryGetPagePoint(MouseEventArgs e, out Point pagePoint)
-    {
-        return _primary.Scale.TryToPage(PageImage, e.GetPosition(PageImage), _primary.Zoom, out pagePoint);
     }
 
     private void OnUnsplit(object sender, RoutedEventArgs e)
@@ -1700,26 +1618,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _currentTool.OnDeactivated();
         _currentTool = tool;
         ApplyPointers();
-    }
-
-    private bool ToolHandles(PagePane pane, MouseEventArgs e)
-    {
-        if (!ReferenceEquals(pane, _primary))
-        {
-            return true;
-        }
-
-        if (_markup.IsActive && TryGetPagePoint(e, out _))
-        {
-            return false;
-        }
-
-        if (_crop.IsActive && TryGetPagePoint(e, out _))
-        {
-            return false;
-        }
-
-        return true;
     }
 
     private void ApplyPointers()

@@ -7,22 +7,18 @@ internal abstract class PointerTool : IPointerTool
     private readonly ContinuousScrollTool _scroll;
     private readonly Func<PagePane, bool> _isActive;
     private readonly Action<PagePane, MouseWheelEventArgs> _wheelZoom;
-    private readonly Func<PagePane, MouseEventArgs, bool> _toolHandles;
 
     protected PointerTool(
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom,
-        Func<PagePane, MouseEventArgs, bool> toolHandles)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(scroll);
         ArgumentNullException.ThrowIfNull(isActive);
         ArgumentNullException.ThrowIfNull(wheelZoom);
-        ArgumentNullException.ThrowIfNull(toolHandles);
         _scroll = scroll;
         _isActive = isActive;
         _wheelZoom = wheelZoom;
-        _toolHandles = toolHandles;
     }
 
     public Cursor? CursorFor(PagePane pane)
@@ -36,11 +32,6 @@ internal abstract class PointerTool : IPointerTool
 
     public void OnPointerDown(PagePane pane, MouseButtonEventArgs e)
     {
-        if (!_toolHandles(pane, e))
-        {
-            return;
-        }
-
         Down(pane, e);
     }
 

@@ -18,9 +18,8 @@ internal sealed class ZoomTool : PointerTool
         Func<bool> zoomOut,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
-        Action<PagePane, MouseWheelEventArgs> wheelZoom,
-        Func<PagePane, MouseEventArgs, bool> toolHandles)
-        : base(scroll, isActive, wheelZoom, toolHandles)
+        Action<PagePane, MouseWheelEventArgs> wheelZoom)
+        : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(zoomAt);
         ArgumentNullException.ThrowIfNull(zoomOut);
