@@ -76,6 +76,51 @@
             <TextBlock Text="%"
                        VerticalAlignment="Center"
                        Margin="{DynamicResource App.ItemMargin}" />
+            <StackPanel x:Name="ArrowProperties"
+                        Orientation="Horizontal"
+                        Visibility="{Binding Surface.ShowsArrow, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                <TextBlock Text="Ends"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <ComboBox x:Name="EndsBox"
+                          Margin="{DynamicResource App.ItemMargin}"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnEndsChanged"
+                          SelectedItem="{Binding Surface.Ends, ElementName=Bar, Mode=OneWay}">
+                    <local:ArrowEnds>Start</local:ArrowEnds>
+                    <local:ArrowEnds>End</local:ArrowEnds>
+                    <local:ArrowEnds>Both</local:ArrowEnds>
+                </ComboBox>
+                <TextBlock Text="Style"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <ComboBox x:Name="HeadBox"
+                          Margin="{DynamicResource App.ItemMargin}"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnHeadChanged"
+                          SelectedItem="{Binding Surface.Head, ElementName=Bar, Mode=OneWay}">
+                    <local:ArrowHead>Open</local:ArrowHead>
+                    <local:ArrowHead>Filled</local:ArrowHead>
+                </ComboBox>
+                <TextBlock Text="Size"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <TextBox x:Name="SizeBox"
+                         Width="{DynamicResource App.NumberWidth}"
+                         Margin="{DynamicResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         LostFocus="OnNumberLostFocus"
+                         Text="{Binding Surface.HeadSize, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=Explicit, StringFormat={}{0:0}}" />
+                <Slider x:Name="SizeSlider"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True"
+                        TickFrequency="{x:Static local:MarkupPropertyBar.IntegerStep}"
+                        Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
+                        Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
+                        Value="{Binding Surface.HeadSize, ElementName=Bar, Mode=TwoWay}" />
+            </StackPanel>
         </StackPanel>
     </Border>
 </UserControl>

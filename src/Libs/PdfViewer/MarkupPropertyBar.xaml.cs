@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 
 namespace PdfViewer;
@@ -74,6 +75,26 @@ public sealed partial class MarkupPropertyBar : UserControl
         }
 
         ApplyDialog(dialog);
+    }
+
+    private void OnEndsChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Surface is null || sender is not Selector box || box.SelectedItem is not ArrowEnds ends)
+        {
+            return;
+        }
+
+        Surface.Ends = ends;
+    }
+
+    private void OnHeadChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Surface is null || sender is not Selector box || box.SelectedItem is not ArrowHead head)
+        {
+            return;
+        }
+
+        Surface.Head = head;
     }
 
     private void OnNumberLostFocus(object sender, RoutedEventArgs e)

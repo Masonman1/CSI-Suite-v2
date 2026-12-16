@@ -52,6 +52,7 @@ public sealed class MainWindowViewModelTests
         Assert.True(viewModel.CropCommand.CanExecute(null));
         Assert.True(viewModel.BookmarkCommand.CanExecute(null));
         Assert.True(viewModel.LineCommand.CanExecute(null));
+        Assert.True(viewModel.ArrowCommand.CanExecute(null));
         Assert.True(viewModel.RectangleCommand.CanExecute(null));
         Assert.True(viewModel.TypewriterCommand.CanExecute(null));
         Assert.True(viewModel.TextBoxCommand.CanExecute(null));
@@ -66,6 +67,7 @@ public sealed class MainWindowViewModelTests
         viewModel.CropCommand.Execute(null);
         viewModel.BookmarkCommand.Execute(null);
         viewModel.LineCommand.Execute(null);
+        viewModel.ArrowCommand.Execute(null);
         viewModel.RectangleCommand.Execute(null);
         viewModel.TypewriterCommand.Execute(null);
         viewModel.TextBoxCommand.Execute(null);
@@ -78,6 +80,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(1, shell.CropCalls);
         Assert.Equal(1, shell.BookmarkCalls);
         Assert.Equal(1, shell.LineCalls);
+        Assert.Equal(1, shell.ArrowCalls);
         Assert.Equal(1, shell.RectangleCalls);
         Assert.Equal(1, shell.TypewriterCalls);
         Assert.Equal(1, shell.TextBoxCalls);
@@ -284,6 +287,7 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.CropCommand.CanExecute(null));
         Assert.False(viewModel.BookmarkCommand.CanExecute(null));
         Assert.False(viewModel.LineCommand.CanExecute(null));
+        Assert.False(viewModel.ArrowCommand.CanExecute(null));
         Assert.False(viewModel.RectangleCommand.CanExecute(null));
         Assert.False(viewModel.TypewriterCommand.CanExecute(null));
         Assert.False(viewModel.TextBoxCommand.CanExecute(null));
@@ -348,6 +352,8 @@ public sealed class MainWindowViewModelTests
 
         public int LineCalls { get; private set; }
 
+        public int ArrowCalls { get; private set; }
+
         public int RectangleCalls { get; private set; }
 
         public int TypewriterCalls { get; private set; }
@@ -410,6 +416,8 @@ public sealed class MainWindowViewModelTests
         public void AddBookmark() => BookmarkCalls++;
 
         public void BeginLine() => LineCalls++;
+
+        public void BeginArrow() => ArrowCalls++;
 
         public void BeginRectangle() => RectangleCalls++;
 

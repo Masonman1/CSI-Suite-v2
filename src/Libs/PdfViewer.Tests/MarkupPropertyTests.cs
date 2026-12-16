@@ -442,7 +442,15 @@ public sealed class MarkupPropertyTests
         }
     }
 
-    private static void WaitForStored(string path, UIPersistence store, Color color, double thickness, double opacity)
+    internal static void WaitForStored(
+        string path,
+        UIPersistence store,
+        Color color,
+        double thickness,
+        double opacity,
+        ArrowEnds ends = ArrowEnds.End,
+        ArrowHead head = ArrowHead.Filled,
+        double headSize = ArrowEnd.DefaultSize)
     {
         DateTime? stableWrite = null;
         ViewerTestHost.Until(() =>
@@ -464,11 +472,18 @@ public sealed class MarkupPropertyTests
             {
                 MarkupDefaultValues loaded = default;
                 Await(Load());
-                return loaded.Color == color && loaded.Thickness == thickness && loaded.Opacity == opacity;
+                return loaded.Color == color
+                    && loaded.Thickness == thickness
+                    && loaded.Opacity == opacity
+                    && loaded.Ends == ends
+                    && loaded.Head == head
+                    && loaded.HeadSize == headSize;
 
                 async Task Load()
                 {
-                    loaded = await MarkupDefaults.LoadAsync(store, new MarkupDefaultValues(default, -1, -1));
+                    loaded = await MarkupDefaults.LoadAsync(
+                        store,
+                        new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1));
                 }
             }
             catch (IOException)
@@ -488,7 +503,7 @@ public sealed class MarkupPropertyTests
         task.GetAwaiter().GetResult();
     }
 
-    private static void ShowBar(PdfViewerControl control, Action<MarkupPropertyBar> action)
+    internal static void ShowBar(PdfViewerControl control, Action<MarkupPropertyBar> action)
     {
         var bar = new MarkupPropertyBar
         {
@@ -500,7 +515,7 @@ public sealed class MarkupPropertyTests
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = 240,
             Top = 240,
-            Width = 960,
+            Width = 1400,
             Height = 160,
             ShowInTaskbar = false,
             Content = bar,

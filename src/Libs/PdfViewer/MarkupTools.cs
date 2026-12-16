@@ -6,6 +6,7 @@ internal enum MarkupToolKind
 {
     None,
     Line,
+    Arrow,
     Rectangle,
     Typewriter,
     TextBox,
@@ -23,6 +24,7 @@ internal static class MarkupTools
         return kind switch
         {
             MarkupToolKind.Line => "Line",
+            MarkupToolKind.Arrow => "Arrow",
             MarkupToolKind.Rectangle => "Rectangle",
             MarkupToolKind.Typewriter => "Typewriter",
             MarkupToolKind.TextBox => "Text box",
@@ -39,7 +41,7 @@ internal static class MarkupTools
     {
         return kind switch
         {
-            MarkupToolKind.Line or MarkupToolKind.Rectangle => Cursors.Arrow,
+            MarkupToolKind.Line or MarkupToolKind.Arrow or MarkupToolKind.Rectangle => Cursors.Arrow,
             MarkupToolKind.Typewriter => Cursors.IBeam,
             _ => null,
         };

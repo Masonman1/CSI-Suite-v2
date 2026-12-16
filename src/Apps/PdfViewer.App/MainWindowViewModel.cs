@@ -15,6 +15,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly RelayCommand _cropCommand;
     private readonly RelayCommand _bookmarkCommand;
     private readonly RelayCommand _lineCommand;
+    private readonly RelayCommand _arrowCommand;
     private readonly RelayCommand _rectangleCommand;
     private readonly RelayCommand _typewriterCommand;
     private readonly RelayCommand _textBoxCommand;
@@ -40,6 +41,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _cropCommand = Tool(_shell.BeginCrop);
         _bookmarkCommand = Tool(_shell.AddBookmark);
         _lineCommand = Tool(_shell.BeginLine);
+        _arrowCommand = Tool(_shell.BeginArrow);
         _rectangleCommand = Tool(_shell.BeginRectangle);
         _typewriterCommand = Tool(_shell.BeginTypewriter);
         _textBoxCommand = Tool(_shell.BeginTextBox);
@@ -56,6 +58,7 @@ public sealed class MainWindowViewModel : ObservableObject
             _cropCommand,
             _bookmarkCommand,
             _lineCommand,
+            _arrowCommand,
             _rectangleCommand,
             _typewriterCommand,
             _textBoxCommand,
@@ -88,6 +91,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand BookmarkCommand => _bookmarkCommand;
 
     public ICommand LineCommand => _lineCommand;
+
+    public ICommand ArrowCommand => _arrowCommand;
 
     public ICommand RectangleCommand => _rectangleCommand;
 

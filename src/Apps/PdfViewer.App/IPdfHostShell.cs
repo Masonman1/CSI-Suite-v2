@@ -18,6 +18,8 @@ public interface IPdfHostShell
 
     void BeginLine();
 
+    void BeginArrow();
+
     void BeginRectangle();
 
     void BeginTypewriter();

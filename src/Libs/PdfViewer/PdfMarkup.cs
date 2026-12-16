@@ -6,7 +6,8 @@ namespace PdfViewer;
 internal enum MarkupKind
 {
     Line,
-    Rectangle
+    Rectangle,
+    Arrow
 }
 
 internal enum MarkupHandle
@@ -28,7 +29,17 @@ internal sealed class PdfMarkup
     internal const double MinimumOpacity = 0;
     internal const double MaximumOpacity = 100;
 
-    public PdfMarkup(MarkupKind kind, int page, Point start, Point end, Color color, double thickness, double opacity)
+    public PdfMarkup(
+        MarkupKind kind,
+        int page,
+        Point start,
+        Point end,
+        Color color,
+        double thickness,
+        double opacity,
+        ArrowEnds ends = ArrowEnds.End,
+        ArrowHead head = ArrowHead.Filled,
+        double headSize = ArrowEnd.DefaultSize)
     {
         if (page < 1)
         {
@@ -45,6 +56,11 @@ internal sealed class PdfMarkup
             throw new ArgumentOutOfRangeException(nameof(opacity));
         }
 
+        if (!ArrowEnd.IsSize(headSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(headSize));
+        }
+
         Kind = kind;
         Page = page;
         Start = start;
@@ -52,6 +68,9 @@ internal sealed class PdfMarkup
         Color = color;
         Thickness = thickness;
         Opacity = opacity;
+        Ends = ends;
+        Head = head;
+        HeadSize = headSize;
     }
 
     public MarkupKind Kind { get; }
@@ -68,14 +87,27 @@ internal sealed class PdfMarkup
 
     public double Opacity { get; }
 
+    public ArrowEnds Ends { get; }
+
+    public ArrowHead Head { get; }
+
+    public double HeadSize { get; }
+
+    internal bool UsesLineBody => Kind is MarkupKind.Line or MarkupKind.Arrow;
+
     public PdfMarkup With(Color color, double thickness, double opacity)
     {
-        return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity);
+        return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity, Ends, Head, HeadSize);
     }
 
     public PdfMarkup With(Point start, Point end)
     {
-        return new PdfMarkup(Kind, Page, start, end, Color, Thickness, Opacity);
+        return new PdfMarkup(Kind, Page, start, end, Color, Thickness, Opacity, Ends, Head, HeadSize);
+    }
+
+    public PdfMarkup With(ArrowEnds ends, ArrowHead head, double headSize)
+    {
+        return new PdfMarkup(Kind, Page, Start, End, Color, Thickness, Opacity, ends, head, headSize);
     }
 
     public PdfMarkup With(Vector delta)
@@ -93,7 +125,7 @@ internal sealed class PdfMarkup
 
     internal bool HasHandle(MarkupHandle handle)
     {
-        if (Kind == MarkupKind.Line)
+        if (UsesLineBody)
         {
             return handle is MarkupHandle.Start or MarkupHandle.End;
         }
@@ -110,7 +142,7 @@ internal sealed class PdfMarkup
 
     private PdfMarkup With(MarkupHandle handle, Point pagePoint, Size pageSize)
     {
-        if (Kind == MarkupKind.Line)
+        if (UsesLineBody)
         {
             var point = PagePoint.Clamp(pagePoint, pageSize);
             return handle == MarkupHandle.Start ? With(point, End) : With(Start, point);

@@ -291,14 +291,14 @@ public sealed class MarkupEditTests
         return new PdfMarkup(MarkupKind.Rectangle, 1, start, end, Colors.Blue, 2, PdfMarkup.MaximumOpacity);
     }
 
-    private static void AssertNear(Point actual, Point expected)
+    internal static void AssertNear(Point actual, Point expected)
     {
         Assert.True(
             Math.Abs(actual.X - expected.X) < 1 && Math.Abs(actual.Y - expected.Y) < 1,
             $"expected {expected} actual {actual}");
     }
 
-    private static bool IsHandle(Color color)
+    internal static bool IsHandle(Color color)
     {
         return color.A > 220 && color.R > 220 && color.G > 220 && color.B > 220;
     }

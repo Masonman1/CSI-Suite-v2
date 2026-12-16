@@ -111,11 +111,12 @@ internal sealed class MarkupOverlay : PageOverlay
         var pen = new Pen(brush, markup.Thickness * Zoom);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);
+        ArrowFigure.Draw(drawingContext, markup, pen, Zoom);
     }
 
     private void DrawStroke(DrawingContext drawingContext, PdfMarkup markup, Pen pen)
     {
-        if (markup.Kind == MarkupKind.Line)
+        if (markup.UsesLineBody)
         {
             drawingContext.DrawLine(pen, PageSpace.ToView(markup.Start, Zoom), PageSpace.ToView(markup.End, Zoom));
             return;

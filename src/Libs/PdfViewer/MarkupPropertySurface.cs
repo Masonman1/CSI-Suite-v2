@@ -26,6 +26,30 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(PdfMarkup.MaximumOpacity, OnOpacityChanged, CoerceOpacity));
 
+    public static readonly DependencyProperty ShowsArrowProperty = DependencyProperty.Register(
+        nameof(ShowsArrow),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty EndsProperty = DependencyProperty.Register(
+        nameof(Ends),
+        typeof(ArrowEnds),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(ArrowEnds.End, OnEndsChanged));
+
+    public static readonly DependencyProperty HeadProperty = DependencyProperty.Register(
+        nameof(Head),
+        typeof(ArrowHead),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(ArrowHead.Filled, OnHeadChanged));
+
+    public static readonly DependencyProperty HeadSizeProperty = DependencyProperty.Register(
+        nameof(HeadSize),
+        typeof(double),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(ArrowEnd.DefaultSize, OnHeadSizeChanged, CoerceHeadSize));
+
     private static readonly DependencyPropertyKey SwatchPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(Swatch),
         typeof(Brush),
@@ -37,6 +61,9 @@ public sealed class MarkupPropertySurface : DependencyObject
     private Action<Color>? _colorEdited;
     private Action<double>? _thicknessEdited;
     private Action<double>? _opacityEdited;
+    private Action<ArrowEnds>? _endsEdited;
+    private Action<ArrowHead>? _headEdited;
+    private Action<double>? _headSizeEdited;
     private bool _push;
 
     public Color Color
@@ -57,19 +84,55 @@ public sealed class MarkupPropertySurface : DependencyObject
         set => SetValue(OpacityProperty, value);
     }
 
+    public bool ShowsArrow
+    {
+        get => (bool)GetValue(ShowsArrowProperty);
+        set => SetValue(ShowsArrowProperty, value);
+    }
+
+    public ArrowEnds Ends
+    {
+        get => (ArrowEnds)GetValue(EndsProperty);
+        set => SetValue(EndsProperty, value);
+    }
+
+    public ArrowHead Head
+    {
+        get => (ArrowHead)GetValue(HeadProperty);
+        set => SetValue(HeadProperty, value);
+    }
+
+    public double HeadSize
+    {
+        get => (double)GetValue(HeadSizeProperty);
+        set => SetValue(HeadSizeProperty, value);
+    }
+
     public Brush Swatch => (Brush)GetValue(SwatchProperty);
 
-    internal void Bind(Action<Color> colorEdited, Action<double> thicknessEdited, Action<double> opacityEdited)
+    internal void Bind(
+        Action<Color> colorEdited,
+        Action<double> thicknessEdited,
+        Action<double> opacityEdited,
+        Action<ArrowEnds> endsEdited,
+        Action<ArrowHead> headEdited,
+        Action<double> headSizeEdited)
     {
         ArgumentNullException.ThrowIfNull(colorEdited);
         ArgumentNullException.ThrowIfNull(thicknessEdited);
         ArgumentNullException.ThrowIfNull(opacityEdited);
+        ArgumentNullException.ThrowIfNull(endsEdited);
+        ArgumentNullException.ThrowIfNull(headEdited);
+        ArgumentNullException.ThrowIfNull(headSizeEdited);
         _colorEdited = colorEdited;
         _thicknessEdited = thicknessEdited;
         _opacityEdited = opacityEdited;
+        _endsEdited = endsEdited;
+        _headEdited = headEdited;
+        _headSizeEdited = headSizeEdited;
     }
 
-    internal void Push(Color color, double thickness, double opacity)
+    internal void Push(Color color, double thickness, double opacity, bool showsArrow, ArrowEnds ends, ArrowHead head, double headSize)
     {
         _push = true;
         try
@@ -77,6 +140,10 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(ColorProperty, color);
             SetCurrentValue(ThicknessProperty, thickness);
             SetCurrentValue(OpacityProperty, opacity);
+            SetValue(ShowsArrowProperty, showsArrow);
+            SetCurrentValue(EndsProperty, ends);
+            SetCurrentValue(HeadProperty, head);
+            SetCurrentValue(HeadSizeProperty, headSize);
             SetValue(SwatchPropertyKey, Brush(color));
         }
         finally
@@ -120,6 +187,39 @@ public sealed class MarkupPropertySurface : DependencyObject
         surface._opacityEdited?.Invoke((double)e.NewValue);
     }
 
+    private static void OnEndsChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._endsEdited?.Invoke((ArrowEnds)e.NewValue);
+    }
+
+    private static void OnHeadChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._headEdited?.Invoke((ArrowHead)e.NewValue);
+    }
+
+    private static void OnHeadSizeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._headSizeEdited?.Invoke((double)e.NewValue);
+    }
+
     private static object CoerceThickness(DependencyObject sender, object baseValue)
     {
         var value = (double)baseValue;
@@ -142,6 +242,18 @@ public sealed class MarkupPropertySurface : DependencyObject
 
         var whole = Whole(value);
         return PdfMarkup.IsOpacity(whole) ? whole : sender.GetValue(OpacityProperty);
+    }
+
+    private static object CoerceHeadSize(DependencyObject sender, object baseValue)
+    {
+        var value = (double)baseValue;
+        if (!ArrowEnd.IsSize(value))
+        {
+            return sender.GetValue(HeadSizeProperty);
+        }
+
+        var whole = Whole(value);
+        return ArrowEnd.IsSize(whole) ? whole : sender.GetValue(HeadSizeProperty);
     }
 
     private static double Whole(double value)

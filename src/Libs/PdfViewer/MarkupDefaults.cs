@@ -4,13 +4,22 @@ using Common.Core;
 
 namespace PdfViewer;
 
-internal readonly record struct MarkupDefaultValues(Color Color, double Thickness, double Opacity);
+internal readonly record struct MarkupDefaultValues(
+    Color Color,
+    double Thickness,
+    double Opacity,
+    ArrowEnds Ends,
+    ArrowHead Head,
+    double HeadSize);
 
 internal static class MarkupDefaults
 {
     private const string ColorKey = "Markup.Color";
     private const string ThicknessKey = "Markup.Thickness";
     private const string OpacityKey = "Markup.Opacity";
+    private const string EndsKey = "Markup.ArrowEnds";
+    private const string HeadKey = "Markup.ArrowHead";
+    private const string HeadSizeKey = "Markup.ArrowSize";
 
     public static async Task<MarkupDefaultValues> LoadAsync(
         UIPersistence store,
@@ -21,10 +30,16 @@ internal static class MarkupDefaults
         var colorText = await store.LoadAsync(ColorKey, cancellationToken).ConfigureAwait(false);
         var thicknessText = await store.LoadAsync(ThicknessKey, cancellationToken).ConfigureAwait(false);
         var opacityText = await store.LoadAsync(OpacityKey, cancellationToken).ConfigureAwait(false);
+        var endsText = await store.LoadAsync(EndsKey, cancellationToken).ConfigureAwait(false);
+        var headText = await store.LoadAsync(HeadKey, cancellationToken).ConfigureAwait(false);
+        var headSizeText = await store.LoadAsync(HeadSizeKey, cancellationToken).ConfigureAwait(false);
         return new MarkupDefaultValues(
             ReadColor(colorText, current.Color),
             ReadNumber(thicknessText, PdfMarkup.IsThickness, current.Thickness),
-            ReadNumber(opacityText, PdfMarkup.IsOpacity, current.Opacity));
+            ReadNumber(opacityText, PdfMarkup.IsOpacity, current.Opacity),
+            ReadEnum(endsText, current.Ends),
+            ReadEnum(headText, current.Head),
+            ReadNumber(headSizeText, ArrowEnd.IsSize, current.HeadSize));
     }
 
     public static async Task SaveAsync(
@@ -43,9 +58,17 @@ internal static class MarkupDefaults
             throw new ArgumentOutOfRangeException(nameof(values));
         }
 
+        if (!ArrowEnd.IsSize(values.HeadSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(values));
+        }
+
         await store.SaveAsync(ColorKey, values.Color.ToString(), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(ThicknessKey, InvariantNumber.Text(values.Thickness), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(OpacityKey, InvariantNumber.Text(values.Opacity), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(EndsKey, values.Ends.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(HeadKey, values.Head.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(HeadSizeKey, InvariantNumber.Text(values.HeadSize), cancellationToken).ConfigureAwait(false);
     }
 
     private static Color ReadColor(string stored, Color current)
@@ -63,5 +86,11 @@ internal static class MarkupDefaults
     private static double ReadNumber(string stored, Func<double, bool> valid, double current)
     {
         return InvariantNumber.TryRead(stored, out var value) && valid(value) ? value : current;
+    }
+
+    private static T ReadEnum<T>(string stored, T current)
+        where T : struct, Enum
+    {
+        return Enum.TryParse(stored, out T value) && Enum.IsDefined(value) ? value : current;
     }
 }

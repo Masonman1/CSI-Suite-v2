@@ -20,6 +20,7 @@
                 <MenuItem Header="Add _bookmark" Command="{Binding BookmarkCommand}" />
                 <MenuItem Header="_Markups">
                     <MenuItem Header="_Line" Command="{Binding LineCommand}" />
+                    <MenuItem Header="Arro_w" Command="{Binding ArrowCommand}" />
                     <MenuItem Header="_Rectangle" Command="{Binding RectangleCommand}" />
                     <MenuItem Header="_Typewriter" Command="{Binding TypewriterCommand}" />
                     <MenuItem Header="Text _box" Command="{Binding TextBoxCommand}" />

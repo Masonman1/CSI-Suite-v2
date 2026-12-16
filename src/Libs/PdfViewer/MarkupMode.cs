@@ -43,6 +43,9 @@ internal sealed class MarkupMode
     private Color _color = Colors.Black;
     private double _thickness = DefaultThickness;
     private double _opacity = DefaultOpacity;
+    private ArrowEnds _ends = ArrowEnds.End;
+    private ArrowHead _head = ArrowHead.Filled;
+    private double _headSize = ArrowEnd.DefaultSize;
     private double _fontSize = TextMarkup.DefaultFontSize;
     private bool _claimKeyboard;
 
@@ -81,9 +84,16 @@ internal sealed class MarkupMode
                 };
             }
 
-            return _kind == MarkupKind.Line ? MarkupToolKind.Line : MarkupToolKind.Rectangle;
+            return _kind switch
+            {
+                MarkupKind.Line => MarkupToolKind.Line,
+                MarkupKind.Arrow => MarkupToolKind.Arrow,
+                _ => MarkupToolKind.Rectangle,
+            };
         }
     }
+
+    internal bool ShowsArrow => Tool == MarkupToolKind.Arrow || HasSelectedArrow();
 
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
@@ -131,6 +141,32 @@ internal sealed class MarkupMode
             }
 
             _opacity = value;
+        }
+    }
+
+    public ArrowEnds Ends
+    {
+        get => _ends;
+        set => _ends = value;
+    }
+
+    public ArrowHead Head
+    {
+        get => _head;
+        set => _head = value;
+    }
+
+    public double HeadSize
+    {
+        get => _headSize;
+        set
+        {
+            if (!ArrowEnd.IsSize(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _headSize = value;
         }
     }
 
@@ -382,7 +418,7 @@ internal sealed class MarkupMode
             return true;
         }
 
-        var markup = _session.Release(_kind, page, _color, _thickness, _opacity);
+        var markup = _session.Release(_kind, page, _color, _thickness, _opacity, _ends, _head, _headSize);
         if (markup is not null)
         {
             _store.Add(markup);
@@ -534,11 +570,85 @@ internal sealed class MarkupMode
         Edit((markup) => markup.With(markup.Color, markup.Thickness, opacity));
     }
 
+    public void ApplyEnds(ArrowEnds ends)
+    {
+        if (!HasSelectedArrow())
+        {
+            Ends = ends;
+            return;
+        }
+
+        Edit((markup) => markup.With(ends, markup.Head, markup.HeadSize), (markup) => markup.Kind == MarkupKind.Arrow);
+    }
+
+    public void ApplyHead(ArrowHead head)
+    {
+        if (!HasSelectedArrow())
+        {
+            Head = head;
+            return;
+        }
+
+        Edit((markup) => markup.With(markup.Ends, head, markup.HeadSize), (markup) => markup.Kind == MarkupKind.Arrow);
+    }
+
+    public void ApplyHeadSize(double headSize)
+    {
+        if (!ArrowEnd.IsSize(headSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(headSize));
+        }
+
+        if (!HasSelectedArrow())
+        {
+            HeadSize = headSize;
+            return;
+        }
+
+        Edit((markup) => markup.With(markup.Ends, markup.Head, headSize), (markup) => markup.Kind == MarkupKind.Arrow);
+    }
+
     public void SetDefaults(MarkupDefaultValues values)
     {
         Color = values.Color;
         Thickness = values.Thickness;
         Opacity = values.Opacity;
+        Ends = values.Ends;
+        Head = values.Head;
+        HeadSize = values.HeadSize;
+    }
+
+    internal bool HasSelectedArrow()
+    {
+        foreach (var markup in _selection.Items)
+        {
+            if (markup.Kind == MarkupKind.Arrow)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal void CopyArrow(out ArrowEnds ends, out ArrowHead head, out double headSize)
+    {
+        foreach (var markup in _selection.Items)
+        {
+            if (markup.Kind != MarkupKind.Arrow)
+            {
+                continue;
+            }
+
+            ends = markup.Ends;
+            head = markup.Head;
+            headSize = markup.HeadSize;
+            return;
+        }
+
+        ends = _ends;
+        head = _head;
+        headSize = _headSize;
     }
 
     public void Apply(MarkupOverlay overlay, int page, double zoom)
@@ -562,7 +672,7 @@ internal sealed class MarkupMode
             }
             else
             {
-                draft = _session.Draft(_kind, page, _color, _thickness, _opacity);
+                draft = _session.Draft(_kind, page, _color, _thickness, _opacity, _ends, _head, _headSize);
             }
         }
 
@@ -746,10 +856,15 @@ internal sealed class MarkupMode
         }
     }
 
-    private void Edit(Func<PdfMarkup, PdfMarkup> update)
+    private void Edit(Func<PdfMarkup, PdfMarkup> update, Func<PdfMarkup, bool>? include = null)
     {
         foreach (var markup in _selection.Items.ToArray())
         {
+            if (include is not null && !include(markup))
+            {
+                continue;
+            }
+
             Replace(markup, update(markup));
         }
     }

@@ -29,17 +29,33 @@ internal sealed class MarkupSession
         _current = PagePoint.Clamp(pagePoint, pageSize);
     }
 
-    public PdfMarkup? Draft(MarkupKind kind, int page, Color color, double thickness, double opacity)
+    public PdfMarkup? Draft(
+        MarkupKind kind,
+        int page,
+        Color color,
+        double thickness,
+        double opacity,
+        ArrowEnds ends = ArrowEnds.End,
+        ArrowHead head = ArrowHead.Filled,
+        double headSize = ArrowEnd.DefaultSize)
     {
         if (!_dragging)
         {
             return null;
         }
 
-        return Create(kind, page, color, thickness, opacity);
+        return Create(kind, page, color, thickness, opacity, ends, head, headSize);
     }
 
-    public PdfMarkup? Release(MarkupKind kind, int page, Color color, double thickness, double opacity)
+    public PdfMarkup? Release(
+        MarkupKind kind,
+        int page,
+        Color color,
+        double thickness,
+        double opacity,
+        ArrowEnds ends = ArrowEnds.End,
+        ArrowHead head = ArrowHead.Filled,
+        double headSize = ArrowEnd.DefaultSize)
     {
         if (!_dragging)
         {
@@ -52,7 +68,7 @@ internal sealed class MarkupSession
             return null;
         }
 
-        return Create(kind, page, color, thickness, opacity);
+        return Create(kind, page, color, thickness, opacity, ends, head, headSize);
     }
 
     public static bool Hits(PdfMarkup markup, Point pagePoint)
@@ -137,7 +153,7 @@ internal sealed class MarkupSession
     {
         ArgumentNullException.ThrowIfNull(markup);
         ArgumentNullException.ThrowIfNull(visit);
-        if (markup.Kind == MarkupKind.Line)
+        if (markup.UsesLineBody)
         {
             visit(MarkupHandle.Start, markup.Start);
             visit(MarkupHandle.End, markup.End);
@@ -162,7 +178,15 @@ internal sealed class MarkupSession
         _dragging = false;
     }
 
-    private PdfMarkup Create(MarkupKind kind, int page, Color color, double thickness, double opacity)
+    private PdfMarkup Create(
+        MarkupKind kind,
+        int page,
+        Color color,
+        double thickness,
+        double opacity,
+        ArrowEnds ends,
+        ArrowHead head,
+        double headSize)
     {
         var start = _anchor;
         var end = _current;
@@ -172,7 +196,7 @@ internal sealed class MarkupSession
             end = new Point(Math.Max(_anchor.X, _current.X), Math.Max(_anchor.Y, _current.Y));
         }
 
-        return new PdfMarkup(kind, page, start, end, color, thickness, opacity);
+        return new PdfMarkup(kind, page, start, end, color, thickness, opacity, ends, head, headSize);
     }
 
     private static bool IsKept(MarkupKind kind, Point start, Point end)

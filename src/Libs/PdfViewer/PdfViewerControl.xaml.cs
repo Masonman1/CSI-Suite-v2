@@ -132,7 +132,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             SchedulePlacement,
             ExtendDown);
         MarkupProperties = new MarkupPropertySurface();
-        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity);
+        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize);
         MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
         PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
@@ -419,6 +419,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public void BeginLine()
     {
         BeginMarkup(() => _markup.Begin(MarkupKind.Line));
+    }
+
+    public void BeginArrow()
+    {
+        BeginMarkup(() => _markup.Begin(MarkupKind.Arrow));
     }
 
     public void BeginRectangle()
@@ -1050,14 +1055,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void PublishProperties()
     {
+        _markup.CopyArrow(out var ends, out var head, out var headSize);
         if (_markup.Selected.Count == 0)
         {
-            MarkupProperties.Push(_markup.Color, _markup.Thickness, _markup.Opacity);
+            MarkupProperties.Push(_markup.Color, _markup.Thickness, _markup.Opacity, _markup.ShowsArrow, ends, head, headSize);
             return;
         }
 
         var first = _markup.Selected[0];
-        MarkupProperties.Push(first.Color, first.Thickness, first.Opacity);
+        MarkupProperties.Push(first.Color, first.Thickness, first.Opacity, _markup.ShowsArrow, ends, head, headSize);
     }
 
     private void OnSurfaceColor(Color color)
@@ -1101,6 +1107,54 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         var defaults = _markup.Selected.Count == 0;
         _markup.ApplyOpacity(opacity);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceEnds(ArrowEnds ends)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = !_markup.HasSelectedArrow();
+        _markup.ApplyEnds(ends);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceHead(ArrowHead head)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = !_markup.HasSelectedArrow();
+        _markup.ApplyHead(head);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceHeadSize(double headSize)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = !_markup.HasSelectedArrow();
+        _markup.ApplyHeadSize(headSize);
         ApplyMarkup();
         if (defaults)
         {
@@ -1210,7 +1264,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private MarkupDefaultValues CurrentDefaults()
     {
-        return new MarkupDefaultValues(_markup.Color, _markup.Thickness, _markup.Opacity);
+        return new MarkupDefaultValues(_markup.Color, _markup.Thickness, _markup.Opacity, _markup.Ends, _markup.Head, _markup.HeadSize);
     }
 
     private void CommitText(string text)
