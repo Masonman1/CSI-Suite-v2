@@ -4,7 +4,7 @@ namespace PdfViewer;
 
 internal interface IPointerTool
 {
-    Cursor? Cursor { get; }
+    Cursor? CursorFor(PagePane pane);
 
     void OnActivated();
 
@@ -16,5 +16,9 @@ internal interface IPointerTool
 
     void OnPointerUp(PagePane pane, MouseButtonEventArgs e);
 
+    void OnLostCapture(PagePane pane);
+
     void OnWheel(PagePane pane, MouseWheelEventArgs e);
+
+    bool TryCopy(KeyEventArgs e);
 }

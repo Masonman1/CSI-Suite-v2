@@ -4,18 +4,39 @@ namespace PdfViewer;
 
 internal sealed class PanTool : IPointerTool
 {
+    private readonly PagePane _primary;
+    private readonly PagePane _secondary;
     private readonly Action<PagePane> _endPan;
+    private readonly ContinuousScrollTool _scroll;
+    private readonly Func<PagePane, bool> _isActive;
     private readonly Action<PagePane, MouseWheelEventArgs> _wheelZoom;
 
-    public PanTool(Action<PagePane> endPan, Action<PagePane, MouseWheelEventArgs> wheelZoom)
+    public PanTool(
+        PagePane primary,
+        PagePane secondary,
+        Action<PagePane> endPan,
+        ContinuousScrollTool scroll,
+        Func<PagePane, bool> isActive,
+        Action<PagePane, MouseWheelEventArgs> wheelZoom)
     {
+        ArgumentNullException.ThrowIfNull(primary);
+        ArgumentNullException.ThrowIfNull(secondary);
         ArgumentNullException.ThrowIfNull(endPan);
+        ArgumentNullException.ThrowIfNull(scroll);
+        ArgumentNullException.ThrowIfNull(isActive);
         ArgumentNullException.ThrowIfNull(wheelZoom);
+        _primary = primary;
+        _secondary = secondary;
         _endPan = endPan;
+        _scroll = scroll;
+        _isActive = isActive;
         _wheelZoom = wheelZoom;
     }
 
-    public Cursor? Cursor => Cursors.Hand;
+    public Cursor? CursorFor(PagePane pane)
+    {
+        return _scroll.Resolve(pane, _isActive(pane), Cursors.Hand);
+    }
 
     public void OnActivated()
     {
@@ -23,6 +44,8 @@ internal sealed class PanTool : IPointerTool
 
     public void OnDeactivated()
     {
+        _endPan(_primary);
+        _endPan(_secondary);
     }
 
     public void OnPointerDown(PagePane pane, MouseButtonEventArgs e)
@@ -59,8 +82,18 @@ internal sealed class PanTool : IPointerTool
         e.Handled = true;
     }
 
+    public void OnLostCapture(PagePane pane)
+    {
+        _endPan(pane);
+    }
+
     public void OnWheel(PagePane pane, MouseWheelEventArgs e)
     {
-        _wheelZoom(pane, e);
+        _scroll.OnWheel(pane, e, _wheelZoom);
+    }
+
+    public bool TryCopy(KeyEventArgs e)
+    {
+        return false;
     }
 }

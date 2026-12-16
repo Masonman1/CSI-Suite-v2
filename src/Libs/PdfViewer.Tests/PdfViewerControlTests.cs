@@ -997,9 +997,9 @@ public sealed class PdfViewerControlTests
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
                 Click(control.ZoomToolButton);
-                Assert.Same(PdfViewerControl.ZoomInCursor, control.Viewport.Cursor);
+                Assert.Same(ZoomTool.ZoomInCursor, control.Viewport.Cursor);
                 ViewerTestHost.RaiseKey(control, Key.LeftCtrl);
-                Assert.Same(PdfViewerControl.ZoomOutCursor, control.Viewport.Cursor);
+                Assert.Same(ZoomTool.ZoomOutCursor, control.Viewport.Cursor);
                 control.Viewport.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
                 {
                     RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent

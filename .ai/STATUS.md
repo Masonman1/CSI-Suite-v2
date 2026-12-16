@@ -1,4 +1,4 @@
-Last completed: Create the `refactor/tool-strategy` branch. Introduce `IPointerTool` and the first three concrete tools (`PanTool`, `SelectTool`, `ZoomTool`). `PdfViewerControl` holds one current tool and forwards pointer and wheel events to it. Observable behavior is unchanged.
+Last completed: Finish moving pointer behavior into tools on `refactor/tool-strategy`. Rubber-band, text highlight, and magnifier cursors live with the tool that owns them. Add `SelectTextTool` and `ContinuousScrollTool`. Wheel-zoom and cursor choice no longer special-case inside the control. Observable behavior is unchanged.
 Next allowed: Leave rendering, crop, markup, outline, split layout, and the CurrentPage/Zoom contract unchanged.
-Files: src/Libs/PdfViewer/IPointerTool.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTool.cs, src/Libs/PdfViewer/ZoomTool.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: none
+Files: src/Libs/PdfViewer/IPointerTool.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTool.cs, src/Libs/PdfViewer/SelectTextTool.cs, src/Libs/PdfViewer/ZoomTool.cs, src/Libs/PdfViewer/ContinuousScrollTool.cs, src/Libs/PdfViewer/BandOverlay.cs, src/Libs/PdfViewer/TextHighlightOverlay.cs, src/Libs/PdfViewer/PageSpace.cs, src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: PagePane.ReleaseCapture replaces the control helper so select and text do not copy capture release.

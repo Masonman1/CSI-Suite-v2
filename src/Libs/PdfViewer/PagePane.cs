@@ -137,6 +137,14 @@ internal sealed class PagePane : IDisposable
         _forward.Clear();
     }
 
+    public void ReleaseCapture()
+    {
+        if (Viewport.IsMouseCaptured)
+        {
+            Viewport.ReleaseMouseCapture();
+        }
+    }
+
     public void Dispose()
     {
         Detail.Dispose();
