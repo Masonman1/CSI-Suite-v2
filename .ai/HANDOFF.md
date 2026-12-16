@@ -1,7 +1,7 @@
-Success: Close the remaining dual path on `refactor/tool-strategy`. Crop and markup pointer handling has one owner. The control no longer checks the same conditions in two places or runs a parallel path. Observable behavior is unchanged.
-Files: src/Libs/PdfViewer/PointerGate.cs, src/Libs/PdfViewer/PointerTool.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/SelectTool.cs, src/Libs/PdfViewer/SelectTextTool.cs, src/Libs/PdfViewer/ZoomTool.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: On `refactor/tool-strategy`, make `PagePane` the sole owner of its interaction state. Zoom, offsets, continuous flag, and view-history stacks live only on the pane. Tools call pane methods. Dual paths between public setters and pane methods are collapsed while the public primary-pane contract stays intact. Observable behavior is unchanged.
+Files: src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PanTool.cs, src/Libs/PdfViewer/ContinuousScrollTool.cs, src/Libs/PdfViewer/ContinuousPane.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- PointerGate is the only owner that decides whether crop or markup takes a pointer event. ToolHandles is gone.
-- Pointer down is claimed by an active crop or markup on the primary pane. Move and up reach the current tool first, and crop or markup run only when that event stays unhandled.
-- Lost capture goes through PointerGate and ends a primary markup or crop drag after the current tool.
+- PagePane stores zoom, scroll offsets, the continuous flag, and both view-history stacks. Tools and the control call pane methods.
+- Public CurrentPage and Zoom still read and write the primary pane only. Both setters use the same GoToPage and ChangeZoom path as the other pane.
+- View-history push and restore go through PagePane.Travel. ContinuousPane is gone.

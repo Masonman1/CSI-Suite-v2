@@ -33,20 +33,17 @@ internal sealed class ContinuousScrollTool
 
     private void ScrollPages(PagePane pane, int delta)
     {
-        var next = pane.Viewport.VerticalOffset + (delta > 0 ? -ScrollStep : ScrollStep);
-        var limit = pane.Viewport.ScrollableHeight;
+        var next = pane.VerticalOffset + (delta > 0 ? -ScrollStep : ScrollStep);
+        var limit = pane.ScrollableHeight;
         if (next < 0)
         {
             if (pane.Page <= 1)
             {
-                pane.Viewport.ScrollToVerticalOffset(0);
+                pane.ScrollVertical(0);
                 return;
             }
 
-            pane.HasPendingOffset = true;
-            pane.ApplyHorizontal = false;
-            pane.PendingVerticalFromBottom = true;
-            pane.PendingVertical = -next;
+            pane.QueueOffset(0, -next, false, true);
             _goToPage(pane, pane.Page - 1);
             return;
         }
@@ -55,18 +52,15 @@ internal sealed class ContinuousScrollTool
         {
             if (pane.Page >= _pageCount())
             {
-                pane.Viewport.ScrollToVerticalOffset(limit);
+                pane.ScrollVertical(limit);
                 return;
             }
 
-            pane.HasPendingOffset = true;
-            pane.ApplyHorizontal = false;
-            pane.PendingVerticalFromBottom = false;
-            pane.PendingVertical = next - limit;
+            pane.QueueOffset(0, next - limit, false, false);
             _goToPage(pane, pane.Page + 1);
             return;
         }
 
-        pane.Viewport.ScrollToVerticalOffset(next);
+        pane.ScrollVertical(next);
     }
 }

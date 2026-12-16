@@ -6,12 +6,10 @@ internal sealed class PanTool : PointerTool
 {
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
-    private readonly Action<PagePane> _endPan;
 
     public PanTool(
         PagePane primary,
         PagePane secondary,
-        Action<PagePane> endPan,
         ContinuousScrollTool scroll,
         Func<PagePane, bool> isActive,
         Action<PagePane, MouseWheelEventArgs> wheelZoom)
@@ -19,16 +17,14 @@ internal sealed class PanTool : PointerTool
     {
         ArgumentNullException.ThrowIfNull(primary);
         ArgumentNullException.ThrowIfNull(secondary);
-        ArgumentNullException.ThrowIfNull(endPan);
         _primary = primary;
         _secondary = secondary;
-        _endPan = endPan;
     }
 
     public override void OnDeactivated()
     {
-        _endPan(_primary);
-        _endPan(_secondary);
+        _primary.EndPan();
+        _secondary.EndPan();
     }
 
     public override void OnPointerMove(PagePane pane, MouseEventArgs e)
@@ -38,9 +34,7 @@ internal sealed class PanTool : PointerTool
             return;
         }
 
-        var delta = e.GetPosition(pane.Viewport) - pane.PanOrigin;
-        pane.Viewport.ScrollToHorizontalOffset(pane.PanStartHorizontal - delta.X);
-        pane.Viewport.ScrollToVerticalOffset(pane.PanStartVertical - delta.Y);
+        pane.MovePan(e.GetPosition(pane.Viewport));
         e.Handled = true;
     }
 
@@ -51,13 +45,13 @@ internal sealed class PanTool : PointerTool
             return;
         }
 
-        _endPan(pane);
+        pane.EndPan();
         e.Handled = true;
     }
 
     public override void OnLostCapture(PagePane pane)
     {
-        _endPan(pane);
+        pane.EndPan();
     }
 
     protected override Cursor? ChooseCursor(PagePane pane)
@@ -67,10 +61,7 @@ internal sealed class PanTool : PointerTool
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)
     {
-        pane.Panning = true;
-        pane.PanOrigin = e.GetPosition(pane.Viewport);
-        pane.PanStartHorizontal = pane.Viewport.HorizontalOffset;
-        pane.PanStartVertical = pane.Viewport.VerticalOffset;
+        pane.BeginPan(e.GetPosition(pane.Viewport));
         pane.Viewport.CaptureMouse();
         e.Handled = true;
     }
