@@ -103,18 +103,21 @@ internal sealed class PointerGate
 
     private bool ClaimDown(PagePane pane, MouseButtonEventArgs e)
     {
-        if (pane == _primary && _markup.IsActive && TryPagePoint(e, out var markupPoint))
+        if (pane == _primary && TryPagePoint(e, out var markupPoint))
         {
-            if (_markup.TryEdit(markupPoint, _primary.Page, out var existing))
+            if (_markup.IsActive && _markup.TryEdit(markupPoint, _primary.Page, out var existing))
             {
                 _openEditor(existing, existing.Text, true);
                 return true;
             }
 
-            _markup.Press(markupPoint, _primary.Scale.PageSize, _primary.Page);
-            _applyMarkup();
-            _primary.Viewport.CaptureMouse();
-            return true;
+            if ((_markup.IsActive || !_crop.IsActive)
+                && _markup.Press(markupPoint, _primary.Scale.PageSize, _primary.Page, HandleSize()))
+            {
+                _applyMarkup();
+                _primary.Viewport.CaptureMouse();
+                return true;
+            }
         }
 
         if (pane == _primary && _crop.IsActive && TryPagePoint(e, out var pagePoint))
@@ -201,5 +204,11 @@ internal sealed class PointerGate
     private bool TryPagePoint(MouseEventArgs e, out Point pagePoint)
     {
         return _primary.Scale.TryToPage(_pageImage, e.GetPosition(_pageImage), _primary.Zoom, out pagePoint);
+    }
+
+    private double HandleSize()
+    {
+        var zoom = _primary.Zoom <= 0 ? 1 : _primary.Zoom;
+        return OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / zoom;
     }
 }

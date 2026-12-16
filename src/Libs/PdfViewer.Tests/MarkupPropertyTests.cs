@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Common.Core;
 using PdfViewer;
@@ -101,13 +100,13 @@ public sealed class MarkupPropertyTests
             Assert.Equal(2, control.MarkupThickness);
             Assert.Equal(80, control.MarkupOpacity);
 
-            var selected = Pixel(control.MarkupLayer, 50, 40);
+            var selected = ViewerTestHost.Pixel(control.MarkupLayer, 50, 40);
             Assert.True(
                 selected.A == 255 && selected.B > 200 && selected.R < 40 && selected.G is > 50 and < 100,
                 $"selected={selected}");
-            var other = Pixel(control.MarkupLayer, 50, 80);
+            var other = ViewerTestHost.Pixel(control.MarkupLayer, 50, 80);
             Assert.True(other.R > 140 && other.B < 40, $"other={other}");
-            var highlight = Pixel(control.MarkupLayer, 50, 46);
+            var highlight = ViewerTestHost.Pixel(control.MarkupLayer, 50, 46);
             Assert.True(highlight.B > highlight.R && highlight.B > 80, $"highlight={highlight}");
         });
     }
@@ -160,6 +159,71 @@ public sealed class MarkupPropertyTests
                 Assert.Equal("Rectangle", bar.ToolName.Text);
                 control.BeginTypewriter();
                 Assert.Equal("Typewriter", bar.ToolName.Text);
+            });
+        });
+    }
+
+    [Fact]
+    public void Bar_content_follows_tool_or_selection()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            ShowBar(control, bar =>
+            {
+                var window = Window.GetWindow(control)!;
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+
+                control.BeginLine();
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal(Visibility.Visible, bar.StopButton.Visibility);
+                Assert.Equal(control.MarkupColor, control.MarkupProperties.Color);
+                Assert.Equal(control.MarkupThickness, control.MarkupProperties.Thickness);
+                Assert.Equal(control.MarkupOpacity, control.MarkupProperties.Opacity);
+
+                control.MarkupProperties.Color = Colors.Red;
+                control.MarkupProperties.Thickness = 4;
+                control.MarkupProperties.Opacity = 30;
+                Assert.Equal(Colors.Red, control.MarkupColor);
+                Assert.Equal(4, control.MarkupThickness);
+                Assert.Equal(30, control.MarkupOpacity);
+
+                ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 30));
+                ViewerTestHost.Drag(window, control.PageImage, new Point(40, 30), new Point(40, 30));
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal(Visibility.Visible, bar.StopButton.Visibility);
+                Assert.Equal(Colors.Red, control.MarkupProperties.Color);
+                Assert.Equal(4, control.MarkupProperties.Thickness);
+                Assert.Equal(30, control.MarkupProperties.Opacity);
+
+                control.MarkupProperties.Color = Colors.Blue;
+                Assert.Equal(Colors.Blue, Assert.Single(control.MarkupsOn(1)).Color);
+                Assert.Equal(Colors.Red, control.MarkupColor);
+                Assert.Equal(Colors.Blue, control.MarkupProperties.Color);
+
+                ViewerTestHost.Drag(window, control.PageImage, new Point(5, 5), new Point(5, 5));
+                Assert.Empty(control.SelectedMarkups);
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal(Visibility.Visible, bar.StopButton.Visibility);
+                Assert.Equal(Colors.Red, control.MarkupProperties.Color);
+                Assert.Equal(4, control.MarkupProperties.Thickness);
+                Assert.Equal(30, control.MarkupProperties.Opacity);
+
+                PdfViewerControlTests.Click(bar.StopButton);
+                Assert.False(control.MarkupTool.IsActive);
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+
+                PdfViewerControlTests.Click(control.SelectButton);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(40, 30), new Point(40, 30));
+                Assert.Equal(Colors.Blue, Assert.Single(control.SelectedMarkups).Color);
+                Assert.Equal(Visibility.Visible, bar.Body.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.StopButton.Visibility);
+                Assert.Equal(Colors.Blue, control.MarkupProperties.Color);
+                Assert.Equal(4, control.MarkupProperties.Thickness);
+                Assert.Equal(30, control.MarkupProperties.Opacity);
+
+                ViewerTestHost.RaiseKey(control, Key.Escape);
+                Assert.Empty(control.SelectedMarkups);
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
             });
         });
     }
@@ -453,15 +517,4 @@ public sealed class MarkupPropertyTests
         }
     }
 
-    private static Color Pixel(FrameworkElement element, int x, int y)
-    {
-        element.UpdateLayout();
-        var width = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
-        var height = Math.Max(1, (int)Math.Ceiling(element.ActualHeight));
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(element);
-        var pixels = new byte[4];
-        bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixels, 4, 0);
-        return Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
-    }
 }

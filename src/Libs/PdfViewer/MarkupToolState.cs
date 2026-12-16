@@ -17,6 +17,12 @@ public sealed class MarkupToolState : DependencyObject
         typeof(MarkupToolState),
         new PropertyMetadata(string.Empty));
 
+    public static readonly DependencyProperty IsExpandedProperty = DependencyProperty.Register(
+        nameof(IsExpanded),
+        typeof(bool),
+        typeof(MarkupToolState),
+        new PropertyMetadata(false));
+
     public MarkupToolState(ICommand stop)
     {
         ArgumentNullException.ThrowIfNull(stop);
@@ -27,11 +33,15 @@ public sealed class MarkupToolState : DependencyObject
 
     public string Name => (string)GetValue(NameProperty);
 
+    public bool IsExpanded => (bool)GetValue(IsExpandedProperty);
+
     public ICommand Stop { get; }
 
-    internal void Publish(MarkupToolKind kind)
+    internal void Publish(MarkupToolKind kind, bool hasSelection)
     {
+        var active = kind != MarkupToolKind.None;
         SetValue(NameProperty, MarkupTools.Name(kind));
-        SetValue(IsActiveProperty, kind != MarkupToolKind.None);
+        SetValue(IsActiveProperty, active);
+        SetValue(IsExpandedProperty, active || hasSelection);
     }
 }

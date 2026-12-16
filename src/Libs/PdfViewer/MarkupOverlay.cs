@@ -6,6 +6,11 @@ namespace PdfViewer;
 
 internal sealed class MarkupOverlay : PageOverlay
 {
+    private static readonly SolidColorBrush HandleStrokeBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleStrokeKey);
+    private static readonly SolidColorBrush HandleFillBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleFillKey);
+    private static readonly double HandleSize = OverlayResources.Get<double>(OverlayResources.HandleSizeKey);
+    private static readonly Pen HandlePen = CreateHandlePen();
+
     private IReadOnlyList<PdfMarkup> _markups = Array.Empty<PdfMarkup>();
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
     private IReadOnlyList<StampMarkup> _stamps = Array.Empty<StampMarkup>();
@@ -68,6 +73,14 @@ internal sealed class MarkupOverlay : PageOverlay
         {
             DrawStamp(drawingContext, stampDraft);
         }
+
+        foreach (var markup in _markups)
+        {
+            if (IsSelected(markup))
+            {
+                DrawHandles(drawingContext, markup);
+            }
+        }
     }
 
     private void DrawSelection(DrawingContext drawingContext, PdfMarkup markup)
@@ -77,6 +90,19 @@ internal sealed class MarkupOverlay : PageOverlay
         var pen = new Pen(brush, (markup.Thickness + extra) * Zoom);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);
+    }
+
+    private void DrawHandles(DrawingContext drawingContext, PdfMarkup markup)
+    {
+        var half = HandleSize / 2;
+        MarkupSession.VisitHandles(markup, (_, point) =>
+        {
+            var center = PageSpace.ToView(point, Zoom);
+            drawingContext.DrawRectangle(
+                HandleFillBrush,
+                HandlePen,
+                new Rect(center.X - half, center.Y - half, HandleSize, HandleSize));
+        });
     }
 
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
@@ -179,6 +205,13 @@ internal sealed class MarkupOverlay : PageOverlay
         }
 
         drawingContext.DrawText(formatted, origin);
+    }
+
+    private static Pen CreateHandlePen()
+    {
+        var pen = new Pen(HandleStrokeBrush, OverlayResources.Get<double>(OverlayResources.PenWidthKey));
+        pen.Freeze();
+        return pen;
     }
 
     private static SolidColorBrush Freeze(Color color, double opacity)

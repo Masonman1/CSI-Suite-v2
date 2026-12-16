@@ -14,9 +14,22 @@ internal sealed class MarkupMode
     private readonly StampMarkupSession _stampSession = new();
     private readonly MarkupStore _store = new();
     private readonly MarkupSelection _selection = new();
+    private enum StrokeGesture
+    {
+        None,
+        PendingMove,
+        Move,
+        PendingResize,
+        Resize
+    }
+
+    private readonly List<PdfMarkup> _gestureOriginal = new();
+    private readonly List<PdfMarkup> _gestureCurrent = new();
     private bool _active;
     private bool _dragging;
     private bool _selecting;
+    private StrokeGesture _gesture;
+    private MarkupHandle _handle;
     private Point _pressPoint;
     private bool _textTool;
     private bool _stampTool;
@@ -228,15 +241,23 @@ internal sealed class MarkupMode
         return false;
     }
 
-    public void Press(Point pagePoint, Size pageSize, int page)
+    public bool Press(Point pagePoint, Size pageSize, int page, double handleSize)
     {
-        if (!_active)
+        _pressPoint = pagePoint;
+        if (TryBeginStrokeEdit(pagePoint, page, handleSize))
         {
-            return;
+            _selecting = false;
+            _dragging = true;
+            return true;
         }
 
-        _pressPoint = pagePoint;
+        if (!_active)
+        {
+            return false;
+        }
+
         _selecting = false;
+        _gesture = StrokeGesture.None;
         if (_textTool)
         {
             _textSession.Press(pagePoint, pageSize);
@@ -256,6 +277,7 @@ internal sealed class MarkupMode
         }
 
         _dragging = true;
+        return true;
     }
 
     public bool Move(Point pagePoint, Size pageSize)
@@ -263,6 +285,28 @@ internal sealed class MarkupMode
         if (!_dragging || _selecting)
         {
             return _dragging;
+        }
+
+        if (_gesture is StrokeGesture.PendingMove or StrokeGesture.PendingResize)
+        {
+            if (pagePoint == _pressPoint)
+            {
+                return true;
+            }
+
+            _gesture = _gesture == StrokeGesture.PendingMove ? StrokeGesture.Move : StrokeGesture.Resize;
+        }
+
+        if (_gesture == StrokeGesture.Move)
+        {
+            ApplyMove(pagePoint, pageSize);
+            return true;
+        }
+
+        if (_gesture == StrokeGesture.Resize)
+        {
+            ApplyResize(pagePoint, pageSize);
+            return true;
         }
 
         if (_textTool)
@@ -289,6 +333,19 @@ internal sealed class MarkupMode
         }
 
         _dragging = false;
+        if (_gesture is StrokeGesture.PendingMove or StrokeGesture.PendingResize)
+        {
+            ClearGesture();
+            _selection.Click(_pressPoint, page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>(), extend);
+            return true;
+        }
+
+        if (_gesture == StrokeGesture.Move || _gesture == StrokeGesture.Resize)
+        {
+            ClearGesture();
+            return true;
+        }
+
         if (_selecting)
         {
             _selecting = false;
@@ -369,6 +426,11 @@ internal sealed class MarkupMode
 
         _dragging = false;
         _selecting = false;
+        if (_gesture != StrokeGesture.None)
+        {
+            RestoreGesture();
+        }
+
         _session.Cancel();
         _textSession.Cancel();
         _stampSession.Cancel();
@@ -475,7 +537,7 @@ internal sealed class MarkupMode
         PdfMarkup? draft = null;
         TextMarkup? textDraft = null;
         StampMarkup? stampDraft = null;
-        if (page >= 1 && _dragging && !_selecting)
+        if (page >= 1 && _dragging && !_selecting && _gesture == StrokeGesture.None)
         {
             if (_textTool)
             {
@@ -494,14 +556,182 @@ internal sealed class MarkupMode
         overlay.Show(strokes, text, stamps, draft, textDraft, stampDraft, _selection.Items.ToArray(), zoom);
     }
 
+    private bool TryBeginStrokeEdit(Point pagePoint, int page, double handleSize)
+    {
+        if (_textTool || _stampTool || page < 1)
+        {
+            return false;
+        }
+
+        var markups = _store.ForPage(page);
+        if (TryHitSelectedHandle(markups, pagePoint, handleSize, out var handle))
+        {
+            var resizing = new List<PdfMarkup>();
+            foreach (var markup in _selection.Items)
+            {
+                if (markup.Page == page && markup.HasHandle(handle))
+                {
+                    resizing.Add(markup);
+                }
+            }
+
+            if (resizing.Count == 0)
+            {
+                return false;
+            }
+
+            BeginGesture(resizing, StrokeGesture.PendingResize);
+            _handle = handle;
+            return true;
+        }
+
+        if (MarkupSelection.Hit(pagePoint, markups) is PdfMarkup body && _selection.Items.Contains(body))
+        {
+            var moving = new List<PdfMarkup>();
+            foreach (var markup in _selection.Items)
+            {
+                if (markup.Page == page)
+                {
+                    moving.Add(markup);
+                }
+            }
+
+            if (moving.Count == 0)
+            {
+                return false;
+            }
+
+            BeginGesture(moving, StrokeGesture.PendingMove);
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryHitSelectedHandle(IReadOnlyList<PdfMarkup> markups, Point pagePoint, double handleSize, out MarkupHandle handle)
+    {
+        for (var index = markups.Count - 1; index >= 0; index--)
+        {
+            var candidate = markups[index];
+            if (_selection.Items.Contains(candidate) && MarkupSession.TryHitHandle(candidate, pagePoint, handleSize, out handle))
+            {
+                return true;
+            }
+        }
+
+        handle = default;
+        return false;
+    }
+
+    private void BeginGesture(IReadOnlyList<PdfMarkup> markups, StrokeGesture gesture)
+    {
+        _gestureOriginal.Clear();
+        _gestureCurrent.Clear();
+        foreach (var markup in markups)
+        {
+            _gestureOriginal.Add(markup);
+            _gestureCurrent.Add(markup);
+        }
+
+        _gesture = gesture;
+    }
+
+    private void ApplyMove(Point pagePoint, Size pageSize)
+    {
+        var delta = ClampDelta(_gestureOriginal, pagePoint - _pressPoint, pageSize);
+        for (var index = 0; index < _gestureOriginal.Count; index++)
+        {
+            ReplaceGesture(index, _gestureOriginal[index].With(delta));
+        }
+    }
+
+    private void ApplyResize(Point pagePoint, Size pageSize)
+    {
+        var delta = pagePoint - _pressPoint;
+        for (var index = 0; index < _gestureOriginal.Count; index++)
+        {
+            ReplaceGesture(index, _gestureOriginal[index].With(_handle, delta, pageSize));
+        }
+    }
+
+    private void ReplaceGesture(int index, PdfMarkup updated)
+    {
+        var current = _gestureCurrent[index];
+        if (ReferenceEquals(current, updated))
+        {
+            return;
+        }
+
+        Replace(current, updated);
+        _gestureCurrent[index] = updated;
+    }
+
+    private void ClearGesture()
+    {
+        _gesture = StrokeGesture.None;
+        _gestureOriginal.Clear();
+        _gestureCurrent.Clear();
+    }
+
+    private void RestoreGesture()
+    {
+        for (var index = 0; index < _gestureOriginal.Count; index++)
+        {
+            var original = _gestureOriginal[index];
+            var current = _gestureCurrent[index];
+            if (ReferenceEquals(original, current))
+            {
+                continue;
+            }
+
+            Replace(current, original);
+        }
+
+        ClearGesture();
+    }
+
+    private static Vector ClampDelta(IReadOnlyList<PdfMarkup> markups, Vector delta, Size pageSize)
+    {
+        var dx = delta.X;
+        var dy = delta.Y;
+        foreach (var markup in markups)
+        {
+            dx = ClampShift(markup.Start.X, markup.End.X, dx, pageSize.Width);
+            dy = ClampShift(markup.Start.Y, markup.End.Y, dy, pageSize.Height);
+        }
+
+        return new Vector(dx, dy);
+    }
+
+    private static double ClampShift(double first, double second, double delta, double limit)
+    {
+        var low = Math.Min(first, second);
+        var high = Math.Max(first, second);
+        if (low + delta < 0)
+        {
+            delta = -low;
+        }
+
+        if (high + delta > limit)
+        {
+            delta = limit - high;
+        }
+
+        return delta;
+    }
+
     private void Edit(Func<PdfMarkup, PdfMarkup> update)
     {
         foreach (var markup in _selection.Items.ToArray())
         {
-            var updated = update(markup);
-            _store.Replace(markup, updated);
-            _selection.Replace(markup, updated);
+            Replace(markup, update(markup));
         }
+    }
+
+    private void Replace(PdfMarkup current, PdfMarkup updated)
+    {
+        _store.Replace(current, updated);
+        _selection.Replace(current, updated);
     }
 
     private StampMarkup? CaptureStamp(int page, bool commit)

@@ -9,6 +9,20 @@ internal enum MarkupKind
     Rectangle
 }
 
+internal enum MarkupHandle
+{
+    Start,
+    End,
+    North,
+    East,
+    South,
+    West,
+    NorthEast,
+    NorthWest,
+    SouthEast,
+    SouthWest
+}
+
 internal sealed class PdfMarkup
 {
     internal const double MinimumOpacity = 0;
@@ -57,6 +71,69 @@ internal sealed class PdfMarkup
     public PdfMarkup With(Color color, double thickness, double opacity)
     {
         return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity);
+    }
+
+    public PdfMarkup With(Point start, Point end)
+    {
+        return new PdfMarkup(Kind, Page, start, end, Color, Thickness, Opacity);
+    }
+
+    public PdfMarkup With(Vector delta)
+    {
+        return With(
+            new Point(Start.X + delta.X, Start.Y + delta.Y),
+            new Point(End.X + delta.X, End.Y + delta.Y));
+    }
+
+    public PdfMarkup With(MarkupHandle handle, Vector delta, Size pageSize)
+    {
+        var seed = MarkupSession.HandlePoint(this, handle);
+        return With(handle, new Point(seed.X + delta.X, seed.Y + delta.Y), pageSize);
+    }
+
+    internal bool HasHandle(MarkupHandle handle)
+    {
+        if (Kind == MarkupKind.Line)
+        {
+            return handle is MarkupHandle.Start or MarkupHandle.End;
+        }
+
+        return handle is MarkupHandle.North
+            or MarkupHandle.East
+            or MarkupHandle.South
+            or MarkupHandle.West
+            or MarkupHandle.NorthEast
+            or MarkupHandle.NorthWest
+            or MarkupHandle.SouthEast
+            or MarkupHandle.SouthWest;
+    }
+
+    private PdfMarkup With(MarkupHandle handle, Point pagePoint, Size pageSize)
+    {
+        if (Kind == MarkupKind.Line)
+        {
+            var point = PagePoint.Clamp(pagePoint, pageSize);
+            return handle == MarkupHandle.Start ? With(point, End) : With(Start, point);
+        }
+
+        var resized = RectResize.Apply(new Rect(Start, End), ToEdge(handle), pagePoint, pageSize, MarkupSession.MinimumSize);
+        return With(resized.TopLeft, resized.BottomRight);
+    }
+
+    private static RectResize.Edge ToEdge(MarkupHandle handle)
+    {
+        return handle switch
+        {
+            MarkupHandle.North => RectResize.Edge.North,
+            MarkupHandle.NorthEast => RectResize.Edge.NorthEast,
+            MarkupHandle.East => RectResize.Edge.East,
+            MarkupHandle.SouthEast => RectResize.Edge.SouthEast,
+            MarkupHandle.South => RectResize.Edge.South,
+            MarkupHandle.SouthWest => RectResize.Edge.SouthWest,
+            MarkupHandle.West => RectResize.Edge.West,
+            MarkupHandle.NorthWest => RectResize.Edge.NorthWest,
+            _ => throw new ArgumentOutOfRangeException(nameof(handle)),
+        };
     }
 
     internal static bool IsThickness(double thickness)

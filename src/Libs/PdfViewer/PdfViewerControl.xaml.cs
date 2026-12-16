@@ -1033,7 +1033,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void PublishTool()
     {
-        MarkupTool.Publish(_markup.Tool);
+        MarkupTool.Publish(_markup.Tool, _markup.Selected.Count > 0);
         ApplyPointers();
     }
 

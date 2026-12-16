@@ -84,6 +84,79 @@ internal sealed class MarkupSession
         return SegmentIntersectsRect(markup.Start, markup.End, hit);
     }
 
+    public static bool TryHitHandle(PdfMarkup markup, Point pagePoint, double handleSize, out MarkupHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        handle = default;
+        if (handleSize <= 0)
+        {
+            return false;
+        }
+
+        var half = handleSize / 2;
+        var found = false;
+        var kind = default(MarkupHandle);
+        VisitHandles(markup, (candidate, point) =>
+        {
+            if (found || Math.Abs(pagePoint.X - point.X) > half || Math.Abs(pagePoint.Y - point.Y) > half)
+            {
+                return;
+            }
+
+            kind = candidate;
+            found = true;
+        });
+        handle = kind;
+        return found;
+    }
+
+    internal static Point HandlePoint(PdfMarkup markup, MarkupHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        var found = markup.Start;
+        var seen = false;
+        VisitHandles(markup, (candidate, point) =>
+        {
+            if (candidate != handle)
+            {
+                return;
+            }
+
+            found = point;
+            seen = true;
+        });
+        if (!seen)
+        {
+            throw new ArgumentOutOfRangeException(nameof(handle));
+        }
+
+        return found;
+    }
+
+    internal static void VisitHandles(PdfMarkup markup, Action<MarkupHandle, Point> visit)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        ArgumentNullException.ThrowIfNull(visit);
+        if (markup.Kind == MarkupKind.Line)
+        {
+            visit(MarkupHandle.Start, markup.Start);
+            visit(MarkupHandle.End, markup.End);
+            return;
+        }
+
+        var bounds = new Rect(markup.Start, markup.End);
+        var midX = bounds.Left + (bounds.Width / 2);
+        var midY = bounds.Top + (bounds.Height / 2);
+        visit(MarkupHandle.NorthWest, bounds.TopLeft);
+        visit(MarkupHandle.NorthEast, bounds.TopRight);
+        visit(MarkupHandle.SouthEast, bounds.BottomRight);
+        visit(MarkupHandle.SouthWest, bounds.BottomLeft);
+        visit(MarkupHandle.North, new Point(midX, bounds.Top));
+        visit(MarkupHandle.East, new Point(bounds.Right, midY));
+        visit(MarkupHandle.South, new Point(midX, bounds.Bottom));
+        visit(MarkupHandle.West, new Point(bounds.Left, midY));
+    }
+
     public void Cancel()
     {
         _dragging = false;

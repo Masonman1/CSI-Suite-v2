@@ -10,7 +10,7 @@
     </UserControl.Resources>
     <Border x:Name="Body"
             Padding="{DynamicResource App.BarPadding}"
-            Visibility="{Binding Tool.IsActive, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+            Visibility="{Binding Tool.IsExpanded, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock x:Name="ToolName"
                        Text="{Binding Tool.Name, ElementName=Bar}"
@@ -24,6 +24,7 @@
                     Background="Transparent"
                     BorderThickness="0"
                     Click="OnStopClick"
+                    Visibility="{Binding Tool.IsActive, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}"
                     AutomationProperties.Name="Stop">
                 <Image Source="Assets/stop.png" Stretch="Uniform" />
             </Button>

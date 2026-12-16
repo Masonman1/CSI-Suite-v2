@@ -134,32 +134,23 @@ internal sealed class CropSession
 
     private static Rect Resize(Rect origin, DragKind kind, Point pagePoint, Size pageSize)
     {
-        var left = origin.Left;
-        var top = origin.Top;
-        var right = origin.Right;
-        var bottom = origin.Bottom;
+        return RectResize.Apply(origin, ToEdge(kind), pagePoint, pageSize, MinimumSize);
+    }
 
-        if (kind is DragKind.West or DragKind.NorthWest or DragKind.SouthWest)
+    private static RectResize.Edge ToEdge(DragKind kind)
+    {
+        return kind switch
         {
-            left = PagePoint.Clamp(pagePoint.X, 0, right - MinimumSize);
-        }
-
-        if (kind is DragKind.East or DragKind.NorthEast or DragKind.SouthEast)
-        {
-            right = PagePoint.Clamp(pagePoint.X, left + MinimumSize, pageSize.Width);
-        }
-
-        if (kind is DragKind.North or DragKind.NorthWest or DragKind.NorthEast)
-        {
-            top = PagePoint.Clamp(pagePoint.Y, 0, bottom - MinimumSize);
-        }
-
-        if (kind is DragKind.South or DragKind.SouthWest or DragKind.SouthEast)
-        {
-            bottom = PagePoint.Clamp(pagePoint.Y, top + MinimumSize, pageSize.Height);
-        }
-
-        return new Rect(new Point(left, top), new Point(right, bottom));
+            DragKind.North => RectResize.Edge.North,
+            DragKind.NorthEast => RectResize.Edge.NorthEast,
+            DragKind.East => RectResize.Edge.East,
+            DragKind.SouthEast => RectResize.Edge.SouthEast,
+            DragKind.South => RectResize.Edge.South,
+            DragKind.SouthWest => RectResize.Edge.SouthWest,
+            DragKind.West => RectResize.Edge.West,
+            DragKind.NorthWest => RectResize.Edge.NorthWest,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
     }
 
     private static Rect Translate(Rect origin, Vector delta, Size pageSize)

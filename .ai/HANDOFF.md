@@ -1,7 +1,7 @@
-Success: Add tool-mode visual indicator, Stop button, cursor changes, real color picker, and integer thickness/opacity to the MarkupPropertyBar.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App/MainWindow.xaml, src/Apps/PdfViewer.App/PdfViewer.App.csproj, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/Playground.App.csproj, src/Libs/PdfViewer.Tests/MarkupPropertyTests.cs, src/Libs/PdfViewer.Tests/MarkupSessionTests.cs, src/Libs/PdfViewer.Tests/PdfViewer.Tests.csproj, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer/Assets/stop.png, src/Libs/PdfViewer/MarkupColorDialog.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupPropertyBar.xaml, src/Libs/PdfViewer/MarkupPropertyBar.xaml.cs, src/Libs/PdfViewer/MarkupPropertySurface.cs, src/Libs/PdfViewer/MarkupToolState.cs, src/Libs/PdfViewer/MarkupTools.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/PdfViewerControl.xaml.cs
+Success: Finish the stroke markup interaction model so line and rectangle markups are fully usable.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupEditTests.cs, src/Libs/PdfViewer.Tests/MarkupPropertyTests.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, src/Libs/PdfViewer/CropSession.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/MarkupPropertyBar.xaml, src/Libs/PdfViewer/MarkupSession.cs, src/Libs/PdfViewer/MarkupToolState.cs, src/Libs/PdfViewer/PdfMarkup.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PointerGate.cs, src/Libs/PdfViewer/RectResize.cs
 Deviation: none
 Notes for next session:
-- MarkupPropertyBar stays collapsed until MarkupTool.IsActive. Stop and Escape both call CancelMarkup.
-- Line and Rectangle use Arrow. Typewriter uses IBeam. Color is applied through MarkupColorDialog. Thickness and opacity snap to whole numbers.
-- Nothing selected still saves tool defaults through MarkupDefaults. A selection still edits only those markups through With and Replace. A failed save still raises PersistenceFault.
+- The property bar is visible when a markup tool is active or a markup is selected, and collapsed only when neither is true. Stop remains only while a tool is active.
+- PdfMarkup stays immutable. Move and resize go through With and Replace. Handle hit-testing and handle positions live on MarkupSession next to Hits.
+- Rectangle edge resize lives in RectResize. CropSession and markup resize both call it. Stroke minimum size is MarkupSession.MinimumSize.
