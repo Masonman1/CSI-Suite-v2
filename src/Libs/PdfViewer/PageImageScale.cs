@@ -14,7 +14,7 @@ internal sealed class PageImageScale : IDisposable
 
     private const double ClipSlack = 1;
 
-    internal static readonly TimeSpan SettleInterval = TimeSpan.FromMilliseconds(150);
+    internal static readonly TimeSpan SettleInterval = TimeSpan.FromMilliseconds(120);
 
     internal static double FirstZoom => FirstDpi / PdfUnits.DipPerInch;
 
@@ -62,7 +62,7 @@ internal sealed class PageImageScale : IDisposable
 
     public double TargetZoom(double viewZoom)
     {
-        return Math.Min(viewZoom, RenderZoom);
+        return CapPixelsPerPoint.Zoom(Math.Min(viewZoom, RenderZoom), _pageSize.Width, _pageSize.Height);
     }
 
     public bool Covers(double viewZoom, Rect visible)
@@ -82,10 +82,15 @@ internal sealed class PageImageScale : IDisposable
             return true;
         }
 
-        return _clipRect.Left <= visible.Left + ClipSlack
-            && _clipRect.Top <= visible.Top + ClipSlack
-            && _clipRect.Right + ClipSlack >= visible.Right
-            && _clipRect.Bottom + ClipSlack >= visible.Bottom;
+        return Contains(_clipRect, visible);
+    }
+
+    internal static bool Contains(Rect clip, Rect visible)
+    {
+        return clip.Left <= visible.Left + ClipSlack
+            && clip.Top <= visible.Top + ClipSlack
+            && clip.Right + ClipSlack >= visible.Right
+            && clip.Bottom + ClipSlack >= visible.Bottom;
     }
 
     public void Show(Image target, PdfPageImage raster, Size pageSize, double renderedZoom, double viewZoom)
@@ -103,7 +108,7 @@ internal sealed class PageImageScale : IDisposable
         Apply(target, viewZoom);
     }
 
-    public void Composite(Image target, PdfPageImage raster, Rect clip, double renderedZoom)
+    public BitmapSource Composite(Image target, PdfPageImage raster, Rect clip, double renderedZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
@@ -113,9 +118,30 @@ internal sealed class PageImageScale : IDisposable
         }
 
         Cancel();
+        var bitmap = Freeze(raster, clip);
+        Install(target, bitmap, clip, renderedZoom);
+        return bitmap;
+    }
+
+    public void Place(Image target, BitmapSource clip, Rect clipRect, double renderedZoom)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(clip);
+        if (_base is null)
+        {
+            throw new InvalidOperationException("A page base is required before a clip.");
+        }
+
+        Cancel();
+        Install(target, clip, clipRect, renderedZoom);
+    }
+
+    private void Install(Image target, BitmapSource clip, Rect clipRect, double renderedZoom)
+    {
         _renderedZoom = renderedZoom;
-        _clipRect = clip;
-        _clip = Freeze(raster, clip);
+        _clipRect = clipRect;
+        _clip = clip;
         Publish(target);
     }
 

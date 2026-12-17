@@ -1,4 +1,4 @@
-Last completed: Raise maximum zoom and sharpen text on settle.
-Next allowed: Keep max zoom at 8 and the settle render at 8×96 DPI: scale the current raster immediately while zooming or panning, then after the existing settle interval swap in the visible clip and reuse it while it still covers that region. HighlightOverlay stays behind the page image.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupHighlightTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PageRenderReady.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs
-Deviation: none
+Last completed: Spike: ClearPDF-style sharp render on settle for one page.
+Next allowed: Keep the 120 ms settle: scale the current raster immediately, then render the visible page at CapPixelsPerPoint (longest edge ≤ 4096 px, ≤ 8,000,000 pixels, still within the 8× cap) and swap the cached bitmap for that page and quantized zoom. Zoom-lock, the page host, highlight, markups, and selection stay unchanged.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/CapPixelsPerPointTests.cs, src/Libs/PdfViewer.Tests/PackSetup.cs, src/Libs/PdfViewer.Tests/PageRasterCacheTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer/CapPixelsPerPoint.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PageRasterCache.cs, src/Libs/PdfViewer/PageRenderReady.cs
+Deviation: PackSetup registers the WPF pack scheme before viewer tests so overlay resources load under dotnet test.

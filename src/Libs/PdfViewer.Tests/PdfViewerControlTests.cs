@@ -326,6 +326,159 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
+    public void Settled_raster_is_at_the_capped_dpi()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.Zoom = 2;
+                var live = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
+                Assert.Equal(2d, live.ScaleX);
+                Assert.Equal(2d, live.ScaleY);
+                Assert.Single(Drawings(control.PageImage.Source));
+                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var source = control.PageImage.Source;
+                var capped = CapPixelsPerPoint.Zoom(control.Zoom, source.Width, source.Height);
+                var visible = VisiblePage(control);
+                var sharp = ClipBitmap(source);
+                Assert.Equal(Pixels(visible.Width, capped), sharp.PixelWidth);
+                Assert.Equal(Pixels(visible.Height, capped), sharp.PixelHeight);
+                Assert.True(sharp.DpiX > PageImageScale.FirstDpi, $"dpiX={sharp.DpiX}");
+                Assert.Equal(2d, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Settled_large_page_raster_stays_inside_the_pixel_budget()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
+            File.WriteAllBytes(path, PagePdf(600, 600));
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(path);
+                window = ViewerTestHost.Show(control, 240, 240);
+                var page = control.PageImage.Source;
+                Assert.NotNull(page);
+                control.Zoom = 4;
+                var live = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
+                Assert.Equal(4d, live.ScaleX);
+                Assert.Same(page, control.PageImage.Source);
+                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2, 10000);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var source = control.PageImage.Source;
+                var capped = CapPixelsPerPoint.Zoom(control.Zoom, source.Width, source.Height);
+                var edge = Math.Max(source.Width, source.Height) * capped;
+                Assert.True(capped < control.Zoom, $"capped={capped} zoom={control.Zoom}");
+                Assert.True(edge <= CapPixelsPerPoint.MaxEdge, $"edge={edge}");
+                Assert.True(edge * edge <= CapPixelsPerPoint.MaxPixels + 1d, $"pixels={edge * edge}");
+                var visible = VisiblePage(control);
+                var sharp = ClipBitmap(source);
+                Assert.Equal(Pixels(visible.Width, capped), sharp.PixelWidth);
+                Assert.Equal(Pixels(visible.Height, capped), sharp.PixelHeight);
+                Assert.True(sharp.DpiX < control.Zoom * PdfUnits.DipPerInch, $"dpiX={sharp.DpiX}");
+                Assert.Equal(4d, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+                File.Delete(path);
+            }
+        });
+    }
+
+    [Fact]
+    public void Wheel_ticks_scale_the_raster_until_one_settle_render()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.Zoom = 2;
+                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var settled = control.PageImage.Source;
+                for (var tick = 0; tick < 5; tick++)
+                {
+                    ViewerTestHost.RaiseWheel(control, 120);
+                    Assert.Same(settled, control.PageImage.Source);
+                    var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
+                    Assert.Equal(control.Zoom, scale.ScaleX);
+                    Assert.Equal(control.Zoom, scale.ScaleY);
+                }
+
+                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, settled));
+                var sharp = control.PageImage.Source;
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                Assert.Same(sharp, control.PageImage.Source);
+                Assert.Equal(2, Drawings(sharp).Count);
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
+    public void Returning_to_a_zoom_reuses_the_cached_raster()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var control = new PdfViewerControl();
+            Window? window = null;
+            try
+            {
+                control.Load(ViewerTestHost.SamplePath);
+                window = ViewerTestHost.Show(control);
+                control.Zoom = 2;
+                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var first = ClipBitmap(control.PageImage.Source);
+                var capped = CapPixelsPerPoint.Zoom(control.Zoom, control.PageImage.Source.Width, control.PageImage.Source.Height);
+                var visible = VisiblePage(control);
+                Assert.Equal(Pixels(visible.Width, capped), first.PixelWidth);
+                Assert.Equal(Pixels(visible.Height, capped), first.PixelHeight);
+                control.Zoom = 4;
+                ViewerTestHost.Until(() => !ReferenceEquals(ClipBitmap(control.PageImage.Source), first));
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                var closer = control.PageImage.Source;
+                control.Zoom = 2;
+                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, closer));
+                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
+                Assert.Equal(2d, control.Zoom);
+                Assert.Same(first, ClipBitmap(control.PageImage.Source));
+            }
+            finally
+            {
+                window?.Close();
+                control.Dispose();
+            }
+        });
+    }
+
+    [Fact]
     public void Drag_right_decreases_horizontal_offset()
     {
         ViewerTestHost.RunSta(() =>
@@ -1118,6 +1271,11 @@ public sealed class PdfViewerControlTests
 
     internal static byte[] HelloPdf()
     {
+        return PagePdf(72, 72);
+    }
+
+    internal static byte[] PagePdf(int widthPoints, int heightPoints)
+    {
         using var body = new MemoryStream();
         void Write(string text)
         {
@@ -1132,7 +1290,9 @@ public sealed class PdfViewerControlTests
         offsets[2] = body.Position;
         Write("2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n");
         offsets[3] = body.Position;
-        Write("3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 72 72]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n");
+        var boxWidth = widthPoints.ToString(CultureInfo.InvariantCulture);
+        var boxHeight = heightPoints.ToString(CultureInfo.InvariantCulture);
+        Write($"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 {boxWidth} {boxHeight}]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n");
         var stream = Encoding.ASCII.GetBytes("BT /F1 12 Tf 8 52 Td (Hello) Tj ET\n");
         offsets[4] = body.Position;
         Write($"4 0 obj<</Length {stream.Length.ToString(CultureInfo.InvariantCulture)}>>stream\n");

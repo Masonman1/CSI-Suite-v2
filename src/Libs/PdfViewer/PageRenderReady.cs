@@ -10,8 +10,10 @@ internal sealed class PageRenderReady
         None,
         Base,
         Clip,
+        Cached,
     }
 
+    private readonly PageRasterCache _cache = new();
     private Kind _kind;
     private PdfPageImage _image;
     private Size _pageSize;
@@ -19,6 +21,7 @@ internal sealed class PageRenderReady
     private double _zoom;
     private int _page;
     private double _viewZoom;
+    private PageRaster _cached;
 
     public int BasedPage { get; private set; }
 
@@ -26,6 +29,8 @@ internal sealed class PageRenderReady
     {
         BasedPage = 0;
         _kind = Kind.None;
+        _cached = default;
+        _cache.Clear();
     }
 
     public void ClearBase()
@@ -66,7 +71,9 @@ internal sealed class PageRenderReady
         var zoom = _zoom;
         var page = _page;
         var readyViewZoom = _viewZoom;
+        var cached = _cached;
         _kind = Kind.None;
+        _cached = default;
         if (page != currentPage || currentPage < 1)
         {
             return false;
@@ -81,14 +88,34 @@ internal sealed class PageRenderReady
             return true;
         }
 
-        var visible = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
-        if (readyViewZoom != viewZoom || scale.RenderedZoom <= 0 || visible.IsEmpty || !clip.IntersectsWith(visible))
+        if (kind == Kind.Cached)
+        {
+            var bitmap = cached.Bitmap;
+            var visible = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
+            if (bitmap is null
+                || readyViewZoom != viewZoom
+                || scale.RenderedZoom <= 0
+                || visible.IsEmpty
+                || !cached.Clip.IntersectsWith(visible))
+            {
+                Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
+                return true;
+            }
+
+            scale.Place(target, bitmap, cached.Clip, cached.Zoom);
+            Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
+            return true;
+        }
+
+        var shown = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
+        if (readyViewZoom != viewZoom || scale.RenderedZoom <= 0 || shown.IsEmpty || !clip.IntersectsWith(shown))
         {
             Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
             return true;
         }
 
-        scale.Composite(target, image, clip, zoom);
+        var sharp = scale.Composite(target, image, clip, zoom);
+        _cache.Store(page, zoom, new PageRaster(sharp, clip, zoom));
         Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
         return true;
     }
@@ -149,14 +176,31 @@ internal sealed class PageRenderReady
             return;
         }
 
-        var target = scale.TargetZoom(viewZoom);
+        var renderZoom = scale.TargetZoom(viewZoom);
+        if (_cache.TryGet(page, renderZoom, out var cached)
+            && cached.Bitmap is not null
+            && cached.Zoom >= renderZoom
+            && PageImageScale.Contains(cached.Clip, clipRect))
+        {
+            StoreCached(cached, page, viewZoom);
+            show();
+            return;
+        }
 
         var clip = new PdfPageClip(clipRect.X, clipRect.Y, clipRect.Width, clipRect.Height);
-        detail.Start(renderer, page, target, clip, image =>
+        detail.Start(renderer, page, renderZoom, clip, image =>
         {
-            StoreClip(image, clipRect, target, page, viewZoom);
+            StoreClip(image, clipRect, renderZoom, page, viewZoom);
             show();
         });
+    }
+
+    private void StoreCached(PageRaster raster, int page, double viewZoom)
+    {
+        _kind = Kind.Cached;
+        _cached = raster;
+        _page = page;
+        _viewZoom = viewZoom;
     }
 
     private void StoreClip(PdfPageImage image, Rect clip, double zoom, int page, double viewZoom)
