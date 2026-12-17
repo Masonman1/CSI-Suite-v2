@@ -35,13 +35,14 @@ internal static class HighlightSnap
             return false;
         }
 
-        var union = Union(matched);
+        var bands = LineBands(matched);
+        var union = Union(bands);
         if (union.Width < MarkupSession.MinimumSize || union.Height < MarkupSession.MinimumSize)
         {
             return false;
         }
 
-        hit = matched;
+        hit = bands;
         bounds = union;
         return true;
     }
@@ -67,7 +68,74 @@ internal static class HighlightSnap
         return false;
     }
 
-    private static Rect Union(List<Rect> glyphs)
+    private static IReadOnlyList<Rect> LineBands(List<Rect> glyphs)
+    {
+        if (glyphs.Count < 2)
+        {
+            return glyphs;
+        }
+
+        var ordered = new List<Rect>(glyphs);
+        ordered.Sort(CompareBands);
+        var lines = new List<List<Rect>>();
+        foreach (var glyph in ordered)
+        {
+            List<Rect>? line = null;
+            foreach (var candidate in lines)
+            {
+                if (SameLine(candidate, glyph))
+                {
+                    line = candidate;
+                    break;
+                }
+            }
+
+            if (line is null)
+            {
+                line = [];
+                lines.Add(line);
+            }
+
+            line.Add(glyph);
+        }
+
+        var bands = new Rect[lines.Count];
+        for (var index = 0; index < lines.Count; index++)
+        {
+            bands[index] = Union(lines[index]);
+        }
+
+        return bands;
+    }
+
+    private static int CompareBands(Rect left, Rect right)
+    {
+        var top = left.Top.CompareTo(right.Top);
+        return top != 0 ? top : left.Left.CompareTo(right.Left);
+    }
+
+    private static bool SameLine(List<Rect> line, Rect glyph)
+    {
+        var top = line[0].Top;
+        var bottom = line[0].Bottom;
+        for (var index = 1; index < line.Count; index++)
+        {
+            var item = line[index];
+            top = Math.Min(top, item.Top);
+            bottom = Math.Max(bottom, item.Bottom);
+        }
+
+        var overlap = Math.Min(bottom, glyph.Bottom) - Math.Max(top, glyph.Top);
+        if (overlap <= 0)
+        {
+            return false;
+        }
+
+        var span = Math.Min(bottom - top, glyph.Height);
+        return overlap * 2 >= span;
+    }
+
+    private static Rect Union(IReadOnlyList<Rect> glyphs)
     {
         var left = glyphs[0].Left;
         var top = glyphs[0].Top;

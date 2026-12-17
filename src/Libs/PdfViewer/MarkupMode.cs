@@ -1559,6 +1559,28 @@ internal sealed class MarkupMode
         _calloutGesture.Note(current, updated);
     }
 
+    internal bool IsHighlightDragging => _dragging && Tool == MarkupToolKind.Highlight;
+
+    internal bool IsHighlightCreationDrag => IsHighlightDragging && !_selecting && _gesture == StrokeGesture.None;
+
+    internal bool TryCreationHighlightDrag(Point pagePoint, IReadOnlyList<Rect> glyphs, out bool freeLine)
+    {
+        freeLine = false;
+        ArgumentNullException.ThrowIfNull(glyphs);
+        if (!_dragging || Tool != MarkupToolKind.Highlight || _selecting || _gesture != StrokeGesture.None)
+        {
+            return false;
+        }
+
+        if (!_session.TryDrag(out var anchor, out _))
+        {
+            return false;
+        }
+
+        freeLine = !HighlightSnap.TryBounds(glyphs, anchor, pagePoint, out _);
+        return true;
+    }
+
     private void ReleaseHighlight(int page, bool extend, IReadOnlyList<Rect> glyphs)
     {
         if (!_session.TryDrag(out var anchor, out var current))

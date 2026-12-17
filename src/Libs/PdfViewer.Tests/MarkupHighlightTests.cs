@@ -63,6 +63,88 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
+    public void Snap_joins_each_text_line_into_one_band()
+    {
+        var glyphs = new[]
+        {
+            new Rect(10, 10, 6, 12),
+            new Rect(20, 14, 6, 8),
+            new Rect(30, 10, 6, 12),
+            new Rect(12, 40, 8, 10),
+        };
+        Assert.True(HighlightSnap.TryFit(glyphs, new Point(13, 16), new Point(33, 16), out var line, out var lineBounds));
+        var band = Assert.Single(line);
+        Assert.Equal(new Rect(10, 10, 26, 12), band);
+        Assert.Equal(band, lineBounds);
+        Assert.True(band.Contains(new Point(18, 16)));
+        Assert.False(glyphs[0].Contains(new Point(18, 16)));
+        Assert.False(glyphs[1].Contains(new Point(18, 16)));
+
+        Assert.True(HighlightSnap.TryFit(glyphs, new Point(13, 16), new Point(33, 45), out var both, out _));
+        Assert.Equal(2, both.Count);
+        Assert.Equal(new Rect(10, 10, 26, 12), both[0]);
+        Assert.Equal(new Rect(12, 40, 8, 10), both[1]);
+    }
+
+    [Fact]
+    public void Text_highlight_draws_one_continuous_band_behind_the_line()
+    {
+        WithHello((control, window, glyphs) =>
+        {
+            control.Zoom = 2;
+            ViewerTestHost.Wait(TimeSpan.FromMilliseconds(500));
+            control.UpdateLayout();
+            var ink = Find(control, glyphs, mark: true);
+            var inkBefore = Sample(control, ink);
+            control.MarkupColor = Colors.Red;
+            control.MarkupOpacity = 40;
+            control.BeginHighlight();
+            ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
+
+            var text = Assert.Single(control.MarkupsOn(1));
+            Assert.False(text.FreeLine);
+            var band = Assert.Single(text.Glyphs);
+            Assert.True(band.Left <= glyphs[0].Left);
+            Assert.True(band.Right >= glyphs[^1].Right);
+            Assert.True(band.Top <= Top(glyphs));
+            Assert.True(band.Bottom >= Bottom(glyphs));
+            var gap = Gap(glyphs, band);
+            Assert.True(band.Contains(gap), $"band {band} missed {gap}");
+            Assert.False(ContainsGlyph(glyphs, gap), $"gap {gap} is inside a glyph");
+            AssertTranslucent(control, gap);
+            AssertSame(Sample(control, ink), inkBefore);
+        });
+    }
+
+    [Fact]
+    public void Free_line_drag_keeps_the_marker_until_the_stroke_ends()
+    {
+        WithHello((control, window, glyphs) =>
+        {
+            control.BeginHighlight();
+            var start = new Point(8, 70);
+            var near = new Point(glyphs[0].Left - 2, Center(glyphs[0]).Y);
+            Assert.True(HighlightSnap.Near(glyphs, near));
+            Assert.False(HighlightSnap.TryBounds(glyphs, start, near, out _));
+
+            ViewerTestHost.PostPointer(window, control.PageImage, start, ViewerTestHost.WmMouseMove, IntPtr.Zero);
+            Assert.Same(HighlightCursor.Marker, control.Viewport.Cursor);
+
+            ViewerTestHost.PostPointer(window, control.PageImage, start, ViewerTestHost.WmLButtonDown, (IntPtr)ViewerTestHost.MkLeft);
+            Assert.Same(HighlightCursor.Marker, control.Viewport.Cursor);
+
+            ViewerTestHost.PostPointer(window, control.PageImage, near, ViewerTestHost.WmMouseMove, (IntPtr)ViewerTestHost.MkLeft);
+            Assert.Same(HighlightCursor.Marker, control.Viewport.Cursor);
+
+            ViewerTestHost.PostPointer(window, control.PageImage, near, ViewerTestHost.WmLButtonUp, IntPtr.Zero);
+            Assert.Same(Cursors.IBeam, control.Viewport.Cursor);
+            var stroke = Assert.Single(control.MarkupsOn(1));
+            Assert.True(stroke.FreeLine);
+            Assert.Empty(stroke.Glyphs);
+        });
+    }
+
+    [Fact]
     public void Near_text_is_inside_a_glyph_and_open_space_is_not()
     {
         var glyphs = new[] { new Rect(10, 10, 8, 12) };
@@ -383,6 +465,60 @@ public sealed class MarkupHighlightTests
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+    }
+
+    private static double Top(Rect[] glyphs)
+    {
+        var top = glyphs[0].Top;
+        for (var index = 1; index < glyphs.Length; index++)
+        {
+            top = Math.Min(top, glyphs[index].Top);
+        }
+
+        return top;
+    }
+
+    private static double Bottom(Rect[] glyphs)
+    {
+        var bottom = glyphs[0].Bottom;
+        for (var index = 1; index < glyphs.Length; index++)
+        {
+            bottom = Math.Max(bottom, glyphs[index].Bottom);
+        }
+
+        return bottom;
+    }
+
+    private static Point Gap(Rect[] glyphs, Rect band)
+    {
+        for (var index = 1; index < glyphs.Length; index++)
+        {
+            if (glyphs[index].Left <= glyphs[index - 1].Right)
+            {
+                continue;
+            }
+
+            var gap = new Point((glyphs[index - 1].Right + glyphs[index].Left) / 2, band.Top + (band.Height / 2));
+            if (!ContainsGlyph(glyphs, gap))
+            {
+                return gap;
+            }
+        }
+
+        throw new InvalidOperationException("The text line has no gap between glyph boxes.");
+    }
+
+    private static bool ContainsGlyph(Rect[] glyphs, Point point)
+    {
+        foreach (var glyph in glyphs)
+        {
+            if (glyph.Contains(point))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void AssertTranslucent(PdfViewerControl control, Point point)

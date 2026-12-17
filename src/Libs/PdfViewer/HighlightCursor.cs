@@ -18,6 +18,11 @@ internal static class HighlightCursor
         return nearText ? ToolCursor.Text : Marker;
     }
 
+    internal static Cursor Drag(bool freeLine)
+    {
+        return freeLine ? Marker : ToolCursor.Text;
+    }
+
     private static Cursor Create()
     {
         var uri = new Uri("/PdfViewer;component/Assets/highlighter-cursor.png", UriKind.Relative);

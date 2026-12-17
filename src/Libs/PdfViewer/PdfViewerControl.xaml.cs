@@ -89,6 +89,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private MarkupDefaultValues? _pendingDefaults;
     private bool _writingDefaults;
     private bool _pageNumberEdit;
+    private Cursor? _highlightCursor;
+    private bool? _highlightFreeDrag;
     private string? _sourcePath;
     private int _characterPage = -1;
     private IReadOnlyList<Rect> _characters = Array.Empty<Rect>();
@@ -492,6 +494,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     public void BeginHighlight()
     {
+        _highlightCursor = null;
+        _highlightFreeDrag = null;
         BeginMarkup(() => _markup.Begin(MarkupKind.Highlight));
     }
 
@@ -1076,13 +1080,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         _pointer.Down(pane, e);
+        TrackHighlightCursor(pane, e);
     }
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
         var pane = PaneFrom(sender);
-        TrackHighlightCursor(pane, e);
         _pointer.Move(pane, e);
+        TrackHighlightCursor(pane, e);
     }
 
     private void OnPanEnd(object sender, MouseButtonEventArgs e)
@@ -1092,12 +1097,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        _pointer.Up(PaneFrom(sender), e);
+        var pane = PaneFrom(sender);
+        _pointer.Up(pane, e);
+        TrackHighlightCursor(pane, e);
     }
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
-        _pointer.Lost(PaneFrom(sender));
+        var pane = PaneFrom(sender);
+        _pointer.Lost(pane);
+        TrackHighlightCursor(pane, e);
     }
 
     private IReadOnlyList<Rect> HighlightGlyphs()
@@ -1996,6 +2005,21 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ApplyPointer(PagePane pane)
     {
+        if (ReferenceEquals(pane, _primary) && _markup.Tool == MarkupToolKind.Highlight)
+        {
+            if (_markup.IsHighlightDragging && !_markup.IsHighlightCreationDrag)
+            {
+                pane.Viewport.Cursor = MarkupTools.Cursor(MarkupToolKind.Highlight);
+                return;
+            }
+
+            if (_highlightCursor is Cursor highlight)
+            {
+                pane.Viewport.Cursor = highlight;
+                return;
+            }
+        }
+
         pane.Viewport.Cursor = MarkupTools.Cursor(_markup.Tool) ?? _currentTool.CursorFor(pane);
     }
 
@@ -2011,7 +2035,26 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        Viewport.Cursor = HighlightCursor.Choose(HighlightSnap.Near(PageCharacters(_primary.Page), pagePoint));
+        var glyphs = PageCharacters(_primary.Page);
+        if (_markup.IsHighlightDragging)
+        {
+            if (_markup.TryCreationHighlightDrag(pagePoint, glyphs, out var freeLine))
+            {
+                _highlightFreeDrag ??= freeLine;
+                UseHighlightCursor(HighlightCursor.Drag(_highlightFreeDrag.Value));
+            }
+
+            return;
+        }
+
+        _highlightFreeDrag = null;
+        UseHighlightCursor(HighlightCursor.Choose(HighlightSnap.Near(glyphs, pagePoint)));
+    }
+
+    private void UseHighlightCursor(Cursor cursor)
+    {
+        _highlightCursor = cursor;
+        Viewport.Cursor = cursor;
     }
 
     private void SyncUnderlay(PagePane pane)
