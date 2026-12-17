@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Common.Core;
+using PdfLibrary.Builder;
 using PdfViewer;
 using Xunit;
 
@@ -87,9 +88,75 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
+    public void Drag_over_a_line_matches_that_line_box_and_skips_the_next_line()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(144, 144), page =>
+                {
+                    page.AddText("Hello", 12, 100, "Helvetica", 12);
+                    page.AddText("World", 70, 100, "Helvetica", 12);
+                    page.AddText("Next", 12, 60, "Helvetica", 12);
+                })
+                .Save(path);
+            IReadOnlyList<PageFragment> fragments;
+            using (var vector = new VectorPage())
+            {
+                vector.Open(path);
+                fragments = vector.Fragments(1);
+            }
+
+            Assert.Equal(3, fragments.Count);
+            var line = fragments[0].LineBox;
+            Assert.Equal(line, fragments[1].LineBox);
+            var next = fragments[2].LineBox;
+            Assert.NotEqual(line, next);
+            var hello = fragments[0].Bounds;
+            var world = fragments[1].Bounds;
+            ViewerTestHost.RunShown(control =>
+            {
+                control.Load(path);
+                control.UpdateLayout();
+                control.MarkupColor = Colors.Red;
+                control.MarkupOpacity = 40;
+                control.BeginHighlight();
+                ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, Center(hello), Center(world));
+
+                var text = Assert.Single(control.MarkupsOn(1));
+                Assert.False(text.FreeLine);
+                var band = Assert.Single(text.Glyphs);
+                Assert.Equal(line, band);
+                Assert.False(band.IntersectsWith(next));
+                var gap = new Point((hello.Right + world.Left) / 2, line.Top + (line.Height / 2));
+                Assert.True(band.Contains(gap));
+                Assert.False(hello.Contains(gap));
+                Assert.False(world.Contains(gap));
+                Assert.False(next.Contains(gap));
+                AssertTranslucent(control, gap);
+                var elsewhere = Center(next);
+                Assert.False(band.Contains(elsewhere));
+                var clear = ViewerTestHost.Pixel(
+                    control.HighlightLayer,
+                    (int)Math.Round(elsewhere.X),
+                    (int)Math.Round(elsewhere.Y));
+                Assert.True(clear.A < 20, $"highlight covered the next line {clear}");
+            }, null, 640, 640);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Text_highlight_draws_one_continuous_band_behind_the_line()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, line) =>
         {
             control.Zoom = 2;
             control.UpdateLayout();
@@ -103,10 +170,7 @@ public sealed class MarkupHighlightTests
             var text = Assert.Single(control.MarkupsOn(1));
             Assert.False(text.FreeLine);
             var band = Assert.Single(text.Glyphs);
-            Assert.True(band.Left <= glyphs[0].Left);
-            Assert.True(band.Right >= glyphs[^1].Right);
-            Assert.True(band.Top <= Top(glyphs));
-            Assert.True(band.Bottom >= Bottom(glyphs));
+            Assert.Equal(line, band);
             var gap = Gap(glyphs, band);
             Assert.True(band.Contains(gap), $"band {band} missed {gap}");
             Assert.False(ContainsGlyph(glyphs, gap), $"gap {gap} is inside a glyph");
@@ -118,7 +182,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Free_line_drag_keeps_the_marker_until_the_stroke_ends()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, _) =>
         {
             control.BeginHighlight();
             var start = new Point(8, 70);
@@ -154,7 +218,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Pointer_uses_the_ibeam_near_text_and_the_marker_in_open_space()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, _) =>
         {
             control.BeginHighlight();
             Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
@@ -170,7 +234,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Highlight_band_stays_aligned_when_zoomed()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, _) =>
         {
             var drawing = Assert.IsType<DrawingGroup>(Assert.IsType<DrawingImage>(control.PageImage.Source).Drawing);
             control.Zoom = PdfViewerControl.MaxZoom;
@@ -203,7 +267,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Highlight_ink_stays_under_the_page_text()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, _) =>
         {
             control.Zoom = 2;
             control.UpdateLayout();
@@ -236,7 +300,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Drag_creates_a_translucent_highlight_and_text_under_the_pointer_snaps()
     {
-        WithHello((control, window, glyphs) =>
+        WithHello((control, window, glyphs, line) =>
         {
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = 40;
@@ -262,23 +326,23 @@ public sealed class MarkupHighlightTests
 
             var from = Center(glyphs[0]);
             var to = Center(glyphs[^1]);
-            Assert.True(HighlightSnap.TryBounds(glyphs, from, to, out var snapped));
+            Assert.True(HighlightSnap.TryBounds(glyphs, from, to, out _));
             ViewerTestHost.Drag(window, control.PageImage, from, to);
             var marks = control.MarkupsOn(1);
             Assert.Equal(2, marks.Count);
             var text = marks[1];
             Assert.Equal(MarkupKind.Highlight, text.Kind);
             Assert.False(text.FreeLine);
-            Assert.NotEmpty(text.Glyphs);
-            MarkupEditTests.AssertNear(text.Start, snapped.TopLeft);
-            MarkupEditTests.AssertNear(text.End, snapped.BottomRight);
-            Assert.True(snapped.Left < Math.Min(from.X, to.X));
-            AssertTranslucent(control, Center(snapped));
+            Assert.Equal(line, Assert.Single(text.Glyphs));
+            MarkupEditTests.AssertNear(text.Start, line.TopLeft);
+            MarkupEditTests.AssertNear(text.End, line.BottomRight);
+            Assert.True(line.Left < Math.Min(from.X, to.X));
+            AssertTranslucent(control, Center(line));
 
             ViewerTestHost.RaiseKey(control, Key.Escape);
             control.Zoom = 0.25;
             control.UpdateLayout();
-            foreach (var pagePoint in new[] { center, Center(snapped) })
+            foreach (var pagePoint in new[] { center, Center(line) })
             {
                 control.UpdateLayout();
                 var onPagePoint = control.PageImage.TranslatePoint(pagePoint, control.PageHost);
@@ -295,7 +359,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Selection_edits_color_and_opacity_on_the_selected_highlight()
     {
-        WithHello((control, window, _) =>
+        WithHello((control, window, _, _) =>
         {
             MarkupPropertyTests.ShowBar(control, bar =>
             {
@@ -363,7 +427,7 @@ public sealed class MarkupHighlightTests
     [Fact]
     public void Move_and_resize_keep_the_highlight()
     {
-        WithHello((control, window, _) =>
+        WithHello((control, window, _, _) =>
         {
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = 40;
@@ -457,7 +521,7 @@ public sealed class MarkupHighlightTests
         }
     }
 
-    private static void WithHello(Action<PdfViewerControl, Window, Rect[]> action)
+    private static void WithHello(Action<PdfViewerControl, Window, Rect[], Rect> action)
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -465,11 +529,18 @@ public sealed class MarkupHighlightTests
             File.WriteAllBytes(path, PdfViewerControlTests.HelloPdf());
             var glyphs = Glyphs(path);
             Assert.NotEmpty(glyphs);
+            Rect line;
+            using (var vector = new VectorPage())
+            {
+                vector.Open(path);
+                line = Assert.Single(vector.Fragments(1)).LineBox;
+            }
+
             ViewerTestHost.RunShown(control =>
             {
                 control.Load(path);
                 control.UpdateLayout();
-                action(control, Window.GetWindow(control)!, glyphs);
+                action(control, Window.GetWindow(control)!, glyphs, line);
             }, null, 640, 640);
         }
         finally
@@ -496,28 +567,6 @@ public sealed class MarkupHighlightTests
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
-    }
-
-    private static double Top(Rect[] glyphs)
-    {
-        var top = glyphs[0].Top;
-        for (var index = 1; index < glyphs.Length; index++)
-        {
-            top = Math.Min(top, glyphs[index].Top);
-        }
-
-        return top;
-    }
-
-    private static double Bottom(Rect[] glyphs)
-    {
-        var bottom = glyphs[0].Bottom;
-        for (var index = 1; index < glyphs.Length; index++)
-        {
-            bottom = Math.Max(bottom, glyphs[index].Bottom);
-        }
-
-        return bottom;
     }
 
     private static Point Gap(Rect[] glyphs, Rect band)

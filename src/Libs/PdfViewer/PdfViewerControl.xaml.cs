@@ -93,8 +93,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private Cursor? _highlightCursor;
     private bool? _highlightFreeDrag;
     private string? _sourcePath;
-    private int _characterPage = -1;
-    private IReadOnlyList<Rect> _characters = Array.Empty<Rect>();
+    private int _linePage = -1;
+    private IReadOnlyList<Rect> _lines = Array.Empty<Rect>();
 
     public PdfViewerControl()
     {
@@ -578,8 +578,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
         _sourcePath = path;
-        _characterPage = -1;
-        _characters = Array.Empty<Rect>();
+        _linePage = -1;
+        _lines = Array.Empty<Rect>();
         Split(SplitKind.None);
         _primary.History.Clear();
         _secondary.History.Clear();
@@ -1079,26 +1079,31 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return Array.Empty<Rect>();
         }
 
-        return PageCharacters(_primary.Page);
+        return PageLines(_primary.Page);
     }
 
-    private IReadOnlyList<Rect> PageCharacters(int page)
+    private IReadOnlyList<Rect> PageLines(int page)
     {
-        if (page == _characterPage)
+        if (page == _linePage)
         {
-            return _characters;
+            return _lines;
         }
 
-        var chars = PageText.Chars(_renderer.CopyDocument(), page, PageCount);
-        var bounds = new Rect[chars.Count];
-        for (var index = 0; index < chars.Count; index++)
+        var lines = new List<Rect>();
+        foreach (var fragment in _vector.Fragments(page))
         {
-            bounds[index] = chars[index].Bounds;
+            var line = fragment.LineBox;
+            if (line.IsEmpty || lines.Contains(line))
+            {
+                continue;
+            }
+
+            lines.Add(line);
         }
 
-        _characterPage = page;
-        _characters = bounds;
-        return bounds;
+        _linePage = page;
+        _lines = lines;
+        return lines;
     }
 
     private void CancelMarkup()
@@ -1987,7 +1992,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var glyphs = PageCharacters(_primary.Page);
+        var glyphs = PageLines(_primary.Page);
         if (_markup.IsHighlightDragging)
         {
             if (_markup.TryCreationHighlightDrag(pagePoint, glyphs, out var freeLine))
