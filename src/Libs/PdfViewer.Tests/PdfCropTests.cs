@@ -305,15 +305,34 @@ public sealed class PdfCropTests
         }
     }
 
-    private static PdfPageImage Render(byte[] pdf)
+    private readonly record struct PagePixels(int Width, int Height, byte[] Pixels);
+
+    private static PagePixels Render(byte[] pdf)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
         File.WriteAllBytes(path, pdf);
         try
         {
-            using var renderer = new PdfPageRenderer();
-            renderer.Load(path);
-            return renderer.Render(1, 1);
+            using var page = new VectorPage();
+            page.Open(path);
+            if (!page.TryPage(1, out var drawing, out var size) || drawing.Drawing is null)
+            {
+                throw new InvalidDataException("The cropped page could not be drawn.");
+            }
+
+            var width = (int)Math.Ceiling(size.Width);
+            var height = (int)Math.Ceiling(size.Height);
+            var visual = new DrawingVisual();
+            using (var context = visual.RenderOpen())
+            {
+                context.DrawDrawing(drawing.Drawing);
+            }
+
+            var bitmap = new RenderTargetBitmap(width, height, PdfUnits.DipPerInch, PdfUnits.DipPerInch, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var pixels = new byte[width * height * 4];
+            bitmap.CopyPixels(pixels, width * 4, 0);
+            return new PagePixels(width, height, pixels);
         }
         finally
         {
@@ -321,13 +340,13 @@ public sealed class PdfCropTests
         }
     }
 
-    private static (byte B, byte G, byte R, byte A) Pixel(PdfPageImage image, int x, int y)
+    private static (byte B, byte G, byte R, byte A) Pixel(PagePixels image, int x, int y)
     {
         var index = ((y * image.Width) + x) * 4;
         return (image.Pixels[index], image.Pixels[index + 1], image.Pixels[index + 2], image.Pixels[index + 3]);
     }
 
-    private static bool HasBlue(PdfPageImage image)
+    private static bool HasBlue(PagePixels image)
     {
         for (var i = 0; i < image.Pixels.Length; i += 4)
         {
@@ -343,7 +362,7 @@ public sealed class PdfCropTests
         return false;
     }
 
-    private static bool HasRed(PdfPageImage image)
+    private static bool HasRed(PagePixels image)
     {
         for (var i = 0; i < image.Pixels.Length; i += 4)
         {
