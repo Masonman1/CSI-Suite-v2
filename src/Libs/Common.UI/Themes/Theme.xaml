@@ -8,7 +8,9 @@
     <sys:Double x:Key="App.SliderWidth">120</sys:Double>
     <sys:Double x:Key="App.NumberWidth">48</sys:Double>
     <sys:Double x:Key="App.SwatchSize">20</sys:Double>
+    <sys:Double x:Key="App.CloseButtonSize">16</sys:Double>
     <Thickness x:Key="App.Padding">16</Thickness>
+    <Thickness x:Key="App.CloseButtonMargin">0,0,4,0</Thickness>
     <Thickness x:Key="App.BarPadding">8,4,8,4</Thickness>
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>
     <Thickness x:Key="App.SwatchBorder">1</Thickness>

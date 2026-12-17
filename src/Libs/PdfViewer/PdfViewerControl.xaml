@@ -52,9 +52,9 @@
                     </Style>
                     <Style x:Key="CloseTab" TargetType="Button">
                         <Setter Property="Content" Value="X" />
-                        <Setter Property="Width" Value="16" />
-                        <Setter Property="Height" Value="16" />
-                        <Setter Property="Margin" Value="0,0,4,0" />
+                        <Setter Property="Width" Value="{StaticResource App.CloseButtonSize}" />
+                        <Setter Property="Height" Value="{StaticResource App.CloseButtonSize}" />
+                        <Setter Property="Margin" Value="{StaticResource App.CloseButtonMargin}" />
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="BorderThickness" Value="0" />

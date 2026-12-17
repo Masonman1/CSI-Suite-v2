@@ -50,7 +50,8 @@ public sealed class ThemeManagerTests
             {
                 try
                 {
-                    new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    ThemeManager.Apply(application.Resources);
                 }
                 catch (Exception ex)
                 {
