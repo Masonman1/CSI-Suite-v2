@@ -40,7 +40,11 @@ internal sealed class PdfMarkup
         double opacity,
         ArrowEnds ends = ArrowEnds.End,
         ArrowHead head = ArrowHead.Filled,
-        double headSize = ArrowEnd.DefaultSize)
+        double headSize = ArrowEnd.DefaultSize,
+        IReadOnlyList<Rect>? glyphs = null,
+        bool freeLine = false,
+        Point freeStart = default,
+        Point freeEnd = default)
     {
         if (page < 1)
         {
@@ -72,6 +76,10 @@ internal sealed class PdfMarkup
         Ends = ends;
         Head = head;
         HeadSize = headSize;
+        Glyphs = Copy(glyphs);
+        FreeLine = freeLine;
+        FreeStart = freeStart;
+        FreeEnd = freeEnd;
     }
 
     public MarkupKind Kind { get; }
@@ -94,21 +102,50 @@ internal sealed class PdfMarkup
 
     public double HeadSize { get; }
 
+    public IReadOnlyList<Rect> Glyphs { get; }
+
+    public bool FreeLine { get; }
+
+    public Point FreeStart { get; }
+
+    public Point FreeEnd { get; }
+
     internal bool UsesLineBody => Kind is MarkupKind.Line or MarkupKind.Arrow;
 
     public PdfMarkup With(Color color, double thickness, double opacity)
     {
-        return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity, Ends, Head, HeadSize);
+        return new PdfMarkup(Kind, Page, Start, End, color, thickness, opacity, Ends, Head, HeadSize, Glyphs, FreeLine, FreeStart, FreeEnd);
     }
 
     public PdfMarkup With(Point start, Point end)
     {
-        return new PdfMarkup(Kind, Page, start, end, Color, Thickness, Opacity, Ends, Head, HeadSize);
+        var origin = new Rect(Start, End);
+        var next = new Rect(start, end);
+        return new PdfMarkup(
+            Kind,
+            Page,
+            start,
+            end,
+            Color,
+            Thickness,
+            Opacity,
+            Ends,
+            Head,
+            HeadSize,
+            MapGlyphs(origin, next),
+            FreeLine,
+            FreeLine ? MapPoint(FreeStart, origin, next) : FreeStart,
+            FreeLine ? MapPoint(FreeEnd, origin, next) : FreeEnd);
     }
 
     public PdfMarkup With(ArrowEnds ends, ArrowHead head, double headSize)
     {
-        return new PdfMarkup(Kind, Page, Start, End, Color, Thickness, Opacity, ends, head, headSize);
+        return new PdfMarkup(Kind, Page, Start, End, Color, Thickness, Opacity, ends, head, headSize, Glyphs, FreeLine, FreeStart, FreeEnd);
+    }
+
+    internal PdfMarkup WithFreeLine(Point freeStart, Point freeEnd)
+    {
+        return new PdfMarkup(Kind, Page, Start, End, Color, Thickness, Opacity, Ends, Head, HeadSize, Array.Empty<Rect>(), true, freeStart, freeEnd);
     }
 
     public PdfMarkup With(Vector delta)
@@ -151,6 +188,60 @@ internal sealed class PdfMarkup
 
         var resized = RectResize.Apply(new Rect(Start, End), RectResize.ToEdge(handle), pagePoint, pageSize, MarkupSession.MinimumSize);
         return With(resized.TopLeft, resized.BottomRight);
+    }
+
+    private IReadOnlyList<Rect> MapGlyphs(Rect origin, Rect next)
+    {
+        if (Glyphs.Count == 0)
+        {
+            return Glyphs;
+        }
+
+        var mapped = new Rect[Glyphs.Count];
+        for (var index = 0; index < Glyphs.Count; index++)
+        {
+            var glyph = Glyphs[index];
+            var left = MapAxis(glyph.Left, origin.Left, origin.Width, next.Left, next.Width);
+            var top = MapAxis(glyph.Top, origin.Top, origin.Height, next.Top, next.Height);
+            var right = MapAxis(glyph.Right, origin.Left, origin.Width, next.Left, next.Width);
+            var bottom = MapAxis(glyph.Bottom, origin.Top, origin.Height, next.Top, next.Height);
+            mapped[index] = new Rect(new Point(left, top), new Point(right, bottom));
+        }
+
+        return mapped;
+    }
+
+    private static Point MapPoint(Point point, Rect origin, Rect next)
+    {
+        return new Point(
+            MapAxis(point.X, origin.Left, origin.Width, next.Left, next.Width),
+            MapAxis(point.Y, origin.Top, origin.Height, next.Top, next.Height));
+    }
+
+    private static double MapAxis(double value, double origin, double span, double next, double nextSpan)
+    {
+        if (span < MarkupSession.MinimumSize)
+        {
+            return value + (next - origin);
+        }
+
+        return next + ((value - origin) * (nextSpan / span));
+    }
+
+    private static IReadOnlyList<Rect> Copy(IReadOnlyList<Rect>? glyphs)
+    {
+        if (glyphs is null || glyphs.Count == 0)
+        {
+            return Array.Empty<Rect>();
+        }
+
+        var copy = new Rect[glyphs.Count];
+        for (var index = 0; index < glyphs.Count; index++)
+        {
+            copy[index] = glyphs[index];
+        }
+
+        return copy;
     }
 
     internal static bool IsThickness(double thickness)

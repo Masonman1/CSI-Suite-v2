@@ -6,6 +6,12 @@ internal static class HighlightSnap
 {
     internal static bool TryBounds(IReadOnlyList<Rect> glyphs, Point start, Point end, out Rect bounds)
     {
+        return TryFit(glyphs, start, end, out _, out bounds);
+    }
+
+    internal static bool TryFit(IReadOnlyList<Rect> glyphs, Point start, Point end, out IReadOnlyList<Rect> hit, out Rect bounds)
+    {
+        hit = Array.Empty<Rect>();
         bounds = Rect.Empty;
         ArgumentNullException.ThrowIfNull(glyphs);
         if (glyphs.Count == 0 || !Covers(glyphs, start, end))
@@ -13,11 +19,7 @@ internal static class HighlightSnap
             return false;
         }
 
-        var hit = false;
-        var left = 0.0;
-        var top = 0.0;
-        var right = 0.0;
-        var bottom = 0.0;
+        var matched = new List<Rect>();
         foreach (var glyph in glyphs)
         {
             if (glyph.IsEmpty || !UnderPointer(glyph, start, end))
@@ -25,29 +27,62 @@ internal static class HighlightSnap
                 continue;
             }
 
-            if (!hit)
+            matched.Add(glyph);
+        }
+
+        if (matched.Count == 0)
+        {
+            return false;
+        }
+
+        var union = Union(matched);
+        if (union.Width < MarkupSession.MinimumSize || union.Height < MarkupSession.MinimumSize)
+        {
+            return false;
+        }
+
+        hit = matched;
+        bounds = union;
+        return true;
+    }
+
+    internal static bool Near(IReadOnlyList<Rect> glyphs, Point point)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        foreach (var glyph in glyphs)
+        {
+            if (glyph.IsEmpty)
             {
-                left = glyph.Left;
-                top = glyph.Top;
-                right = glyph.Right;
-                bottom = glyph.Bottom;
-                hit = true;
                 continue;
             }
 
+            var near = glyph;
+            near.Inflate(MarkupSession.HitSlop, MarkupSession.HitSlop);
+            if (near.Contains(point))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Rect Union(List<Rect> glyphs)
+    {
+        var left = glyphs[0].Left;
+        var top = glyphs[0].Top;
+        var right = glyphs[0].Right;
+        var bottom = glyphs[0].Bottom;
+        for (var index = 1; index < glyphs.Count; index++)
+        {
+            var glyph = glyphs[index];
             left = Math.Min(left, glyph.Left);
             top = Math.Min(top, glyph.Top);
             right = Math.Max(right, glyph.Right);
             bottom = Math.Max(bottom, glyph.Bottom);
         }
 
-        if (!hit || right - left < MarkupSession.MinimumSize || bottom - top < MarkupSession.MinimumSize)
-        {
-            return false;
-        }
-
-        bounds = new Rect(new Point(left, top), new Point(right, bottom));
-        return true;
+        return new Rect(new Point(left, top), new Point(right, bottom));
     }
 
     private static bool Covers(IReadOnlyList<Rect> glyphs, Point start, Point end)

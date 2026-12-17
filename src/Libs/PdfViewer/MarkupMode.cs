@@ -1076,9 +1076,10 @@ internal sealed class MarkupMode
         headSize = _headSize;
     }
 
-    public void Apply(MarkupOverlay overlay, int page, double zoom, IReadOnlyList<Rect> glyphs)
+    public void Apply(MarkupOverlay overlay, HighlightOverlay highlights, int page, double zoom, IReadOnlyList<Rect> glyphs)
     {
         ArgumentNullException.ThrowIfNull(overlay);
+        ArgumentNullException.ThrowIfNull(highlights);
         ArgumentNullException.ThrowIfNull(glyphs);
         var strokes = page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>();
         var text = page >= 1 ? VisibleText(page) : Array.Empty<TextMarkup>();
@@ -1133,6 +1134,7 @@ internal sealed class MarkupMode
             _callouts.Items.ToArray(),
             _clouds.Items.ToArray(),
             zoom);
+        highlights.Show(strokes, draft, zoom);
     }
 
     private bool TryBeginStrokeEdit(Point pagePoint, int page, double handleSize)
@@ -1559,10 +1561,17 @@ internal sealed class MarkupMode
 
     private void ReleaseHighlight(int page, bool extend, IReadOnlyList<Rect> glyphs)
     {
-        if (_session.TryDrag(out var anchor, out var current) && HighlightSnap.TryBounds(glyphs, anchor, current, out var bounds))
+        if (!_session.TryDrag(out var anchor, out var current))
         {
             _session.Cancel();
-            _store.Add(HighlightOf(page, bounds.TopLeft, bounds.BottomRight));
+            SelectAt(_pressPoint, page, extend);
+            return;
+        }
+
+        if (HighlightSnap.TryFit(glyphs, anchor, current, out var hit, out var bounds))
+        {
+            _session.Cancel();
+            _store.Add(TextHighlight(page, bounds, hit));
             DropSelection();
             return;
         }
@@ -1570,7 +1579,14 @@ internal sealed class MarkupMode
         var markup = _session.Release(MarkupKind.Highlight, page, _color, _thickness, _opacity, _ends, _head, _headSize);
         if (markup is not null)
         {
-            _store.Add(markup);
+            _store.Add(markup.WithFreeLine(anchor, current));
+            DropSelection();
+            return;
+        }
+
+        if (MarkupSession.Distance(anchor, current) >= MarkupSession.MinimumSize)
+        {
+            _store.Add(FreeHighlight(page, anchor, current));
             DropSelection();
             return;
         }
@@ -1580,17 +1596,71 @@ internal sealed class MarkupMode
 
     private PdfMarkup? HighlightDraft(int page, IReadOnlyList<Rect> glyphs)
     {
-        if (_session.TryDrag(out var anchor, out var current) && HighlightSnap.TryBounds(glyphs, anchor, current, out var bounds))
+        if (!_session.TryDrag(out var anchor, out var current))
         {
-            return HighlightOf(page, bounds.TopLeft, bounds.BottomRight);
+            return null;
         }
 
-        return _session.Draft(MarkupKind.Highlight, page, _color, _thickness, _opacity, _ends, _head, _headSize);
+        if (HighlightSnap.TryFit(glyphs, anchor, current, out var hit, out var bounds))
+        {
+            return TextHighlight(page, bounds, hit);
+        }
+
+        return FreeHighlight(page, anchor, current);
     }
 
-    private PdfMarkup HighlightOf(int page, Point start, Point end)
+    private PdfMarkup TextHighlight(int page, Rect bounds, IReadOnlyList<Rect> glyphs)
     {
-        return new PdfMarkup(MarkupKind.Highlight, page, start, end, _color, _thickness, _opacity, _ends, _head, _headSize);
+        return new PdfMarkup(
+            MarkupKind.Highlight,
+            page,
+            bounds.TopLeft,
+            bounds.BottomRight,
+            _color,
+            _thickness,
+            _opacity,
+            _ends,
+            _head,
+            _headSize,
+            glyphs,
+            false,
+            bounds.TopLeft,
+            bounds.BottomRight);
+    }
+
+    private PdfMarkup FreeHighlight(int page, Point anchor, Point current)
+    {
+        var start = new Point(Math.Min(anchor.X, current.X), Math.Min(anchor.Y, current.Y));
+        var end = new Point(Math.Max(anchor.X, current.X), Math.Max(anchor.Y, current.Y));
+        if (end.X - start.X < MarkupSession.MinimumSize)
+        {
+            var mid = (start.X + end.X) / 2;
+            start = new Point(mid - (MarkupSession.MinimumSize / 2), start.Y);
+            end = new Point(mid + (MarkupSession.MinimumSize / 2), end.Y);
+        }
+
+        if (end.Y - start.Y < MarkupSession.MinimumSize)
+        {
+            var mid = (start.Y + end.Y) / 2;
+            start = new Point(start.X, mid - (MarkupSession.MinimumSize / 2));
+            end = new Point(end.X, mid + (MarkupSession.MinimumSize / 2));
+        }
+
+        return new PdfMarkup(
+            MarkupKind.Highlight,
+            page,
+            start,
+            end,
+            _color,
+            _thickness,
+            _opacity,
+            _ends,
+            _head,
+            _headSize,
+            Array.Empty<Rect>(),
+            true,
+            anchor,
+            current);
     }
 
     private void ReleaseCloud(int page, bool extend)

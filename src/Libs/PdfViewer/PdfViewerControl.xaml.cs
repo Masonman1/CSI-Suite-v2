@@ -61,7 +61,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly PagePane _secondary;
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
+    private readonly PageSlot _highlightSlot;
     private readonly PageSlot _markupSlot;
+    private readonly PageSlot _secondaryPlate;
     private readonly TextMarkupEditor _editor;
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
@@ -103,6 +105,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             parent => AddBookmark(parent, PdfBookmark.DefaultTitle, CurrentPage),
             bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
             DeleteBookmark);
+        _highlightSlot = new PageSlot();
+        _highlightSlot.Children.Add(PagePlate.Create());
+        HighlightLayer = new HighlightOverlay();
+        _highlightSlot.Children.Add(HighlightLayer);
+        PageHost.Children.Insert(0, _highlightSlot);
         _markupSlot = new PageSlot();
         MarkupLayer = new MarkupOverlay();
         _markupSlot.Children.Add(MarkupLayer);
@@ -144,6 +151,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         PageHost.Children.Add(_select.PrimaryOverlay);
         PageHost.Children.Add(_text.PrimaryOverlay);
         var secondaryHost = (Panel)SecondaryPageImage.Parent;
+        _secondaryPlate = new PageSlot();
+        _secondaryPlate.Children.Add(PagePlate.Create());
+        secondaryHost.Children.Insert(0, _secondaryPlate);
         secondaryHost.Children.Add(_select.SecondaryOverlay);
         secondaryHost.Children.Add(_text.SecondaryOverlay);
         Wire(_primary, true);
@@ -189,6 +199,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal int TextHighlightCount => _text.HighlightCount;
 
     internal MarkupOverlay MarkupLayer { get; }
+
+    internal HighlightOverlay HighlightLayer { get; }
 
     public MarkupPropertySurface MarkupProperties { get; }
 
@@ -850,6 +862,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 pane.Detail,
                 () =>
                 {
+                    SyncUnderlay(pane);
                     if (pane == _primary)
                     {
                         ApplyMarkup();
@@ -869,6 +882,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 pane.Ready.ClearBase();
                 pane.Detail.Cancel();
                 pane.Scale.Clear(pane.PageImage);
+                SyncUnderlay(pane);
                 if (pane == _primary)
                 {
                     ApplyMarkup();
@@ -1066,7 +1080,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        _pointer.Move(PaneFrom(sender), e);
+        var pane = PaneFrom(sender);
+        TrackHighlightCursor(pane, e);
+        _pointer.Move(pane, e);
     }
 
     private void OnPanEnd(object sender, MouseButtonEventArgs e)
@@ -1123,8 +1139,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ApplyMarkup()
     {
+        SyncUnderlay(_primary);
         _markupSlot.Apply(_primary.Scale.PageSize, _primary.Zoom);
-        _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom, HighlightGlyphs());
+        _markup.Apply(MarkupLayer, HighlightLayer, _primary.Page, _primary.Zoom, HighlightGlyphs());
         _markup.CopyEditorStyle(out var fontSize, out var color, out var style);
         _editor.Apply(fontSize, color, style);
         PublishProperties();
@@ -1891,6 +1908,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void ApplyZoom(PagePane pane)
     {
         pane.Scale.Apply(pane.PageImage, pane.Zoom);
+        SyncUnderlay(pane);
         _select.SetZoom(pane, pane.Zoom);
         _text.SetZoom(pane, pane.Zoom);
         if (pane == _primary)
@@ -1979,6 +1997,27 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void ApplyPointer(PagePane pane)
     {
         pane.Viewport.Cursor = MarkupTools.Cursor(_markup.Tool) ?? _currentTool.CursorFor(pane);
+    }
+
+    private void TrackHighlightCursor(PagePane pane, MouseEventArgs e)
+    {
+        if (!ReferenceEquals(pane, _primary) || _markup.Tool != MarkupToolKind.Highlight || PageCount < 1)
+        {
+            return;
+        }
+
+        if (!_primary.Scale.TryToPage(PageImage, e.GetPosition(PageImage), _primary.Zoom, out var pagePoint))
+        {
+            return;
+        }
+
+        Viewport.Cursor = HighlightCursor.Choose(HighlightSnap.Near(PageCharacters(_primary.Page), pagePoint));
+    }
+
+    private void SyncUnderlay(PagePane pane)
+    {
+        var slot = ReferenceEquals(pane, _primary) ? _highlightSlot : _secondaryPlate;
+        slot.Apply(pane.Scale.PageSize, pane.Zoom);
     }
 
     private bool ControlDown()

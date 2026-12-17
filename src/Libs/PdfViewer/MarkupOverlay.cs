@@ -177,7 +177,7 @@ internal sealed class MarkupOverlay : PageOverlay
 
     private void DrawCallout(DrawingContext drawingContext, CalloutMarkup markup, bool selected)
     {
-        var brush = Freeze(markup.Color, markup.Opacity);
+        var brush = MarkupInk.Brush(markup.Color, markup.Opacity);
         var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
         if (selected)
@@ -214,7 +214,7 @@ internal sealed class MarkupOverlay : PageOverlay
             CloudFigure.Draw(drawingContext, markup, halo);
         }
 
-        var brush = Freeze(markup.Color, markup.Opacity);
+        var brush = MarkupInk.Brush(markup.Color, markup.Opacity);
         var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
         CloudFigure.Draw(drawingContext, markup, pen);
@@ -236,13 +236,12 @@ internal sealed class MarkupOverlay : PageOverlay
 
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
     {
-        var brush = Freeze(markup.Color, markup.Opacity);
         if (markup.Kind == MarkupKind.Highlight)
         {
-            drawingContext.DrawRectangle(brush, null, new Rect(markup.Start, markup.End));
             return;
         }
 
+        var brush = MarkupInk.Brush(markup.Color, markup.Opacity);
         var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);
@@ -276,7 +275,7 @@ internal sealed class MarkupOverlay : PageOverlay
 
     private void DrawText(DrawingContext drawingContext, TextMarkup markup)
     {
-        var brush = Freeze(markup.Color, PdfMarkup.MaximumOpacity);
+        var brush = MarkupInk.Brush(markup.Color, PdfMarkup.MaximumOpacity);
         if (markup.Kind == TextMarkupKind.TextBox)
         {
             var rect = new Rect(markup.Start, markup.End);
@@ -342,12 +341,5 @@ internal sealed class MarkupOverlay : PageOverlay
         }
 
         drawingContext.DrawText(formatted, origin);
-    }
-
-    private static SolidColorBrush Freeze(Color color, double opacity)
-    {
-        var brush = new SolidColorBrush(color) { Opacity = opacity / PdfMarkup.MaximumOpacity };
-        brush.Freeze();
-        return brush;
     }
 }

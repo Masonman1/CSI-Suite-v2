@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfViewer;
 using Xunit;
@@ -62,6 +63,64 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
+    public void Near_text_is_inside_a_glyph_and_open_space_is_not()
+    {
+        var glyphs = new[] { new Rect(10, 10, 8, 12) };
+        Assert.True(HighlightSnap.Near(glyphs, new Point(14, 16)));
+        Assert.False(HighlightSnap.Near(glyphs, new Point(40, 40)));
+    }
+
+    [Fact]
+    public void Pointer_uses_the_ibeam_near_text_and_the_marker_in_open_space()
+    {
+        WithHello((control, window, glyphs) =>
+        {
+            control.BeginHighlight();
+            Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
+
+            ViewerTestHost.Hover(window, control.PageImage, Center(glyphs[0]));
+            Assert.Same(Cursors.IBeam, control.Viewport.Cursor);
+
+            ViewerTestHost.Hover(window, control.PageImage, new Point(8, 70));
+            Assert.Same(HighlightCursor.Marker, control.Viewport.Cursor);
+        });
+    }
+
+    [Fact]
+    public void Highlight_ink_stays_under_the_page_text()
+    {
+        WithHello((control, window, glyphs) =>
+        {
+            control.Zoom = 2;
+            ViewerTestHost.Wait(TimeSpan.FromMilliseconds(500));
+            control.UpdateLayout();
+            var ink = Find(control, glyphs, mark: true);
+            var paper = Find(control, glyphs, mark: false);
+            var inkBefore = Sample(control, ink);
+            control.MarkupColor = Colors.Red;
+            control.MarkupOpacity = PdfMarkup.MaximumOpacity;
+            control.BeginHighlight();
+            ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
+
+            var text = Assert.Single(control.MarkupsOn(1));
+            Assert.False(text.FreeLine);
+            Assert.NotEmpty(text.Glyphs);
+            AssertSame(Sample(control, ink), inkBefore);
+            AssertRed(Sample(control, paper));
+
+            control.MarkupOpacity = PdfMarkup.MaximumOpacity;
+            var across = new Point(0, (glyphs[0].Top + glyphs[0].Bottom) / 2);
+            var past = new Point(90, across.Y + 4);
+            Assert.False(HighlightSnap.TryBounds(glyphs, across, past, out _));
+            ViewerTestHost.Drag(window, control.PageImage, across, past);
+            var free = control.MarkupsOn(1)[1];
+            Assert.True(free.FreeLine);
+            Assert.Empty(free.Glyphs);
+            Assert.True(CoveredGlyph(control, glyphs), "free-line stroke covered a glyph");
+        });
+    }
+
+    [Fact]
     public void Drag_creates_a_translucent_highlight_and_text_under_the_pointer_snaps()
     {
         WithHello((control, window, glyphs) =>
@@ -76,12 +135,16 @@ public sealed class MarkupHighlightTests
 
             var free = Assert.Single(control.MarkupsOn(1));
             Assert.Equal(MarkupKind.Highlight, free.Kind);
+            Assert.True(free.FreeLine);
+            Assert.Empty(free.Glyphs);
             MarkupEditTests.AssertNear(free.Start, freeStart);
             MarkupEditTests.AssertNear(free.End, freeEnd);
             Assert.Equal(Colors.Red, free.Color);
             Assert.Equal(40, free.Opacity);
             var center = new Point((freeStart.X + freeEnd.X) / 2, (freeStart.Y + freeEnd.Y) / 2);
             AssertTranslucent(control, center);
+            var offStroke = ViewerTestHost.Pixel(control.HighlightLayer, (int)Math.Round(freeEnd.X) - 1, (int)Math.Round(freeStart.Y) + 1);
+            Assert.True(offStroke.A < 20, $"free line filled the box {offStroke}");
             MarkupArrowTests.AssertClear(control, new Point(center.X, freeStart.Y - 6));
 
             var from = Center(glyphs[0]);
@@ -92,6 +155,8 @@ public sealed class MarkupHighlightTests
             Assert.Equal(2, marks.Count);
             var text = marks[1];
             Assert.Equal(MarkupKind.Highlight, text.Kind);
+            Assert.False(text.FreeLine);
+            Assert.NotEmpty(text.Glyphs);
             MarkupEditTests.AssertNear(text.Start, snapped.TopLeft);
             MarkupEditTests.AssertNear(text.End, snapped.BottomRight);
             Assert.True(snapped.Left < Math.Min(from.X, to.X));
@@ -322,9 +387,103 @@ public sealed class MarkupHighlightTests
 
     private static void AssertTranslucent(PdfViewerControl control, Point point)
     {
-        var color = ViewerTestHost.Pixel(control.MarkupLayer, (int)Math.Round(point.X), (int)Math.Round(point.Y));
+        var color = ViewerTestHost.Pixel(control.HighlightLayer, (int)Math.Round(point.X), (int)Math.Round(point.Y));
         Assert.True(
             color.A > 40 && color.A < 200 && color.R > color.G && color.R > color.B && color.G < 80,
             $"translucent highlight {point}={color}");
+    }
+
+    private static Point Find(PdfViewerControl control, Rect[] glyphs, bool mark)
+    {
+        var bitmap = PageBitmap(control.PageImage.Source);
+        var scaleX = bitmap.PixelWidth / control.PageImage.ActualWidth;
+        var scaleY = bitmap.PixelHeight / control.PageImage.ActualHeight;
+        var stride = bitmap.PixelWidth * 4;
+        var pixels = new byte[stride * bitmap.PixelHeight];
+        bitmap.CopyPixels(pixels, stride, 0);
+        foreach (var glyph in glyphs)
+        {
+            var left = Math.Max(0, (int)Math.Floor(glyph.Left * scaleX));
+            var right = Math.Min(bitmap.PixelWidth - 1, (int)Math.Ceiling(glyph.Right * scaleX));
+            var top = Math.Max(0, (int)Math.Floor(glyph.Top * scaleY));
+            var bottom = Math.Min(bitmap.PixelHeight - 1, (int)Math.Ceiling(glyph.Bottom * scaleY));
+            for (var y = top; y <= bottom; y++)
+            {
+                for (var x = left; x <= right; x++)
+                {
+                    var index = (y * stride) + (x * 4);
+                    var alpha = pixels[index + 3];
+                    var paper = alpha < 16;
+                    var painted = alpha > 200 && (pixels[index] < 250 || pixels[index + 1] < 250 || pixels[index + 2] < 250);
+                    if ((mark && painted) || (!mark && paper))
+                    {
+                        return new Point((x + 0.5) / scaleX, (y + 0.5) / scaleY);
+                    }
+                }
+            }
+        }
+
+        throw new InvalidOperationException(mark ? "No glyph ink was found." : "No paper pixel was found inside a glyph box.");
+    }
+
+    private static BitmapSource PageBitmap(ImageSource? source)
+    {
+        var drawing = Assert.IsType<DrawingImage>(source);
+        var group = Assert.IsType<DrawingGroup>(drawing.Drawing);
+        foreach (var child in group.Children)
+        {
+            if (child is ImageDrawing image && image.ImageSource is BitmapSource bitmap)
+            {
+                return bitmap;
+            }
+        }
+
+        throw new InvalidOperationException("The page has no bitmap.");
+    }
+
+    private static bool CoveredGlyph(PdfViewerControl control, Rect[] glyphs)
+    {
+        foreach (var glyph in glyphs)
+        {
+            var left = (int)Math.Floor(glyph.Left);
+            var right = (int)Math.Ceiling(glyph.Right);
+            var top = (int)Math.Floor(glyph.Top);
+            var bottom = (int)Math.Ceiling(glyph.Bottom);
+            for (var y = top; y <= bottom; y++)
+            {
+                for (var x = left; x <= right; x++)
+                {
+                    var ink = ViewerTestHost.Pixel(control.HighlightLayer, x, y);
+                    var shown = Sample(control, new Point(x, y));
+                    if (ink.A > 200 && ink.R > 180 && ink.G < 40 && shown.A > 200 && shown.R < shown.G + 50)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static Color Sample(PdfViewerControl control, Point pagePoint)
+    {
+        control.UpdateLayout();
+        var at = control.PageImage.TranslatePoint(pagePoint, control.PageHost);
+        return ViewerTestHost.Pixel(control.PageHost, (int)Math.Round(at.X), (int)Math.Round(at.Y));
+    }
+
+    private static void AssertSame(Color actual, Color expected)
+    {
+        Assert.True(
+            Math.Abs(actual.R - expected.R) < 24
+            && Math.Abs(actual.G - expected.G) < 24
+            && Math.Abs(actual.B - expected.B) < 24,
+            $"glyph changed from {expected} to {actual}");
+    }
+
+    private static void AssertRed(Color color)
+    {
+        Assert.True(color.A > 200 && color.R > 180 && color.G < 80 && color.B < 80, $"paper stayed bare {color}");
     }
 }

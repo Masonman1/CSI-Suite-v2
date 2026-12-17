@@ -7,6 +7,7 @@ internal static class OverlayResources
 {
     internal const string CropBrushKey = "Overlay.Crop";
     internal const string HighlightOpacityKey = "Overlay.HighlightOpacity";
+    internal const string HighlightStrokeKey = "Overlay.HighlightStroke";
     internal const string HandleStrokeKey = "Overlay.HandleStroke";
     internal const string HandleFillKey = "Overlay.HandleFill";
     internal const string HandleSizeKey = "Overlay.HandleSize";

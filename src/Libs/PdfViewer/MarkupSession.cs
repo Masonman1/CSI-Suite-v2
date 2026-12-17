@@ -248,7 +248,7 @@ internal sealed class MarkupSession
         return Distance(point, new Point(start.X + (t * dx), start.Y + (t * dy)));
     }
 
-    private static double Distance(Point first, Point second)
+    internal static double Distance(Point first, Point second)
     {
         var dx = first.X - second.X;
         var dy = first.Y - second.Y;

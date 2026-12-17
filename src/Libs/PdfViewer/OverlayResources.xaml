@@ -3,6 +3,7 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <SolidColorBrush x:Key="Overlay.Crop" Color="#FF1E90FF" />
     <sys:Double x:Key="Overlay.HighlightOpacity">0.35</sys:Double>
+    <sys:Double x:Key="Overlay.HighlightStroke">8</sys:Double>
     <SolidColorBrush x:Key="Overlay.HandleStroke" Color="#FF000000" />
     <SolidColorBrush x:Key="Overlay.HandleFill" Color="#FFFFFFFF" />
     <sys:Double x:Key="Overlay.HandleSize">8</sys:Double>

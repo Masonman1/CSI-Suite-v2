@@ -217,7 +217,21 @@ internal sealed class PdfPageRenderer : IDisposable
             Marshal.Copy(source + (y * stride), pixels, y * rowBytes, rowBytes);
         }
 
+        ClearPaper(pixels);
         return pixels;
+    }
+
+    private static void ClearPaper(byte[] pixels)
+    {
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            if (pixels[index] == byte.MaxValue
+                && pixels[index + 1] == byte.MaxValue
+                && pixels[index + 2] == byte.MaxValue)
+            {
+                pixels[index + 3] = 0;
+            }
+        }
     }
 
     internal sealed class PdfPageRenderWork : IDisposable

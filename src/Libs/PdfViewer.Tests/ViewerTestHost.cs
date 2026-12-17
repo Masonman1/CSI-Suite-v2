@@ -44,6 +44,13 @@ internal static class ViewerTestHost
         });
     }
 
+    internal static void Hover(Window window, UIElement element, Point at)
+    {
+        window.Activate();
+        element.UpdateLayout();
+        PostPointer(window, element, at, WmMouseMove, IntPtr.Zero);
+    }
+
     internal static void Drag(Window window, UIElement element, Point from, Point to)
     {
         window.Activate();
