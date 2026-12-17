@@ -654,7 +654,7 @@ public sealed class MarkupTests
         ViewerTestHost.RaiseKey(control, Key.Enter);
     }
 
-    private static TextBox Editor(PdfViewerControl control)
+    internal static TextBox Editor(PdfViewerControl control)
     {
         return Assert.Single(Editors(control));
     }

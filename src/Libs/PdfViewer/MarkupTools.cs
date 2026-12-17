@@ -50,7 +50,7 @@ internal static class MarkupTools
         return kind switch
         {
             MarkupToolKind.Line or MarkupToolKind.Arrow or MarkupToolKind.Rectangle or MarkupToolKind.Highlight or MarkupToolKind.Callout or MarkupToolKind.Cloud => Cursors.Arrow,
-            MarkupToolKind.Typewriter => Cursors.IBeam,
+            MarkupToolKind.Typewriter => TypewriterCursor.Beam,
             _ => null,
         };
     }

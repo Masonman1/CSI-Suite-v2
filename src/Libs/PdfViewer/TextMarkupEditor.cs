@@ -10,6 +10,8 @@ internal sealed class TextMarkupEditor
     private readonly Action<string> _commit;
     private TextBox? _box;
     private bool _textBox;
+    private bool _typewriter;
+    private double _dip = 1;
     private Point _start;
     private Point _end;
 
@@ -27,6 +29,13 @@ internal sealed class TextMarkupEditor
         ArgumentNullException.ThrowIfNull(text);
         Close();
         _textBox = placement.Kind == TextMarkupKind.TextBox;
+        _typewriter = placement.Kind == TextMarkupKind.Typewriter;
+        _dip = VisualTreeHelper.GetDpi(host).PixelsPerDip;
+        if (_dip <= 0)
+        {
+            _dip = 1;
+        }
+
         _start = placement.Start;
         _end = placement.End;
         var box = new TextBox
@@ -68,7 +77,10 @@ internal sealed class TextMarkupEditor
         _box.Foreground = brush;
         _box.CaretBrush = brush;
         _box.BorderBrush = brush;
-        _box.Margin = new Thickness(_start.X, _start.Y, 0, 0);
+        var origin = _typewriter
+            ? TextMarkupLayout.TypewriterOrigin(_start, fontSize, style, _dip)
+            : _start;
+        _box.Margin = new Thickness(origin.X, origin.Y, 0, 0);
         if (_textBox)
         {
             _box.Width = Math.Max(0, _end.X - _start.X);
@@ -79,6 +91,22 @@ internal sealed class TextMarkupEditor
         _box.MinWidth = fontSize;
         _box.ClearValue(FrameworkElement.WidthProperty);
         _box.ClearValue(FrameworkElement.HeightProperty);
+    }
+
+    public bool InsertLine()
+    {
+        if (_box is null || !_typewriter)
+        {
+            return false;
+        }
+
+        var index = _box.SelectionStart;
+        var text = _box.Text.Remove(index, _box.SelectionLength);
+        var newline = Environment.NewLine;
+        _box.Text = text.Insert(index, newline);
+        _box.SelectionStart = index + newline.Length;
+        _box.SelectionLength = 0;
+        return true;
     }
 
     public void Commit()

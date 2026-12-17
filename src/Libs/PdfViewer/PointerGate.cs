@@ -116,7 +116,7 @@ internal sealed class PointerGate
             }
 
             if ((_markup.IsActive || !_crop.IsActive)
-                && _markup.Press(markupPoint, _primary.Scale.PageSize, _primary.Page, HandleSize()))
+                && _markup.Press(markupPoint, _primary.Scale.PageSize, _primary.Page, HandleSize(), e.ClickCount))
             {
                 _applyMarkup();
                 _primary.Viewport.CaptureMouse();
@@ -200,6 +200,11 @@ internal sealed class PointerGate
         if (_markup.TakePlacement() is TextMarkup placement)
         {
             _schedulePlacement(placement);
+        }
+
+        if (_markup.TakeTypewriterEdit() is TextMarkup edit)
+        {
+            _openEditor(edit, edit.Text, true);
         }
 
         return true;

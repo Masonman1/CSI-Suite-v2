@@ -1,9 +1,39 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
 
 internal static class CursorFile
 {
+    internal static Cursor FromImage(string resource, int hotX, int hotY)
+    {
+        var info = Application.GetResourceStream(new Uri(resource, UriKind.Relative))
+            ?? throw new InvalidOperationException("Cursor image is missing.");
+        using (info.Stream)
+        {
+            var decoder = new PngBitmapDecoder(info.Stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames[0];
+            var width = frame.PixelWidth;
+            var height = frame.PixelHeight;
+            if (width is < 1 or > 255 || height is < 1 or > 255)
+            {
+                throw new InvalidOperationException("Cursor image does not fit a cursor.");
+            }
+
+            var bitmap = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+            var stride = width * 4;
+            var pixels = new byte[stride * height];
+            bitmap.CopyPixels(pixels, stride, 0);
+            using var stream = new MemoryStream();
+            Write(stream, pixels, width, height, hotX, hotY);
+            stream.Position = 0;
+            return new Cursor(stream);
+        }
+    }
+
     internal static void Write(Stream stream, byte[] pixels, int width, int height, int hotX, int hotY)
     {
         ArgumentNullException.ThrowIfNull(stream);

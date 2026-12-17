@@ -61,6 +61,33 @@ public sealed class TextMarkupSessionTests
     }
 
     [Fact]
+    public void Typewriter_baseline_sits_on_the_insertion_point()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var style = TextStyle.Default;
+            var markup = new TextMarkup(
+                TextMarkupKind.Typewriter,
+                1,
+                new Point(20, 40),
+                new Point(20, 40),
+                "Ag",
+                16,
+                Colors.Black,
+                style);
+            var origin = TextMarkupLayout.Origin(markup, 1);
+            var formatted = TextMarkupLayout.Create("Ag", 16, Brushes.Black, 1, null, null, style);
+            Assert.Equal(20, origin.X, 3);
+            Assert.Equal(40, origin.Y + formatted.Baseline, 3);
+            var frame = TextMarkupLayout.Frame(markup);
+            var pad = OverlayResources.Get<double>(OverlayResources.TextPadKey);
+            Assert.Equal(formatted.Width + (pad * 2), frame.Width, 3);
+            Assert.Equal(formatted.Height + (pad * 2), frame.Height, 3);
+            Assert.True(TextMarkupLayout.Hits(markup, markup.Start));
+        });
+    }
+
+    [Fact]
     public void Hits_accepts_the_origin_and_the_inside_of_a_box()
     {
         ViewerTestHost.RunSta(() =>

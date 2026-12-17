@@ -25,6 +25,7 @@ internal sealed class MarkupOverlay : PageOverlay
     private IReadOnlyList<CalloutMarkup> _selectedCallouts = Array.Empty<CalloutMarkup>();
     private IReadOnlyList<CloudMarkup> _selectedClouds = Array.Empty<CloudMarkup>();
     private IReadOnlyList<StampMarkup> _selectedStamps = Array.Empty<StampMarkup>();
+    private IReadOnlyList<TextMarkup> _selectedText = Array.Empty<TextMarkup>();
 
     internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _callouts.Count > 0 || _clouds.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null || _calloutDraft is not null || _cloudDraft is not null;
 
@@ -43,6 +44,7 @@ internal sealed class MarkupOverlay : PageOverlay
         IReadOnlyList<CalloutMarkup> selectedCallouts,
         IReadOnlyList<CloudMarkup> selectedClouds,
         IReadOnlyList<StampMarkup> selectedStamps,
+        IReadOnlyList<TextMarkup> selectedText,
         double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
@@ -54,6 +56,7 @@ internal sealed class MarkupOverlay : PageOverlay
         ArgumentNullException.ThrowIfNull(selectedCallouts);
         ArgumentNullException.ThrowIfNull(selectedClouds);
         ArgumentNullException.ThrowIfNull(selectedStamps);
+        ArgumentNullException.ThrowIfNull(selectedText);
         _markups = markups;
         _text = text;
         _stamps = stamps;
@@ -68,6 +71,7 @@ internal sealed class MarkupOverlay : PageOverlay
         _selectedCallouts = selectedCallouts;
         _selectedClouds = selectedClouds;
         _selectedStamps = selectedStamps;
+        _selectedText = selectedText;
         SetZoom(zoom);
     }
 
@@ -158,6 +162,11 @@ internal sealed class MarkupOverlay : PageOverlay
             {
                 DrawHandles<MarkupHandle>(drawingContext, visit => MarkupSession.VisitHandles(StampMarkupLayout.BoundsMarkup(markup), visit));
             }
+        }
+
+        foreach (var markup in _selectedText)
+        {
+            DrawTypewriterFrame(drawingContext, markup);
         }
     }
 
@@ -298,7 +307,22 @@ internal sealed class MarkupOverlay : PageOverlay
             return;
         }
 
-        DrawFormatted(drawingContext, markup, brush, markup.Start, null, null, null);
+        var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        DrawFormatted(drawingContext, markup, brush, TextMarkupLayout.Origin(markup, dip), null, null, null);
+    }
+
+    private void DrawTypewriterFrame(DrawingContext drawingContext, TextMarkup markup)
+    {
+        var bounds = TextMarkupLayout.Frame(markup);
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+
+        var pen = new Pen(OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey), PenWidth / ViewZoom);
+        pen.Freeze();
+        drawingContext.DrawRectangle(null, pen, bounds);
+        TextMarkupLayout.VisitCorners(markup, point => DrawHandle(drawingContext, point));
     }
 
     private void DrawStamp(DrawingContext drawingContext, StampMarkup markup, bool selected)

@@ -956,6 +956,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
+        if (_editor.IsOpen && e.Key == Key.Enter && ShiftDown() && _editor.InsertLine())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_currentTool.TryCopy(e))
         {
             e.Handled = true;

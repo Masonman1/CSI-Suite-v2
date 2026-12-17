@@ -21,6 +21,7 @@ internal static class OverlayResources
     internal const string StampInkKey = "Overlay.StampInk";
     internal const string SelectionKey = "Overlay.Selection";
     internal const string SelectionExtraKey = "Overlay.SelectionExtra";
+    internal const string TextPadKey = "Overlay.TextPad";
 
     private const string PackUri = "/PdfViewer;component/OverlayResources.xaml";
 

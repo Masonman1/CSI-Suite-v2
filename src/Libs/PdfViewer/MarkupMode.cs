@@ -24,6 +24,7 @@ internal sealed class MarkupMode
     private readonly MarkupGesture<CalloutMarkup> _calloutGesture;
     private readonly MarkupGesture<CloudMarkup> _cloudGesture;
     private readonly MarkupGesture<StampMarkup> _stampGesture;
+    private readonly MarkupGesture<TextMarkup> _textGesture;
     private enum CalloutPhase
     {
         Box,
@@ -49,6 +50,7 @@ internal sealed class MarkupMode
         _calloutGesture = new MarkupGesture<CalloutMarkup>(ReplaceCallout);
         _cloudGesture = new MarkupGesture<CloudMarkup>(ReplaceCloud);
         _stampGesture = new MarkupGesture<StampMarkup>(ReplaceStamp);
+        _textGesture = new MarkupGesture<TextMarkup>(ReplaceText);
     }
     private bool _dragging;
     private bool _selecting;
@@ -74,6 +76,8 @@ internal sealed class MarkupMode
     private Size _stampPageSize;
     private TextMarkup? _pending;
     private TextMarkup? _editing;
+    private TextMarkup? _typewriterEdit;
+    private int _clickCount;
     private CalloutMarkup? _editingCallout;
     private int _epoch;
     private Color _color = Colors.Black;
@@ -474,6 +478,11 @@ internal sealed class MarkupMode
                 continue;
             }
 
+            if (markups[index].Kind == TextMarkupKind.Typewriter)
+            {
+                continue;
+            }
+
             markup = markups[index];
             _editing = markup;
             _pending = null;
@@ -483,10 +492,12 @@ internal sealed class MarkupMode
         return false;
     }
 
-    public bool Press(Point pagePoint, Size pageSize, int page, double handleSize)
+    public bool Press(Point pagePoint, Size pageSize, int page, double handleSize, int clickCount)
     {
         _pressPoint = pagePoint;
-        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize) || TryBeginStampEdit(pagePoint, page, handleSize))
+        _clickCount = clickCount;
+        _typewriterEdit = null;
+        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize) || TryBeginStampEdit(pagePoint, page, handleSize) || TryBeginTypewriterMove(pagePoint, page))
         {
             _selecting = false;
             _dragging = true;
@@ -526,7 +537,19 @@ internal sealed class MarkupMode
         }
         else if (_textTool)
         {
-            _textSession.Press(pagePoint, pageSize);
+            if (_textKind == TextMarkupKind.Typewriter && HitTypewriter(pagePoint, page) is not null)
+            {
+                _selecting = true;
+            }
+            else
+            {
+                if (_textKind == TextMarkupKind.Typewriter)
+                {
+                    DropSelection();
+                }
+
+                _textSession.Press(pagePoint, pageSize);
+            }
         }
         else if (_stampTool)
         {
@@ -617,8 +640,14 @@ internal sealed class MarkupMode
         _dragging = false;
         if (_gesture is StrokeGesture.PendingMove or StrokeGesture.PendingResize)
         {
+            var edit = _clickCount >= 2;
             ClearGesture();
             SelectAt(_pressPoint, page, extend);
+            if (edit)
+            {
+                NoteTypewriterEdit(page);
+            }
+
             return true;
         }
 
@@ -687,6 +716,20 @@ internal sealed class MarkupMode
         return _pending;
     }
 
+    public TextMarkup? TakeTypewriterEdit()
+    {
+        var markup = _typewriterEdit;
+        _typewriterEdit = null;
+        if (markup is null)
+        {
+            return null;
+        }
+
+        _editing = markup;
+        _pending = null;
+        return markup;
+    }
+
     public void Commit(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -711,8 +754,9 @@ internal sealed class MarkupMode
 
         if (_editing is TextMarkup existing)
         {
-            _store.Replace(existing, existing.With(text, _fontSize, _color).With(_style));
+            var updated = existing.With(text, _fontSize, _color).With(_style);
             _editing = null;
+            ReplaceText(existing, updated);
             return;
         }
 
@@ -1189,6 +1233,7 @@ internal sealed class MarkupMode
             _callouts.Items.ToArray(),
             _clouds.Items.ToArray(),
             _stampSelection.Items.ToArray(),
+            TypewriterFrames(),
             zoom);
         highlights.Show(strokes, draft, zoom);
     }
@@ -1314,6 +1359,7 @@ internal sealed class MarkupMode
         _calloutGesture.Clear();
         _cloudGesture.Clear();
         _stampGesture.Clear();
+        _textGesture.Clear();
     }
 
     private void RestoreGesture()
@@ -1322,6 +1368,7 @@ internal sealed class MarkupMode
         _calloutGesture.Restore();
         _cloudGesture.Restore();
         _stampGesture.Restore();
+        _textGesture.Restore();
         ClearGesture();
     }
 
@@ -1914,10 +1961,84 @@ internal sealed class MarkupMode
     {
         _store.Replace(current, updated);
         _texts.Replace(current, updated);
+        _textGesture.Note(current, updated);
         if (ReferenceEquals(_editing, current))
         {
             _editing = updated;
         }
+    }
+
+    private bool TryBeginTypewriterMove(Point pagePoint, int page)
+    {
+        if (page < 1 || (_active && Tool != MarkupToolKind.Typewriter))
+        {
+            return false;
+        }
+
+        return TryBeginEdit(
+            pagePoint,
+            page,
+            _store.TextForPage(page),
+            _texts.Items,
+            _textGesture,
+            static _ => false,
+            static _ => false,
+            static (markup, point) => markup.Kind == TextMarkupKind.Typewriter && TextMarkupLayout.Hits(markup, point),
+            static markup => markup.Page,
+            static (markup, visit) =>
+            {
+                visit(markup.Start);
+                visit(markup.End);
+            },
+            static (markup, shift) => markup.With(shift),
+            static (markup, _, _) => markup);
+    }
+
+    private void NoteTypewriterEdit(int page)
+    {
+        if (HitTypewriter(_pressPoint, page) is TextMarkup markup && _texts.Items.Contains(markup))
+        {
+            _typewriterEdit = markup;
+        }
+    }
+
+    private TextMarkup? HitTypewriter(Point pagePoint, int page)
+    {
+        if (page < 1)
+        {
+            return null;
+        }
+
+        var markups = _store.TextForPage(page);
+        for (var index = markups.Count - 1; index >= 0; index--)
+        {
+            var markup = markups[index];
+            if (markup.Kind == TextMarkupKind.Typewriter && TextMarkupLayout.Hits(markup, pagePoint))
+            {
+                return markup;
+            }
+        }
+
+        return null;
+    }
+
+    private IReadOnlyList<TextMarkup> TypewriterFrames()
+    {
+        if (_texts.Items.Count == 0)
+        {
+            return Array.Empty<TextMarkup>();
+        }
+
+        var frames = new List<TextMarkup>();
+        foreach (var markup in _texts.Items)
+        {
+            if (markup.Kind == TextMarkupKind.Typewriter && !ReferenceEquals(markup, _editing))
+            {
+                frames.Add(markup);
+            }
+        }
+
+        return frames;
     }
 
     private void ReplaceCloud(CloudMarkup current, CloudMarkup updated)

@@ -261,7 +261,7 @@ public sealed class MarkupPropertyTests
             control.BeginRectangle();
             Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
             control.BeginTypewriter();
-            Assert.Equal(Cursors.IBeam, control.Viewport.Cursor);
+            Assert.Same(TypewriterCursor.Beam, control.Viewport.Cursor);
             ViewerTestHost.RaiseKey(control, Key.Escape);
             Assert.Equal(Cursors.Hand, control.Viewport.Cursor);
         });

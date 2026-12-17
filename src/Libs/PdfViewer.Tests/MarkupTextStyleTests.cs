@@ -31,14 +31,19 @@ public sealed class MarkupTextStyleTests
                 control.MarkupProperties.Italic = false;
                 control.MarkupProperties.Underline = false;
                 control.MarkupProperties.Alignment = TextAlignment.Left;
-                ViewerTestHost.Drag(window, control.PageImage, new Point(6, 4), new Point(6, 4));
+                var plainTop = 4 + TextMarkupLayout.Baseline(PlainSize, TextStyle.Default, 1);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(6, plainTop), new Point(6, plainTop));
                 MarkupTests.CommitText(control, "H");
 
                 control.MarkupProperties.FontFamily = "Courier New";
                 control.MarkupProperties.Bold = true;
                 control.MarkupProperties.Italic = true;
                 control.MarkupProperties.Underline = true;
-                ViewerTestHost.Drag(window, control.PageImage, new Point(48, 4), new Point(48, 4));
+                var styledTop = 4 + TextMarkupLayout.Baseline(
+                    PlainSize,
+                    new TextStyle("Courier New", true, true, true, TextAlignment.Left),
+                    1);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(48, styledTop), new Point(48, styledTop));
                 MarkupTests.CommitText(control, "H");
 
                 control.BeginTextBox();

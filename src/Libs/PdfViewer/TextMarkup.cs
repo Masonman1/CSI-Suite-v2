@@ -72,6 +72,19 @@ internal sealed class TextMarkup
         return new TextMarkup(Kind, Page, Start, End, Text, FontSize, Color, style);
     }
 
+    public TextMarkup With(Vector delta)
+    {
+        return new TextMarkup(
+            Kind,
+            Page,
+            new Point(Start.X + delta.X, Start.Y + delta.Y),
+            new Point(End.X + delta.X, End.Y + delta.Y),
+            Text,
+            FontSize,
+            Color,
+            Style);
+    }
+
     internal static bool IsFontSize(double fontSize)
     {
         return !double.IsNaN(fontSize) && !double.IsInfinity(fontSize) && fontSize > 0;

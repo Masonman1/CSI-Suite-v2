@@ -43,9 +43,11 @@
     <Resource Include="Assets\Navigation\zoom.png" />
     <Resource Include="Assets\stop.png" />
     <Resource Include="Assets\highlighter-cursor.png" />
+    <Resource Include="Assets\typewriter-cursor.png" />
     <None Remove="Assets\Navigation\*.png" />
     <None Remove="Assets\stop.png" />
     <None Remove="Assets\highlighter-cursor.png" />
+    <None Remove="Assets\typewriter-cursor.png" />
   </ItemGroup>
 
 </Project>

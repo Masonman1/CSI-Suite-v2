@@ -17,4 +17,5 @@
     <SolidColorBrush x:Key="Overlay.StampInk" Color="#FFFF0000" />
     <SolidColorBrush x:Key="Overlay.Selection" Color="#FF1E90FF" />
     <sys:Double x:Key="Overlay.SelectionExtra">8</sys:Double>
+    <sys:Double x:Key="Overlay.TextPad">2</sys:Double>
 </ResourceDictionary>
