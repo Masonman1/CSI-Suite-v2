@@ -26,6 +26,7 @@ internal sealed class MarkupOverlay : PageOverlay
     private IReadOnlyList<CloudMarkup> _selectedClouds = Array.Empty<CloudMarkup>();
     private IReadOnlyList<StampMarkup> _selectedStamps = Array.Empty<StampMarkup>();
     private IReadOnlyList<TextMarkup> _selectedText = Array.Empty<TextMarkup>();
+    private CalloutMarkup? _editingCallout;
 
     internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _callouts.Count > 0 || _clouds.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null || _calloutDraft is not null || _cloudDraft is not null;
 
@@ -45,6 +46,7 @@ internal sealed class MarkupOverlay : PageOverlay
         IReadOnlyList<CloudMarkup> selectedClouds,
         IReadOnlyList<StampMarkup> selectedStamps,
         IReadOnlyList<TextMarkup> selectedText,
+        CalloutMarkup? editingCallout,
         double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
@@ -72,6 +74,7 @@ internal sealed class MarkupOverlay : PageOverlay
         _selectedClouds = selectedClouds;
         _selectedStamps = selectedStamps;
         _selectedText = selectedText;
+        _editingCallout = editingCallout;
         SetZoom(zoom);
     }
 
@@ -142,9 +145,19 @@ internal sealed class MarkupOverlay : PageOverlay
 
         foreach (var markup in _callouts)
         {
-            if (IsSelected(markup, _selectedCallouts))
+            if (IsSelected(markup, _selectedCallouts) && !ReferenceEquals(markup, _editingCallout))
             {
-                DrawHandles<CalloutGrip>(drawingContext, visit => CalloutLayout.VisitHandles(markup, visit));
+                CalloutLayout.VisitHandles(markup, (grip, point) =>
+                {
+                    if (grip.IsTip)
+                    {
+                        DrawDelete(drawingContext, point);
+                    }
+                    else
+                    {
+                        DrawHandle(drawingContext, point);
+                    }
+                });
             }
         }
 
@@ -196,21 +209,38 @@ internal sealed class MarkupOverlay : PageOverlay
             new Rect(point.X - half, point.Y - half, size, size));
     }
 
+    private void DrawDelete(DrawingContext drawingContext, Point point)
+    {
+        DrawHandle(drawingContext, point);
+        var size = HandleSize / ViewZoom;
+        var half = size / 2;
+        var pen = new Pen(HandleStrokeBrush, PenWidth / ViewZoom);
+        pen.Freeze();
+        drawingContext.DrawLine(pen, new Point(point.X - half, point.Y - half), new Point(point.X + half, point.Y + half));
+        drawingContext.DrawLine(pen, new Point(point.X - half, point.Y + half), new Point(point.X + half, point.Y - half));
+    }
+
     private void DrawCallout(DrawingContext drawingContext, CalloutMarkup markup, bool selected)
     {
+        var editing = ReferenceEquals(markup, _editingCallout);
         var brush = MarkupInk.Brush(markup.Color, markup.Opacity);
         var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
-        if (selected)
+        if (selected && !editing)
         {
             var halo = new Pen(
                 OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey),
                 markup.Thickness + OverlayResources.Get<double>(OverlayResources.SelectionExtraKey));
             halo.Freeze();
-            DrawCalloutGeometry(drawingContext, markup, halo, heads: false);
+            DrawCalloutGeometry(drawingContext, markup, halo, heads: false, box: true);
         }
 
-        DrawCalloutGeometry(drawingContext, markup, pen, heads: true);
+        DrawCalloutGeometry(drawingContext, markup, pen, heads: true, box: !editing);
+        if (editing)
+        {
+            return;
+        }
+
         var text = new TextMarkup(
             TextMarkupKind.TextBox,
             markup.Page,
@@ -241,9 +271,12 @@ internal sealed class MarkupOverlay : PageOverlay
         CloudFigure.Draw(drawingContext, markup, pen);
     }
 
-    private static void DrawCalloutGeometry(DrawingContext drawingContext, CalloutMarkup markup, Pen pen, bool heads)
+    private static void DrawCalloutGeometry(DrawingContext drawingContext, CalloutMarkup markup, Pen pen, bool heads, bool box)
     {
-        drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
+        if (box)
+        {
+            drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
+        }
         foreach (var tip in markup.Leaders)
         {
             var arrow = CalloutLayout.Arrow(markup, tip);

@@ -12,49 +12,180 @@ namespace PdfViewer.Tests;
 public sealed class MarkupCalloutTests
 {
     [Fact]
-    public void Create_callout_and_second_leader_both_render()
+    public void Elastic_placement_enters_text_and_escape_cancels()
     {
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            var tip = new Point(70, 64);
+            var box = new Point(8, 8);
+            control.BeginCallout();
+            control.MarkupColor = Colors.Red;
+            control.MarkupThickness = 4;
+            control.MarkupProperties.Head = ArrowHead.Filled;
+            control.MarkupProperties.Ends = ArrowEnds.End;
+            control.MarkupProperties.HeadSize = 16;
+            ViewerTestHost.Drag(window, control.PageImage, tip, tip);
+            ViewerTestHost.Hover(window, control.PageImage, box);
+
+            var ghost = Expected(control, 1, box, tip);
+            MarkupArrowTests.AssertRed(control, new Point(ghost.Start.X + 6, ghost.Start.Y));
+            MarkupArrowTests.AssertRed(control, Head(ghost, 0));
+            Assert.Empty(control.CalloutsOn(1));
+
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+            Assert.False(control.MarkupTool.IsActive);
+            Assert.Empty(control.CalloutsOn(1));
+            MarkupArrowTests.AssertClear(control, new Point(ghost.Start.X + 6, ghost.Start.Y));
+
+            control.BeginCallout();
+            control.MarkupColor = Colors.Red;
+            control.MarkupThickness = 4;
+            control.MarkupProperties.Head = ArrowHead.Filled;
+            control.MarkupProperties.Ends = ArrowEnds.End;
+            control.MarkupProperties.HeadSize = 16;
+            ViewerTestHost.Drag(window, control.PageImage, tip, tip);
+            ViewerTestHost.Drag(window, control.PageImage, box, box);
+            var editor = MarkupTests.Editor(control);
+            Assert.Equal(string.Empty, editor.Text);
+            var placed = Assert.Single(control.CalloutsOn(1));
+            Assert.False(
+                MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(placed.Start.X), Round(placed.Start.Y))),
+                "box handle stayed during edit");
+            MarkupArrowTests.AssertClear(control, new Point(placed.Start.X + 6, placed.Start.Y));
+
+            editor.Text = "Hi";
+            editor.SelectionStart = 2;
+            editor.SelectionLength = 0;
+            ViewerTestHost.RaiseKey(control, Key.LeftShift);
+            ViewerTestHost.RaiseKey(control, Key.Enter);
+            Assert.Equal("Hi" + Environment.NewLine, MarkupTests.Editor(control).Text);
+            ViewerTestHost.RaiseKeyUp(control, Key.LeftShift);
+            MarkupTests.Editor(control).Text = "Hi" + Environment.NewLine + "Yo";
+            ViewerTestHost.RaiseKey(control, Key.Enter);
+
+            var callout = Assert.Single(control.CalloutsOn(1));
+            Assert.Equal("Hi" + Environment.NewLine + "Yo", callout.Text);
+            Assert.Empty(control.TextMarkupsOn(1));
+            Assert.Equal(CalloutLayout.BoxSize.Width, callout.End.X - callout.Start.X, 0);
+            Assert.Equal(CalloutLayout.BoxSize.Height, callout.End.Y - callout.Start.Y, 0);
+            MarkupEditTests.AssertNear(callout.Start, box);
+            MarkupEditTests.AssertNear(callout.Leaders[0], tip);
+            Assert.True(MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(callout.Start.X), Round(callout.Start.Y))));
+            MarkupArrowTests.AssertRed(control, new Point(callout.Start.X + 6, callout.Start.Y));
+            MarkupArrowTests.AssertRed(control, Head(callout, 0));
+
+            ViewerTestHost.Drag(window, control.PageImage, new Point(callout.Start.X + 12, callout.Start.Y + 12), new Point(callout.Start.X + 12, callout.Start.Y + 12));
+            editor = MarkupTests.Editor(control);
+            Assert.Equal(callout.Text, editor.Text);
+            editor.Text = "Nope";
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+            callout = Assert.Single(control.CalloutsOn(1));
+            Assert.Equal("Hi" + Environment.NewLine + "Yo", callout.Text);
+
+            control.BeginCallout();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(80, 80), new Point(80, 80));
+            ViewerTestHost.Drag(window, control.PageImage, new Point(8, 50), new Point(8, 50));
+            Assert.Equal(2, control.CalloutsOn(1).Count);
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+            Assert.Single(control.CalloutsOn(1));
+            Assert.Equal(0, EditorCount(control));
+
+            control.BeginCallout();
+            ViewerTestHost.Drag(window, control.PageImage, tip, tip);
+            ViewerTestHost.Drag(window, control.PageImage, new Point(box.X + 20, box.Y + 20), new Point(box.X + 20, box.Y + 20));
+            MarkupTests.Editor(control).Text = "Away";
+            ViewerTestHost.Drag(window, control.PageImage, new Point(80, 88), new Point(80, 88));
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+            var kept = control.CalloutsOn(1);
+            Assert.Contains(kept, item => item.Text == "Away");
+            Assert.Contains(kept, item => item.Text == "Hi" + Environment.NewLine + "Yo");
+        }, null, 640, 640);
+    }
+
+    [Fact]
+    public void Right_click_adds_a_leader_and_the_mark_deletes_it()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            var tip = new Point(72, 60);
+            var box = new Point(8, 8);
+            var extra = new Point(16, 78);
             control.BeginCallout();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
-            control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.MarkupProperties.Head = ArrowHead.Filled;
-            control.MarkupProperties.Ends = ArrowEnds.End;
-            control.MarkupProperties.HeadSize = 20;
-            ViewerTestHost.Drag(window, control.PageImage, new Point(18, 18), new Point(50, 40));
-            ViewerTestHost.Drag(window, control.PageImage, new Point(82, 70), new Point(82, 70));
-            ViewerTestHost.Drag(window, control.PageImage, new Point(8, 74), new Point(8, 74));
+            control.MarkupProperties.HeadSize = 12;
+            ViewerTestHost.Drag(window, control.PageImage, tip, tip);
+            ViewerTestHost.Drag(window, control.PageImage, box, box);
+            MarkupTests.CommitText(control, "Note");
 
+            ViewerTestHost.RightClick(window, control.PageImage, extra);
             var callout = Assert.Single(control.CalloutsOn(1));
             Assert.Equal(2, callout.Leaders.Count);
-            MarkupEditTests.AssertNear(callout.Start, new Point(18, 18));
-            MarkupEditTests.AssertNear(callout.End, new Point(50, 40));
-            MarkupEditTests.AssertNear(callout.Leaders[0], new Point(82, 70));
-            MarkupEditTests.AssertNear(callout.Leaders[1], new Point(8, 74));
-            MarkupArrowTests.AssertRed(control, Head(callout, 0));
-            MarkupArrowTests.AssertRed(control, Head(callout, 1));
-            MarkupArrowTests.AssertRed(control, new Point(24, 18));
+            MarkupEditTests.AssertNear(callout.Leaders[0], tip);
+            MarkupEditTests.AssertNear(callout.Leaders[1], extra);
+            AssertAttached(callout);
+            var mark = CalloutLayout.DeletePoint(callout, 1);
+            Assert.True(
+                MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(mark.X + 2), Round(mark.Y))),
+                "delete mark");
 
-            ViewerTestHost.Drag(window, control.PageImage, new Point(34, 29), new Point(34, 29));
-            var editor = Assert.Single(control.PageHost.Children.OfType<PageSlot>().SelectMany(slot => slot.Children.OfType<TextBox>()));
-            editor.Text = "Note";
-            ViewerTestHost.RaiseKey(control, Key.Enter);
+            ViewerTestHost.Drag(window, control.PageImage, mark, mark);
             callout = Assert.Single(control.CalloutsOn(1));
-            Assert.Equal("Note", callout.Text);
-            Assert.Equal(2, callout.Leaders.Count);
-            Assert.Empty(control.TextMarkupsOn(1));
+            Assert.Single(callout.Leaders);
+            MarkupEditTests.AssertNear(callout.Leaders[0], tip);
 
+            ViewerTestHost.Drag(window, control.PageImage, CalloutLayout.DeletePoint(callout, 0), CalloutLayout.DeletePoint(callout, 0));
+            Assert.Empty(control.CalloutsOn(1));
+            Assert.Empty(control.SelectedCallouts);
+        }, null, 640, 640);
+    }
+
+    [Fact]
+    public void Moving_the_box_keeps_arrow_tips_fixed()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            var tip = new Point(76, 58);
+            var extra = new Point(8, 80);
+            var box = new Point(10, 8);
+            control.BeginCallout();
+            control.MarkupColor = Colors.Red;
+            control.MarkupThickness = 2;
+            control.MarkupProperties.HeadSize = 12;
+            ViewerTestHost.Drag(window, control.PageImage, tip, tip);
+            ViewerTestHost.Drag(window, control.PageImage, box, box);
+            MarkupTests.CommitText(control, "Go");
+            ViewerTestHost.RightClick(window, control.PageImage, extra);
             ViewerTestHost.RaiseKey(control, Key.Escape);
-            control.Zoom = 0.25;
-            control.UpdateLayout();
-            var onPage = control.PageImage.TranslatePoint(new Point(24, 18), control.PageHost);
-            var onMarkup = control.MarkupLayer.TranslatePoint(new Point(24, 18), control.PageHost);
-            MarkupEditTests.AssertNear(onMarkup, onPage);
-            Assert.True(onPage.X > 1 && onPage.Y > 1, $"page origin drifted, edge at {onPage}");
-            MarkupArrowTests.AssertRed(control, new Point(24, 18));
+            PdfViewerControlTests.Click(control.SelectButton);
+            Assert.False(control.MarkupTool.IsActive);
+
+            var origin = new Point(box.X + 16, box.Y + 12);
+            ViewerTestHost.Drag(window, control.PageImage, origin, origin);
+            Assert.Single(control.SelectedCallouts);
+            var delta = new Vector(6, 8);
+            ViewerTestHost.Drag(window, control.PageImage, origin, origin + delta);
+
+            var moved = Assert.Single(control.CalloutsOn(1));
+            MarkupEditTests.AssertNear(moved.Start, new Point(box.X + delta.X, box.Y + delta.Y));
+            MarkupEditTests.AssertNear(moved.End, new Point(box.X + delta.X + CalloutLayout.BoxSize.Width, box.Y + delta.Y + CalloutLayout.BoxSize.Height));
+            MarkupEditTests.AssertNear(moved.Leaders[0], tip);
+            MarkupEditTests.AssertNear(moved.Leaders[1], extra);
+            AssertAttached(moved);
+
+            var corner = moved.End;
+            ViewerTestHost.Drag(window, control.PageImage, corner, new Point(corner.X + 8, corner.Y + 6));
+            var resized = Assert.Single(control.CalloutsOn(1));
+            MarkupEditTests.AssertNear(resized.Start, moved.Start);
+            MarkupEditTests.AssertNear(resized.End, new Point(corner.X + 8, corner.Y + 6));
+            MarkupEditTests.AssertNear(resized.Leaders[0], tip);
+            MarkupEditTests.AssertNear(resized.Leaders[1], extra);
+            AssertAttached(resized);
+            AssertDeleteMark(control, resized, 0);
+            AssertDeleteMark(control, resized, 1);
         }, null, 640, 640);
     }
 
@@ -84,10 +215,12 @@ public sealed class MarkupCalloutTests
                 control.MarkupProperties.Ends = ArrowEnds.End;
                 control.MarkupProperties.Head = ArrowHead.Filled;
                 control.MarkupProperties.HeadSize = 16;
-                ViewerTestHost.Drag(window, control.PageImage, new Point(12, 12), new Point(40, 32));
-                ViewerTestHost.Drag(window, control.PageImage, new Point(78, 20), new Point(78, 20));
-                ViewerTestHost.Drag(window, control.PageImage, new Point(12, 48), new Point(40, 68));
-                ViewerTestHost.Drag(window, control.PageImage, new Point(78, 80), new Point(78, 80));
+                ViewerTestHost.Drag(window, control.PageImage, new Point(70, 60), new Point(70, 60));
+                ViewerTestHost.Drag(window, control.PageImage, new Point(8, 8), new Point(8, 8));
+                ViewerTestHost.RaiseKey(control, Key.Enter);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(78, 40), new Point(78, 40));
+                ViewerTestHost.Drag(window, control.PageImage, new Point(8, 48), new Point(8, 48));
+                ViewerTestHost.RaiseKey(control, Key.Enter);
 
                 var placed = control.CalloutsOn(1);
                 Assert.Equal(2, placed.Count);
@@ -133,16 +266,18 @@ public sealed class MarkupCalloutTests
                 Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
 
                 PdfViewerControlTests.Click(control.SelectButton);
-                ViewerTestHost.Drag(window, control.PageImage, new Point(26, 58), new Point(26, 58));
-                Assert.Equal(Colors.Blue, Assert.Single(control.SelectedCallouts).Color);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(edited[1].Start.X + 10, edited[1].Start.Y + 10), new Point(edited[1].Start.X + 10, edited[1].Start.Y + 10));
+                var selected = Assert.Single(control.SelectedCallouts);
+                Assert.Equal(Colors.Blue, selected.Color);
                 Assert.Equal(Visibility.Visible, bar.Body.Visibility);
                 Assert.Equal(Visibility.Collapsed, bar.StopButton.Visibility);
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
                 Assert.Equal(Visibility.Visible, bar.ArrowProperties.Visibility);
                 Assert.Equal(20, control.MarkupProperties.FontSize);
                 Assert.Equal(ArrowHead.Open, control.MarkupProperties.Head);
-                Assert.True(MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, 12, 46)));
-                Assert.True(MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, 78, 78)));
+                Assert.True(MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(selected.Start.X), Round(selected.Start.Y))));
+                var mark = CalloutLayout.DeletePoint(selected, 0);
+                Assert.True(MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(mark.X + 2), Round(mark.Y))));
 
                 ViewerTestHost.RaiseKey(control, Key.Delete);
                 Assert.Empty(control.SelectedCallouts);
@@ -152,54 +287,6 @@ public sealed class MarkupCalloutTests
                 ViewerTestHost.RaiseKey(control, Key.Escape);
                 Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
             });
-        });
-    }
-
-    [Fact]
-    public void Move_and_resize_keep_leaders_attached()
-    {
-        ViewerTestHost.RunShown(control =>
-        {
-            var window = Window.GetWindow(control)!;
-            control.BeginCallout();
-            control.MarkupColor = Colors.Red;
-            control.MarkupThickness = 2;
-            control.MarkupProperties.HeadSize = 12;
-            ViewerTestHost.Drag(window, control.PageImage, new Point(18, 18), new Point(50, 40));
-            ViewerTestHost.Drag(window, control.PageImage, new Point(82, 70), new Point(82, 70));
-            ViewerTestHost.Drag(window, control.PageImage, new Point(8, 74), new Point(8, 74));
-            PdfViewerControlTests.Click(control.SelectButton);
-            ViewerTestHost.RaiseKey(control, Key.Escape);
-            Assert.False(control.MarkupTool.IsActive);
-
-            ViewerTestHost.Drag(window, control.PageImage, new Point(34, 29), new Point(34, 29));
-            Assert.Single(control.SelectedCallouts);
-            ViewerTestHost.Drag(window, control.PageImage, new Point(34, 29), new Point(40, 37));
-
-            var moved = Assert.Single(control.CalloutsOn(1));
-            MarkupEditTests.AssertNear(moved.Start, new Point(24, 26));
-            MarkupEditTests.AssertNear(moved.End, new Point(56, 48));
-            MarkupEditTests.AssertNear(moved.Leaders[0], new Point(88, 78));
-            MarkupEditTests.AssertNear(moved.Leaders[1], new Point(14, 82));
-            AssertAttached(moved);
-
-            ViewerTestHost.Drag(window, control.PageImage, new Point(56, 48), new Point(64, 56));
-            var resized = Assert.Single(control.CalloutsOn(1));
-            MarkupEditTests.AssertNear(resized.Start, new Point(24, 26));
-            MarkupEditTests.AssertNear(resized.End, new Point(64, 56));
-            MarkupEditTests.AssertNear(resized.Leaders[0], new Point(88, 78));
-            MarkupEditTests.AssertNear(resized.Leaders[1], new Point(14, 82));
-            AssertAttached(resized);
-
-            ViewerTestHost.Drag(window, control.PageImage, new Point(88, 78), new Point(76, 70));
-            var tipped = Assert.Single(control.CalloutsOn(1));
-            MarkupEditTests.AssertNear(tipped.Start, new Point(24, 26));
-            MarkupEditTests.AssertNear(tipped.End, new Point(64, 56));
-            MarkupEditTests.AssertNear(tipped.Leaders[0], new Point(76, 70));
-            MarkupEditTests.AssertNear(tipped.Leaders[1], new Point(14, 82));
-            AssertAttached(tipped);
-            MarkupArrowTests.AssertRed(control, Head(tipped, 0));
-            MarkupArrowTests.AssertRed(control, Head(tipped, 1));
         });
     }
 
@@ -246,8 +333,9 @@ public sealed class MarkupCalloutTests
                         Assert.Equal(ArrowEnds.Both, next.MarkupProperties.Ends);
                         Assert.Equal(ArrowHead.Open, next.MarkupProperties.Head);
                         Assert.Equal(22, next.MarkupProperties.HeadSize);
-                        ViewerTestHost.Drag(host, next.PageImage, new Point(18, 18), new Point(50, 40));
-                        ViewerTestHost.Drag(host, next.PageImage, new Point(82, 70), new Point(82, 70));
+                        ViewerTestHost.Drag(host, next.PageImage, new Point(70, 60), new Point(70, 60));
+                        ViewerTestHost.Drag(host, next.PageImage, new Point(8, 8), new Point(8, 8));
+                        ViewerTestHost.RaiseKey(next, Key.Enter);
                         var callout = Assert.Single(next.CalloutsOn(1));
                         Assert.Equal(Colors.Red, callout.Color);
                         Assert.Equal(5, callout.Thickness);
@@ -275,6 +363,33 @@ public sealed class MarkupCalloutTests
                 File.Delete(path);
             }
         }
+    }
+
+    private static CalloutMarkup Expected(PdfViewerControl control, int page, Point box, Point tip)
+    {
+        var placed = CalloutLayout.BoxAt(box, new Size(10000, 10000));
+        return new CalloutMarkup(
+            page,
+            placed.TopLeft,
+            placed.BottomRight,
+            string.Empty,
+            control.MarkupFontSize,
+            control.MarkupColor,
+            control.MarkupThickness,
+            control.MarkupOpacity,
+            control.MarkupProperties.Ends,
+            control.MarkupProperties.Head,
+            control.MarkupProperties.HeadSize,
+            control.MarkupProperties.Style,
+            new[] { tip });
+    }
+
+    private static void AssertDeleteMark(PdfViewerControl control, CalloutMarkup callout, int leader)
+    {
+        var mark = CalloutLayout.DeletePoint(callout, leader);
+        Assert.True(
+            MarkupEditTests.IsHandle(ViewerTestHost.Pixel(control.MarkupLayer, Round(mark.X + 2), Round(mark.Y))),
+            $"delete mark {leader}");
     }
 
     private static void AssertAttached(CalloutMarkup callout)
@@ -305,4 +420,25 @@ public sealed class MarkupCalloutTests
         return new Point((arrow.End.X * 0.30) + (wing.Left.X * 0.70), (arrow.End.Y * 0.30) + (wing.Left.Y * 0.70));
     }
 
+    private static int EditorCount(PdfViewerControl control)
+    {
+        var count = 0;
+        foreach (var slot in control.PageHost.Children.OfType<PageSlot>())
+        {
+            foreach (var child in slot.Children)
+            {
+                if (child is TextBox)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private static int Round(double value)
+    {
+        return (int)Math.Round(value);
+    }
 }

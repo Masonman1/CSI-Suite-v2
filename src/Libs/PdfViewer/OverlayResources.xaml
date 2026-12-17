@@ -18,4 +18,6 @@
     <SolidColorBrush x:Key="Overlay.Selection" Color="#FF1E90FF" />
     <sys:Double x:Key="Overlay.SelectionExtra">8</sys:Double>
     <sys:Double x:Key="Overlay.TextPad">2</sys:Double>
+    <sys:Double x:Key="Overlay.CalloutWidth">48</sys:Double>
+    <sys:Double x:Key="Overlay.CalloutHeight">24</sys:Double>
 </ResourceDictionary>

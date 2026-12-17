@@ -94,6 +94,34 @@ internal sealed class PointerGate
         _tool().OnPointerUp(pane, e);
     }
 
+    public void RightDown(PagePane pane, MouseButtonEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(e);
+        if (pane != _primary || !TryPagePoint(e, out var pagePoint))
+        {
+            return;
+        }
+
+        if (!_markup.AddLeader(pagePoint, _primary.Scale.PageSize, _primary.Page))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _applyMarkup();
+    }
+
+    public void RightUp(PagePane pane, MouseButtonEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(e);
+        if (pane == _primary && _markup.CalloutMenuPending)
+        {
+            e.Handled = true;
+        }
+    }
+
     public void Lost(PagePane pane)
     {
         ArgumentNullException.ThrowIfNull(pane);

@@ -11,6 +11,7 @@ internal sealed class TextMarkupEditor
     private TextBox? _box;
     private bool _textBox;
     private bool _typewriter;
+    private bool _lineBreak;
     private double _dip = 1;
     private Point _start;
     private Point _end;
@@ -22,7 +23,7 @@ internal sealed class TextMarkupEditor
 
     public bool IsOpen => _box is not null;
 
-    public void Open(Panel host, TextMarkup placement, string text, bool select, double fontSize, Color color, TextStyle style)
+    public void Open(Panel host, TextMarkup placement, string text, bool select, double fontSize, Color color, TextStyle style, bool bare = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement);
@@ -30,6 +31,7 @@ internal sealed class TextMarkupEditor
         Close();
         _textBox = placement.Kind == TextMarkupKind.TextBox;
         _typewriter = placement.Kind == TextMarkupKind.Typewriter;
+        _lineBreak = _typewriter || bare;
         _dip = VisualTreeHelper.GetDpi(host).PixelsPerDip;
         if (_dip <= 0)
         {
@@ -43,7 +45,7 @@ internal sealed class TextMarkupEditor
             Text = text,
             AcceptsReturn = false,
             Background = Brushes.Transparent,
-            BorderThickness = _textBox ? new Thickness(OverlayResources.Get<double>(OverlayResources.PenWidthKey)) : new Thickness(0),
+            BorderThickness = _textBox && !bare ? new Thickness(OverlayResources.Get<double>(OverlayResources.PenWidthKey)) : new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             TextWrapping = _textBox ? TextWrapping.Wrap : TextWrapping.NoWrap
@@ -95,7 +97,7 @@ internal sealed class TextMarkupEditor
 
     public bool InsertLine()
     {
-        if (_box is null || !_typewriter)
+        if (_box is null || !_lineBreak)
         {
             return false;
         }

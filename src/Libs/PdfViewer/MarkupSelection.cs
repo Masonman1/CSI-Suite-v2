@@ -96,6 +96,19 @@ internal class MarkupSelection<T>
         }
     }
 
+    public bool Remove(T item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var index = _items.IndexOf(item);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        _items.RemoveAt(index);
+        return true;
+    }
+
     public IReadOnlyList<T> Take()
     {
         var copy = _items.ToArray();

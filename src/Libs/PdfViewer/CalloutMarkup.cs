@@ -10,7 +10,7 @@ internal readonly record struct CalloutGrip(MarkupHandle Handle, int Leader)
         return new CalloutGrip(handle, -1);
     }
 
-    public static CalloutGrip Tip(int index)
+    public static CalloutGrip Delete(int index)
     {
         return new CalloutGrip(MarkupHandle.End, index);
     }
@@ -136,32 +136,40 @@ internal sealed class CalloutMarkup
 
     public CalloutMarkup With(Vector delta)
     {
-        var leaders = new Point[Leaders.Count];
-        for (var index = 0; index < Leaders.Count; index++)
-        {
-            leaders[index] = new Point(Leaders[index].X + delta.X, Leaders[index].Y + delta.Y);
-        }
-
         return Copy(
             start: new Point(Start.X + delta.X, Start.Y + delta.Y),
             end: new Point(End.X + delta.X, End.Y + delta.Y),
-            leaders: leaders);
+            leaders: Leaders);
+    }
+
+    public CalloutMarkup WithoutLeader(int index)
+    {
+        if (index < 0 || index >= Leaders.Count)
+        {
+            return this;
+        }
+
+        var leaders = new Point[Leaders.Count - 1];
+        var target = 0;
+        for (var cursor = 0; cursor < Leaders.Count; cursor++)
+        {
+            if (cursor == index)
+            {
+                continue;
+            }
+
+            leaders[target] = Leaders[cursor];
+            target++;
+        }
+
+        return Copy(leaders: leaders);
     }
 
     public CalloutMarkup With(CalloutGrip grip, Vector delta, Size pageSize)
     {
         if (grip.IsTip)
         {
-            if (grip.Leader >= Leaders.Count)
-            {
-                return this;
-            }
-
-            var seed = Leaders[grip.Leader];
-            var tip = PagePoint.Clamp(new Point(seed.X + delta.X, seed.Y + delta.Y), pageSize);
-            var leaders = Leaders.ToArray();
-            leaders[grip.Leader] = tip;
-            return Copy(leaders: leaders);
+            return this;
         }
 
         if (!HasBoxHandle(grip.Handle))

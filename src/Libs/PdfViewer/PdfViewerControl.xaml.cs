@@ -772,6 +772,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPageMenu(object sender, ContextMenuEventArgs e)
     {
+        if (_markup.TakeCalloutMenu())
+        {
+            e.Handled = true;
+            return;
+        }
+
         _menus.PageOpening(e);
     }
 
@@ -1095,6 +1101,43 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void WheelZoom(PagePane pane, MouseWheelEventArgs e)
     {
         ZoomAt(pane, e.Delta > 0 ? WheelFactor : 1d / WheelFactor, e);
+    }
+
+    private void OnRightDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_disposed || e.ChangedButton != MouseButton.Right)
+        {
+            return;
+        }
+
+        var pane = PaneFrom(sender);
+        ActivatePane(pane);
+        if (PageCount == 0)
+        {
+            return;
+        }
+
+        if (_editor.ContainsSource(e.OriginalSource))
+        {
+            return;
+        }
+
+        if (_editor.IsOpen)
+        {
+            _editor.Commit();
+        }
+
+        _pointer.RightDown(pane, e);
+    }
+
+    private void OnRightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Right)
+        {
+            return;
+        }
+
+        _pointer.RightUp(PaneFrom(sender), e);
     }
 
     private void OnPanStart(object sender, MouseButtonEventArgs e)
@@ -1421,7 +1464,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void OpenEditor(TextMarkup placement, string text, bool select)
     {
         _markup.CopyEditorStyle(out var fontSize, out var color, out var style);
-        _editor.Open(_markupSlot, placement, text, select, fontSize, color, style);
+        _editor.Open(_markupSlot, placement, text, select, fontSize, color, style, _markup.IsEditingCallout);
         ApplyMarkup();
     }
 
@@ -1474,6 +1517,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         viewport.PreviewMouseDown += OnViewportInput;
         viewport.GotKeyboardFocus += OnViewportFocus;
         viewport.PreviewMouseLeftButtonDown += OnPanStart;
+        viewport.PreviewMouseRightButtonDown += OnRightDown;
+        viewport.PreviewMouseRightButtonUp += OnRightUp;
         viewport.PreviewMouseMove += OnPanMove;
         viewport.PreviewMouseLeftButtonUp += OnPanEnd;
         viewport.LostMouseCapture += OnLostMouseCapture;
@@ -1497,6 +1542,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         viewport.PreviewMouseDown -= OnViewportInput;
         viewport.GotKeyboardFocus -= OnViewportFocus;
         viewport.PreviewMouseLeftButtonDown -= OnPanStart;
+        viewport.PreviewMouseRightButtonDown -= OnRightDown;
+        viewport.PreviewMouseRightButtonUp -= OnRightUp;
         viewport.PreviewMouseMove -= OnPanMove;
         viewport.PreviewMouseLeftButtonUp -= OnPanEnd;
         viewport.LostMouseCapture -= OnLostMouseCapture;

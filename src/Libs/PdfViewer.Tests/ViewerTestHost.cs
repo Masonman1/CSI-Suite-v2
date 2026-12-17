@@ -20,7 +20,10 @@ internal static class ViewerTestHost
     internal const int WmMouseMove = 0x0200;
     internal const int WmLButtonDown = 0x0201;
     internal const int WmLButtonUp = 0x0202;
+    internal const int WmRButtonDown = 0x0204;
+    internal const int WmRButtonUp = 0x0205;
     internal const int MkLeft = 0x0001;
+    internal const int MkRight = 0x0002;
 
     internal static void RunShown(Action<PdfViewerControl> action, Func<UIElement>? host = null, double width = 200, double height = 200)
     {
@@ -49,6 +52,16 @@ internal static class ViewerTestHost
         window.Activate();
         element.UpdateLayout();
         PostPointer(window, element, at, WmMouseMove, IntPtr.Zero);
+    }
+
+    internal static void RightClick(Window window, UIElement element, Point at)
+    {
+        window.Activate();
+        element.UpdateLayout();
+        Until(() => element.IsVisible && element is FrameworkElement laidOut && laidOut.ActualWidth > 0 && laidOut.ActualHeight > 0);
+        PostPointer(window, element, at, WmMouseMove, IntPtr.Zero);
+        PostPointer(window, element, at, WmRButtonDown, (IntPtr)MkRight);
+        PostPointer(window, element, at, WmRButtonUp, IntPtr.Zero);
     }
 
     internal static void Drag(Window window, UIElement element, Point from, Point to)

@@ -4,6 +4,46 @@ namespace PdfViewer;
 
 internal static class CalloutLayout
 {
+    internal static Size BoxSize
+    {
+        get
+        {
+            return new Size(
+                OverlayResources.Get<double>(OverlayResources.CalloutWidthKey),
+                OverlayResources.Get<double>(OverlayResources.CalloutHeightKey));
+        }
+    }
+
+    internal static Rect BoxAt(Point cursor, Size pageSize)
+    {
+        var preferred = BoxSize;
+        var width = preferred.Width;
+        var height = preferred.Height;
+        if (pageSize.Width > 0 && width > pageSize.Width)
+        {
+            width = pageSize.Width;
+        }
+
+        if (pageSize.Height > 0 && height > pageSize.Height)
+        {
+            height = pageSize.Height;
+        }
+
+        var x = cursor.X;
+        var y = cursor.Y;
+        if (pageSize.Width >= width && width > 0)
+        {
+            x = Math.Min(Math.Max(0, x), pageSize.Width - width);
+        }
+
+        if (pageSize.Height >= height && height > 0)
+        {
+            y = Math.Min(Math.Max(0, y), pageSize.Height - height);
+        }
+
+        return new Rect(x, y, width, height);
+    }
+
     internal static Point Attachment(Rect box, Point tip)
     {
         var centerX = box.Left + (box.Width / 2);
@@ -123,24 +163,6 @@ internal static class CalloutLayout
     internal static bool TryHitHandle(CalloutMarkup markup, Point pagePoint, double handleSize, out CalloutGrip grip)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        for (var index = markup.Leaders.Count - 1; index >= 0; index--)
-        {
-            var tip = markup.Leaders[index];
-            var stub = new PdfMarkup(
-                MarkupKind.Line,
-                markup.Page,
-                tip,
-                tip,
-                markup.Color,
-                markup.Thickness,
-                markup.Opacity);
-            if (MarkupSession.TryHitHandle(stub, pagePoint, handleSize, out _))
-            {
-                grip = CalloutGrip.Tip(index);
-                return true;
-            }
-        }
-
         if (MarkupSession.TryHitHandle(Box(markup), pagePoint, handleSize, out var handle))
         {
             grip = CalloutGrip.Box(handle);
@@ -151,6 +173,41 @@ internal static class CalloutLayout
         return false;
     }
 
+    internal static bool TryHitDelete(CalloutMarkup markup, Point pagePoint, double handleSize, out int leader)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        for (var index = markup.Leaders.Count - 1; index >= 0; index--)
+        {
+            if (HitsHandle(markup, DeletePoint(markup, index), pagePoint, handleSize))
+            {
+                leader = index;
+                return true;
+            }
+        }
+
+        leader = -1;
+        return false;
+    }
+
+    internal static Point DeletePoint(CalloutMarkup markup, int index)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        var tip = markup.Leaders[index];
+        var anchor = Attachment(new Rect(markup.Start, markup.End), tip);
+        var dx = anchor.X - tip.X;
+        var dy = anchor.Y - tip.Y;
+        var length = Math.Sqrt((dx * dx) + (dy * dy));
+        var inset = markup.HeadSize + (OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / 2);
+        if (length <= MarkupSession.MinimumSize)
+        {
+            return tip;
+        }
+
+        var distance = Math.Min(inset, length / 2);
+        var scale = distance / length;
+        return new Point(tip.X + (dx * scale), tip.Y + (dy * scale));
+    }
+
     internal static void VisitHandles(CalloutMarkup markup, Action<CalloutGrip, Point> visit)
     {
         ArgumentNullException.ThrowIfNull(markup);
@@ -158,7 +215,20 @@ internal static class CalloutLayout
         MarkupSession.VisitHandles(Box(markup), (handle, point) => visit(CalloutGrip.Box(handle), point));
         for (var index = 0; index < markup.Leaders.Count; index++)
         {
-            visit(CalloutGrip.Tip(index), markup.Leaders[index]);
+            visit(CalloutGrip.Delete(index), DeletePoint(markup, index));
         }
+    }
+
+    private static bool HitsHandle(CalloutMarkup markup, Point handle, Point pagePoint, double handleSize)
+    {
+        var stub = new PdfMarkup(
+            MarkupKind.Line,
+            markup.Page,
+            handle,
+            handle,
+            markup.Color,
+            markup.Thickness,
+            markup.Opacity);
+        return MarkupSession.TryHitHandle(stub, pagePoint, handleSize, out _);
     }
 }
