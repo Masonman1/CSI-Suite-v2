@@ -4,6 +4,8 @@ namespace PdfViewer;
 
 internal static class HighlightSnap
 {
+    private const double XHeightRatio = 0.5;
+
     internal static bool TryBounds(IReadOnlyList<Rect> glyphs, Point start, Point end, out Rect bounds)
     {
         return TryFit(glyphs, start, end, out _, out bounds);
@@ -72,7 +74,7 @@ internal static class HighlightSnap
     {
         if (glyphs.Count < 2)
         {
-            return glyphs;
+            return [OnXHeight(glyphs[0])];
         }
 
         var ordered = new List<Rect>(glyphs);
@@ -102,10 +104,16 @@ internal static class HighlightSnap
         var bands = new Rect[lines.Count];
         for (var index = 0; index < lines.Count; index++)
         {
-            bands[index] = Union(lines[index]);
+            bands[index] = OnXHeight(Union(lines[index]));
         }
 
         return bands;
+    }
+
+    private static Rect OnXHeight(Rect box)
+    {
+        var offset = box.Height * (1 - XHeightRatio) / 2;
+        return new Rect(box.Left, box.Top + offset, box.Width, box.Height);
     }
 
     private static int CompareBands(Rect left, Rect right)

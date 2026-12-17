@@ -55,10 +55,12 @@ public sealed class MarkupHighlightTests
         Assert.False(HighlightSnap.TryBounds(glyphs, new Point(0, 16), new Point(40, 16), out _));
 
         Assert.True(HighlightSnap.TryBounds(glyphs, new Point(14, 16), new Point(14, 16), out var one));
-        Assert.Equal(glyphs[0], one);
+        Assert.Equal(new Rect(10, 13, 8, 12), one);
+        Assert.Equal(glyphs[0].Left, one.Left);
+        Assert.Equal(glyphs[0].Right, one.Right);
 
         Assert.True(HighlightSnap.TryBounds(glyphs, new Point(14, 16), new Point(30, 16), out var line));
-        Assert.Equal(new Rect(10, 10, 24, 12), line);
+        Assert.Equal(new Rect(10, 13, 24, 12), line);
         Assert.True(line.Left < 14);
         Assert.True(line.Right > 30);
     }
@@ -75,7 +77,7 @@ public sealed class MarkupHighlightTests
         };
         Assert.True(HighlightSnap.TryFit(glyphs, new Point(13, 16), new Point(33, 16), out var line, out var lineBounds));
         var band = Assert.Single(line);
-        Assert.Equal(new Rect(10, 10, 26, 12), band);
+        Assert.Equal(new Rect(10, 13, 26, 12), band);
         Assert.Equal(band, lineBounds);
         Assert.True(band.Contains(new Point(18, 16)));
         Assert.False(glyphs[0].Contains(new Point(18, 16)));
@@ -83,8 +85,8 @@ public sealed class MarkupHighlightTests
 
         Assert.True(HighlightSnap.TryFit(glyphs, new Point(13, 16), new Point(33, 45), out var both, out _));
         Assert.Equal(2, both.Count);
-        Assert.Equal(new Rect(10, 10, 26, 12), both[0]);
-        Assert.Equal(new Rect(12, 40, 8, 10), both[1]);
+        Assert.Equal(new Rect(10, 13, 26, 12), both[0]);
+        Assert.Equal(new Rect(12, 42.5, 8, 10), both[1]);
     }
 
     [Fact]
@@ -127,7 +129,10 @@ public sealed class MarkupHighlightTests
                 var text = Assert.Single(control.MarkupsOn(1));
                 Assert.False(text.FreeLine);
                 var band = Assert.Single(text.Glyphs);
-                Assert.Equal(line, band);
+                Assert.Equal(line.Left, band.Left);
+                Assert.Equal(line.Right, band.Right);
+                Assert.Equal(line.Height, band.Height);
+                Assert.Equal(line.Top + (line.Height / 4), band.Top);
                 Assert.False(band.IntersectsWith(next));
                 var gap = new Point((hello.Right + world.Left) / 2, line.Top + (line.Height / 2));
                 Assert.True(band.Contains(gap));
@@ -142,6 +147,143 @@ public sealed class MarkupHighlightTests
                     (int)Math.Round(elsewhere.X),
                     (int)Math.Round(elsewhere.Y));
                 Assert.True(clear.A < 20, $"highlight covered the next line {clear}");
+            }, null, 640, 640);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Drag_over_one_word_covers_only_that_word()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(360, 144), page =>
+                {
+                    page.AddText("Alpha", 36, 100, "Helvetica", 12);
+                    page.AddText("Beta", 120, 100, "Helvetica", 12);
+                    page.AddText("Gamma", 210, 100, "Helvetica", 12);
+                })
+                .Save(path);
+            IReadOnlyList<PageFragment> fragments;
+            using (var vector = new VectorPage())
+            {
+                vector.Open(path);
+                fragments = vector.Fragments(1);
+            }
+
+            Assert.Equal(3, fragments.Count);
+            var alpha = fragments[0].Bounds;
+            var beta = fragments[1].Bounds;
+            var gamma = fragments[2].Bounds;
+            Assert.Equal("Beta", fragments[1].Text);
+            Assert.True(beta.Left > alpha.Right);
+            Assert.True(gamma.Left > beta.Right);
+            Assert.Equal(fragments[0].LineBox, fragments[2].LineBox);
+            ViewerTestHost.RunShown(control =>
+            {
+                control.Load(path);
+                control.UpdateLayout();
+                control.MarkupColor = Colors.Red;
+                control.MarkupOpacity = 40;
+                control.BeginHighlight();
+                var from = new Point(beta.Left + 1, Center(beta).Y);
+                var to = new Point(beta.Right - 1, Center(beta).Y);
+                ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, from, to);
+
+                var text = Assert.Single(control.MarkupsOn(1));
+                Assert.False(text.FreeLine);
+                var band = Assert.Single(text.Glyphs);
+                Assert.Equal(beta.Left, band.Left);
+                Assert.Equal(beta.Right, band.Right);
+                Assert.Equal(beta.Height, band.Height);
+                Assert.Equal(beta.Top + (beta.Height / 4), band.Top);
+                Assert.True(band.Right < gamma.Left);
+                Assert.False(band.IntersectsWith(alpha));
+                Assert.False(band.IntersectsWith(gamma));
+                Assert.False(band.Contains(Center(alpha)));
+                Assert.False(band.Contains(Center(gamma)));
+                AssertTranslucent(control, Center(band));
+                var clear = ViewerTestHost.Pixel(
+                    control.HighlightLayer,
+                    (int)Math.Round(Center(alpha).X),
+                    (int)Math.Round(Center(alpha).Y));
+                Assert.True(clear.A < 20, $"highlight covered Alpha {clear}");
+            }, null, 640, 640);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Drag_over_several_words_covers_only_those_words()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(360, 144), page =>
+                {
+                    page.AddText("Alpha", 36, 100, "Helvetica", 12);
+                    page.AddText("Beta", 120, 100, "Helvetica", 12);
+                    page.AddText("Gamma", 210, 100, "Helvetica", 12);
+                })
+                .Save(path);
+            IReadOnlyList<PageFragment> fragments;
+            using (var vector = new VectorPage())
+            {
+                vector.Open(path);
+                fragments = vector.Fragments(1);
+            }
+
+            Assert.Equal(3, fragments.Count);
+            var alpha = fragments[0].Bounds;
+            var beta = fragments[1].Bounds;
+            var gamma = fragments[2].Bounds;
+            Assert.Equal(fragments[0].LineBox, fragments[2].LineBox);
+            var span = Rect.Union(alpha, beta);
+            Assert.True(span.Right < gamma.Left);
+            ViewerTestHost.RunShown(control =>
+            {
+                control.Load(path);
+                control.UpdateLayout();
+                control.MarkupColor = Colors.Red;
+                control.MarkupOpacity = 40;
+                control.BeginHighlight();
+                ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, Center(alpha), Center(beta));
+
+                var text = Assert.Single(control.MarkupsOn(1));
+                Assert.False(text.FreeLine);
+                var band = Assert.Single(text.Glyphs);
+                Assert.Equal(span.Left, band.Left);
+                Assert.Equal(span.Right, band.Right);
+                Assert.Equal(span.Height, band.Height);
+                Assert.Equal(span.Top + (span.Height / 4), band.Top);
+                Assert.True(band.Right < gamma.Left);
+                Assert.False(band.IntersectsWith(gamma));
+                Assert.False(band.Contains(Center(gamma)));
+                var gap = new Point((alpha.Right + beta.Left) / 2, band.Top + (band.Height / 2));
+                Assert.True(band.Contains(gap));
+                Assert.False(alpha.Contains(gap));
+                Assert.False(beta.Contains(gap));
+                AssertTranslucent(control, gap);
+                var clear = ViewerTestHost.Pixel(
+                    control.HighlightLayer,
+                    (int)Math.Round(Center(gamma).X),
+                    (int)Math.Round(Center(gamma).Y));
+                Assert.True(clear.A < 20, $"highlight covered Gamma {clear}");
             }, null, 640, 640);
         }
         finally
@@ -220,7 +362,10 @@ public sealed class MarkupHighlightTests
                 var text = Assert.Single(control.MarkupsOn(1));
                 Assert.False(text.FreeLine);
                 var band = Assert.Single(text.Glyphs);
-                Assert.Equal(middle.LineBox, band);
+                Assert.Equal(middle.Bounds.Left, band.Left);
+                Assert.Equal(middle.Bounds.Right, band.Right);
+                Assert.Equal(middle.Bounds.Height, band.Height);
+                Assert.Equal(middle.Bounds.Top + (middle.Bounds.Height / 4), band.Top);
                 Assert.True(band.Height <= middle.Bounds.Height);
                 Assert.False(band.IntersectsWith(south.Bounds));
                 Assert.False(band.IntersectsWith(center.Bounds));
@@ -258,7 +403,10 @@ public sealed class MarkupHighlightTests
             var text = Assert.Single(control.MarkupsOn(1));
             Assert.False(text.FreeLine);
             var band = Assert.Single(text.Glyphs);
-            Assert.Equal(line, band);
+            Assert.Equal(line.Left, band.Left);
+            Assert.Equal(line.Right, band.Right);
+            Assert.Equal(line.Height, band.Height);
+            Assert.Equal(line.Top + (line.Height / 4), band.Top);
             var gap = Gap(glyphs, band);
             Assert.True(band.Contains(gap), $"band {band} missed {gap}");
             Assert.False(ContainsGlyph(glyphs, gap), $"gap {gap} is inside a glyph");
@@ -421,11 +569,15 @@ public sealed class MarkupHighlightTests
             var text = marks[1];
             Assert.Equal(MarkupKind.Highlight, text.Kind);
             Assert.False(text.FreeLine);
-            Assert.Equal(line, Assert.Single(text.Glyphs));
-            MarkupEditTests.AssertNear(text.Start, line.TopLeft);
-            MarkupEditTests.AssertNear(text.End, line.BottomRight);
-            Assert.True(line.Left < Math.Min(from.X, to.X));
-            AssertTranslucent(control, Center(line));
+            var band = Assert.Single(text.Glyphs);
+            Assert.Equal(line.Left, band.Left);
+            Assert.Equal(line.Right, band.Right);
+            Assert.Equal(line.Height, band.Height);
+            Assert.Equal(line.Top + (line.Height / 4), band.Top);
+            MarkupEditTests.AssertNear(text.Start, band.TopLeft);
+            MarkupEditTests.AssertNear(text.End, band.BottomRight);
+            Assert.True(band.Left < Math.Min(from.X, to.X));
+            AssertTranslucent(control, Center(band));
 
             ViewerTestHost.RaiseKey(control, Key.Escape);
             control.Zoom = 0.25;
