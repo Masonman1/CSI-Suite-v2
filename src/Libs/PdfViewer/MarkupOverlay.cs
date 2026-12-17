@@ -71,7 +71,7 @@ internal sealed class MarkupOverlay : PageOverlay
     {
         foreach (var markup in _markups)
         {
-            if (IsSelected(markup, _selected))
+            if (IsSelected(markup, _selected) && markup.Kind != MarkupKind.Highlight)
             {
                 DrawSelection(drawingContext, markup);
             }
@@ -236,6 +236,12 @@ internal sealed class MarkupOverlay : PageOverlay
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
     {
         var brush = Freeze(markup.Color, markup.Opacity);
+        if (markup.Kind == MarkupKind.Highlight)
+        {
+            drawingContext.DrawRectangle(brush, null, new Rect(markup.Start, markup.End));
+            return;
+        }
+
         var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);

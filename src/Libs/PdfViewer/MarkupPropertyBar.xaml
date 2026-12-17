@@ -37,24 +37,28 @@
                     BorderBrush="{DynamicResource App.Foreground}"
                     BorderThickness="{DynamicResource App.SwatchBorder}"
                     Click="OnSwatchClick" />
-            <TextBlock Text="Thickness"
-                       VerticalAlignment="Center"
-                       Margin="{DynamicResource App.ItemMargin}" />
-            <TextBox x:Name="ThicknessBox"
-                     Width="{DynamicResource App.NumberWidth}"
-                     Margin="{DynamicResource App.ItemMargin}"
-                     VerticalAlignment="Center"
-                     LostFocus="OnNumberLostFocus"
-                     Text="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=Explicit, StringFormat={}{0:0}}" />
-            <Slider x:Name="ThicknessSlider"
-                    Width="{DynamicResource App.SliderWidth}"
-                    Margin="{DynamicResource App.ItemMargin}"
-                    VerticalAlignment="Center"
-                    IsSnapToTickEnabled="True"
-                    TickFrequency="{x:Static local:MarkupPropertyBar.IntegerStep}"
-                    Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
-                    Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
-                    Value="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay}" />
+            <StackPanel x:Name="StrokeProperties"
+                        Orientation="Horizontal"
+                        Visibility="{Binding Surface.ShowsStroke, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Visible, TargetNullValue=Visible}">
+                <TextBlock Text="Thickness"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <TextBox x:Name="ThicknessBox"
+                         Width="{DynamicResource App.NumberWidth}"
+                         Margin="{DynamicResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         LostFocus="OnNumberLostFocus"
+                         Text="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=Explicit, StringFormat={}{0:0}}" />
+                <Slider x:Name="ThicknessSlider"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True"
+                        TickFrequency="{x:Static local:MarkupPropertyBar.IntegerStep}"
+                        Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
+                        Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
+                        Value="{Binding Surface.Thickness, ElementName=Bar, Mode=TwoWay}" />
+            </StackPanel>
             <TextBlock Text="Opacity"
                        VerticalAlignment="Center"
                        Margin="{DynamicResource App.ItemMargin}" />

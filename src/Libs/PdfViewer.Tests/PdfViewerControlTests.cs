@@ -1045,7 +1045,7 @@ public sealed class PdfViewerControlTests
         });
     }
 
-    private static byte[] HelloPdf()
+    internal static byte[] HelloPdf()
     {
         using var body = new MemoryStream();
         void Write(string text)

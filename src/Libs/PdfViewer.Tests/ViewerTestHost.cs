@@ -46,6 +46,10 @@ internal static class ViewerTestHost
 
     internal static void Drag(Window window, UIElement element, Point from, Point to)
     {
+        window.Activate();
+        element.UpdateLayout();
+        Until(() => element.IsVisible && element is FrameworkElement laidOut && laidOut.ActualWidth > 0 && laidOut.ActualHeight > 0);
+        PostPointer(window, element, from, WmMouseMove, IntPtr.Zero);
         PostPointer(window, element, from, WmLButtonDown, (IntPtr)MkLeft);
         PostPointer(window, element, to, WmMouseMove, (IntPtr)MkLeft);
         PostPointer(window, element, to, WmLButtonUp, IntPtr.Zero);
@@ -184,10 +188,10 @@ internal static class ViewerTestHost
         }
     }
 
-    internal static void Until(Func<bool> done)
+    internal static void Until(Func<bool> done, int milliseconds = 2000)
     {
         ArgumentNullException.ThrowIfNull(done);
-        var deadline = Environment.TickCount64 + 2000;
+        var deadline = Environment.TickCount64 + milliseconds;
         while (!done())
         {
             if (Environment.TickCount64 > deadline)

@@ -201,7 +201,8 @@ public sealed class MarkupCloudTests
                     Assert.Equal(CloudShape.Freeform, next.MarkupProperties.Shape);
 
                     next.Load(ViewerTestHost.SamplePath);
-                    var host = ViewerTestHost.Show(next);
+                    Window.GetWindow(control)!.Hide();
+                    var host = ViewerTestHost.ShowForPointer(next);
                     try
                     {
                         next.BeginCloud();

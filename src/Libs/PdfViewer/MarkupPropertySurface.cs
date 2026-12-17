@@ -44,6 +44,12 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
 
+    public static readonly DependencyProperty ShowsStrokeProperty = DependencyProperty.Register(
+        nameof(ShowsStroke),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(true));
+
     public static readonly DependencyProperty ShapeProperty = DependencyProperty.Register(
         nameof(Shape),
         typeof(CloudShape),
@@ -128,6 +134,12 @@ public sealed class MarkupPropertySurface : DependencyObject
         set => SetValue(ShowsCloudProperty, value);
     }
 
+    public bool ShowsStroke
+    {
+        get => (bool)GetValue(ShowsStrokeProperty);
+        set => SetValue(ShowsStrokeProperty, value);
+    }
+
     public CloudShape Shape
     {
         get => (CloudShape)GetValue(ShapeProperty);
@@ -199,7 +211,8 @@ public sealed class MarkupPropertySurface : DependencyObject
         bool showsCallout,
         double fontSize,
         bool showsCloud,
-        CloudShape shape)
+        CloudShape shape,
+        bool showsStroke)
     {
         _push = true;
         try
@@ -215,6 +228,7 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(FontSizeProperty, fontSize);
             SetValue(ShowsCloudProperty, showsCloud);
             SetCurrentValue(ShapeProperty, shape);
+            SetValue(ShowsStrokeProperty, showsStroke);
             SetValue(SwatchPropertyKey, Brush(color));
         }
         finally

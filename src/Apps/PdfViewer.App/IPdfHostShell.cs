@@ -22,6 +22,8 @@ public interface IPdfHostShell
 
     void BeginRectangle();
 
+    void BeginHighlight();
+
     void BeginCallout();
 
     void BeginCloud();

@@ -454,11 +454,13 @@ public sealed class MarkupPropertyTests
         CloudShape shape = CloudShape.Rectangular)
     {
         DateTime? stableWrite = null;
+        var stableSince = 0L;
         ViewerTestHost.Until(() =>
         {
             if (!File.Exists(path))
             {
                 stableWrite = null;
+                stableSince = 0;
                 return false;
             }
 
@@ -466,34 +468,32 @@ public sealed class MarkupPropertyTests
             if (stableWrite != written)
             {
                 stableWrite = written;
+                stableSince = Environment.TickCount64;
                 return false;
             }
 
-            try
+            if (Environment.TickCount64 - stableSince < 100)
             {
-                MarkupDefaultValues loaded = default;
-                Await(Load());
-                return loaded.Color == color
-                    && loaded.Thickness == thickness
-                    && loaded.Opacity == opacity
-                    && loaded.Ends == ends
-                    && loaded.Head == head
-                    && loaded.HeadSize == headSize
-                    && loaded.Shape == shape;
-
-                async Task Load()
-                {
-                    loaded = await MarkupDefaults.LoadAsync(
-                        store,
-                        new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1, -1));
-                }
-            }
-            catch (IOException)
-            {
-                stableWrite = null;
                 return false;
             }
-        });
+
+            MarkupDefaultValues loaded = default;
+            Await(Read());
+            return loaded.Color == color
+                && loaded.Thickness == thickness
+                && loaded.Opacity == opacity
+                && loaded.Ends == ends
+                && loaded.Head == head
+                && loaded.HeadSize == headSize
+                && loaded.Shape == shape;
+
+            async Task Read()
+            {
+                loaded = await MarkupDefaults.LoadAsync(
+                    store,
+                    new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1, -1));
+            }
+        }, 10000);
     }
 
     internal static void Await(Task task)

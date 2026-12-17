@@ -54,6 +54,7 @@ public sealed class MainWindowViewModelTests
         Assert.True(viewModel.LineCommand.CanExecute(null));
         Assert.True(viewModel.ArrowCommand.CanExecute(null));
         Assert.True(viewModel.RectangleCommand.CanExecute(null));
+        Assert.True(viewModel.HighlightCommand.CanExecute(null));
         Assert.True(viewModel.TypewriterCommand.CanExecute(null));
         Assert.True(viewModel.TextBoxCommand.CanExecute(null));
         Assert.True(viewModel.CalloutCommand.CanExecute(null));
@@ -71,6 +72,7 @@ public sealed class MainWindowViewModelTests
         viewModel.LineCommand.Execute(null);
         viewModel.ArrowCommand.Execute(null);
         viewModel.RectangleCommand.Execute(null);
+        viewModel.HighlightCommand.Execute(null);
         viewModel.TypewriterCommand.Execute(null);
         viewModel.TextBoxCommand.Execute(null);
         viewModel.CalloutCommand.Execute(null);
@@ -86,6 +88,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(1, shell.LineCalls);
         Assert.Equal(1, shell.ArrowCalls);
         Assert.Equal(1, shell.RectangleCalls);
+        Assert.Equal(1, shell.HighlightCalls);
         Assert.Equal(1, shell.TypewriterCalls);
         Assert.Equal(1, shell.TextBoxCalls);
         Assert.Equal(1, shell.CalloutCalls);
@@ -295,6 +298,7 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.LineCommand.CanExecute(null));
         Assert.False(viewModel.ArrowCommand.CanExecute(null));
         Assert.False(viewModel.RectangleCommand.CanExecute(null));
+        Assert.False(viewModel.HighlightCommand.CanExecute(null));
         Assert.False(viewModel.TypewriterCommand.CanExecute(null));
         Assert.False(viewModel.TextBoxCommand.CanExecute(null));
         Assert.False(viewModel.CalloutCommand.CanExecute(null));
@@ -364,6 +368,8 @@ public sealed class MainWindowViewModelTests
 
         public int RectangleCalls { get; private set; }
 
+        public int HighlightCalls { get; private set; }
+
         public int TypewriterCalls { get; private set; }
 
         public int TextBoxCalls { get; private set; }
@@ -432,6 +438,8 @@ public sealed class MainWindowViewModelTests
         public void BeginArrow() => ArrowCalls++;
 
         public void BeginRectangle() => RectangleCalls++;
+
+        public void BeginHighlight() => HighlightCalls++;
 
         public void BeginTypewriter() => TypewriterCalls++;
 

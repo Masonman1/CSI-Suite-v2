@@ -7,7 +7,8 @@ internal enum MarkupKind
 {
     Line,
     Rectangle,
-    Arrow
+    Arrow,
+    Highlight
 }
 
 internal enum MarkupHandle

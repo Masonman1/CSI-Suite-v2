@@ -366,7 +366,7 @@ public sealed class MarkupArrowTests
         Assert.True(color.A > 200 && color.R > 180 && color.G < 40 && color.B < 40, $"red {point}={color}");
     }
 
-    private static void AssertClear(PdfViewerControl control, Point point)
+    internal static void AssertClear(PdfViewerControl control, Point point)
     {
         var color = ViewerTestHost.Pixel(control.MarkupLayer, (int)Math.Round(point.X), (int)Math.Round(point.Y));
         Assert.True(color.A < 20, $"clear {point}={color}");

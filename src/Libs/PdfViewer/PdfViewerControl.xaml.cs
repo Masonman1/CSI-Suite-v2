@@ -88,6 +88,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private bool _writingDefaults;
     private bool _pageNumberEdit;
     private string? _sourcePath;
+    private int _characterPage = -1;
+    private IReadOnlyList<Rect> _characters = Array.Empty<Rect>();
 
     public PdfViewerControl()
     {
@@ -133,7 +135,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ApplyMarkup,
             OpenEditor,
             SchedulePlacement,
-            ExtendDown);
+            ExtendDown,
+            HighlightGlyphs);
         MarkupProperties = new MarkupPropertySurface();
         MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize, OnSurfaceShape);
         MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
@@ -466,6 +469,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         BeginMarkup(() => _markup.Begin(MarkupKind.Rectangle));
     }
 
+    public void BeginHighlight()
+    {
+        BeginMarkup(() => _markup.Begin(MarkupKind.Highlight));
+    }
+
     public void BeginCallout()
     {
         BeginMarkup(() => _markup.BeginCallout());
@@ -544,6 +552,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _renderer.Load(path);
         _sourcePath = path;
+        _characterPage = -1;
+        _characters = Array.Empty<Rect>();
         Split(SplitKind.None);
         _primary.History.Clear();
         _secondary.History.Clear();
@@ -1065,6 +1075,35 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _pointer.Lost(PaneFrom(sender));
     }
 
+    private IReadOnlyList<Rect> HighlightGlyphs()
+    {
+        if (_markup.Tool != MarkupToolKind.Highlight || PageCount < 1)
+        {
+            return Array.Empty<Rect>();
+        }
+
+        return PageCharacters(_primary.Page);
+    }
+
+    private IReadOnlyList<Rect> PageCharacters(int page)
+    {
+        if (page == _characterPage)
+        {
+            return _characters;
+        }
+
+        var chars = PageText.Chars(_renderer.CopyDocument(), page, PageCount);
+        var bounds = new Rect[chars.Count];
+        for (var index = 0; index < chars.Count; index++)
+        {
+            bounds[index] = chars[index].Bounds;
+        }
+
+        _characterPage = page;
+        _characters = bounds;
+        return bounds;
+    }
+
     private void CancelMarkup()
     {
         _markup.ClearSelection();
@@ -1076,7 +1115,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void ApplyMarkup()
     {
         _markupSlot.Apply(_primary.Scale.PageSize, _primary.Zoom);
-        _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
+        _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom, HighlightGlyphs());
         _markup.CopyEditorStyle(out var fontSize, out var color);
         _editor.Apply(fontSize, color);
         PublishProperties();
@@ -1119,7 +1158,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 _markup.ShowsCallout,
                 callout.FontSize,
                 _markup.ShowsCloud,
-                shape);
+                shape,
+                _markup.ShowsStroke);
             return;
         }
 
@@ -1142,7 +1182,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 _markup.ShowsCallout,
                 fontSize,
                 _markup.ShowsCloud,
-                cloud.Shape);
+                cloud.Shape,
+                _markup.ShowsStroke);
             return;
         }
 
@@ -1164,7 +1205,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 _markup.ShowsCallout,
                 fontSize,
                 _markup.ShowsCloud,
-                shape);
+                shape,
+                _markup.ShowsStroke);
             return;
         }
 
@@ -1180,7 +1222,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _markup.ShowsCallout,
             fontSize,
             _markup.ShowsCloud,
-            shape);
+            shape,
+            _markup.ShowsStroke);
     }
 
     private void OnSurfaceColor(Color color)

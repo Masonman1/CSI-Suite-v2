@@ -16,6 +16,7 @@ internal sealed class PointerGate
     private readonly Action<TextMarkup, string, bool> _openEditor;
     private readonly Action<TextMarkup> _schedulePlacement;
     private readonly Func<bool> _extend;
+    private readonly Func<IReadOnlyList<Rect>> _glyphs;
 
     public PointerGate(
         Func<IPointerTool> tool,
@@ -27,7 +28,8 @@ internal sealed class PointerGate
         Action applyMarkup,
         Action<TextMarkup, string, bool> openEditor,
         Action<TextMarkup> schedulePlacement,
-        Func<bool> extend)
+        Func<bool> extend,
+        Func<IReadOnlyList<Rect>> glyphs)
     {
         ArgumentNullException.ThrowIfNull(tool);
         ArgumentNullException.ThrowIfNull(primary);
@@ -39,6 +41,7 @@ internal sealed class PointerGate
         ArgumentNullException.ThrowIfNull(openEditor);
         ArgumentNullException.ThrowIfNull(schedulePlacement);
         ArgumentNullException.ThrowIfNull(extend);
+        ArgumentNullException.ThrowIfNull(glyphs);
         _tool = tool;
         _primary = primary;
         _pageImage = pageImage;
@@ -49,6 +52,7 @@ internal sealed class PointerGate
         _openEditor = openEditor;
         _schedulePlacement = schedulePlacement;
         _extend = extend;
+        _glyphs = glyphs;
     }
 
     public void Down(PagePane pane, MouseButtonEventArgs e)
@@ -186,7 +190,7 @@ internal sealed class PointerGate
 
     private bool EndMarkupDrag()
     {
-        if (!_markup.Release(_primary.Page, _extend()))
+        if (!_markup.Release(_primary.Page, _extend(), _glyphs()))
         {
             return false;
         }

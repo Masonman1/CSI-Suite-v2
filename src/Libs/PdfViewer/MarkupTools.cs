@@ -8,6 +8,7 @@ internal enum MarkupToolKind
     Line,
     Arrow,
     Rectangle,
+    Highlight,
     Typewriter,
     TextBox,
     Callout,
@@ -28,6 +29,7 @@ internal static class MarkupTools
             MarkupToolKind.Line => "Line",
             MarkupToolKind.Arrow => "Arrow",
             MarkupToolKind.Rectangle => "Rectangle",
+            MarkupToolKind.Highlight => "Highlight",
             MarkupToolKind.Typewriter => "Typewriter",
             MarkupToolKind.TextBox => "Text box",
             MarkupToolKind.Callout => "Callout",
@@ -45,7 +47,7 @@ internal static class MarkupTools
     {
         return kind switch
         {
-            MarkupToolKind.Line or MarkupToolKind.Arrow or MarkupToolKind.Rectangle or MarkupToolKind.Callout or MarkupToolKind.Cloud => Cursors.Arrow,
+            MarkupToolKind.Line or MarkupToolKind.Arrow or MarkupToolKind.Rectangle or MarkupToolKind.Highlight or MarkupToolKind.Callout or MarkupToolKind.Cloud => Cursors.Arrow,
             MarkupToolKind.Typewriter => Cursors.IBeam,
             _ => null,
         };

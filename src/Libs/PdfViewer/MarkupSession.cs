@@ -74,7 +74,7 @@ internal sealed class MarkupSession
     public static bool Hits(PdfMarkup markup, Point pagePoint)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        if (markup.Kind == MarkupKind.Rectangle)
+        if (IsArea(markup.Kind))
         {
             return Bounds(markup).Contains(pagePoint);
         }
@@ -90,7 +90,7 @@ internal sealed class MarkupSession
             return false;
         }
 
-        if (markup.Kind == MarkupKind.Rectangle)
+        if (IsArea(markup.Kind))
         {
             return Bounds(markup).IntersectsWith(pageRect);
         }
@@ -178,6 +178,18 @@ internal sealed class MarkupSession
         _dragging = false;
     }
 
+    internal bool TryDrag(out Point anchor, out Point current)
+    {
+        anchor = _anchor;
+        current = _current;
+        return _dragging;
+    }
+
+    private static bool IsArea(MarkupKind kind)
+    {
+        return kind is MarkupKind.Rectangle or MarkupKind.Highlight;
+    }
+
     private PdfMarkup Create(
         MarkupKind kind,
         int page,
@@ -190,7 +202,7 @@ internal sealed class MarkupSession
     {
         var start = _anchor;
         var end = _current;
-        if (kind == MarkupKind.Rectangle)
+        if (IsArea(kind))
         {
             start = new Point(Math.Min(_anchor.X, _current.X), Math.Min(_anchor.Y, _current.Y));
             end = new Point(Math.Max(_anchor.X, _current.X), Math.Max(_anchor.Y, _current.Y));
@@ -203,7 +215,7 @@ internal sealed class MarkupSession
     {
         var width = Math.Abs(end.X - start.X);
         var height = Math.Abs(end.Y - start.Y);
-        if (kind == MarkupKind.Rectangle)
+        if (IsArea(kind))
         {
             return width >= MinimumSize && height >= MinimumSize;
         }

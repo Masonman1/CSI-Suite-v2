@@ -22,6 +22,7 @@
                     <MenuItem Header="_Line" Command="{Binding LineCommand}" />
                     <MenuItem Header="Arro_w" Command="{Binding ArrowCommand}" />
                     <MenuItem Header="_Rectangle" Command="{Binding RectangleCommand}" />
+                    <MenuItem Header="_Highlight" Command="{Binding HighlightCommand}" />
                     <MenuItem Header="_Typewriter" Command="{Binding TypewriterCommand}" />
                     <MenuItem Header="Text _box" Command="{Binding TextBoxCommand}" />
                     <MenuItem Header="Ca_llout" Command="{Binding CalloutCommand}" />

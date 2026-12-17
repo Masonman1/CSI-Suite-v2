@@ -128,6 +128,7 @@ internal sealed class MarkupMode
             {
                 MarkupKind.Line => MarkupToolKind.Line,
                 MarkupKind.Arrow => MarkupToolKind.Arrow,
+                MarkupKind.Highlight => MarkupToolKind.Highlight,
                 _ => MarkupToolKind.Rectangle,
             };
         }
@@ -135,9 +136,13 @@ internal sealed class MarkupMode
 
     internal bool ShowsArrow => Tool == MarkupToolKind.Arrow || HasSelectedArrow() || ShowsCallout;
 
+    internal bool ShowsStroke => !ShowsHighlight;
+
     internal bool ShowsCallout => Tool == MarkupToolKind.Callout || HasSelectedCallout();
 
     internal bool ShowsCloud => Tool == MarkupToolKind.Cloud || HasSelectedCloud();
+
+    private bool ShowsHighlight => Tool == MarkupToolKind.Highlight || HasSelectedHighlight();
 
     internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0;
 
@@ -537,8 +542,9 @@ internal sealed class MarkupMode
         return true;
     }
 
-    public bool Release(int page, bool extend)
+    public bool Release(int page, bool extend, IReadOnlyList<Rect> glyphs)
     {
+        ArgumentNullException.ThrowIfNull(glyphs);
         if (!_dragging)
         {
             return false;
@@ -591,6 +597,12 @@ internal sealed class MarkupMode
                 _store.Add(stamp);
             }
 
+            return true;
+        }
+
+        if (_kind == MarkupKind.Highlight)
+        {
+            ReleaseHighlight(page, extend, glyphs);
             return true;
         }
 
@@ -919,6 +931,19 @@ internal sealed class MarkupMode
         return _clouds.Items.Count > 0;
     }
 
+    private bool HasSelectedHighlight()
+    {
+        foreach (var markup in _selection.Items)
+        {
+            if (markup.Kind == MarkupKind.Highlight)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal void CopyCloud(out CloudShape shape)
     {
         if (_clouds.Items.Count > 0)
@@ -963,9 +988,10 @@ internal sealed class MarkupMode
         headSize = _headSize;
     }
 
-    public void Apply(MarkupOverlay overlay, int page, double zoom)
+    public void Apply(MarkupOverlay overlay, int page, double zoom, IReadOnlyList<Rect> glyphs)
     {
         ArgumentNullException.ThrowIfNull(overlay);
+        ArgumentNullException.ThrowIfNull(glyphs);
         var strokes = page >= 1 ? _store.ForPage(page) : Array.Empty<PdfMarkup>();
         var text = page >= 1 ? VisibleText(page) : Array.Empty<TextMarkup>();
         var stamps = page >= 1 ? _store.StampsForPage(page) : Array.Empty<StampMarkup>();
@@ -993,6 +1019,10 @@ internal sealed class MarkupMode
             else if (_stampTool)
             {
                 stampDraft = CaptureStamp(page, commit: false);
+            }
+            else if (_kind == MarkupKind.Highlight)
+            {
+                draft = HighlightDraft(page, glyphs);
             }
             else
             {
@@ -1432,6 +1462,42 @@ internal sealed class MarkupMode
         }
 
         _calloutGesture.Note(current, updated);
+    }
+
+    private void ReleaseHighlight(int page, bool extend, IReadOnlyList<Rect> glyphs)
+    {
+        if (_session.TryDrag(out var anchor, out var current) && HighlightSnap.TryBounds(glyphs, anchor, current, out var bounds))
+        {
+            _session.Cancel();
+            _store.Add(HighlightOf(page, bounds.TopLeft, bounds.BottomRight));
+            DropSelection();
+            return;
+        }
+
+        var markup = _session.Release(MarkupKind.Highlight, page, _color, _thickness, _opacity, _ends, _head, _headSize);
+        if (markup is not null)
+        {
+            _store.Add(markup);
+            DropSelection();
+            return;
+        }
+
+        SelectAt(_pressPoint, page, extend);
+    }
+
+    private PdfMarkup? HighlightDraft(int page, IReadOnlyList<Rect> glyphs)
+    {
+        if (_session.TryDrag(out var anchor, out var current) && HighlightSnap.TryBounds(glyphs, anchor, current, out var bounds))
+        {
+            return HighlightOf(page, bounds.TopLeft, bounds.BottomRight);
+        }
+
+        return _session.Draft(MarkupKind.Highlight, page, _color, _thickness, _opacity, _ends, _head, _headSize);
+    }
+
+    private PdfMarkup HighlightOf(int page, Point start, Point end)
+    {
+        return new PdfMarkup(MarkupKind.Highlight, page, start, end, _color, _thickness, _opacity, _ends, _head, _headSize);
     }
 
     private void ReleaseCloud(int page, bool extend)

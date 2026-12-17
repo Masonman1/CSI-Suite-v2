@@ -17,6 +17,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly RelayCommand _lineCommand;
     private readonly RelayCommand _arrowCommand;
     private readonly RelayCommand _rectangleCommand;
+    private readonly RelayCommand _highlightCommand;
     private readonly RelayCommand _typewriterCommand;
     private readonly RelayCommand _textBoxCommand;
     private readonly RelayCommand _calloutCommand;
@@ -45,6 +46,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _lineCommand = Tool(_shell.BeginLine);
         _arrowCommand = Tool(_shell.BeginArrow);
         _rectangleCommand = Tool(_shell.BeginRectangle);
+        _highlightCommand = Tool(_shell.BeginHighlight);
         _typewriterCommand = Tool(_shell.BeginTypewriter);
         _textBoxCommand = Tool(_shell.BeginTextBox);
         _calloutCommand = Tool(_shell.BeginCallout);
@@ -64,6 +66,7 @@ public sealed class MainWindowViewModel : ObservableObject
             _lineCommand,
             _arrowCommand,
             _rectangleCommand,
+            _highlightCommand,
             _typewriterCommand,
             _textBoxCommand,
             _calloutCommand,
@@ -101,6 +104,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand ArrowCommand => _arrowCommand;
 
     public ICommand RectangleCommand => _rectangleCommand;
+
+    public ICommand HighlightCommand => _highlightCommand;
 
     public ICommand TypewriterCommand => _typewriterCommand;
 
