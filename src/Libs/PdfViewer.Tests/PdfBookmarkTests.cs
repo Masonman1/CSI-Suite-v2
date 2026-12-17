@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using PdfViewer;
 using Xunit;
@@ -84,7 +85,7 @@ public sealed class PdfBookmarkTests
     }
 
     [Fact]
-    public void Page_change_selects_the_bookmark_before_the_bitmap_changes()
+    public void Page_change_selects_the_bookmark_and_replaces_the_drawing()
     {
         UseShown(BuildOutlinePdf(), control =>
         {
@@ -96,7 +97,8 @@ public sealed class PdfBookmarkTests
             Assert.Equal(2, control.CurrentPage);
             var section = Assert.IsType<PdfBookmark>(control.Outline.SelectedItem);
             Assert.Equal("Section", section.Title);
-            Assert.Same(first, control.PageImage.Source);
+            Assert.NotSame(first, control.PageImage.Source);
+            Assert.IsType<DrawingGroup>(Assert.IsType<DrawingImage>(control.PageImage.Source).Drawing);
         });
     }
 

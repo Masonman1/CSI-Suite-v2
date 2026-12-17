@@ -1,0 +1,68 @@
+using System.Windows;
+using System.Windows.Media;
+using PdfLibrary.Document;
+using PdfLibrary.Rendering.Wpf;
+using PdfLibrary.Structure;
+
+namespace PdfViewer;
+
+internal sealed class VectorPage : IDisposable
+{
+    private const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;
+
+    private readonly Dictionary<int, (DrawingImage Image, Size Size)> _pages = new();
+    private PdfDocument? _document;
+
+    public void Open(string path)
+    {
+        Close();
+        _document = PdfDocument.Load(path);
+    }
+
+    public bool TryPage(int page, out DrawingImage image, out Size size)
+    {
+        image = null!;
+        size = default;
+        if (_document is null || page < 1)
+        {
+            return false;
+        }
+
+        if (_pages.TryGetValue(page, out var cached))
+        {
+            image = cached.Image;
+            size = cached.Size;
+            return size.Width > 0 && size.Height > 0;
+        }
+
+        var pdfPage = _document.GetPage(page - 1);
+        if (pdfPage is null)
+        {
+            return false;
+        }
+
+        var drawing = pdfPage.RenderToDrawing(DipScale);
+        var geometry = pdfPage.GetGeometry(DipScale);
+        image = drawing.ToPageImage(geometry.PixelWidth, geometry.PixelHeight);
+        size = new Size(geometry.PixelWidth, geometry.PixelHeight);
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            return false;
+        }
+
+        _pages[page] = (image, size);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        Close();
+    }
+
+    private void Close()
+    {
+        _pages.Clear();
+        _document?.Dispose();
+        _document = null;
+    }
+}

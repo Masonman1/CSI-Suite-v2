@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 
 namespace PdfViewer;
 
@@ -12,13 +11,11 @@ internal sealed class PagePane : IDisposable
     public PagePane(
         ScrollViewer viewport,
         Image pageImage,
-        Dispatcher dispatcher,
         Action<PagePane, double> setZoom,
         Action<PagePane, int> showPage)
     {
         ArgumentNullException.ThrowIfNull(viewport);
         ArgumentNullException.ThrowIfNull(pageImage);
-        ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(setZoom);
         ArgumentNullException.ThrowIfNull(showPage);
         Viewport = viewport;
@@ -26,8 +23,6 @@ internal sealed class PagePane : IDisposable
         _setZoom = setZoom;
         _showPage = showPage;
         Scale = new PageImageScale();
-        Ready = new PageRenderReady();
-        Detail = new PageDetailRender(dispatcher);
     }
 
     public ScrollViewer Viewport { get; }
@@ -36,9 +31,7 @@ internal sealed class PagePane : IDisposable
 
     public PageImageScale Scale { get; }
 
-    public PageRenderReady Ready { get; }
-
-    public PageDetailRender Detail { get; }
+    public int ShownPage { get; private set; }
 
     public PendingOffset Offsets { get; } = new();
 
@@ -69,6 +62,16 @@ internal sealed class PagePane : IDisposable
     public void SetPage(int page)
     {
         Page = page;
+    }
+
+    public void HoldShown(int page)
+    {
+        ShownPage = page;
+    }
+
+    public void ClearShownPage()
+    {
+        ShownPage = 0;
     }
 
     public void SetZoom(double zoom)
@@ -153,7 +156,6 @@ internal sealed class PagePane : IDisposable
 
     public void Dispose()
     {
-        Detail.Dispose();
         Scale.Dispose();
     }
 }

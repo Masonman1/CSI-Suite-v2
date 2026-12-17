@@ -92,7 +92,6 @@ public sealed class MarkupHighlightTests
         WithHello((control, window, glyphs) =>
         {
             control.Zoom = 2;
-            ViewerTestHost.Wait(TimeSpan.FromMilliseconds(500));
             control.UpdateLayout();
             var ink = Find(control, glyphs, mark: true);
             var inkBefore = Sample(control, ink);
@@ -169,13 +168,14 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
-    public void Highlight_band_stays_aligned_after_the_high_res_swap()
+    public void Highlight_band_stays_aligned_when_zoomed()
     {
         WithHello((control, window, glyphs) =>
         {
+            var drawing = Assert.IsType<DrawingGroup>(Assert.IsType<DrawingImage>(control.PageImage.Source).Drawing);
             control.Zoom = PdfViewerControl.MaxZoom;
-            ViewerTestHost.Until(() => PdfViewerControlTests.Drawings(control.PageImage.Source).Count == 2);
             control.UpdateLayout();
+            Assert.Same(drawing, Assert.IsType<DrawingImage>(control.PageImage.Source).Drawing);
             var underlay = (UIElement)control.HighlightLayer.Parent;
             Assert.True(
                 control.PageHost.Children.IndexOf(underlay) < control.PageHost.Children.IndexOf(control.PageImage),
@@ -183,9 +183,9 @@ public sealed class MarkupHighlightTests
 
             var ink = Find(control, glyphs, mark: true);
             var paper = Find(control, glyphs, mark: false);
-            var clip = PdfViewerControlTests.Drawings(control.PageImage.Source)[^1];
-            Assert.True(clip.Rect.Contains(ink), $"clip {clip.Rect} missed ink {ink}");
-            Assert.True(clip.Rect.Contains(paper), $"clip {clip.Rect} missed paper {paper}");
+            var page = new Rect(new Size(control.PageImage.Source.Width, control.PageImage.Source.Height));
+            Assert.True(page.Contains(ink), $"page {page} missed ink {ink}");
+            Assert.True(page.Contains(paper), $"page {page} missed paper {paper}");
             var inkBefore = Sample(control, ink);
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
@@ -206,7 +206,6 @@ public sealed class MarkupHighlightTests
         WithHello((control, window, glyphs) =>
         {
             control.Zoom = 2;
-            ViewerTestHost.Wait(TimeSpan.FromMilliseconds(500));
             control.UpdateLayout();
             var ink = Find(control, glyphs, mark: true);
             var paper = Find(control, glyphs, mark: false);
@@ -597,16 +596,18 @@ public sealed class MarkupHighlightTests
     private static BitmapSource PageBitmap(ImageSource? source)
     {
         var drawing = Assert.IsType<DrawingImage>(source);
-        var group = Assert.IsType<DrawingGroup>(drawing.Drawing);
-        foreach (var child in group.Children)
+        var width = Math.Max(1, (int)Math.Ceiling(drawing.Width));
+        var height = Math.Max(1, (int)Math.Ceiling(drawing.Height));
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
         {
-            if (child is ImageDrawing image && image.ImageSource is BitmapSource bitmap)
-            {
-                return bitmap;
-            }
+            context.DrawDrawing(drawing.Drawing);
         }
 
-        throw new InvalidOperationException("The page has no bitmap.");
+        var bitmap = new RenderTargetBitmap(width, height, PdfUnits.DipPerInch, PdfUnits.DipPerInch, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private static bool CoveredGlyph(PdfViewerControl control, Rect[] glyphs)

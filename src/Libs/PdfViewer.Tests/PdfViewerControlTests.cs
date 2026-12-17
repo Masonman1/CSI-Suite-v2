@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using PdfViewer;
 using Xunit;
 
@@ -15,7 +14,7 @@ namespace PdfViewer.Tests;
 public sealed class PdfViewerControlTests
 {
     [Fact]
-    public void Load_sets_page_count_current_page_zoom_and_bitmap()
+    public void Load_sets_page_count_current_page_zoom_and_drawing()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -32,12 +31,8 @@ public sealed class PdfViewerControlTests
                 Assert.NotNull(page);
                 Assert.Equal(96d, page.Width);
                 Assert.Equal(96d, page.Height);
-                Assert.Single(Drawings(page));
-                var bitmap = BaseBitmap(page);
-                Assert.Equal(Pixels(page.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
-                Assert.Equal(Pixels(page.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
-                Assert.Equal(PageImageScale.FirstDpi, bitmap.DpiX);
-                Assert.Equal(PageImageScale.FirstDpi, bitmap.DpiY);
+                Assert.True(PageDrawing(page).Children.Count > 0);
+                Assert.Equal(Transform.Identity, control.PageImage.LayoutTransform);
             }
             finally
             {
@@ -48,7 +43,7 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Zoom_replaces_pixels_without_changing_page_layout()
+    public void Zoom_scales_the_drawing_without_replacing_it()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -62,30 +57,16 @@ public sealed class PdfViewerControlTests
                 Assert.NotNull(page);
                 var width = page.Width;
                 var height = page.Height;
+                var drawing = PageDrawing(page);
                 Assert.Equal(Transform.Identity, control.PageImage.LayoutTransform);
-                var first = ClipBitmap(page);
 
                 control.Zoom = 2;
-                Assert.Same(first, ClipBitmap(control.PageImage.Source));
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
                 var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
                 Assert.Equal(2d, scale.ScaleX);
                 Assert.Equal(2d, scale.ScaleY);
-
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, page));
-                var sharpSource = control.PageImage.Source;
-                Assert.Equal(2, Drawings(sharpSource).Count);
-                Assert.Same(first, BaseBitmap(sharpSource));
-                var sharp = ClipBitmap(sharpSource);
-                Assert.NotSame(first, sharp);
-                var visible = VisiblePage(control);
-                var target = Math.Min(control.Zoom, PageImageScale.RenderZoom);
-                Assert.Equal(Pixels(visible.Width, target), sharp.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, target), sharp.PixelHeight);
-                Assert.Equal(width, sharpSource.Width);
-                Assert.Equal(height, sharpSource.Height);
-                var after = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                Assert.Equal(scale.ScaleX, after.ScaleX);
-                Assert.Equal(scale.ScaleY, after.ScaleY);
+                Assert.Equal(width, control.PageImage.Source.Width);
+                Assert.Equal(height, control.PageImage.Source.Height);
             }
             finally
             {
@@ -120,10 +101,10 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
-                var bitmap = ClipBitmap(control.PageImage.Source);
+                var drawing = PageDrawing(control.PageImage.Source);
                 control.Zoom = 2;
                 Assert.Equal(2d, control.Zoom);
-                Assert.Same(bitmap, ClipBitmap(control.PageImage.Source));
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
                 var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
                 Assert.Equal(2d, scale.ScaleX);
                 Assert.Equal(2d, scale.ScaleY);
@@ -139,7 +120,7 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Wheel_zoom_keeps_the_prerendered_bitmap()
+    public void Wheel_zoom_keeps_the_drawing_and_page_change_replaces_it()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -149,25 +130,21 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
-                var detail = control.PageImage.Source;
+                var drawing = PageDrawing(control.PageImage.Source);
                 ViewerTestHost.RaiseWheel(control, 120);
                 Assert.Equal(1.1, control.Zoom);
-                Assert.True(control.Zoom <= PageImageScale.FirstZoom);
-                Assert.Same(detail, control.PageImage.Source);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Same(detail, control.PageImage.Source);
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
+                Assert.Equal(1.1, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
 
                 control.Zoom = 1;
-                var before = control.PageImage.Source;
+                var first = PageDrawing(control.PageImage.Source);
                 control.CurrentPage = 2;
                 Assert.Equal(2, control.CurrentPage);
-                Assert.Same(before, control.PageImage.Source);
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, before));
-                var page = BaseBitmap(control.PageImage.Source);
-                Assert.Equal(Pixels(control.PageImage.Source.Width, PageImageScale.FirstZoom), page.PixelWidth);
-                Assert.Equal(Pixels(control.PageImage.Source.Height, PageImageScale.FirstZoom), page.PixelHeight);
-                Assert.Equal(PageImageScale.FirstDpi, page.DpiX);
-                Assert.Equal(PageImageScale.FirstDpi, page.DpiY);
+                var second = PageDrawing(control.PageImage.Source);
+                Assert.NotSame(first, second);
+                Assert.True(second.Children.Count > 0);
+                control.CurrentPage = 1;
+                Assert.Same(first, PageDrawing(control.PageImage.Source));
             }
             finally
             {
@@ -178,7 +155,7 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Wheel_zoom_past_the_prerender_renders_once_after_settle()
+    public void Wheel_zoom_keeps_one_drawing()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -188,38 +165,23 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
-                var first = control.PageImage.Source;
-                Assert.NotNull(first);
-                var notches = 0;
-                while (control.Zoom <= PageImageScale.FirstZoom)
+                var drawing = PageDrawing(control.PageImage.Source);
+                var width = control.PageImage.Source.Width;
+                var height = control.PageImage.Source.Height;
+                for (var notch = 0; notch < 8; notch++)
                 {
                     ViewerTestHost.RaiseWheel(control, 120);
-                    notches++;
-                    Assert.True(notches < 40);
+                    Assert.Same(drawing, PageDrawing(control.PageImage.Source));
+                    var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
+                    Assert.Equal(control.Zoom, scale.ScaleX);
+                    Assert.Equal(control.Zoom, scale.ScaleY);
                 }
 
-                Assert.Same(first, control.PageImage.Source);
-                var width = first.Width;
-                var height = first.Height;
-                var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, first));
-                var sharpSource = control.PageImage.Source;
-                Assert.NotSame(first, sharpSource);
-                Assert.Same(BaseBitmap(first), BaseBitmap(sharpSource));
-                var visible = VisiblePage(control);
-                var target = Math.Min(control.Zoom, PageImageScale.RenderZoom);
-                var sharp = ClipBitmap(sharpSource);
-                Assert.Equal(Pixels(visible.Width, target), sharp.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, target), sharp.PixelHeight);
-                Assert.Equal(width, sharpSource.Width);
-                Assert.Equal(height, sharpSource.Height);
-                var after = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                Assert.Equal(scale.ScaleX, after.ScaleX);
-                Assert.Equal(scale.ScaleY, after.ScaleY);
-
+                Assert.True(control.Zoom > 1.25);
+                Assert.Equal(width, control.PageImage.Source.Width);
+                Assert.Equal(height, control.PageImage.Source.Height);
                 ViewerTestHost.RaiseWheel(control, -120);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Same(sharpSource, control.PageImage.Source);
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
             }
             finally
             {
@@ -266,13 +228,17 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
-                Assert.Equal(PdfViewerControl.MaxZoom, PageImageScale.RenderZoom);
+                var drawing = PageDrawing(control.PageImage.Source);
+                Assert.Equal(8d, PdfViewerControl.MaxZoom);
                 Assert.True(PdfViewerControl.MaxZoom >= previousMaximum * 2);
                 control.Zoom = previousMaximum;
                 ViewerTestHost.RaiseWheel(control, 120);
                 Assert.True(control.Zoom > previousMaximum);
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
                 control.Zoom = PdfViewerControl.MaxZoom;
                 Assert.Equal(PdfViewerControl.MaxZoom, control.Zoom);
+                Assert.Equal(PdfViewerControl.MaxZoom, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
             }
             finally
             {
@@ -283,7 +249,7 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Settled_zoom_and_pan_render_the_visible_region_at_the_higher_dpi()
+    public void Zoom_and_pan_keep_the_same_drawing()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -293,182 +259,25 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control, 220, 220);
-                var first = control.PageImage.Source;
-                Assert.NotNull(first);
+                var drawing = PageDrawing(control.PageImage.Source);
+                var width = control.PageImage.Source.Width;
+                var height = control.PageImage.Source.Height;
                 control.Zoom = PdfViewerControl.MaxZoom;
+                control.UpdateLayout();
                 var live = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
                 Assert.Equal(PdfViewerControl.MaxZoom, live.ScaleX);
                 Assert.Equal(PdfViewerControl.MaxZoom, live.ScaleY);
-                Assert.Same(first, control.PageImage.Source);
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
+                Assert.Equal(width, control.PageImage.Source.Width);
+                Assert.Equal(height, control.PageImage.Source.Height);
 
-                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var settled = control.PageImage.Source;
-                AssertSameClip(control, first, settled);
-
-                control.Viewport.ScrollToHorizontalOffset(control.Viewport.HorizontalOffset + 1);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Same(settled, control.PageImage.Source);
-
-                Assert.True(control.Viewport.ScrollableWidth > 160, $"scrollable={control.Viewport.ScrollableWidth}");
-                control.Viewport.ScrollToHorizontalOffset(160);
-                Assert.Same(settled, control.PageImage.Source);
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, settled));
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                AssertSameClip(control, first, control.PageImage.Source);
-            }
-            finally
-            {
-                window?.Close();
-                control.Dispose();
-            }
-        });
-    }
-
-    [Fact]
-    public void Settled_raster_is_at_the_capped_dpi()
-    {
-        ViewerTestHost.RunSta(() =>
-        {
-            var control = new PdfViewerControl();
-            Window? window = null;
-            try
-            {
-                control.Load(ViewerTestHost.SamplePath);
-                window = ViewerTestHost.Show(control);
-                control.Zoom = 2;
-                var live = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                Assert.Equal(2d, live.ScaleX);
-                Assert.Equal(2d, live.ScaleY);
-                Assert.Single(Drawings(control.PageImage.Source));
-                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var source = control.PageImage.Source;
-                var capped = CapPixelsPerPoint.Zoom(control.Zoom, source.Width, source.Height);
-                var visible = VisiblePage(control);
-                var sharp = ClipBitmap(source);
-                Assert.Equal(Pixels(visible.Width, capped), sharp.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, capped), sharp.PixelHeight);
-                Assert.True(sharp.DpiX > PageImageScale.FirstDpi, $"dpiX={sharp.DpiX}");
-                Assert.Equal(2d, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
-            }
-            finally
-            {
-                window?.Close();
-                control.Dispose();
-            }
-        });
-    }
-
-    [Fact]
-    public void Settled_large_page_raster_stays_inside_the_pixel_budget()
-    {
-        ViewerTestHost.RunSta(() =>
-        {
-            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
-            File.WriteAllBytes(path, PagePdf(600, 600));
-            var control = new PdfViewerControl();
-            Window? window = null;
-            try
-            {
-                control.Load(path);
-                window = ViewerTestHost.Show(control, 240, 240);
-                var page = control.PageImage.Source;
-                Assert.NotNull(page);
-                control.Zoom = 4;
-                var live = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                Assert.Equal(4d, live.ScaleX);
-                Assert.Same(page, control.PageImage.Source);
-                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2, 10000);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var source = control.PageImage.Source;
-                var capped = CapPixelsPerPoint.Zoom(control.Zoom, source.Width, source.Height);
-                var edge = Math.Max(source.Width, source.Height) * capped;
-                Assert.True(capped < control.Zoom, $"capped={capped} zoom={control.Zoom}");
-                Assert.True(edge <= CapPixelsPerPoint.MaxEdge, $"edge={edge}");
-                Assert.True(edge * edge <= CapPixelsPerPoint.MaxPixels + 1d, $"pixels={edge * edge}");
-                var visible = VisiblePage(control);
-                var sharp = ClipBitmap(source);
-                Assert.Equal(Pixels(visible.Width, capped), sharp.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, capped), sharp.PixelHeight);
-                Assert.True(sharp.DpiX < control.Zoom * PdfUnits.DipPerInch, $"dpiX={sharp.DpiX}");
-                Assert.Equal(4d, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
-            }
-            finally
-            {
-                window?.Close();
-                control.Dispose();
-                File.Delete(path);
-            }
-        });
-    }
-
-    [Fact]
-    public void Wheel_ticks_scale_the_raster_until_one_settle_render()
-    {
-        ViewerTestHost.RunSta(() =>
-        {
-            var control = new PdfViewerControl();
-            Window? window = null;
-            try
-            {
-                control.Load(ViewerTestHost.SamplePath);
-                window = ViewerTestHost.Show(control);
-                control.Zoom = 2;
-                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var settled = control.PageImage.Source;
-                for (var tick = 0; tick < 5; tick++)
-                {
-                    ViewerTestHost.RaiseWheel(control, 120);
-                    Assert.Same(settled, control.PageImage.Source);
-                    var scale = Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform);
-                    Assert.Equal(control.Zoom, scale.ScaleX);
-                    Assert.Equal(control.Zoom, scale.ScaleY);
-                }
-
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, settled));
-                var sharp = control.PageImage.Source;
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Same(sharp, control.PageImage.Source);
-                Assert.Equal(2, Drawings(sharp).Count);
-            }
-            finally
-            {
-                window?.Close();
-                control.Dispose();
-            }
-        });
-    }
-
-    [Fact]
-    public void Returning_to_a_zoom_reuses_the_cached_raster()
-    {
-        ViewerTestHost.RunSta(() =>
-        {
-            var control = new PdfViewerControl();
-            Window? window = null;
-            try
-            {
-                control.Load(ViewerTestHost.SamplePath);
-                window = ViewerTestHost.Show(control);
-                control.Zoom = 2;
-                ViewerTestHost.Until(() => Drawings(control.PageImage.Source).Count == 2);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var first = ClipBitmap(control.PageImage.Source);
-                var capped = CapPixelsPerPoint.Zoom(control.Zoom, control.PageImage.Source.Width, control.PageImage.Source.Height);
-                var visible = VisiblePage(control);
-                Assert.Equal(Pixels(visible.Width, capped), first.PixelWidth);
-                Assert.Equal(Pixels(visible.Height, capped), first.PixelHeight);
-                control.Zoom = 4;
-                ViewerTestHost.Until(() => !ReferenceEquals(ClipBitmap(control.PageImage.Source), first));
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                var closer = control.PageImage.Source;
-                control.Zoom = 2;
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, closer));
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Equal(2d, control.Zoom);
-                Assert.Same(first, ClipBitmap(control.PageImage.Source));
+                var start = control.Viewport.HorizontalOffset;
+                Assert.True(control.Viewport.ScrollableWidth > 40, $"scrollable={control.Viewport.ScrollableWidth}");
+                control.Viewport.ScrollToHorizontalOffset(start + 80);
+                control.UpdateLayout();
+                Assert.True(control.Viewport.HorizontalOffset > start, $"start={start} offset={control.Viewport.HorizontalOffset}");
+                Assert.Same(drawing, PageDrawing(control.PageImage.Source));
+                Assert.Equal(PdfViewerControl.MaxZoom, Assert.IsType<ScaleTransform>(control.PageImage.LayoutTransform).ScaleX);
             }
             finally
             {
@@ -674,7 +483,7 @@ public sealed class PdfViewerControlTests
     }
 
     [Fact]
-    public void Rapid_page_change_drops_the_previous_detail_render()
+    public void Page_change_replaces_the_drawing_and_zoom_keeps_it()
     {
         ViewerTestHost.RunSta(() =>
         {
@@ -684,20 +493,17 @@ public sealed class PdfViewerControlTests
             {
                 control.Load(ViewerTestHost.SamplePath);
                 window = ViewerTestHost.Show(control);
-                var first = control.PageImage.Source;
+                var first = PageDrawing(control.PageImage.Source);
                 control.Zoom = 2;
+                Assert.Same(first, PageDrawing(control.PageImage.Source));
                 control.CurrentPage = 2;
                 Assert.Equal(2, control.CurrentPage);
-                Assert.Same(first, control.PageImage.Source);
+                var second = PageDrawing(control.PageImage.Source);
+                Assert.NotSame(first, second);
+                Assert.True(second.Children.Count > 0);
                 control.Zoom = 1;
-                ViewerTestHost.Until(() => !ReferenceEquals(control.PageImage.Source, first));
-                var second = control.PageImage.Source;
-                Assert.Single(Drawings(second));
-                var bitmap = BaseBitmap(second);
-                Assert.Equal(Pixels(second.Width, PageImageScale.FirstZoom), bitmap.PixelWidth);
-                Assert.Equal(Pixels(second.Height, PageImageScale.FirstZoom), bitmap.PixelHeight);
-                ViewerTestHost.Wait(PageImageScale.SettleInterval + TimeSpan.FromMilliseconds(100));
-                Assert.Same(second, control.PageImage.Source);
+                Assert.Same(second, PageDrawing(control.PageImage.Source));
+                Assert.Equal(Transform.Identity, control.PageImage.LayoutTransform);
             }
             finally
             {
@@ -1360,64 +1166,10 @@ public sealed class PdfViewerControlTests
         });
     }
 
-    private static Rect VisiblePage(PdfViewerControl control)
+    private static DrawingGroup PageDrawing(ImageSource? source)
     {
-        var source = control.PageImage.Source ?? throw new InvalidOperationException("The page has no bitmap.");
-        var zoom = control.Zoom;
-        var visible = new Rect(
-            control.Viewport.HorizontalOffset / zoom,
-            control.Viewport.VerticalOffset / zoom,
-            control.Viewport.ViewportWidth / zoom,
-            control.Viewport.ViewportHeight / zoom);
-        visible.Intersect(new Rect(0, 0, source.Width, source.Height));
-        return visible;
-    }
-
-    private static void AssertSameClip(PdfViewerControl control, ImageSource first, ImageSource? settled)
-    {
-        Assert.NotNull(settled);
-        Assert.Equal(first.Width, settled.Width);
-        Assert.Equal(first.Height, settled.Height);
-        Assert.Same(BaseBitmap(first), BaseBitmap(settled));
-        var visible = VisiblePage(control);
-        var target = Math.Min(control.Zoom, PageImageScale.RenderZoom);
-        var sharp = ClipBitmap(settled);
-        Assert.Equal(Pixels(visible.Width, target), sharp.PixelWidth);
-        Assert.Equal(Pixels(visible.Height, target), sharp.PixelHeight);
-        Assert.True(sharp.DpiX > PageImageScale.FirstDpi, $"dpiX={sharp.DpiX}");
-        Assert.True(sharp.DpiY > PageImageScale.FirstDpi, $"dpiY={sharp.DpiY}");
-        var placed = Drawings(settled)[^1].Rect;
-        Assert.True(
-            Math.Abs(placed.X - visible.X) < 0.5
-            && Math.Abs(placed.Y - visible.Y) < 0.5
-            && Math.Abs(placed.Width - visible.Width) < 0.5
-            && Math.Abs(placed.Height - visible.Height) < 0.5,
-            $"clip {placed} visible {visible}");
-    }
-
-    internal static List<ImageDrawing> Drawings(ImageSource? source)
-    {
-        var drawing = Assert.IsType<DrawingImage>(source);
-        var group = Assert.IsType<DrawingGroup>(drawing.Drawing);
-        return group.Children.OfType<ImageDrawing>().ToList();
-    }
-
-    private static BitmapSource BaseBitmap(ImageSource? source)
-    {
-        var drawings = Drawings(source);
-        Assert.NotEmpty(drawings);
-        return Assert.IsAssignableFrom<BitmapSource>(drawings[0].ImageSource);
-    }
-
-    private static BitmapSource ClipBitmap(ImageSource? source)
-    {
-        var drawings = Drawings(source);
-        Assert.NotEmpty(drawings);
-        return Assert.IsAssignableFrom<BitmapSource>(drawings[^1].ImageSource);
-    }
-
-    private static int Pixels(double dips, double zoom)
-    {
-        return Math.Max(1, (int)Math.Ceiling(dips * zoom));
+        var image = Assert.IsType<DrawingImage>(source);
+        var group = Assert.IsType<DrawingGroup>(image.Drawing);
+        return group;
     }
 }

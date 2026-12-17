@@ -57,6 +57,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         new PropertyMetadata(null));
 
     private readonly PdfPageRenderer _renderer = new();
+    private readonly VectorPage _vector = new();
     private readonly PagePane _primary;
     private readonly PagePane _secondary;
     private readonly CropMode _crop = new();
@@ -98,8 +99,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public PdfViewerControl()
     {
         InitializeComponent();
-        _primary = new PagePane(Viewport, PageImage, Dispatcher, SetZoom, GoToPage);
-        _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, Dispatcher, SetZoom, GoToPage);
+        _primary = new PagePane(Viewport, PageImage, SetZoom, GoToPage);
+        _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, SetZoom, GoToPage);
         _active = _primary;
         _rename = new OutlineRename((bookmark, title) => RenameBookmark(bookmark, title));
         _menus = new OutlineMenus(
@@ -587,18 +588,16 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _secondary.SetZoom(1);
         _secondary.PaintPending = false;
         _secondary.Offsets.Clear();
-        _secondary.Ready.Reset();
-        _secondary.Detail.Cancel();
-        _secondary.Scale.Cancel();
+        _secondary.ClearShownPage();
         _secondary.Scale.Clear(SecondaryPageImage);
         _primary.SetZoom(1);
         CloseTextEditor();
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
         ShowBookmarks(_renderer.Bookmarks);
-        _primary.Ready.Reset();
-        _primary.Detail.Cancel();
-        _primary.Scale.Cancel();
+        _primary.ClearShownPage();
+        _primary.Scale.Clear(PageImage);
+        _vector.Open(path);
         _primary.Scale.Apply(PageImage, _primary.Zoom);
         ShowPage(_primary, PageCount == 0 ? 0 : 1);
     }
@@ -637,6 +636,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _secondary.Scale.Clear(SecondaryPageImage);
         _primary.Dispose();
         _secondary.Dispose();
+        _vector.Dispose();
         _renderer.Dispose();
     }
 
@@ -769,7 +769,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         if (pane.LayoutDepth > 0
             || pane.Page < 1
-            || pane.Ready.BasedPage != pane.Page
+            || pane.ShownPage != pane.Page
             || pane.Viewport.ViewportWidth <= 0
             || pane.Viewport.ViewportHeight <= 0)
         {
@@ -857,44 +857,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 _crop.Apply(CropLayer, pane.Zoom);
             }
 
-            if (pane.Ready.TryApply(
-                pane.Page,
-                pane.Zoom,
-                pane.PaintPending,
-                pane.PageImage,
-                pane.Scale,
-                pane.Detail,
-                new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
-                pane.ScrollPosition,
-                () =>
-                {
-                    SyncUnderlay(pane);
-                    if (pane == _primary)
-                    {
-                        ApplyMarkup();
-                        _crop.Apply(CropLayer, pane.Zoom);
-                    }
-                },
-                (shown, viewZoom) => Sharpen(pane, shown, viewZoom)))
-            {
-                pane.Offsets.Apply(pane.Viewport);
-                return;
-            }
-
             if (page < 1)
             {
-                pane.PaintPending = false;
-                pane.Offsets.Clear();
-                pane.Ready.ClearBase();
-                pane.Detail.Cancel();
-                pane.Scale.Clear(pane.PageImage);
-                SyncUnderlay(pane);
-                if (pane == _primary)
-                {
-                    ApplyMarkup();
-                    _crop.Apply(CropLayer, pane.Zoom);
-                }
-
+                ClearPageImage(pane);
                 return;
             }
 
@@ -909,25 +874,29 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 return;
             }
 
-            if (pane.Ready.BasedPage == page && pane.Scale.RenderedZoom > 0)
+            if (pane.ShownPage == page)
             {
-                ScheduleSharpen(pane);
                 pane.Offsets.Apply(pane.Viewport);
                 return;
             }
 
-            pane.Detail.Cancel();
-            pane.Scale.Cancel();
-            pane.Ready.ClearBase();
-            pane.PaintPending = false;
-            var dips = _renderer.PageDipSize(page);
-            var pageSize = new Size(dips.Width, dips.Height);
-            var requested = page;
-            pane.Detail.Start(_renderer, requested, PageImageScale.FirstZoom, null, image =>
+            if (!_vector.TryPage(page, out var drawing, out var size))
             {
-                pane.Ready.StoreBase(image, pageSize, PageImageScale.FirstZoom, requested);
-                ShowPage(pane, pane.Page);
-            });
+                ClearPageImage(pane);
+                return;
+            }
+
+            pane.PaintPending = false;
+            pane.Scale.Show(pane.PageImage, drawing, size, pane.Zoom);
+            pane.HoldShown(page);
+            SyncUnderlay(pane);
+            if (pane == _primary)
+            {
+                ApplyMarkup();
+                _crop.Apply(CropLayer, pane.Zoom);
+            }
+
+            pane.Offsets.Apply(pane.Viewport);
         }
         finally
         {
@@ -935,20 +904,18 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    private void Sharpen(PagePane pane, int page, double viewZoom)
+    private void ClearPageImage(PagePane pane)
     {
-        pane.Ready.Sharpen(
-            page,
-            viewZoom,
-            pane.Page,
-            pane.Zoom,
-            _disposed,
-            _renderer,
-            pane.Scale,
-            pane.Detail,
-            new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
-            pane.ScrollPosition,
-            () => ShowPage(pane, pane.Page));
+        pane.PaintPending = false;
+        pane.Offsets.Clear();
+        pane.ClearShownPage();
+        pane.Scale.Clear(pane.PageImage);
+        SyncUnderlay(pane);
+        if (pane == _primary)
+        {
+            ApplyMarkup();
+            _crop.Apply(CropLayer, pane.Zoom);
+        }
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -1600,7 +1567,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         viewport.SizeChanged += OnViewportSizeChanged;
-        viewport.ScrollChanged += OnViewportScroll;
         viewport.LayoutUpdated += layout;
         viewport.PreviewMouseWheel += OnWheel;
         viewport.PreviewMouseDown += OnViewportInput;
@@ -1620,7 +1586,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         var viewport = pane.Viewport;
         var layout = menu ? _primaryLayout : _secondaryLayout;
         viewport.SizeChanged -= OnViewportSizeChanged;
-        viewport.ScrollChanged -= OnViewportScroll;
         if (layout is not null)
         {
             viewport.LayoutUpdated -= layout;
@@ -1836,9 +1801,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _secondary.History.Clear();
         _secondary.DisableContinuous();
         _secondary.SetZoom(_primary.Zoom);
-        _secondary.Ready.Reset();
-        _secondary.Detail.Cancel();
-        _secondary.Scale.Cancel();
+        _secondary.ClearShownPage();
         _secondary.Offsets.Queue(_primary.HorizontalOffset, _primary.VerticalOffset, true, false);
         ShowPage(_secondary, _primary.Page);
     }
@@ -1850,13 +1813,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var dips = _renderer.PageDipSize(pane.Page);
-        if (dips.Width <= 0 || dips.Height <= 0)
+        if (!_vector.TryPage(pane.Page, out _, out var pageSize) || pageSize.Width <= 0 || pageSize.Height <= 0)
         {
             return;
         }
 
-        var fit = Math.Min(pane.Viewport.ViewportWidth / dips.Width, pane.Viewport.ViewportHeight / dips.Height);
+        var fit = Math.Min(pane.Viewport.ViewportWidth / pageSize.Width, pane.Viewport.ViewportHeight / pageSize.Height);
         SetZoom(pane, Math.Clamp(fit, MinZoom, MaxZoom));
     }
 
@@ -1923,36 +1885,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ApplyMarkup();
             _crop.Apply(CropLayer, pane.Zoom);
         }
-
-        ScheduleSharpen(pane);
-    }
-
-    private void ScheduleSharpen(PagePane pane)
-    {
-        if (_disposed || pane.Page < 1)
-        {
-            return;
-        }
-
-        pane.Ready.Arm(
-            pane.Page,
-            pane.Zoom,
-            pane.PaintPending,
-            pane.Scale,
-            pane.Detail,
-            new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
-            pane.ScrollPosition,
-            (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
-    }
-
-    private void OnViewportScroll(object sender, ScrollChangedEventArgs e)
-    {
-        if (_disposed || (e.HorizontalChange == 0 && e.VerticalChange == 0))
-        {
-            return;
-        }
-
-        ScheduleSharpen(PaneFrom(sender));
     }
 
     private void ZoomAt(PagePane pane, double factor, MouseEventArgs e)
