@@ -11,6 +11,8 @@
     <sys:String x:Key="Overlay.FontFamily">Segoe UI</sys:String>
     <sys:Double x:Key="Overlay.StampWidth">120</sys:Double>
     <sys:Double x:Key="Overlay.StampHeight">36</sys:Double>
+    <sys:Double x:Key="Overlay.StampPadFraction">0.1</sys:Double>
+    <sys:Double x:Key="Overlay.StampPadInches">0.15</sys:Double>
     <sys:Double x:Key="Overlay.StampLabelSize">14</sys:Double>
     <SolidColorBrush x:Key="Overlay.StampInk" Color="#FFFF0000" />
     <SolidColorBrush x:Key="Overlay.Selection" Color="#FF1E90FF" />

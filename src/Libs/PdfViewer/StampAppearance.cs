@@ -25,7 +25,7 @@ internal static class StampAppearance
                 image.Freeze();
             }
 
-            return (image, size);
+            return StampContent.Apply(image, size);
         }
         finally
         {

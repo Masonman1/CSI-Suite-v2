@@ -15,6 +15,8 @@ internal static class OverlayResources
     internal const string FontFamilyKey = "Overlay.FontFamily";
     internal const string StampWidthKey = "Overlay.StampWidth";
     internal const string StampHeightKey = "Overlay.StampHeight";
+    internal const string StampPadFractionKey = "Overlay.StampPadFraction";
+    internal const string StampPadInchesKey = "Overlay.StampPadInches";
     internal const string StampLabelSizeKey = "Overlay.StampLabelSize";
     internal const string StampInkKey = "Overlay.StampInk";
     internal const string SelectionKey = "Overlay.Selection";

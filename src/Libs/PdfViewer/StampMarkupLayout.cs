@@ -47,6 +47,13 @@ internal static class StampMarkupLayout
             PdfMarkup.MaximumOpacity);
     }
 
+    internal static Point Centered(Point pointer, Size content, Size page)
+    {
+        return new Point(
+            Along(pointer.X - (content.Width / 2), content.Width, page.Width),
+            Along(pointer.Y - (content.Height / 2), content.Height, page.Height));
+    }
+
     internal static bool Hits(StampMarkup markup, Point pagePoint)
     {
         ArgumentNullException.ThrowIfNull(markup);
@@ -64,6 +71,23 @@ internal static class StampMarkupLayout
 
         var bounds = Bounds(markup);
         return bounds.Width > 0 && bounds.Height > 0 && bounds.IntersectsWith(pageRect);
+    }
+
+    private static double Along(double origin, double span, double limit)
+    {
+        var grip = OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / 2;
+        var room = limit - span;
+        if (room >= grip * 2)
+        {
+            return PagePoint.Clamp(origin, grip, room - grip);
+        }
+
+        if (room >= 0)
+        {
+            return PagePoint.Clamp(origin, 0, room);
+        }
+
+        return 0;
     }
 
     private static Size Nominal(StampMarkup markup)

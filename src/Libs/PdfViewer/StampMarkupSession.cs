@@ -9,12 +9,14 @@ internal sealed class StampMarkupSession
     private const double MinimumSize = 1;
 
     private bool _dragging;
+    private Size _pageSize;
     private Point _anchor;
     private Point _current;
 
     public void Press(Point pagePoint, Size pageSize)
     {
         _dragging = true;
+        _pageSize = pageSize;
         _anchor = PagePoint.Clamp(pagePoint, pageSize);
         _current = _anchor;
     }
@@ -109,7 +111,11 @@ internal sealed class StampMarkupSession
 
     private StampMarkup Create(byte[] pdf, DrawingImage drawing, Size pageSize, int page)
     {
-        return new StampMarkup(pdf, drawing, pageSize, page, _anchor, Scale());
+        var scale = Scale();
+        var position = scale == StampMarkup.DefaultScale
+            ? StampMarkupLayout.Centered(_anchor, pageSize, _pageSize)
+            : _anchor;
+        return new StampMarkup(pdf, drawing, pageSize, page, position, scale);
     }
 
     private double Scale()

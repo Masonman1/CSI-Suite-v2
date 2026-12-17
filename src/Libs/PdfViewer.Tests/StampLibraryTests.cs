@@ -105,19 +105,20 @@ public sealed class StampLibraryTests
             var window = Window.GetWindow(control)!;
             var pdf = Page();
             control.BeginPdfStamp(pdf);
-            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+            var click = new Point(48, 48);
+            ViewerTestHost.Drag(window, control.PageImage, click, click);
 
             var placed = Assert.Single(control.StampsOn(1));
             Assert.Null(placed.Kind);
             Assert.Null(placed.Image);
             Assert.Equal(pdf, placed.Pdf);
             Assert.NotNull(placed.Drawing);
-            MarkupEditTests.AssertNear(placed.Position, new Point(20, 30));
             Assert.Equal(StampMarkup.DefaultScale, placed.Scale);
             Assert.Empty(control.MarkupsOn(1));
 
             var bounds = StampMarkupLayout.Bounds(placed);
             var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+            MarkupEditTests.AssertNear(center, click);
             ViewerTestHost.RaiseKey(control, Key.Escape);
             ViewerTestHost.Drag(window, control.PageImage, center, center);
             Assert.Single(control.SelectedStamps);
@@ -138,6 +139,83 @@ public sealed class StampLibraryTests
             ViewerTestHost.RaiseKey(control, Key.Delete);
             Assert.Empty(control.StampsOn(1));
             Assert.Empty(control.SelectedStamps);
+        });
+    }
+
+    [Fact]
+    public void A_letter_signature_hugs_the_ink_and_centers_under_the_click()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            const double inkWidth = 36;
+            const double inkHeight = 12;
+            var pdf = PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(612, 792), page => page.AddRectangle(288, 390, inkWidth, inkHeight, PdfColor.FromRgb(1, 0, 0), null, 0))
+                .ToByteArray();
+            control.BeginPdfStamp(pdf);
+            var click = new Point(48, 48);
+            ViewerTestHost.Drag(window, control.PageImage, click, click);
+
+            var placed = Assert.Single(control.StampsOn(1));
+            var bounds = StampMarkupLayout.Bounds(placed);
+            var fraction = OverlayResources.Get<double>(OverlayResources.StampPadFractionKey);
+            var inches = OverlayResources.Get<double>(OverlayResources.StampPadInchesKey) * PdfUnits.DipPerInch;
+            var padX = Math.Max(PdfUnits.ToDips(inkWidth) * fraction, inches);
+            var padY = Math.Max(PdfUnits.ToDips(inkHeight) * fraction, inches);
+            var expectedWidth = PdfUnits.ToDips(inkWidth) + (padX * 2);
+            var expectedHeight = PdfUnits.ToDips(inkHeight) + (padY * 2);
+            Assert.True(Math.Abs(bounds.Width - expectedWidth) < 6, $"width {bounds.Width} expected {expectedWidth}");
+            Assert.True(Math.Abs(bounds.Height - expectedHeight) < 6, $"height {bounds.Height} expected {expectedHeight}");
+            Assert.True(bounds.Width < PdfUnits.ToDips(612) / 2, $"width {bounds.Width} is the page");
+            Assert.InRange(placed.Drawing!.Width, bounds.Width - 1, bounds.Width + 1);
+
+            var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+            MarkupEditTests.AssertNear(center, click);
+            Assert.True(StampMarkupLayout.Hits(placed, center));
+            Assert.False(StampMarkupLayout.Hits(placed, new Point(bounds.Left - 2, center.Y)));
+
+            var source = Assert.IsAssignableFrom<DrawingImage>(control.PageImage.Source);
+            var page = new Rect(new Size(source.Width, source.Height));
+            var grip = OverlayResources.Get<double>(OverlayResources.HandleSizeKey);
+            MarkupSession.VisitHandles(StampMarkupLayout.BoundsMarkup(placed), (_, point) =>
+            {
+                var left = point.X - (grip / 2);
+                var top = point.Y - (grip / 2);
+                Assert.True(
+                    left >= page.Left && top >= page.Top && left + grip <= page.Right && top + grip <= page.Bottom,
+                    $"grip at {point} leaves {page.Width}x{page.Height}");
+            });
+        });
+    }
+
+    [Fact]
+    public void An_opaque_page_keeps_the_full_page_size()
+    {
+        ViewerTestHost.Run(() =>
+        {
+            var pdf = PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(72, 72), page => page.AddRectangle(0, 0, 72, 72, PdfColor.FromRgb(1, 1, 1), null, 0))
+                .ToByteArray();
+            var appearance = StampAppearance.Read(pdf);
+            Assert.InRange(appearance.Size.Width, PdfUnits.ToDips(72) - 1, PdfUnits.ToDips(72) + 1);
+            Assert.InRange(appearance.Size.Height, PdfUnits.ToDips(72) - 1, PdfUnits.ToDips(72) + 1);
+        });
+    }
+
+    [Fact]
+    public void Tiny_ink_is_at_least_the_grip_minimum()
+    {
+        ViewerTestHost.Run(() =>
+        {
+            var pdf = PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(612, 792), page => page.AddRectangle(300, 400, 1, 1, PdfColor.FromRgb(0, 0, 0), null, 0))
+                .ToByteArray();
+            var appearance = StampAppearance.Read(pdf);
+            var minimum = OverlayResources.Get<double>(OverlayResources.HandleSizeKey) * 2;
+            Assert.True(appearance.Size.Width >= minimum, $"width {appearance.Size.Width}");
+            Assert.True(appearance.Size.Height >= minimum, $"height {appearance.Size.Height}");
+            Assert.True(appearance.Size.Width < 80 && appearance.Size.Height < 80, $"{appearance.Size.Width}x{appearance.Size.Height}");
         });
     }
 
