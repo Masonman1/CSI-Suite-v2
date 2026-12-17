@@ -30,13 +30,13 @@ internal static class StampMarkupLayout
             OverlayResources.Get<double>(OverlayResources.StampHeightKey));
     }
 
-    internal static Rect Bounds(StampMarkup markup, double zoom)
+    internal static Rect Bounds(StampMarkup markup)
     {
         var nominal = NominalSize(markup);
         return new Rect(
-            markup.Position.X * zoom,
-            markup.Position.Y * zoom,
-            nominal.Width * markup.Scale * zoom,
-            nominal.Height * markup.Scale * zoom);
+            markup.Position.X,
+            markup.Position.Y,
+            nominal.Width * markup.Scale,
+            nominal.Height * markup.Scale);
     }
 }

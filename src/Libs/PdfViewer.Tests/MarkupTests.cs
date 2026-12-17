@@ -666,7 +666,7 @@ public sealed class MarkupTests
 
     private static IEnumerable<TextBox> Editors(PdfViewerControl control)
     {
-        return control.PageHost.Children.OfType<TextBox>();
+        return control.PageHost.Children.OfType<PageSlot>().SelectMany(slot => slot.Children.OfType<TextBox>());
     }
 
     private static void AssertNear(Point actual, Point expected)

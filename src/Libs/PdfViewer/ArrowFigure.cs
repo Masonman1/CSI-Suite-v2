@@ -31,7 +31,7 @@ internal static class ArrowFigure
         return true;
     }
 
-    internal static void Draw(DrawingContext drawingContext, PdfMarkup markup, Pen pen, double zoom)
+    internal static void Draw(DrawingContext drawingContext, PdfMarkup markup, Pen pen)
     {
         ArgumentNullException.ThrowIfNull(drawingContext);
         ArgumentNullException.ThrowIfNull(markup);
@@ -43,38 +43,35 @@ internal static class ArrowFigure
 
         if (markup.Ends is ArrowEnds.End or ArrowEnds.Both)
         {
-            DrawOne(drawingContext, markup.End, markup.Start, markup.Head, markup.HeadSize, pen, zoom);
+            DrawOne(drawingContext, markup.End, markup.Start, markup.Head, markup.HeadSize, pen);
         }
 
         if (markup.Ends is ArrowEnds.Start or ArrowEnds.Both)
         {
-            DrawOne(drawingContext, markup.Start, markup.End, markup.Head, markup.HeadSize, pen, zoom);
+            DrawOne(drawingContext, markup.Start, markup.End, markup.Head, markup.HeadSize, pen);
         }
     }
 
-    private static void DrawOne(DrawingContext drawingContext, Point tip, Point away, ArrowHead head, double size, Pen pen, double zoom)
+    private static void DrawOne(DrawingContext drawingContext, Point tip, Point away, ArrowHead head, double size, Pen pen)
     {
         if (!TryWing(tip, away, size, out var wing))
         {
             return;
         }
 
-        var tipView = PageSpace.ToView(tip, zoom);
-        var leftView = PageSpace.ToView(wing.Left, zoom);
-        var rightView = PageSpace.ToView(wing.Right, zoom);
         if (head == ArrowHead.Open)
         {
-            drawingContext.DrawLine(pen, tipView, leftView);
-            drawingContext.DrawLine(pen, tipView, rightView);
+            drawingContext.DrawLine(pen, tip, wing.Left);
+            drawingContext.DrawLine(pen, tip, wing.Right);
             return;
         }
 
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
         {
-            context.BeginFigure(tipView, true, true);
-            context.LineTo(leftView, true, false);
-            context.LineTo(rightView, true, false);
+            context.BeginFigure(tip, true, true);
+            context.LineTo(wing.Left, true, false);
+            context.LineTo(wing.Right, true, false);
         }
 
         geometry.Freeze();

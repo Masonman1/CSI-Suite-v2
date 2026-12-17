@@ -9,7 +9,7 @@ internal sealed class MarkupOverlay : PageOverlay
     private static readonly SolidColorBrush HandleStrokeBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleStrokeKey);
     private static readonly SolidColorBrush HandleFillBrush = OverlayResources.Get<SolidColorBrush>(OverlayResources.HandleFillKey);
     private static readonly double HandleSize = OverlayResources.Get<double>(OverlayResources.HandleSizeKey);
-    private static readonly Pen HandlePen = CreateHandlePen();
+    private static readonly double PenWidth = OverlayResources.Get<double>(OverlayResources.PenWidthKey);
 
     private IReadOnlyList<PdfMarkup> _markups = Array.Empty<PdfMarkup>();
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
@@ -87,42 +87,44 @@ internal sealed class MarkupOverlay : PageOverlay
     {
         var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey);
         var extra = OverlayResources.Get<double>(OverlayResources.SelectionExtraKey);
-        var pen = new Pen(brush, (markup.Thickness + extra) * Zoom);
+        var pen = new Pen(brush, markup.Thickness + extra);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);
     }
 
     private void DrawHandles(DrawingContext drawingContext, PdfMarkup markup)
     {
-        var half = HandleSize / 2;
+        var size = HandleSize / ViewZoom;
+        var half = size / 2;
+        var pen = new Pen(HandleStrokeBrush, PenWidth / ViewZoom);
+        pen.Freeze();
         MarkupSession.VisitHandles(markup, (_, point) =>
         {
-            var center = PageSpace.ToView(point, Zoom);
             drawingContext.DrawRectangle(
                 HandleFillBrush,
-                HandlePen,
-                new Rect(center.X - half, center.Y - half, HandleSize, HandleSize));
+                pen,
+                new Rect(point.X - half, point.Y - half, size, size));
         });
     }
 
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
     {
         var brush = Freeze(markup.Color, markup.Opacity);
-        var pen = new Pen(brush, markup.Thickness * Zoom);
+        var pen = new Pen(brush, markup.Thickness);
         pen.Freeze();
         DrawStroke(drawingContext, markup, pen);
-        ArrowFigure.Draw(drawingContext, markup, pen, Zoom);
+        ArrowFigure.Draw(drawingContext, markup, pen);
     }
 
-    private void DrawStroke(DrawingContext drawingContext, PdfMarkup markup, Pen pen)
+    private static void DrawStroke(DrawingContext drawingContext, PdfMarkup markup, Pen pen)
     {
         if (markup.UsesLineBody)
         {
-            drawingContext.DrawLine(pen, PageSpace.ToView(markup.Start, Zoom), PageSpace.ToView(markup.End, Zoom));
+            drawingContext.DrawLine(pen, markup.Start, markup.End);
             return;
         }
 
-        drawingContext.DrawRectangle(null, pen, PageSpace.ToView(new Rect(markup.Start, markup.End), Zoom));
+        drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
     }
 
     private bool IsSelected(PdfMarkup markup)
@@ -141,23 +143,22 @@ internal sealed class MarkupOverlay : PageOverlay
     private void DrawText(DrawingContext drawingContext, TextMarkup markup)
     {
         var brush = Freeze(markup.Color, PdfMarkup.MaximumOpacity);
-        var origin = PageSpace.ToView(markup.Start, Zoom);
         if (markup.Kind == TextMarkupKind.TextBox)
         {
-            var rect = PageSpace.ToView(new Rect(markup.Start, markup.End), Zoom);
-            var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * Zoom);
+            var rect = new Rect(markup.Start, markup.End);
+            var pen = new Pen(brush, PenWidth);
             pen.Freeze();
             drawingContext.DrawRectangle(null, pen, rect);
-            DrawFormatted(drawingContext, markup, brush, origin, rect.Width, rect.Height, rect);
+            DrawFormatted(drawingContext, markup, brush, markup.Start, rect.Width, rect.Height, rect);
             return;
         }
 
-        DrawFormatted(drawingContext, markup, brush, origin, null, null, null);
+        DrawFormatted(drawingContext, markup, brush, markup.Start, null, null, null);
     }
 
     private void DrawStamp(DrawingContext drawingContext, StampMarkup markup)
     {
-        var bounds = StampMarkupLayout.Bounds(markup, Zoom);
+        var bounds = StampMarkupLayout.Bounds(markup);
         if (markup.Image is BitmapSource image)
         {
             drawingContext.DrawImage(image, bounds);
@@ -165,12 +166,12 @@ internal sealed class MarkupOverlay : PageOverlay
         }
 
         var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.StampInkKey);
-        var pen = new Pen(brush, OverlayResources.Get<double>(OverlayResources.PenWidthKey) * Zoom);
+        var pen = new Pen(brush, PenWidth);
         pen.Freeze();
         drawingContext.DrawRectangle(null, pen, bounds);
         var formatted = TextMarkupLayout.Create(
             StampMarkupLayout.Label(markup.Kind!.Value),
-            OverlayResources.Get<double>(OverlayResources.StampLabelSizeKey) * markup.Scale * Zoom,
+            OverlayResources.Get<double>(OverlayResources.StampLabelSizeKey) * markup.Scale,
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             bounds.Width,
@@ -192,7 +193,7 @@ internal sealed class MarkupOverlay : PageOverlay
 
         var formatted = TextMarkupLayout.Create(
             markup.Text,
-            markup.FontSize * Zoom,
+            markup.FontSize,
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             maxWidth,
@@ -206,13 +207,6 @@ internal sealed class MarkupOverlay : PageOverlay
         }
 
         drawingContext.DrawText(formatted, origin);
-    }
-
-    private static Pen CreateHandlePen()
-    {
-        var pen = new Pen(HandleStrokeBrush, OverlayResources.Get<double>(OverlayResources.PenWidthKey));
-        pen.Freeze();
-        return pen;
     }
 
     private static SolidColorBrush Freeze(Color color, double opacity)

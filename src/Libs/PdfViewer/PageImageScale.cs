@@ -99,9 +99,19 @@ internal sealed class PageImageScale : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(target);
         _viewZoom = viewZoom;
-        target.LayoutTransform = viewZoom == 1
-            ? Transform.Identity
-            : new ScaleTransform(viewZoom, viewZoom);
+        target.LayoutTransform = ZoomTransform(viewZoom);
+    }
+
+    internal static Transform ZoomTransform(double viewZoom)
+    {
+        if (viewZoom == 1)
+        {
+            return Transform.Identity;
+        }
+
+        var scale = new ScaleTransform(viewZoom, viewZoom);
+        scale.Freeze();
+        return scale;
     }
 
     public void Clear(Image target)

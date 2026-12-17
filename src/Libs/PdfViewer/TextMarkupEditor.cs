@@ -20,7 +20,7 @@ internal sealed class TextMarkupEditor
 
     public bool IsOpen => _box is not null;
 
-    public void Open(Panel host, TextMarkup placement, string text, bool select, double zoom, double fontSize, Color color)
+    public void Open(Panel host, TextMarkup placement, string text, bool select, double fontSize, Color color)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement);
@@ -42,7 +42,7 @@ internal sealed class TextMarkupEditor
         box.LostKeyboardFocus += OnLostFocus;
         _box = box;
         host.Children.Add(box);
-        Apply(zoom, fontSize, color);
+        Apply(fontSize, color);
         box.Focus();
         if (select)
         {
@@ -50,7 +50,7 @@ internal sealed class TextMarkupEditor
         }
     }
 
-    public void Apply(double zoom, double fontSize, Color color)
+    public void Apply(double fontSize, Color color)
     {
         if (_box is null)
         {
@@ -60,19 +60,19 @@ internal sealed class TextMarkupEditor
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         _box.FontFamily = new FontFamily(OverlayResources.Get<string>(OverlayResources.FontFamilyKey));
-        _box.FontSize = fontSize * zoom;
+        _box.FontSize = fontSize;
         _box.Foreground = brush;
         _box.CaretBrush = brush;
         _box.BorderBrush = brush;
-        _box.Margin = new Thickness(_start.X * zoom, _start.Y * zoom, 0, 0);
+        _box.Margin = new Thickness(_start.X, _start.Y, 0, 0);
         if (_textBox)
         {
-            _box.Width = Math.Max(0, (_end.X - _start.X) * zoom);
-            _box.Height = Math.Max(0, (_end.Y - _start.Y) * zoom);
+            _box.Width = Math.Max(0, _end.X - _start.X);
+            _box.Height = Math.Max(0, _end.Y - _start.Y);
             return;
         }
 
-        _box.MinWidth = fontSize * zoom;
+        _box.MinWidth = fontSize;
         _box.ClearValue(FrameworkElement.WidthProperty);
         _box.ClearValue(FrameworkElement.HeightProperty);
     }
@@ -102,6 +102,13 @@ internal sealed class TextMarkupEditor
         if (box.Parent is Panel panel)
         {
             panel.Children.Remove(box);
+            panel.UpdateLayout();
+        }
+
+        // The editor was the mouse target. Resync so the next press is delivered.
+        if (Mouse.PrimaryDevice.ActiveSource != null)
+        {
+            Mouse.PrimaryDevice.Synchronize();
         }
     }
 

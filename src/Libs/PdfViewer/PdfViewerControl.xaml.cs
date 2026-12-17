@@ -61,6 +61,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly PagePane _secondary;
     private readonly CropMode _crop = new();
     private readonly MarkupMode _markup = new();
+    private readonly PageSlot _markupSlot;
     private readonly TextMarkupEditor _editor;
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
@@ -100,8 +101,10 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             parent => AddBookmark(parent, PdfBookmark.DefaultTitle, CurrentPage),
             bookmark => _rename.Begin(Outline, bookmark, CanEditBookmarks()),
             DeleteBookmark);
+        _markupSlot = new PageSlot();
         MarkupLayer = new MarkupOverlay();
-        PageHost.Children.Add(MarkupLayer);
+        _markupSlot.Children.Add(MarkupLayer);
+        PageHost.Children.Add(_markupSlot);
         CropLayer = new CropOverlay();
         PageHost.Children.Add(CropLayer);
         _editor = new TextMarkupEditor(CommitText);
@@ -1030,8 +1033,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void ApplyMarkup()
     {
+        _markupSlot.Apply(_primary.Scale.PageSize, _primary.Zoom);
         _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
-        _editor.Apply(_primary.Zoom, _markup.FontSize, _markup.Color);
+        _editor.Apply(_markup.FontSize, _markup.Color);
         PublishProperties();
         PublishTool();
         TakeKeyboard();
@@ -1289,7 +1293,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OpenEditor(TextMarkup placement, string text, bool select)
     {
-        _editor.Open(PageHost, placement, text, select, _primary.Zoom, _markup.FontSize, _markup.Color);
+        _editor.Open(_markupSlot, placement, text, select, _markup.FontSize, _markup.Color);
         ApplyMarkup();
     }
 
