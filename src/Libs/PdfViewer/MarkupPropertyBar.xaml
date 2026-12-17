@@ -76,6 +76,28 @@
             <TextBlock Text="%"
                        VerticalAlignment="Center"
                        Margin="{DynamicResource App.ItemMargin}" />
+            <StackPanel x:Name="FontProperties"
+                        Orientation="Horizontal"
+                        Visibility="{Binding Surface.ShowsCallout, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                <TextBlock Text="Font"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <TextBox x:Name="FontBox"
+                         Width="{DynamicResource App.NumberWidth}"
+                         Margin="{DynamicResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         LostFocus="OnNumberLostFocus"
+                         Text="{Binding Surface.FontSize, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=Explicit, StringFormat={}{0:0}}" />
+                <Slider x:Name="FontSlider"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True"
+                        TickFrequency="{x:Static local:MarkupPropertyBar.IntegerStep}"
+                        Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
+                        Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
+                        Value="{Binding Surface.FontSize, ElementName=Bar, Mode=TwoWay}" />
+            </StackPanel>
             <StackPanel x:Name="ArrowProperties"
                         Orientation="Horizontal"
                         Visibility="{Binding Surface.ShowsArrow, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">

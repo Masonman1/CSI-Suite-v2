@@ -336,7 +336,7 @@ public sealed class MarkupArrowTests
         return Placed(tip, away, size, size - 4, 8);
     }
 
-    private static Point Placed(Point tip, Point away, double size, double along, double side)
+    internal static Point Placed(Point tip, Point away, double size, double along, double side)
     {
         Assert.True(ArrowFigure.TryWing(tip, away, size, out var wing));
         var midX = (wing.Left.X + wing.Right.X) / 2;
@@ -360,7 +360,7 @@ public sealed class MarkupArrowTests
             (tip.Y * 0.30) + (wing.Left.Y * 0.70));
     }
 
-    private static void AssertRed(PdfViewerControl control, Point point)
+    internal static void AssertRed(PdfViewerControl control, Point point)
     {
         var color = ViewerTestHost.Pixel(control.MarkupLayer, (int)Math.Round(point.X), (int)Math.Round(point.Y));
         Assert.True(color.A > 200 && color.R > 180 && color.G < 40 && color.B < 40, $"red {point}={color}");

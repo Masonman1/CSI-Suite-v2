@@ -2,13 +2,24 @@ using System.Windows;
 
 namespace PdfViewer;
 
-internal sealed class MarkupSelection
+internal class MarkupSelection<T>
+    where T : class
 {
-    private readonly List<PdfMarkup> _items = new();
+    private readonly List<T> _items = new();
+    private readonly Func<T, Point, bool> _hitsPoint;
+    private readonly Func<T, Rect, bool> _hitsRect;
 
-    public IReadOnlyList<PdfMarkup> Items => _items;
+    public MarkupSelection(Func<T, Point, bool> hitsPoint, Func<T, Rect, bool> hitsRect)
+    {
+        ArgumentNullException.ThrowIfNull(hitsPoint);
+        ArgumentNullException.ThrowIfNull(hitsRect);
+        _hitsPoint = hitsPoint;
+        _hitsRect = hitsRect;
+    }
 
-    public bool Click(Point pagePoint, IReadOnlyList<PdfMarkup> markups, bool extend)
+    public IReadOnlyList<T> Items => _items;
+
+    public bool Click(Point pagePoint, IReadOnlyList<T> markups, bool extend)
     {
         ArgumentNullException.ThrowIfNull(markups);
         var hit = Hit(pagePoint, markups);
@@ -17,21 +28,27 @@ internal sealed class MarkupSelection
             return Clear();
         }
 
+        return Select(hit, extend);
+    }
+
+    public bool Select(T item, bool extend)
+    {
+        ArgumentNullException.ThrowIfNull(item);
         if (!extend)
         {
             _items.Clear();
-            _items.Add(hit);
+            _items.Add(item);
             return true;
         }
 
-        Toggle(hit);
+        Toggle(item);
         return true;
     }
 
-    public bool Rectangle(Rect pageRect, IReadOnlyList<PdfMarkup> markups, bool extend)
+    public bool Rectangle(Rect pageRect, IReadOnlyList<T> markups, bool extend)
     {
         ArgumentNullException.ThrowIfNull(markups);
-        var next = new List<PdfMarkup>();
+        var next = new List<T>();
         if (extend)
         {
             next.AddRange(_items);
@@ -40,7 +57,7 @@ internal sealed class MarkupSelection
         var hit = false;
         foreach (var markup in markups)
         {
-            if (MarkupSession.Hits(markup, pageRect) && !next.Contains(markup))
+            if (_hitsRect(markup, pageRect) && !next.Contains(markup))
             {
                 next.Add(markup);
                 hit = true;
@@ -68,7 +85,7 @@ internal sealed class MarkupSelection
         return true;
     }
 
-    public void Replace(PdfMarkup current, PdfMarkup updated)
+    public void Replace(T current, T updated)
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(updated);
@@ -79,18 +96,26 @@ internal sealed class MarkupSelection
         }
     }
 
-    public IReadOnlyList<PdfMarkup> Take()
+    public IReadOnlyList<T> Take()
     {
         var copy = _items.ToArray();
         _items.Clear();
         return copy;
     }
 
-    internal static PdfMarkup? Hit(Point pagePoint, IReadOnlyList<PdfMarkup> markups)
+    public T? Hit(Point pagePoint, IReadOnlyList<T> markups)
     {
+        return Hit(pagePoint, markups, _hitsPoint);
+    }
+
+    internal static TItem? Hit<TItem>(Point pagePoint, IReadOnlyList<TItem> markups, Func<TItem, Point, bool> hits)
+        where TItem : class
+    {
+        ArgumentNullException.ThrowIfNull(markups);
+        ArgumentNullException.ThrowIfNull(hits);
         for (var index = markups.Count - 1; index >= 0; index--)
         {
-            if (MarkupSession.Hits(markups[index], pagePoint))
+            if (hits(markups[index], pagePoint))
             {
                 return markups[index];
             }
@@ -99,7 +124,7 @@ internal sealed class MarkupSelection
         return null;
     }
 
-    private void Toggle(PdfMarkup markup)
+    private void Toggle(T markup)
     {
         var index = _items.IndexOf(markup);
         if (index >= 0)
@@ -111,7 +136,7 @@ internal sealed class MarkupSelection
         _items.Add(markup);
     }
 
-    private static bool Same(IReadOnlyList<PdfMarkup> left, IReadOnlyList<PdfMarkup> right)
+    private static bool Same(IReadOnlyList<T> left, IReadOnlyList<T> right)
     {
         if (left.Count != right.Count)
         {
@@ -127,5 +152,13 @@ internal sealed class MarkupSelection
         }
 
         return true;
+    }
+}
+
+internal sealed class MarkupSelection : MarkupSelection<PdfMarkup>
+{
+    public MarkupSelection()
+        : base(MarkupSession.Hits, MarkupSession.Hits)
+    {
     }
 }

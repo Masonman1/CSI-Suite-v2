@@ -22,6 +22,8 @@ public interface IPdfHostShell
 
     void BeginRectangle();
 
+    void BeginCallout();
+
     void BeginTypewriter();
 
     void BeginTextBox();

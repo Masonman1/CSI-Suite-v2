@@ -1,7 +1,7 @@
-Success: Keep markups locked to the page at every zoom, including zoom-out past extents.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupTests.cs, src/Libs/PdfViewer.Tests/MarkupZoomTests.cs, src/Libs/PdfViewer/ArrowFigure.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PageSlot.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/StampMarkupLayout.cs, src/Libs/PdfViewer/TextMarkupEditor.cs
+Success: Add Callout markup (text box + leader line) with support for additional leaders.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowViewModelTests.cs, src/Apps/PdfViewer.App/IPdfHostShell.cs, src/Apps/PdfViewer.App/MainWindow.xaml, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/PdfViewer.App/MainWindowViewModel.cs, src/Libs/PdfViewer.Tests/MarkupArrowTests.cs, src/Libs/PdfViewer.Tests/MarkupCalloutTests.cs, src/Libs/PdfViewer.Tests/MarkupPropertyTests.cs, src/Libs/PdfViewer/CalloutLayout.cs, src/Libs/PdfViewer/CalloutMarkup.cs, src/Libs/PdfViewer/CalloutSession.cs, src/Libs/PdfViewer/MarkupDefaults.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/MarkupPropertyBar.xaml, src/Libs/PdfViewer/MarkupPropertySurface.cs, src/Libs/PdfViewer/MarkupSelection.cs, src/Libs/PdfViewer/MarkupStore.cs, src/Libs/PdfViewer/MarkupTools.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs
 Deviation: none
 Notes for next session:
-- PageSlot uses the page size and PageImageScale.ZoomTransform, the same zoom transform as the page image. MarkupOverlay draws in page coordinates inside that slot.
-- Handles are drawn at screen size divided by zoom so they stay a constant size on screen.
-- The text editor stays hit-testable. Close updates layout and calls Mouse.PrimaryDevice.Synchronize so the next press at that page point is delivered.
+- Drag the text box, then click the first leader tip. Later clicks add leaders. A new drag starts another callout. Click the box while the Callout tool is active to type.
+- Callout selection is MarkupSelection<T>. Property edits use the shared Edit loop. Leader tips move with the box, and the box anchor is recomputed so leaders stay attached.
+- Set callout properties, including font size, restart the app, and confirm Markup.FontSize and the other callout defaults come back.

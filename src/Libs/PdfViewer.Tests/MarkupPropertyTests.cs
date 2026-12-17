@@ -483,7 +483,7 @@ public sealed class MarkupPropertyTests
                 {
                     loaded = await MarkupDefaults.LoadAsync(
                         store,
-                        new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1));
+                        new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1, -1));
                 }
             }
             catch (IOException)

@@ -5,10 +5,12 @@ internal sealed class MarkupStore
     private static readonly IReadOnlyList<PdfMarkup> EmptyStrokes = Array.Empty<PdfMarkup>();
     private static readonly IReadOnlyList<TextMarkup> EmptyText = Array.Empty<TextMarkup>();
     private static readonly IReadOnlyList<StampMarkup> EmptyStamps = Array.Empty<StampMarkup>();
+    private static readonly IReadOnlyList<CalloutMarkup> EmptyCallouts = Array.Empty<CalloutMarkup>();
 
     private readonly Dictionary<int, List<PdfMarkup>> _pages = new();
     private readonly Dictionary<int, List<TextMarkup>> _text = new();
     private readonly Dictionary<int, List<StampMarkup>> _stamps = new();
+    private readonly Dictionary<int, List<CalloutMarkup>> _callouts = new();
 
     public void Add(PdfMarkup markup)
     {
@@ -28,67 +30,35 @@ internal sealed class MarkupStore
         AddPage(_stamps, markup.Page, markup);
     }
 
+    public void Add(CalloutMarkup markup)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        AddPage(_callouts, markup.Page, markup);
+    }
+
     public void Replace(PdfMarkup current, PdfMarkup updated)
     {
-        ArgumentNullException.ThrowIfNull(current);
-        ArgumentNullException.ThrowIfNull(updated);
-        if (current.Page != updated.Page)
-        {
-            throw new ArgumentException("A markup stays on its page.", nameof(updated));
-        }
-
-        if (!_pages.TryGetValue(current.Page, out var page))
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(current));
-        }
-
-        var index = page.IndexOf(current);
-        if (index < 0)
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(current));
-        }
-
-        page[index] = updated;
+        ReplacePage(_pages, current, updated, current.Page, updated.Page);
     }
 
     public void Remove(PdfMarkup markup)
     {
-        ArgumentNullException.ThrowIfNull(markup);
-        if (!_pages.TryGetValue(markup.Page, out var page))
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(markup));
-        }
+        RemovePage(_pages, markup, markup.Page);
+    }
 
-        var index = page.IndexOf(markup);
-        if (index < 0)
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(markup));
-        }
+    public void Replace(CalloutMarkup current, CalloutMarkup updated)
+    {
+        ReplacePage(_callouts, current, updated, current.Page, updated.Page);
+    }
 
-        page.RemoveAt(index);
+    public void Remove(CalloutMarkup markup)
+    {
+        RemovePage(_callouts, markup, markup.Page);
     }
 
     public void Replace(TextMarkup current, TextMarkup updated)
     {
-        ArgumentNullException.ThrowIfNull(current);
-        ArgumentNullException.ThrowIfNull(updated);
-        if (current.Page != updated.Page)
-        {
-            throw new ArgumentException("A markup stays on its page.", nameof(updated));
-        }
-
-        if (!_text.TryGetValue(current.Page, out var page))
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(current));
-        }
-
-        var index = page.IndexOf(current);
-        if (index < 0)
-        {
-            throw new ArgumentException("Markup is not stored.", nameof(current));
-        }
-
-        page[index] = updated;
+        ReplacePage(_text, current, updated, current.Page, updated.Page);
     }
 
     public IReadOnlyList<PdfMarkup> ForPage(int page)
@@ -106,11 +76,17 @@ internal sealed class MarkupStore
         return Page(_stamps, page, EmptyStamps);
     }
 
+    public IReadOnlyList<CalloutMarkup> CalloutsForPage(int page)
+    {
+        return Page(_callouts, page, EmptyCallouts);
+    }
+
     public void Clear()
     {
         _pages.Clear();
         _text.Clear();
         _stamps.Clear();
+        _callouts.Clear();
     }
 
     private static void AddPage<T>(Dictionary<int, List<T>> pages, int page, T markup)
@@ -122,6 +98,48 @@ internal sealed class MarkupStore
         }
 
         list.Add(markup);
+    }
+
+    private static void ReplacePage<T>(Dictionary<int, List<T>> pages, T current, T updated, int currentPage, int updatedPage)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(updated);
+        if (currentPage != updatedPage)
+        {
+            throw new ArgumentException("A markup stays on its page.", nameof(updated));
+        }
+
+        if (!pages.TryGetValue(currentPage, out var page))
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        var index = page.IndexOf(current);
+        if (index < 0)
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(current));
+        }
+
+        page[index] = updated;
+    }
+
+    private static void RemovePage<T>(Dictionary<int, List<T>> pages, T markup, int page)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (!pages.TryGetValue(page, out var list))
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(markup));
+        }
+
+        var index = list.IndexOf(markup);
+        if (index < 0)
+        {
+            throw new ArgumentException("Markup is not stored.", nameof(markup));
+        }
+
+        list.RemoveAt(index);
     }
 
     private static IReadOnlyList<T> Page<T>(Dictionary<int, List<T>> pages, int page, IReadOnlyList<T> empty)

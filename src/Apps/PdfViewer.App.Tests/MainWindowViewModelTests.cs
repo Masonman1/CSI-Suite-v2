@@ -56,6 +56,7 @@ public sealed class MainWindowViewModelTests
         Assert.True(viewModel.RectangleCommand.CanExecute(null));
         Assert.True(viewModel.TypewriterCommand.CanExecute(null));
         Assert.True(viewModel.TextBoxCommand.CanExecute(null));
+        Assert.True(viewModel.CalloutCommand.CanExecute(null));
         Assert.True(viewModel.ApprovedStampCommand.CanExecute(null));
         Assert.True(viewModel.DraftStampCommand.CanExecute(null));
         Assert.True(viewModel.ConfidentialStampCommand.CanExecute(null));
@@ -71,6 +72,7 @@ public sealed class MainWindowViewModelTests
         viewModel.RectangleCommand.Execute(null);
         viewModel.TypewriterCommand.Execute(null);
         viewModel.TextBoxCommand.Execute(null);
+        viewModel.CalloutCommand.Execute(null);
         viewModel.ApprovedStampCommand.Execute(null);
         viewModel.DraftStampCommand.Execute(null);
         viewModel.ConfidentialStampCommand.Execute(null);
@@ -84,6 +86,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(1, shell.RectangleCalls);
         Assert.Equal(1, shell.TypewriterCalls);
         Assert.Equal(1, shell.TextBoxCalls);
+        Assert.Equal(1, shell.CalloutCalls);
         Assert.Equal(1, shell.ApprovedCalls);
         Assert.Equal(1, shell.DraftCalls);
         Assert.Equal(1, shell.ConfidentialCalls);
@@ -291,6 +294,7 @@ public sealed class MainWindowViewModelTests
         Assert.False(viewModel.RectangleCommand.CanExecute(null));
         Assert.False(viewModel.TypewriterCommand.CanExecute(null));
         Assert.False(viewModel.TextBoxCommand.CanExecute(null));
+        Assert.False(viewModel.CalloutCommand.CanExecute(null));
         Assert.False(viewModel.ApprovedStampCommand.CanExecute(null));
         Assert.False(viewModel.DraftStampCommand.CanExecute(null));
         Assert.False(viewModel.ConfidentialStampCommand.CanExecute(null));
@@ -360,6 +364,8 @@ public sealed class MainWindowViewModelTests
 
         public int TextBoxCalls { get; private set; }
 
+        public int CalloutCalls { get; private set; }
+
         public int ApprovedCalls { get; private set; }
 
         public int DraftCalls { get; private set; }
@@ -424,6 +430,8 @@ public sealed class MainWindowViewModelTests
         public void BeginTypewriter() => TypewriterCalls++;
 
         public void BeginTextBox() => TextBoxCalls++;
+
+        public void BeginCallout() => CalloutCalls++;
 
         public void BeginApprovedStamp() => ApprovedCalls++;
 

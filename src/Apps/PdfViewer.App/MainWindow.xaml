@@ -24,6 +24,7 @@
                     <MenuItem Header="_Rectangle" Command="{Binding RectangleCommand}" />
                     <MenuItem Header="_Typewriter" Command="{Binding TypewriterCommand}" />
                     <MenuItem Header="Text _box" Command="{Binding TextBoxCommand}" />
+                    <MenuItem Header="Ca_llout" Command="{Binding CalloutCommand}" />
                     <MenuItem Header="_Approved" Command="{Binding ApprovedStampCommand}" />
                     <MenuItem Header="_Draft" Command="{Binding DraftStampCommand}" />
                     <MenuItem Header="_Confidential" Command="{Binding ConfidentialStampCommand}" />

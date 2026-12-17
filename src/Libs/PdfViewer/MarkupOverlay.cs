@@ -14,26 +14,45 @@ internal sealed class MarkupOverlay : PageOverlay
     private IReadOnlyList<PdfMarkup> _markups = Array.Empty<PdfMarkup>();
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
     private IReadOnlyList<StampMarkup> _stamps = Array.Empty<StampMarkup>();
+    private IReadOnlyList<CalloutMarkup> _callouts = Array.Empty<CalloutMarkup>();
     private PdfMarkup? _draft;
     private TextMarkup? _textDraft;
     private StampMarkup? _stampDraft;
+    private CalloutMarkup? _calloutDraft;
     private IReadOnlyList<PdfMarkup> _selected = Array.Empty<PdfMarkup>();
+    private IReadOnlyList<CalloutMarkup> _selectedCallouts = Array.Empty<CalloutMarkup>();
 
-    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null;
+    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _callouts.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null || _calloutDraft is not null;
 
-    public void Show(IReadOnlyList<PdfMarkup> markups, IReadOnlyList<TextMarkup> text, IReadOnlyList<StampMarkup> stamps, PdfMarkup? draft, TextMarkup? textDraft, StampMarkup? stampDraft, IReadOnlyList<PdfMarkup> selected, double zoom)
+    public void Show(
+        IReadOnlyList<PdfMarkup> markups,
+        IReadOnlyList<TextMarkup> text,
+        IReadOnlyList<StampMarkup> stamps,
+        IReadOnlyList<CalloutMarkup> callouts,
+        PdfMarkup? draft,
+        TextMarkup? textDraft,
+        StampMarkup? stampDraft,
+        CalloutMarkup? calloutDraft,
+        IReadOnlyList<PdfMarkup> selected,
+        IReadOnlyList<CalloutMarkup> selectedCallouts,
+        double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(stamps);
+        ArgumentNullException.ThrowIfNull(callouts);
         ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(selectedCallouts);
         _markups = markups;
         _text = text;
         _stamps = stamps;
+        _callouts = callouts;
         _draft = draft;
         _textDraft = textDraft;
         _stampDraft = stampDraft;
+        _calloutDraft = calloutDraft;
         _selected = selected;
+        _selectedCallouts = selectedCallouts;
         SetZoom(zoom);
     }
 
@@ -74,11 +93,29 @@ internal sealed class MarkupOverlay : PageOverlay
             DrawStamp(drawingContext, stampDraft);
         }
 
+        foreach (var markup in _callouts)
+        {
+            DrawCallout(drawingContext, markup, IsSelected(markup));
+        }
+
+        if (_calloutDraft is CalloutMarkup calloutDraft)
+        {
+            DrawCallout(drawingContext, calloutDraft, selected: false);
+        }
+
         foreach (var markup in _markups)
         {
             if (IsSelected(markup))
             {
                 DrawHandles(drawingContext, markup);
+            }
+        }
+
+        foreach (var markup in _callouts)
+        {
+            if (IsSelected(markup))
+            {
+                DrawCalloutHandles(drawingContext, markup);
             }
         }
     }
@@ -94,17 +131,65 @@ internal sealed class MarkupOverlay : PageOverlay
 
     private void DrawHandles(DrawingContext drawingContext, PdfMarkup markup)
     {
+        MarkupSession.VisitHandles(markup, (_, point) => DrawHandle(drawingContext, point));
+    }
+
+    private void DrawCalloutHandles(DrawingContext drawingContext, CalloutMarkup markup)
+    {
+        CalloutLayout.VisitHandles(markup, (_, point) => DrawHandle(drawingContext, point));
+    }
+
+    private void DrawHandle(DrawingContext drawingContext, Point point)
+    {
         var size = HandleSize / ViewZoom;
         var half = size / 2;
         var pen = new Pen(HandleStrokeBrush, PenWidth / ViewZoom);
         pen.Freeze();
-        MarkupSession.VisitHandles(markup, (_, point) =>
+        drawingContext.DrawRectangle(
+            HandleFillBrush,
+            pen,
+            new Rect(point.X - half, point.Y - half, size, size));
+    }
+
+    private void DrawCallout(DrawingContext drawingContext, CalloutMarkup markup, bool selected)
+    {
+        var brush = Freeze(markup.Color, markup.Opacity);
+        var pen = new Pen(brush, markup.Thickness);
+        pen.Freeze();
+        if (selected)
         {
-            drawingContext.DrawRectangle(
-                HandleFillBrush,
-                pen,
-                new Rect(point.X - half, point.Y - half, size, size));
-        });
+            var halo = new Pen(
+                OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey),
+                markup.Thickness + OverlayResources.Get<double>(OverlayResources.SelectionExtraKey));
+            halo.Freeze();
+            DrawCalloutGeometry(drawingContext, markup, halo, heads: false);
+        }
+
+        DrawCalloutGeometry(drawingContext, markup, pen, heads: true);
+        var text = new TextMarkup(
+            TextMarkupKind.TextBox,
+            markup.Page,
+            markup.Start,
+            markup.End,
+            markup.Text,
+            markup.FontSize,
+            markup.Color);
+        var rect = new Rect(markup.Start, markup.End);
+        DrawFormatted(drawingContext, text, brush, markup.Start, rect.Width, rect.Height, rect);
+    }
+
+    private static void DrawCalloutGeometry(DrawingContext drawingContext, CalloutMarkup markup, Pen pen, bool heads)
+    {
+        drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
+        foreach (var tip in markup.Leaders)
+        {
+            var arrow = CalloutLayout.Arrow(markup, tip);
+            drawingContext.DrawLine(pen, arrow.Start, arrow.End);
+            if (heads)
+            {
+                ArrowFigure.Draw(drawingContext, arrow, pen);
+            }
+        }
     }
 
     private void Draw(DrawingContext drawingContext, PdfMarkup markup)
@@ -130,6 +215,19 @@ internal sealed class MarkupOverlay : PageOverlay
     private bool IsSelected(PdfMarkup markup)
     {
         foreach (var selected in _selected)
+        {
+            if (ReferenceEquals(selected, markup))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsSelected(CalloutMarkup markup)
+    {
+        foreach (var selected in _selectedCallouts)
         {
             if (ReferenceEquals(selected, markup))
             {

@@ -32,6 +32,18 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
 
+    public static readonly DependencyProperty ShowsCalloutProperty = DependencyProperty.Register(
+        nameof(ShowsCallout),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty FontSizeProperty = DependencyProperty.Register(
+        nameof(FontSize),
+        typeof(double),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(TextMarkup.DefaultFontSize, OnFontSizeChanged, CoerceFontSize));
+
     public static readonly DependencyProperty EndsProperty = DependencyProperty.Register(
         nameof(Ends),
         typeof(ArrowEnds),
@@ -64,6 +76,7 @@ public sealed class MarkupPropertySurface : DependencyObject
     private Action<ArrowEnds>? _endsEdited;
     private Action<ArrowHead>? _headEdited;
     private Action<double>? _headSizeEdited;
+    private Action<double>? _fontSizeEdited;
     private bool _push;
 
     public Color Color
@@ -88,6 +101,18 @@ public sealed class MarkupPropertySurface : DependencyObject
     {
         get => (bool)GetValue(ShowsArrowProperty);
         set => SetValue(ShowsArrowProperty, value);
+    }
+
+    public bool ShowsCallout
+    {
+        get => (bool)GetValue(ShowsCalloutProperty);
+        set => SetValue(ShowsCalloutProperty, value);
+    }
+
+    public double FontSize
+    {
+        get => (double)GetValue(FontSizeProperty);
+        set => SetValue(FontSizeProperty, value);
     }
 
     public ArrowEnds Ends
@@ -116,7 +141,8 @@ public sealed class MarkupPropertySurface : DependencyObject
         Action<double> opacityEdited,
         Action<ArrowEnds> endsEdited,
         Action<ArrowHead> headEdited,
-        Action<double> headSizeEdited)
+        Action<double> headSizeEdited,
+        Action<double> fontSizeEdited)
     {
         ArgumentNullException.ThrowIfNull(colorEdited);
         ArgumentNullException.ThrowIfNull(thicknessEdited);
@@ -124,15 +150,26 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArgumentNullException.ThrowIfNull(endsEdited);
         ArgumentNullException.ThrowIfNull(headEdited);
         ArgumentNullException.ThrowIfNull(headSizeEdited);
+        ArgumentNullException.ThrowIfNull(fontSizeEdited);
         _colorEdited = colorEdited;
         _thicknessEdited = thicknessEdited;
         _opacityEdited = opacityEdited;
         _endsEdited = endsEdited;
         _headEdited = headEdited;
         _headSizeEdited = headSizeEdited;
+        _fontSizeEdited = fontSizeEdited;
     }
 
-    internal void Push(Color color, double thickness, double opacity, bool showsArrow, ArrowEnds ends, ArrowHead head, double headSize)
+    internal void Push(
+        Color color,
+        double thickness,
+        double opacity,
+        bool showsArrow,
+        ArrowEnds ends,
+        ArrowHead head,
+        double headSize,
+        bool showsCallout,
+        double fontSize)
     {
         _push = true;
         try
@@ -144,6 +181,8 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(EndsProperty, ends);
             SetCurrentValue(HeadProperty, head);
             SetCurrentValue(HeadSizeProperty, headSize);
+            SetValue(ShowsCalloutProperty, showsCallout);
+            SetCurrentValue(FontSizeProperty, fontSize);
             SetValue(SwatchPropertyKey, Brush(color));
         }
         finally
@@ -220,6 +259,17 @@ public sealed class MarkupPropertySurface : DependencyObject
         surface._headSizeEdited?.Invoke((double)e.NewValue);
     }
 
+    private static void OnFontSizeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._fontSizeEdited?.Invoke((double)e.NewValue);
+    }
+
     private static object CoerceThickness(DependencyObject sender, object baseValue)
     {
         var value = (double)baseValue;
@@ -254,6 +304,18 @@ public sealed class MarkupPropertySurface : DependencyObject
 
         var whole = Whole(value);
         return ArrowEnd.IsSize(whole) ? whole : sender.GetValue(HeadSizeProperty);
+    }
+
+    private static object CoerceFontSize(DependencyObject sender, object baseValue)
+    {
+        var value = (double)baseValue;
+        if (!TextMarkup.IsFontSize(value))
+        {
+            return sender.GetValue(FontSizeProperty);
+        }
+
+        var whole = Whole(value);
+        return TextMarkup.IsFontSize(whole) ? whole : sender.GetValue(FontSizeProperty);
     }
 
     private static double Whole(double value)

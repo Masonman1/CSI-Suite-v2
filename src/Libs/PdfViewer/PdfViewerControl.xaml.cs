@@ -135,7 +135,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             SchedulePlacement,
             ExtendDown);
         MarkupProperties = new MarkupPropertySurface();
-        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize);
+        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize);
         MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
         PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
@@ -383,6 +383,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
+    internal IReadOnlyList<CalloutMarkup> SelectedCallouts
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _markup.SelectedCallouts;
+        }
+    }
+
     public async Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -419,6 +428,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return _markup.StampsOn(page);
     }
 
+    internal IReadOnlyList<CalloutMarkup> CalloutsOn(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsurePage(page);
+        return _markup.CalloutsOn(page);
+    }
+
     public void BeginLine()
     {
         BeginMarkup(() => _markup.Begin(MarkupKind.Line));
@@ -432,6 +448,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public void BeginRectangle()
     {
         BeginMarkup(() => _markup.Begin(MarkupKind.Rectangle));
+    }
+
+    public void BeginCallout()
+    {
+        BeginMarkup(() => _markup.BeginCallout());
     }
 
     public void BeginTypewriter()
@@ -1035,7 +1056,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         _markupSlot.Apply(_primary.Scale.PageSize, _primary.Zoom);
         _markup.Apply(MarkupLayer, _primary.Page, _primary.Zoom);
-        _editor.Apply(_markup.FontSize, _markup.Color);
+        _markup.CopyEditorStyle(out var fontSize, out var color);
+        _editor.Apply(fontSize, color);
         PublishProperties();
         PublishTool();
         TakeKeyboard();
@@ -1043,7 +1065,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void TakeKeyboard()
     {
-        if (_disposed || !_markup.ClaimKeyboard())
+        if (_disposed || !_markup.ClaimKeyboard() || _editor.IsOpen)
         {
             return;
         }
@@ -1053,21 +1075,61 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void PublishTool()
     {
-        MarkupTool.Publish(_markup.Tool, _markup.Selected.Count > 0);
+        MarkupTool.Publish(_markup.Tool, _markup.HasMarkupSelection);
         ApplyPointers();
     }
 
     private void PublishProperties()
     {
         _markup.CopyArrow(out var ends, out var head, out var headSize);
+        var fontSize = _markup.FontSize;
+        if (_markup.Selected.Count == 0 && _markup.SelectedCallouts.Count > 0)
+        {
+            var callout = _markup.SelectedCallouts[0];
+            MarkupProperties.Push(
+                callout.Color,
+                callout.Thickness,
+                callout.Opacity,
+                _markup.ShowsArrow,
+                callout.Ends,
+                callout.Head,
+                callout.HeadSize,
+                _markup.ShowsCallout,
+                callout.FontSize);
+            return;
+        }
+
+        if (_markup.SelectedCallouts.Count > 0)
+        {
+            fontSize = _markup.SelectedCallouts[0].FontSize;
+        }
+
         if (_markup.Selected.Count == 0)
         {
-            MarkupProperties.Push(_markup.Color, _markup.Thickness, _markup.Opacity, _markup.ShowsArrow, ends, head, headSize);
+            MarkupProperties.Push(
+                _markup.Color,
+                _markup.Thickness,
+                _markup.Opacity,
+                _markup.ShowsArrow,
+                ends,
+                head,
+                headSize,
+                _markup.ShowsCallout,
+                fontSize);
             return;
         }
 
         var first = _markup.Selected[0];
-        MarkupProperties.Push(first.Color, first.Thickness, first.Opacity, _markup.ShowsArrow, ends, head, headSize);
+        MarkupProperties.Push(
+            first.Color,
+            first.Thickness,
+            first.Opacity,
+            _markup.ShowsArrow,
+            ends,
+            head,
+            headSize,
+            _markup.ShowsCallout,
+            fontSize);
     }
 
     private void OnSurfaceColor(Color color)
@@ -1077,7 +1139,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = _markup.Selected.Count == 0;
+        var defaults = !_markup.HasMarkupSelection;
         _markup.ApplyColor(color);
         ApplyMarkup();
         if (defaults)
@@ -1093,7 +1155,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = _markup.Selected.Count == 0;
+        var defaults = !_markup.HasMarkupSelection;
         _markup.ApplyThickness(thickness);
         ApplyMarkup();
         if (defaults)
@@ -1109,7 +1171,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = _markup.Selected.Count == 0;
+        var defaults = !_markup.HasMarkupSelection;
         _markup.ApplyOpacity(opacity);
         ApplyMarkup();
         if (defaults)
@@ -1125,7 +1187,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = !_markup.HasSelectedArrow();
+        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
         _markup.ApplyEnds(ends);
         ApplyMarkup();
         if (defaults)
@@ -1141,7 +1203,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = !_markup.HasSelectedArrow();
+        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
         _markup.ApplyHead(head);
         ApplyMarkup();
         if (defaults)
@@ -1157,8 +1219,24 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             return;
         }
 
-        var defaults = !_markup.HasSelectedArrow();
+        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
         _markup.ApplyHeadSize(headSize);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceFontSize(double fontSize)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = !_markup.HasSelectedCallout();
+        _markup.ApplyFontSize(fontSize);
         ApplyMarkup();
         if (defaults)
         {
@@ -1268,7 +1346,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private MarkupDefaultValues CurrentDefaults()
     {
-        return new MarkupDefaultValues(_markup.Color, _markup.Thickness, _markup.Opacity, _markup.Ends, _markup.Head, _markup.HeadSize);
+        return new MarkupDefaultValues(
+            _markup.Color,
+            _markup.Thickness,
+            _markup.Opacity,
+            _markup.Ends,
+            _markup.Head,
+            _markup.HeadSize,
+            _markup.FontSize);
     }
 
     private void CommitText(string text)
