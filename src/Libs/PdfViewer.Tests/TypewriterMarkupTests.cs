@@ -15,9 +15,9 @@ public sealed class TypewriterMarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginTypewriter();
             control.MarkupColor = Colors.Red;
             control.MarkupFontSize = 14;
-            control.BeginTypewriter();
             var at = new Point(30, 50);
             ViewerTestHost.Drag(window, control.PageImage, at, at);
             MarkupTests.CommitText(control, "Hello");

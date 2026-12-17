@@ -1,7 +1,7 @@
-Success: Tighten exception-handling rule and CatchBoundaryRule
-Files: .ai/HANDOFF.md, .ai/STATUS.md, ARCHITECTURE.md, src/Tools/ArchScanner/CatchBoundaryRule.cs, src/Tools/ArchScanner.Tests/OtherRuleTests.cs
+Success: Per-tool markup property defaults and panel ownership
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowViewModelTests.cs, src/Apps/PdfViewer.App/IPdfHostShell.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/PdfViewer.App/MainWindowViewModel.cs, src/Libs/PdfViewer.Tests/MarkupArrowTests.cs, src/Libs/PdfViewer.Tests/MarkupCalloutTests.cs, src/Libs/PdfViewer.Tests/MarkupCloudTests.cs, src/Libs/PdfViewer.Tests/MarkupEditTests.cs, src/Libs/PdfViewer.Tests/MarkupHighlightTests.cs, src/Libs/PdfViewer.Tests/MarkupPropertyTests.cs, src/Libs/PdfViewer.Tests/MarkupTests.cs, src/Libs/PdfViewer.Tests/MarkupTextStyleTests.cs, src/Libs/PdfViewer.Tests/MarkupZoomTests.cs, src/Libs/PdfViewer.Tests/TypewriterMarkupTests.cs, src/Libs/PdfViewer/MarkupDefaults.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupPropertyBar.xaml, src/Libs/PdfViewer/MarkupPropertySurface.cs, src/Libs/PdfViewer/MarkupToolState.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs
 Deviation: none
 Notes for next session:
-- Empty catches under src/Libs are empty-catch, including at a host boundary.
-- catch (Exception), a qualified Exception, or a bare catch with no throw statement is broad-catch. PersistenceFault in the type or filter stays allowed.
-- catch-boundary is unchanged. Reports_a_library_catch_outside_the_boundary expects both catch-boundary and broad-catch.
+- Markup defaults are per tool under Markup.{Tool}.{Property}. MarkupDefaults is the only reader and writer, and it uses UIPersistence.
+- Geometry tools fall back to red, 3 pt, 100% opacity. Typewriter and text box fall back to 12 pt Times New Roman black and do not own thickness or opacity.
+- First activation loads that tool and writes missing keys. A selection edits only the markup. Stamps hide the property panel.

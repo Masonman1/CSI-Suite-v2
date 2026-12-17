@@ -6,7 +6,7 @@ namespace PdfViewer;
 
 internal sealed class MarkupMode
 {
-    public const double DefaultThickness = 1;
+    public const double DefaultThickness = 3;
     public const double DefaultOpacity = PdfMarkup.MaximumOpacity;
 
     private readonly MarkupSession _session = new();
@@ -80,14 +80,15 @@ internal sealed class MarkupMode
     private int _clickCount;
     private CalloutMarkup? _editingCallout;
     private int _epoch;
-    private Color _color = Colors.Black;
+    private readonly Dictionary<MarkupToolKind, MarkupDefaultValues> _byTool = new();
+    private Color _color = Colors.Red;
     private double _thickness = DefaultThickness;
     private double _opacity = DefaultOpacity;
     private ArrowEnds _ends = ArrowEnds.End;
     private ArrowHead _head = ArrowHead.Filled;
     private double _headSize = ArrowEnd.DefaultSize;
     private double _fontSize = TextMarkup.DefaultFontSize;
-    private TextStyle _style = TextStyle.Default;
+    private TextStyle _style = MarkupDefaults.TextStyleFallback();
     private CloudShape _shape = CloudShape.Rectangular;
     private bool _claimKeyboard;
 
@@ -150,21 +151,6 @@ internal sealed class MarkupMode
             };
         }
     }
-
-    internal bool ShowsArrow => Tool == MarkupToolKind.Arrow || HasSelectedArrow() || ShowsCallout;
-
-    internal bool ShowsStroke => !ShowsHighlight;
-
-    internal bool ShowsCallout => Tool == MarkupToolKind.Callout || HasSelectedCallout();
-
-    internal bool ShowsText =>
-        Tool is MarkupToolKind.Typewriter or MarkupToolKind.TextBox or MarkupToolKind.Callout
-        || HasSelectedText()
-        || HasSelectedCallout();
-
-    internal bool ShowsCloud => Tool == MarkupToolKind.Cloud || HasSelectedCloud();
-
-    private bool ShowsHighlight => Tool == MarkupToolKind.Highlight || HasSelectedHighlight();
 
     internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0 || _texts.Items.Count > 0 || _stampSelection.Items.Count > 0;
 
@@ -916,16 +902,17 @@ internal sealed class MarkupMode
 
     public void ApplyColor(Color color)
     {
-        if (!HasMarkupSelection)
+        if (HasMarkupSelection)
         {
-            Color = color;
+            Edit(_selection.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), Replace);
+            Edit(_callouts.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCallout);
+            Edit(_clouds.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCloud);
+            Edit(_texts.Items, (markup) => markup.With(markup.Text, markup.FontSize, color), ReplaceText);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), Replace);
-        Edit(_callouts.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCallout);
-        Edit(_clouds.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCloud);
-        Edit(_texts.Items, (markup) => markup.With(markup.Text, markup.FontSize, color), ReplaceText);
+        Color = color;
+        NoteToolDefault();
     }
 
     public void ApplyThickness(double thickness)
@@ -935,15 +922,16 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(thickness));
         }
 
-        if (!HasMarkupSelection)
+        if (HasMarkupSelection)
         {
-            Thickness = thickness;
+            Edit(_selection.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), Replace);
+            Edit(_callouts.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCallout);
+            Edit(_clouds.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCloud);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), Replace);
-        Edit(_callouts.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCallout);
-        Edit(_clouds.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCloud);
+        Thickness = thickness;
+        NoteToolDefault();
     }
 
     public void ApplyOpacity(double opacity)
@@ -953,39 +941,42 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(opacity));
         }
 
-        if (!HasMarkupSelection)
+        if (HasMarkupSelection)
         {
-            Opacity = opacity;
+            Edit(_selection.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), Replace);
+            Edit(_callouts.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCallout);
+            Edit(_clouds.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCloud);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), Replace);
-        Edit(_callouts.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCallout);
-        Edit(_clouds.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCloud);
+        Opacity = opacity;
+        NoteToolDefault();
     }
 
     public void ApplyEnds(ArrowEnds ends)
     {
-        if (!HasSelectedArrow() && !HasSelectedCallout())
+        if (HasMarkupSelection)
         {
-            Ends = ends;
+            Edit(_selection.Items, (markup) => markup.With(ends, markup.Head, markup.HeadSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
+            Edit(_callouts.Items, (markup) => markup.With(ends, markup.Head, markup.HeadSize), ReplaceCallout);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(ends, markup.Head, markup.HeadSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
-        Edit(_callouts.Items, (markup) => markup.With(ends, markup.Head, markup.HeadSize), ReplaceCallout);
+        Ends = ends;
+        NoteToolDefault();
     }
 
     public void ApplyHead(ArrowHead head)
     {
-        if (!HasSelectedArrow() && !HasSelectedCallout())
+        if (HasMarkupSelection)
         {
-            Head = head;
+            Edit(_selection.Items, (markup) => markup.With(markup.Ends, head, markup.HeadSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
+            Edit(_callouts.Items, (markup) => markup.With(markup.Ends, head, markup.HeadSize), ReplaceCallout);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(markup.Ends, head, markup.HeadSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
-        Edit(_callouts.Items, (markup) => markup.With(markup.Ends, head, markup.HeadSize), ReplaceCallout);
+        Head = head;
+        NoteToolDefault();
     }
 
     public void ApplyHeadSize(double headSize)
@@ -995,14 +986,15 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(headSize));
         }
 
-        if (!HasSelectedArrow() && !HasSelectedCallout())
+        if (HasMarkupSelection)
         {
-            HeadSize = headSize;
+            Edit(_selection.Items, (markup) => markup.With(markup.Ends, markup.Head, headSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
+            Edit(_callouts.Items, (markup) => markup.With(markup.Ends, markup.Head, headSize), ReplaceCallout);
             return;
         }
 
-        Edit(_selection.Items, (markup) => markup.With(markup.Ends, markup.Head, headSize), Replace, (markup) => markup.Kind == MarkupKind.Arrow);
-        Edit(_callouts.Items, (markup) => markup.With(markup.Ends, markup.Head, headSize), ReplaceCallout);
+        HeadSize = headSize;
+        NoteToolDefault();
     }
 
     public void ApplyFontSize(double fontSize)
@@ -1012,14 +1004,15 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(fontSize));
         }
 
-        if (!HasSelectedCallout() && !HasSelectedText())
+        if (HasMarkupSelection)
         {
-            FontSize = fontSize;
+            Edit(_texts.Items, (markup) => markup.With(fontSize), ReplaceText);
+            Edit(_callouts.Items, (markup) => markup.With(fontSize), ReplaceCallout);
             return;
         }
 
-        Edit(_texts.Items, (markup) => markup.With(fontSize), ReplaceText);
-        Edit(_callouts.Items, (markup) => markup.With(fontSize), ReplaceCallout);
+        FontSize = fontSize;
+        NoteToolDefault();
     }
 
     public void ApplyStyle(TextStyle style)
@@ -1029,14 +1022,15 @@ internal sealed class MarkupMode
             throw new ArgumentException("Text style is invalid.", nameof(style));
         }
 
-        if (!HasSelectedText() && !HasSelectedCallout())
+        if (HasMarkupSelection)
         {
-            Style = style;
+            Edit(_texts.Items, (markup) => markup.With(style), ReplaceText);
+            Edit(_callouts.Items, (markup) => markup.With(style), ReplaceCallout);
             return;
         }
 
-        Edit(_texts.Items, (markup) => markup.With(style), ReplaceText);
-        Edit(_callouts.Items, (markup) => markup.With(style), ReplaceCallout);
+        Style = style;
+        NoteToolDefault();
     }
 
     public void ApplyShape(CloudShape shape)
@@ -1046,16 +1040,125 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(shape));
         }
 
-        if (!HasSelectedCloud())
+        if (HasMarkupSelection)
         {
-            Shape = shape;
+            Edit(_clouds.Items, (markup) => markup.With(shape), ReplaceCloud);
             return;
         }
 
-        Edit(_clouds.Items, (markup) => markup.With(shape), ReplaceCloud);
+        Shape = shape;
+        NoteToolDefault();
     }
 
-    public void SetDefaults(MarkupDefaultValues values)
+    internal bool TryRecall(MarkupToolKind kind, out MarkupDefaultValues values)
+    {
+        return _byTool.TryGetValue(kind, out values);
+    }
+
+    internal void Remember(MarkupToolKind kind, MarkupDefaultValues values)
+    {
+        var stored = values.Style.IsValid ? values : values with { Style = MarkupDefaults.TextStyleFallback() };
+        _byTool[kind] = stored;
+        ApplyFields(stored);
+    }
+
+    internal MarkupDefaultValues Snapshot()
+    {
+        return new MarkupDefaultValues(Color, Thickness, Opacity, Ends, Head, HeadSize, FontSize, Shape, Style);
+    }
+
+    internal void ReadPanel(out MarkupToolKind kind, out MarkupDefaultValues values)
+    {
+        if (_selection.Items.Count > 0)
+        {
+            var markup = _selection.Items[0];
+            kind = ToolOf(markup);
+            values = new MarkupDefaultValues(
+                markup.Color,
+                markup.Thickness,
+                markup.Opacity,
+                markup.Ends,
+                markup.Head,
+                markup.HeadSize,
+                _fontSize,
+                _shape,
+                _style);
+            return;
+        }
+
+        if (_callouts.Items.Count > 0)
+        {
+            var markup = _callouts.Items[0];
+            kind = MarkupToolKind.Callout;
+            values = new MarkupDefaultValues(
+                markup.Color,
+                markup.Thickness,
+                markup.Opacity,
+                markup.Ends,
+                markup.Head,
+                markup.HeadSize,
+                markup.FontSize,
+                _shape,
+                markup.Style);
+            return;
+        }
+
+        if (_clouds.Items.Count > 0)
+        {
+            var markup = _clouds.Items[0];
+            kind = MarkupToolKind.Cloud;
+            values = new MarkupDefaultValues(
+                markup.Color,
+                markup.Thickness,
+                markup.Opacity,
+                _ends,
+                _head,
+                _headSize,
+                _fontSize,
+                markup.Shape,
+                _style);
+            return;
+        }
+
+        if (_texts.Items.Count > 0)
+        {
+            var markup = _texts.Items[0];
+            kind = markup.Kind == TextMarkupKind.TextBox ? MarkupToolKind.TextBox : MarkupToolKind.Typewriter;
+            values = new MarkupDefaultValues(
+                markup.Color,
+                _thickness,
+                _opacity,
+                _ends,
+                _head,
+                _headSize,
+                markup.FontSize,
+                _shape,
+                markup.Style);
+            return;
+        }
+
+        if (_stampSelection.Items.Count > 0)
+        {
+            kind = ToolOf(_stampSelection.Items[0]);
+            values = Snapshot();
+            return;
+        }
+
+        kind = Tool;
+        values = Snapshot();
+    }
+
+    private void NoteToolDefault()
+    {
+        if (!MarkupDefaults.Profile(Tool).Any)
+        {
+            return;
+        }
+
+        _byTool[Tool] = Snapshot();
+    }
+
+    private void ApplyFields(MarkupDefaultValues values)
     {
         Color = values.Color;
         Thickness = values.Thickness;
@@ -1064,80 +1167,41 @@ internal sealed class MarkupMode
         Head = values.Head;
         HeadSize = values.HeadSize;
         FontSize = values.FontSize;
-        Style = values.Style.IsValid ? values.Style : TextStyle.Default;
+        Style = values.Style.IsValid ? values.Style : MarkupDefaults.TextStyleFallback();
         Shape = values.Shape;
     }
 
-    internal bool HasSelectedArrow()
+    private static MarkupToolKind ToolOf(PdfMarkup markup)
     {
-        foreach (var markup in _selection.Items)
+        return markup.Kind switch
         {
-            if (markup.Kind == MarkupKind.Arrow)
-            {
-                return true;
-            }
+            MarkupKind.Line => MarkupToolKind.Line,
+            MarkupKind.Arrow => MarkupToolKind.Arrow,
+            MarkupKind.Highlight => MarkupToolKind.Highlight,
+            _ => MarkupToolKind.Rectangle,
+        };
+    }
+
+    private static MarkupToolKind ToolOf(StampMarkup markup)
+    {
+        if (markup.Pdf is not null)
+        {
+            return MarkupToolKind.Pdf;
         }
 
-        return false;
-    }
-
-    internal bool HasSelectedCallout()
-    {
-        return _callouts.Items.Count > 0;
-    }
-
-    internal bool HasSelectedText()
-    {
-        return _texts.Items.Count > 0;
-    }
-
-    internal bool HasSelectedCloud()
-    {
-        return _clouds.Items.Count > 0;
-    }
-
-    private bool HasSelectedHighlight()
-    {
-        foreach (var markup in _selection.Items)
+        if (markup.Image is not null)
         {
-            if (markup.Kind == MarkupKind.Highlight)
-            {
-                return true;
-            }
+            return MarkupToolKind.Image;
         }
 
-        return false;
-    }
-
-    internal void CopyCloud(out CloudShape shape)
-    {
-        if (_clouds.Items.Count > 0)
+        return markup.Kind switch
         {
-            shape = _clouds.Items[0].Shape;
-            return;
-        }
-
-        shape = _shape;
-    }
-
-    internal void CopyText(out double fontSize, out TextStyle style)
-    {
-        if (_texts.Items.Count > 0)
-        {
-            fontSize = _texts.Items[0].FontSize;
-            style = _texts.Items[0].Style;
-            return;
-        }
-
-        if (_callouts.Items.Count > 0)
-        {
-            fontSize = _callouts.Items[0].FontSize;
-            style = _callouts.Items[0].Style;
-            return;
-        }
-
-        fontSize = _fontSize;
-        style = _style;
+            StampKind.Approved => MarkupToolKind.Approved,
+            StampKind.Draft => MarkupToolKind.Draft,
+            StampKind.Confidential => MarkupToolKind.Confidential,
+            StampKind.Final => MarkupToolKind.Final,
+            _ => MarkupToolKind.Image,
+        };
     }
 
     internal void CopyEditorStyle(out double fontSize, out Color color, out TextStyle style)
@@ -1153,26 +1217,6 @@ internal sealed class MarkupMode
         fontSize = _fontSize;
         color = _color;
         style = _style;
-    }
-
-    internal void CopyArrow(out ArrowEnds ends, out ArrowHead head, out double headSize)
-    {
-        foreach (var markup in _selection.Items)
-        {
-            if (markup.Kind != MarkupKind.Arrow)
-            {
-                continue;
-            }
-
-            ends = markup.Ends;
-            head = markup.Head;
-            headSize = markup.HeadSize;
-            return;
-        }
-
-        ends = _ends;
-        head = _head;
-        headSize = _headSize;
     }
 
     public void Apply(MarkupOverlay overlay, HighlightOverlay highlights, int page, double zoom, IReadOnlyList<Rect> glyphs)

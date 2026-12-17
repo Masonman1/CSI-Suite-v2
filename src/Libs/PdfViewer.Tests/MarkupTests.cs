@@ -19,9 +19,9 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginLine();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
-            control.BeginLine();
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
 
             var line = Assert.Single(control.MarkupsOn(1));
@@ -40,14 +40,14 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginLine();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
-            control.BeginLine();
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
 
+            control.BeginRectangle();
             control.MarkupColor = Colors.Blue;
             control.MarkupThickness = 4;
-            control.BeginRectangle();
             ViewerTestHost.Drag(window, control.PageImage, new Point(10, 15), new Point(40, 55));
 
             var markups = control.MarkupsOn(1);
@@ -147,9 +147,9 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginTypewriter();
             control.MarkupColor = Colors.Red;
             control.MarkupFontSize = 14;
-            control.BeginTypewriter();
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(55, 40));
             CommitText(control, "Hello");
 
@@ -171,15 +171,15 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginTypewriter();
             control.MarkupColor = Colors.Red;
             control.MarkupFontSize = 14;
-            control.BeginTypewriter();
             ViewerTestHost.Drag(window, control.PageImage, new Point(8, 8), new Point(8, 8));
             CommitText(control, "One");
 
+            control.BeginTextBox();
             control.MarkupColor = Colors.Blue;
             control.MarkupFontSize = 18;
-            control.BeginTextBox();
             ViewerTestHost.Drag(window, control.PageImage, new Point(40, 40), new Point(80, 70));
             CommitText(control, "Two");
 
@@ -218,9 +218,9 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginTypewriter();
             control.MarkupColor = Colors.Red;
             control.MarkupFontSize = 14;
-            control.BeginTypewriter();
             ViewerTestHost.Drag(window, control.PageImage, new Point(8, 8), new Point(8, 8));
             CommitText(control, "One");
 
@@ -295,9 +295,9 @@ public sealed class MarkupTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginTypewriter();
             control.MarkupColor = Colors.Red;
             control.MarkupFontSize = 12;
-            control.BeginTypewriter();
             ViewerTestHost.Drag(window, control.PageImage, new Point(8, 8), new Point(8, 8));
             Editor(control).Text = "One";
             ViewerTestHost.Drag(window, control.PageImage, new Point(80, 80), new Point(80, 80));
@@ -515,7 +515,7 @@ public sealed class MarkupTests
         {
             using var control = new PdfViewerControl();
             control.Load(ViewerTestHost.SamplePath);
-            Assert.Throws<ArgumentNullException>(() => control.BeginImageStamp(null!));
+            MarkupPropertyTests.Await(Assert.ThrowsAsync<ArgumentNullException>(() => control.BeginImageStamp(null!)));
         });
     }
 

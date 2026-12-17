@@ -121,9 +121,9 @@ public sealed class MarkupHighlightTests
             {
                 control.Load(path);
                 control.UpdateLayout();
+                control.BeginHighlight();
                 control.MarkupColor = Colors.Red;
                 control.MarkupOpacity = 40;
-                control.BeginHighlight();
                 ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, Center(hello), Center(world));
 
                 var text = Assert.Single(control.MarkupsOn(1));
@@ -191,9 +191,9 @@ public sealed class MarkupHighlightTests
             {
                 control.Load(path);
                 control.UpdateLayout();
+                control.BeginHighlight();
                 control.MarkupColor = Colors.Red;
                 control.MarkupOpacity = 40;
-                control.BeginHighlight();
                 var from = new Point(beta.Left + 1, Center(beta).Y);
                 var to = new Point(beta.Right - 1, Center(beta).Y);
                 ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, from, to);
@@ -259,9 +259,9 @@ public sealed class MarkupHighlightTests
             {
                 control.Load(path);
                 control.UpdateLayout();
+                control.BeginHighlight();
                 control.MarkupColor = Colors.Red;
                 control.MarkupOpacity = 40;
-                control.BeginHighlight();
                 ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, Center(alpha), Center(beta));
 
                 var text = Assert.Single(control.MarkupsOn(1));
@@ -352,9 +352,9 @@ public sealed class MarkupHighlightTests
                 control.UpdateLayout();
                 var ink = Find(control, onLine.ToArray(), mark: true);
                 var inkBefore = Sample(control, ink);
+                control.BeginHighlight();
                 control.MarkupColor = Colors.Red;
                 control.MarkupOpacity = 40;
-                control.BeginHighlight();
                 var from = new Point(middle.Bounds.Left + 1, Center(middle.Bounds).Y);
                 var to = new Point(middle.Bounds.Right - 1, Center(middle.Bounds).Y);
                 ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, from, to);
@@ -395,9 +395,9 @@ public sealed class MarkupHighlightTests
             control.UpdateLayout();
             var ink = Find(control, glyphs, mark: true);
             var inkBefore = Sample(control, ink);
+            control.BeginHighlight();
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = 40;
-            control.BeginHighlight();
             ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
 
             var text = Assert.Single(control.MarkupsOn(1));
@@ -487,9 +487,9 @@ public sealed class MarkupHighlightTests
             Assert.True(page.Contains(ink), $"page {page} missed ink {ink}");
             Assert.True(page.Contains(paper), $"page {page} missed paper {paper}");
             var inkBefore = Sample(control, ink);
+            control.BeginHighlight();
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.BeginHighlight();
             ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
 
             var text = Assert.Single(control.MarkupsOn(1));
@@ -510,9 +510,9 @@ public sealed class MarkupHighlightTests
             var ink = Find(control, glyphs, mark: true);
             var paper = Find(control, glyphs, mark: false);
             var inkBefore = Sample(control, ink);
+            control.BeginHighlight();
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.BeginHighlight();
             ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
 
             var text = Assert.Single(control.MarkupsOn(1));
@@ -538,9 +538,9 @@ public sealed class MarkupHighlightTests
     {
         WithHello((control, window, glyphs, line) =>
         {
+            control.BeginHighlight();
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = 40;
-            control.BeginHighlight();
             var freeStart = new Point(8, 60);
             var freeEnd = new Point(48, 88);
             Assert.False(HighlightSnap.TryBounds(glyphs, freeStart, freeEnd, out _));
@@ -669,9 +669,9 @@ public sealed class MarkupHighlightTests
     {
         WithHello((control, window, _, _) =>
         {
+            control.BeginHighlight();
             control.MarkupColor = Colors.Red;
             control.MarkupOpacity = 40;
-            control.BeginHighlight();
             ViewerTestHost.Drag(window, control.PageImage, new Point(8, 60), new Point(40, 80));
             PdfViewerControlTests.Click(control.SelectButton);
             ViewerTestHost.RaiseKey(control, Key.Escape);
@@ -710,23 +710,22 @@ public sealed class MarkupHighlightTests
                 control.Load(pdf);
                 var store = new UIPersistence(path);
                 MarkupPropertyTests.Await(control.RestoreMarkupDefaultsAsync(store));
-                control.BeginHighlight();
+                MarkupPropertyTests.Await(control.BeginHighlight());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Opacity = 40;
-                MarkupPropertyTests.WaitForStored(path, store, Colors.Red, control.MarkupThickness, 40);
+                MarkupPropertyTests.WaitForStored(path, store, MarkupToolKind.Highlight, Colors.Red, control.MarkupThickness, 40);
 
                 var next = new PdfViewerControl();
                 try
                 {
                     MarkupPropertyTests.Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Red, next.MarkupProperties.Color);
-                    Assert.Equal(40, next.MarkupProperties.Opacity);
-
                     next.Load(pdf);
                     var host = ViewerTestHost.Show(next);
                     try
                     {
-                        next.BeginHighlight();
+                        MarkupPropertyTests.Await(next.BeginHighlight());
+                        Assert.Equal(Colors.Red, next.MarkupProperties.Color);
+                        Assert.Equal(40, next.MarkupProperties.Opacity);
                         ViewerTestHost.Drag(host, next.PageImage, new Point(8, 60), new Point(40, 80));
                         var highlight = Assert.Single(next.MarkupsOn(1));
                         Assert.Equal(MarkupKind.Highlight, highlight.Kind);

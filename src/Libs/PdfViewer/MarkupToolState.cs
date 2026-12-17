@@ -37,11 +37,11 @@ public sealed class MarkupToolState : DependencyObject
 
     public ICommand Stop { get; }
 
-    internal void Publish(MarkupToolKind kind, bool hasSelection)
+    internal void Publish(MarkupToolKind kind, bool showsProperties)
     {
         var active = kind != MarkupToolKind.None;
         SetValue(NameProperty, MarkupTools.Name(kind));
         SetValue(IsActiveProperty, active);
-        SetValue(IsExpandedProperty, active || hasSelection);
+        SetValue(IsExpandedProperty, showsProperties);
     }
 }

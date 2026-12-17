@@ -17,10 +17,10 @@ public sealed class MarkupCalloutTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginCallout();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.BeginCallout();
             control.MarkupProperties.Head = ArrowHead.Filled;
             control.MarkupProperties.Ends = ArrowEnds.End;
             control.MarkupProperties.HeadSize = 20;
@@ -161,9 +161,9 @@ public sealed class MarkupCalloutTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginCallout();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
-            control.BeginCallout();
             control.MarkupProperties.HeadSize = 12;
             ViewerTestHost.Drag(window, control.PageImage, new Point(18, 18), new Point(50, 40));
             ViewerTestHost.Drag(window, control.PageImage, new Point(82, 70), new Point(82, 70));
@@ -213,7 +213,7 @@ public sealed class MarkupCalloutTests
             {
                 var store = new UIPersistence(path);
                 MarkupPropertyTests.Await(control.RestoreMarkupDefaultsAsync(store));
-                control.BeginCallout();
+                MarkupPropertyTests.Await(control.BeginCallout());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Thickness = 5;
                 control.MarkupProperties.FontSize = 18;
@@ -223,6 +223,7 @@ public sealed class MarkupCalloutTests
                 MarkupPropertyTests.WaitForStored(
                     path,
                     store,
+                    MarkupToolKind.Callout,
                     Colors.Red,
                     5,
                     PdfMarkup.MaximumOpacity,
@@ -234,18 +235,17 @@ public sealed class MarkupCalloutTests
                 try
                 {
                     MarkupPropertyTests.Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Red, next.MarkupProperties.Color);
-                    Assert.Equal(5, next.MarkupProperties.Thickness);
-                    Assert.Equal(18, next.MarkupProperties.FontSize);
-                    Assert.Equal(ArrowEnds.Both, next.MarkupProperties.Ends);
-                    Assert.Equal(ArrowHead.Open, next.MarkupProperties.Head);
-                    Assert.Equal(22, next.MarkupProperties.HeadSize);
-
                     next.Load(ViewerTestHost.SamplePath);
                     var host = ViewerTestHost.Show(next);
                     try
                     {
-                        next.BeginCallout();
+                        MarkupPropertyTests.Await(next.BeginCallout());
+                        Assert.Equal(Colors.Red, next.MarkupProperties.Color);
+                        Assert.Equal(5, next.MarkupProperties.Thickness);
+                        Assert.Equal(18, next.MarkupProperties.FontSize);
+                        Assert.Equal(ArrowEnds.Both, next.MarkupProperties.Ends);
+                        Assert.Equal(ArrowHead.Open, next.MarkupProperties.Head);
+                        Assert.Equal(22, next.MarkupProperties.HeadSize);
                         ViewerTestHost.Drag(host, next.PageImage, new Point(18, 18), new Point(50, 40));
                         ViewerTestHost.Drag(host, next.PageImage, new Point(82, 70), new Point(82, 70));
                         var callout = Assert.Single(next.CalloutsOn(1));

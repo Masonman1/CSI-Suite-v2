@@ -68,31 +68,31 @@ public partial class MainWindow : Window, IPdfHostShell
 
     void IPdfHostShell.AddBookmark() => Viewer.AddBookmark(null, PdfBookmark.DefaultTitle, Viewer.CurrentPage);
 
-    void IPdfHostShell.BeginLine() => Viewer.BeginLine();
+    Task IPdfHostShell.BeginLine() => Viewer.BeginLine();
 
-    void IPdfHostShell.BeginArrow() => Viewer.BeginArrow();
+    Task IPdfHostShell.BeginArrow() => Viewer.BeginArrow();
 
-    void IPdfHostShell.BeginRectangle() => Viewer.BeginRectangle();
+    Task IPdfHostShell.BeginRectangle() => Viewer.BeginRectangle();
 
-    void IPdfHostShell.BeginHighlight() => Viewer.BeginHighlight();
+    Task IPdfHostShell.BeginHighlight() => Viewer.BeginHighlight();
 
-    void IPdfHostShell.BeginCallout() => Viewer.BeginCallout();
+    Task IPdfHostShell.BeginCallout() => Viewer.BeginCallout();
 
-    void IPdfHostShell.BeginCloud() => Viewer.BeginCloud();
+    Task IPdfHostShell.BeginCloud() => Viewer.BeginCloud();
 
-    void IPdfHostShell.BeginTypewriter() => Viewer.BeginTypewriter();
+    Task IPdfHostShell.BeginTypewriter() => Viewer.BeginTypewriter();
 
-    void IPdfHostShell.BeginTextBox() => Viewer.BeginTextBox();
+    Task IPdfHostShell.BeginTextBox() => Viewer.BeginTextBox();
 
-    void IPdfHostShell.BeginApprovedStamp() => Viewer.BeginApprovedStamp();
+    Task IPdfHostShell.BeginApprovedStamp() => Viewer.BeginApprovedStamp();
 
-    void IPdfHostShell.BeginDraftStamp() => Viewer.BeginDraftStamp();
+    Task IPdfHostShell.BeginDraftStamp() => Viewer.BeginDraftStamp();
 
-    void IPdfHostShell.BeginConfidentialStamp() => Viewer.BeginConfidentialStamp();
+    Task IPdfHostShell.BeginConfidentialStamp() => Viewer.BeginConfidentialStamp();
 
-    void IPdfHostShell.BeginFinalStamp() => Viewer.BeginFinalStamp();
+    Task IPdfHostShell.BeginFinalStamp() => Viewer.BeginFinalStamp();
 
-    void IPdfHostShell.BeginImageStamp()
+    async Task IPdfHostShell.BeginImageStamp()
     {
         var dialog = new OpenFileDialog
         {
@@ -110,7 +110,7 @@ public partial class MainWindow : Window, IPdfHostShell
         image.CacheOption = BitmapCacheOption.OnLoad;
         image.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
         image.EndInit();
-        Viewer.BeginImageStamp(image);
+        await Viewer.BeginImageStamp(image);
     }
 
     string? IPdfHostShell.ChooseStampFile()
@@ -124,7 +124,7 @@ public partial class MainWindow : Window, IPdfHostShell
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 
-    void IPdfHostShell.BeginPdfStamp(byte[] pdf) => Viewer.BeginPdfStamp(pdf);
+    Task IPdfHostShell.BeginPdfStamp(byte[] pdf) => Viewer.BeginPdfStamp(pdf);
 
     IReadOnlyList<string> IPdfHostShell.Split() => Viewer.SplitByPage();
 

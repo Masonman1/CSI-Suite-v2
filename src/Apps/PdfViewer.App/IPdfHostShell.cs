@@ -16,35 +16,35 @@ public interface IPdfHostShell
 
     void AddBookmark();
 
-    void BeginLine();
+    Task BeginLine();
 
-    void BeginArrow();
+    Task BeginArrow();
 
-    void BeginRectangle();
+    Task BeginRectangle();
 
-    void BeginHighlight();
+    Task BeginHighlight();
 
-    void BeginCallout();
+    Task BeginCallout();
 
-    void BeginCloud();
+    Task BeginCloud();
 
-    void BeginTypewriter();
+    Task BeginTypewriter();
 
-    void BeginTextBox();
+    Task BeginTextBox();
 
-    void BeginApprovedStamp();
+    Task BeginApprovedStamp();
 
-    void BeginDraftStamp();
+    Task BeginDraftStamp();
 
-    void BeginConfidentialStamp();
+    Task BeginConfidentialStamp();
 
-    void BeginFinalStamp();
+    Task BeginFinalStamp();
 
-    void BeginImageStamp();
+    Task BeginImageStamp();
 
     string? ChooseStampFile();
 
-    void BeginPdfStamp(byte[] pdf);
+    Task BeginPdfStamp(byte[] pdf);
 
     IReadOnlyList<string> Split();
 

@@ -49,6 +49,7 @@ public sealed class MarkupTextStyleTests
                 control.BeginTextBox();
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
                 Assert.Equal(Visibility.Visible, bar.AlignmentBox.Visibility);
+                control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.FontFamily = "Arial";
                 control.MarkupProperties.Bold = false;
                 control.MarkupProperties.Italic = false;
@@ -100,9 +101,9 @@ public sealed class MarkupTextStyleTests
             MarkupPropertyTests.ShowBar(control, bar =>
             {
                 var window = Window.GetWindow(control)!;
+                control.BeginTextBox();
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.FontSize = TextMarkup.DefaultFontSize;
-                control.BeginTextBox();
                 ViewerTestHost.Drag(window, control.PageImage, new Point(4, 4), new Point(92, 40));
                 MarkupTests.CommitText(control, "Go");
                 ViewerTestHost.Drag(window, control.PageImage, new Point(4, 48), new Point(92, 92));
@@ -117,7 +118,7 @@ public sealed class MarkupTextStyleTests
                 Assert.Equal(Visibility.Visible, bar.Body.Visibility);
                 Assert.Equal(Visibility.Collapsed, bar.StopButton.Visibility);
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
-                Assert.Equal("Segoe UI", bar.FontFamilyBox.SelectedItem);
+                Assert.Equal(MarkupDefaults.TextFamily, bar.FontFamilyBox.SelectedItem);
                 Assert.False(bar.BoldButton.IsChecked);
 
                 bar.FontFamilyBox.SelectedItem = "Courier New";
@@ -128,7 +129,7 @@ public sealed class MarkupTextStyleTests
                 bar.FontSlider.Value = EditedSize;
 
                 var edited = control.TextMarkupsOn(1);
-                Assert.Equal("Segoe UI", edited[0].Style.FontFamily);
+                Assert.Equal(MarkupDefaults.TextFamily, edited[0].Style.FontFamily);
                 Assert.False(edited[0].Style.Bold);
                 Assert.False(edited[0].Style.Italic);
                 Assert.False(edited[0].Style.Underline);
@@ -157,7 +158,7 @@ public sealed class MarkupTextStyleTests
                 Assert.False(control.MarkupProperties.Italic);
                 Assert.False(control.MarkupProperties.Underline);
                 Assert.Equal(TextAlignment.Left, control.MarkupProperties.Alignment);
-                Assert.Equal("Segoe UI", control.MarkupProperties.FontFamily);
+                Assert.Equal(MarkupDefaults.TextFamily, control.MarkupProperties.FontFamily);
                 Assert.Equal(TextMarkup.DefaultFontSize, control.MarkupProperties.FontSize);
             });
         });
@@ -173,7 +174,9 @@ public sealed class MarkupTextStyleTests
             {
                 var store = new UIPersistence(path);
                 MarkupPropertyTests.Await(control.RestoreMarkupDefaultsAsync(store));
-                control.BeginTypewriter();
+                MarkupPropertyTests.Await(control.BeginTypewriter());
+                control.MarkupProperties.FontFamily = "Arial";
+                MarkupPropertyTests.Await(control.BeginTextBox());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.FontFamily = "Courier New";
                 control.MarkupProperties.Bold = true;
@@ -184,6 +187,7 @@ public sealed class MarkupTextStyleTests
                 MarkupPropertyTests.WaitForStored(
                     path,
                     store,
+                    MarkupToolKind.TextBox,
                     Colors.Red,
                     MarkupMode.DefaultThickness,
                     PdfMarkup.MaximumOpacity,
@@ -197,19 +201,22 @@ public sealed class MarkupTextStyleTests
                 try
                 {
                     MarkupPropertyTests.Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal("Courier New", next.MarkupProperties.FontFamily);
-                    Assert.True(next.MarkupProperties.Bold);
-                    Assert.True(next.MarkupProperties.Italic);
-                    Assert.True(next.MarkupProperties.Underline);
-                    Assert.Equal(TextAlignment.Right, next.MarkupProperties.Alignment);
-                    Assert.Equal(StoredSize, next.MarkupProperties.FontSize);
-                    Assert.Equal(Colors.Red, next.MarkupProperties.Color);
-
                     next.Load(ViewerTestHost.SamplePath);
                     var host = ViewerTestHost.Show(next);
                     try
                     {
-                        next.BeginTextBox();
+                        MarkupPropertyTests.Await(next.BeginTypewriter());
+                        Assert.Equal("Arial", next.MarkupProperties.FontFamily);
+                        Assert.Equal(Colors.Black, next.MarkupProperties.Color);
+                        Assert.Equal(TextMarkup.DefaultFontSize, next.MarkupProperties.FontSize);
+                        MarkupPropertyTests.Await(next.BeginTextBox());
+                        Assert.Equal("Courier New", next.MarkupProperties.FontFamily);
+                        Assert.True(next.MarkupProperties.Bold);
+                        Assert.True(next.MarkupProperties.Italic);
+                        Assert.True(next.MarkupProperties.Underline);
+                        Assert.Equal(TextAlignment.Right, next.MarkupProperties.Alignment);
+                        Assert.Equal(StoredSize, next.MarkupProperties.FontSize);
+                        Assert.Equal(Colors.Red, next.MarkupProperties.Color);
                         ViewerTestHost.Drag(host, next.PageImage, new Point(4, 8), new Point(92, 70));
                         MarkupTests.CommitText(next, "Go");
                         var box = Assert.Single(next.TextMarkupsOn(1));
@@ -258,14 +265,24 @@ public sealed class MarkupTextStyleTests
                 Assert.Equal(Visibility.Collapsed, bar.FontProperties.Visibility);
                 control.BeginTypewriter();
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.StrokeProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.OpacityProperties.Visibility);
                 control.BeginTextBox();
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.StrokeProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.OpacityProperties.Visibility);
                 control.BeginCallout();
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.StrokeProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.OpacityProperties.Visibility);
                 control.BeginCloud();
                 Assert.Equal(Visibility.Collapsed, bar.FontProperties.Visibility);
                 control.BeginHighlight();
                 Assert.Equal(Visibility.Collapsed, bar.FontProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.StrokeProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.OpacityProperties.Visibility);
+                control.BeginApprovedStamp();
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
             });
         });
     }

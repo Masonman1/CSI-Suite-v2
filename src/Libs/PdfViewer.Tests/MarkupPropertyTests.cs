@@ -77,10 +77,10 @@ public sealed class MarkupPropertyTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginLine();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
             control.MarkupOpacity = 80;
-            control.BeginLine();
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 40), new Point(80, 40));
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 80), new Point(80, 80));
             ViewerTestHost.Drag(window, control.PageImage, new Point(50, 40), new Point(50, 40));
@@ -337,18 +337,29 @@ public sealed class MarkupPropertyTests
             {
                 var store = new UIPersistence(path);
                 Await(control.RestoreMarkupDefaultsAsync(store));
+                Await(control.BeginLine());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Thickness = 3;
                 control.MarkupProperties.Opacity = 40;
-                WaitForStored(path, store, Colors.Red, 3, 40);
+                WaitForStored(path, store, MarkupToolKind.Line, Colors.Red, 3, 40);
 
                 var next = new PdfViewerControl();
                 try
                 {
                     Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Red, next.MarkupColor);
-                    Assert.Equal(3, next.MarkupThickness);
-                    Assert.Equal(40, next.MarkupOpacity);
+                    next.Load(ViewerTestHost.SamplePath);
+                    var host = ViewerTestHost.Show(next);
+                    try
+                    {
+                        Await(next.BeginLine());
+                        Assert.Equal(Colors.Red, next.MarkupColor);
+                        Assert.Equal(3, next.MarkupThickness);
+                        Assert.Equal(40, next.MarkupOpacity);
+                    }
+                    finally
+                    {
+                        host.Close();
+                    }
                 }
                 finally
                 {
@@ -378,6 +389,7 @@ public sealed class MarkupPropertyTests
                 PersistenceFault? raised = null;
                 control.PersistenceFault += (_, fault) => raised = fault;
                 Await(control.RestoreMarkupDefaultsAsync(store));
+                Await(control.BeginLine());
                 control.MarkupProperties.Thickness = 4;
                 ViewerTestHost.Until(() => raised is not null);
                 var fault = Assert.IsType<PersistenceFault>(raised);
@@ -400,21 +412,32 @@ public sealed class MarkupPropertyTests
             {
                 var store = new UIPersistence(path);
                 Await(control.RestoreMarkupDefaultsAsync(store));
+                Await(control.BeginLine());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Color = Colors.Blue;
                 control.MarkupProperties.Thickness = 2;
                 control.MarkupProperties.Thickness = 7;
                 control.MarkupProperties.Opacity = 10;
                 control.MarkupProperties.Opacity = 55;
-                WaitForStored(path, store, Colors.Blue, 7, 55);
+                WaitForStored(path, store, MarkupToolKind.Line, Colors.Blue, 7, 55);
 
                 var next = new PdfViewerControl();
                 try
                 {
                     Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Blue, next.MarkupColor);
-                    Assert.Equal(7, next.MarkupThickness);
-                    Assert.Equal(55, next.MarkupOpacity);
+                    next.Load(ViewerTestHost.SamplePath);
+                    var host = ViewerTestHost.Show(next);
+                    try
+                    {
+                        Await(next.BeginLine());
+                        Assert.Equal(Colors.Blue, next.MarkupColor);
+                        Assert.Equal(7, next.MarkupThickness);
+                        Assert.Equal(55, next.MarkupOpacity);
+                    }
+                    finally
+                    {
+                        host.Close();
+                    }
                 }
                 finally
                 {
@@ -442,9 +465,84 @@ public sealed class MarkupPropertyTests
         }
     }
 
+    [Fact]
+    public void First_use_stores_only_that_tools_fallback()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            ViewerTestHost.RunShown(control =>
+            {
+                var store = new UIPersistence(path);
+                Await(control.RestoreMarkupDefaultsAsync(store));
+                Await(control.BeginLine());
+                Assert.Equal(Colors.Red, control.MarkupColor);
+                Assert.Equal(MarkupMode.DefaultThickness, control.MarkupThickness);
+                Assert.Equal(PdfMarkup.MaximumOpacity, control.MarkupOpacity);
+                WaitForStored(path, store, MarkupToolKind.Line, Colors.Red, MarkupMode.DefaultThickness, PdfMarkup.MaximumOpacity);
+                var json = File.ReadAllText(path);
+                Assert.Contains("Markup.Line.Color", json, StringComparison.Ordinal);
+                Assert.DoesNotContain("Markup.Arrow.", json, StringComparison.Ordinal);
+
+                Await(control.BeginTypewriter());
+                Assert.Equal(Colors.Black, control.MarkupProperties.Color);
+                Assert.Equal(TextMarkup.DefaultFontSize, control.MarkupProperties.FontSize);
+                Assert.Equal(MarkupDefaults.TextFamily, control.MarkupProperties.FontFamily);
+                WaitForStored(path, store, MarkupToolKind.Typewriter, Colors.Black, MarkupMode.DefaultThickness, PdfMarkup.MaximumOpacity);
+                json = File.ReadAllText(path);
+                Assert.Contains("Markup.Typewriter.FontFamily", json, StringComparison.Ordinal);
+                Assert.Contains(MarkupDefaults.TextFamily, json, StringComparison.Ordinal);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Switching_tools_restores_that_tools_defaults_and_stamps_hide_the_panel()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            ShowBar(control, bar =>
+            {
+                var window = Window.GetWindow(control)!;
+                control.BeginLine();
+                control.MarkupProperties.Color = Colors.Blue;
+                control.MarkupProperties.Thickness = 4;
+                control.BeginArrow();
+                Assert.Equal(Colors.Red, control.MarkupProperties.Color);
+                Assert.Equal(MarkupMode.DefaultThickness, control.MarkupProperties.Thickness);
+                Assert.Equal(Visibility.Visible, bar.ArrowProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.FontProperties.Visibility);
+                control.MarkupProperties.Color = Colors.Green;
+                control.BeginLine();
+                Assert.Equal(Colors.Blue, control.MarkupProperties.Color);
+                Assert.Equal(4, control.MarkupProperties.Thickness);
+                Assert.Equal(Visibility.Collapsed, bar.ArrowProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.StrokeProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.OpacityProperties.Visibility);
+
+                control.BeginApprovedStamp();
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+                ViewerTestHost.RaiseKey(control, Key.Escape);
+                PdfViewerControlTests.Click(control.SelectButton);
+                ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
+                Assert.NotEmpty(control.SelectedStamps);
+                Assert.Equal(Visibility.Collapsed, bar.Body.Visibility);
+            });
+        });
+    }
+
     internal static void WaitForStored(
         string path,
         UIPersistence store,
+        MarkupToolKind kind,
         Color color,
         double thickness,
         double opacity,
@@ -458,6 +556,8 @@ public sealed class MarkupPropertyTests
         bool underline = false,
         TextAlignment alignment = TextAlignment.Left)
     {
+        var profile = MarkupDefaults.Profile(kind);
+        var expectedFamily = fontFamily ?? MarkupDefaults.TextFamily;
         DateTime? stableWrite = null;
         var stableSince = 0L;
         ViewerTestHost.Until(() =>
@@ -482,27 +582,57 @@ public sealed class MarkupPropertyTests
                 return false;
             }
 
-            var expectedFamily = fontFamily ?? TextStyle.Default.FontFamily;
-            MarkupDefaultValues loaded = default;
-            Await(Read());
-            return loaded.Color == color
-                && loaded.Thickness == thickness
-                && loaded.Opacity == opacity
-                && loaded.Ends == ends
-                && loaded.Head == head
-                && loaded.HeadSize == headSize
-                && loaded.Shape == shape
-                && loaded.Style.FontFamily == expectedFamily
-                && loaded.Style.Bold == bold
-                && loaded.Style.Italic == italic
-                && loaded.Style.Underline == underline
-                && loaded.Style.Alignment == alignment;
+            StoredDefaults loaded = default;
+            try
+            {
+                Await(Read());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                return false;
+            }
+
+            if (loaded.Missing)
+            {
+                return false;
+            }
+
+            var values = loaded.Values;
+            if (profile.Color && values.Color != color)
+            {
+                return false;
+            }
+
+            if (profile.Stroke && values.Thickness != thickness)
+            {
+                return false;
+            }
+
+            if (profile.Opacity && values.Opacity != opacity)
+            {
+                return false;
+            }
+
+            if (profile.Arrow && (values.Ends != ends || values.Head != head || values.HeadSize != headSize))
+            {
+                return false;
+            }
+
+            if (profile.Shape && values.Shape != shape)
+            {
+                return false;
+            }
+
+            return !profile.Text
+                || (values.Style.FontFamily == expectedFamily
+                    && values.Style.Bold == bold
+                    && values.Style.Italic == italic
+                    && values.Style.Underline == underline
+                    && values.Style.Alignment == alignment);
 
             async Task Read()
             {
-                loaded = await MarkupDefaults.LoadAsync(
-                    store,
-                    new MarkupDefaultValues(default, -1, -1, (ArrowEnds)(-1), (ArrowHead)(-1), -1, -1));
+                loaded = await MarkupDefaults.ReadAsync(store, kind);
             }
         }, 10000);
     }

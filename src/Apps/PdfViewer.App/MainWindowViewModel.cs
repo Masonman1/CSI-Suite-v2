@@ -48,8 +48,16 @@ public sealed class MainWindowViewModel : ObservableObject
         _saveCommand = new RelayCommand(SaveAsync, DocumentReady);
         _splitCommand = new RelayCommand(SplitAsync, DocumentReady);
         _extractCommand = new RelayCommand(ExtractAsync, DocumentReady);
-        _cropCommand = Tool(_shell.BeginCrop);
-        _bookmarkCommand = Tool(_shell.AddBookmark);
+        _cropCommand = Tool(() =>
+        {
+            _shell.BeginCrop();
+            return Task.CompletedTask;
+        });
+        _bookmarkCommand = Tool(() =>
+        {
+            _shell.AddBookmark();
+            return Task.CompletedTask;
+        });
         _lineCommand = Tool(_shell.BeginLine);
         _arrowCommand = Tool(_shell.BeginArrow);
         _rectangleCommand = Tool(_shell.BeginRectangle);
@@ -144,7 +152,7 @@ public sealed class MainWindowViewModel : ObservableObject
         Status = message;
     }
 
-    private RelayCommand Tool(Action action) => new(() => Run(action), DocumentReady);
+    private RelayCommand Tool(Func<Task> action) => new(() => Run(action), DocumentReady);
 
     private bool DocumentReady() => !_busy && _hasDocument;
 
@@ -272,23 +280,21 @@ public sealed class MainWindowViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
-    private Task Run(Action action)
+    private async Task Run(Func<Task> action)
     {
         if (!DocumentReady())
         {
-            return Task.CompletedTask;
+            return;
         }
 
         try
         {
-            action();
+            await action();
         }
         catch (Exception ex) when (IsHostFailure(ex))
         {
             Status = ex.Message;
         }
-
-        return Task.CompletedTask;
     }
 
     private static bool IsHostFailure(Exception ex)

@@ -66,10 +66,10 @@ public sealed class MarkupArrowTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginArrow();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.BeginArrow();
             control.MarkupProperties.Ends = ArrowEnds.End;
             control.MarkupProperties.Head = ArrowHead.Filled;
             control.MarkupProperties.HeadSize = 28;
@@ -140,11 +140,6 @@ public sealed class MarkupArrowTests
                 Assert.Equal(Visibility.Collapsed, bar.ArrowProperties.Visibility);
                 Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
 
-                control.MarkupProperties.HeadSize = 12.6;
-                Assert.Equal(13, control.MarkupProperties.HeadSize);
-                control.MarkupProperties.HeadSize = -1;
-                Assert.Equal(13, control.MarkupProperties.HeadSize);
-
                 control.BeginArrow();
                 Assert.Equal("Arrow", bar.ToolName.Text);
                 Assert.Equal(Cursors.Arrow, control.Viewport.Cursor);
@@ -152,6 +147,11 @@ public sealed class MarkupArrowTests
                 Assert.Equal(Visibility.Visible, bar.StopButton.Visibility);
                 Assert.Equal(ArrowEnds.End, bar.EndsBox.SelectedItem);
                 Assert.Equal(ArrowHead.Filled, bar.HeadBox.SelectedItem);
+                Assert.Equal(ArrowEnd.DefaultSize, control.MarkupProperties.HeadSize);
+
+                control.MarkupProperties.HeadSize = 12.6;
+                Assert.Equal(13, control.MarkupProperties.HeadSize);
+                control.MarkupProperties.HeadSize = -1;
                 Assert.Equal(13, control.MarkupProperties.HeadSize);
 
                 bar.EndsBox.SelectedItem = ArrowEnds.Both;
@@ -223,9 +223,9 @@ public sealed class MarkupArrowTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginArrow();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 2;
-            control.BeginArrow();
             control.MarkupProperties.Ends = ArrowEnds.End;
             control.MarkupProperties.Head = ArrowHead.Filled;
             control.MarkupProperties.HeadSize = 20;
@@ -267,6 +267,7 @@ public sealed class MarkupArrowTests
             {
                 var store = new UIPersistence(path);
                 MarkupPropertyTests.Await(control.RestoreMarkupDefaultsAsync(store));
+                MarkupPropertyTests.Await(control.BeginArrow());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Ends = ArrowEnds.Both;
                 control.MarkupProperties.Head = ArrowHead.Open;
@@ -274,6 +275,7 @@ public sealed class MarkupArrowTests
                 MarkupPropertyTests.WaitForStored(
                     path,
                     store,
+                    MarkupToolKind.Arrow,
                     Colors.Red,
                     MarkupMode.DefaultThickness,
                     PdfMarkup.MaximumOpacity,
@@ -285,17 +287,15 @@ public sealed class MarkupArrowTests
                 try
                 {
                     MarkupPropertyTests.Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Red, next.MarkupProperties.Color);
-                    Assert.Equal(ArrowEnds.Both, next.MarkupProperties.Ends);
-                    Assert.Equal(ArrowHead.Open, next.MarkupProperties.Head);
-                    Assert.Equal(28, next.MarkupProperties.HeadSize);
-
                     next.Load(ViewerTestHost.SamplePath);
-                    next.MarkupThickness = 8;
                     var host = ViewerTestHost.Show(next);
                     try
                     {
-                        next.BeginArrow();
+                        MarkupPropertyTests.Await(next.BeginArrow());
+                        Assert.Equal(Colors.Red, next.MarkupProperties.Color);
+                        Assert.Equal(ArrowEnds.Both, next.MarkupProperties.Ends);
+                        Assert.Equal(ArrowHead.Open, next.MarkupProperties.Head);
+                        Assert.Equal(28, next.MarkupProperties.HeadSize);
                         ViewerTestHost.Drag(host, next.PageImage, new Point(16, 40), new Point(80, 40));
                         var arrow = Assert.Single(next.MarkupsOn(1));
                         Assert.Equal(MarkupKind.Arrow, arrow.Kind);

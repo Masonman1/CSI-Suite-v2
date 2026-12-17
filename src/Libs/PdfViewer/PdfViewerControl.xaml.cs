@@ -87,7 +87,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private bool _ctrl;
     private bool _shift;
     private UIPersistence? _markupDefaults;
-    private MarkupDefaultValues? _pendingDefaults;
+    private readonly Dictionary<MarkupToolKind, MarkupDefaultValues> _pendingSaves = new();
+    private int _toolEpoch;
     private bool _writingDefaults;
     private bool _pageNumberEdit;
     private Cursor? _highlightCursor;
@@ -351,45 +352,25 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     internal Color MarkupColor
     {
         get => _markup.Color;
-        set
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _markup.Color = value;
-            ApplyMarkup();
-        }
+        set => EditDefault(() => _markup.ApplyColor(value));
     }
 
     internal double MarkupFontSize
     {
         get => _markup.FontSize;
-        set
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _markup.FontSize = value;
-            ApplyMarkup();
-        }
+        set => EditDefault(() => _markup.ApplyFontSize(value));
     }
 
     internal double MarkupThickness
     {
         get => _markup.Thickness;
-        set
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _markup.Thickness = value;
-            ApplyMarkup();
-        }
+        set => EditDefault(() => _markup.ApplyThickness(value));
     }
 
     internal double MarkupOpacity
     {
         get => _markup.Opacity;
-        set
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _markup.Opacity = value;
-            ApplyMarkup();
-        }
+        set => EditDefault(() => _markup.ApplyOpacity(value));
     }
 
     internal IReadOnlyList<PdfMarkup> SelectedMarkups
@@ -437,19 +418,12 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
-    public async Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
+    public Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(store);
         _markupDefaults = store;
-        var loaded = await MarkupDefaults.LoadAsync(store, CurrentDefaults(), cancellationToken).ConfigureAwait(false);
-        if (Dispatcher.CheckAccess())
-        {
-            ApplyDefaults(loaded);
-            return;
-        }
-
-        await Dispatcher.InvokeAsync(() => ApplyDefaults(loaded));
+        return Task.CompletedTask;
     }
 
     internal IReadOnlyList<PdfMarkup> MarkupsOn(int page)
@@ -487,82 +461,82 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return _markup.CloudsOn(page);
     }
 
-    public void BeginLine()
+    public Task BeginLine()
     {
-        BeginMarkup(() => _markup.Begin(MarkupKind.Line));
+        return BeginTool(MarkupToolKind.Line, () => _markup.Begin(MarkupKind.Line));
     }
 
-    public void BeginArrow()
+    public Task BeginArrow()
     {
-        BeginMarkup(() => _markup.Begin(MarkupKind.Arrow));
+        return BeginTool(MarkupToolKind.Arrow, () => _markup.Begin(MarkupKind.Arrow));
     }
 
-    public void BeginRectangle()
+    public Task BeginRectangle()
     {
-        BeginMarkup(() => _markup.Begin(MarkupKind.Rectangle));
+        return BeginTool(MarkupToolKind.Rectangle, () => _markup.Begin(MarkupKind.Rectangle));
     }
 
-    public void BeginHighlight()
+    public Task BeginHighlight()
     {
         _highlightCursor = null;
         _highlightFreeDrag = null;
-        BeginMarkup(() => _markup.Begin(MarkupKind.Highlight));
+        return BeginTool(MarkupToolKind.Highlight, () => _markup.Begin(MarkupKind.Highlight));
     }
 
-    public void BeginCallout()
+    public Task BeginCallout()
     {
-        BeginMarkup(() => _markup.BeginCallout());
+        return BeginTool(MarkupToolKind.Callout, () => _markup.BeginCallout());
     }
 
-    public void BeginCloud()
+    public Task BeginCloud()
     {
-        BeginMarkup(() => _markup.BeginCloud());
+        return BeginTool(MarkupToolKind.Cloud, () => _markup.BeginCloud());
     }
 
-    public void BeginTypewriter()
+    public Task BeginTypewriter()
     {
-        BeginMarkup(() => _markup.BeginText(TextMarkupKind.Typewriter));
+        return BeginTool(MarkupToolKind.Typewriter, () => _markup.BeginText(TextMarkupKind.Typewriter));
     }
 
-    public void BeginTextBox()
+    public Task BeginTextBox()
     {
-        BeginMarkup(() => _markup.BeginText(TextMarkupKind.TextBox));
+        return BeginTool(MarkupToolKind.TextBox, () => _markup.BeginText(TextMarkupKind.TextBox));
     }
 
-    public void BeginApprovedStamp()
+    public Task BeginApprovedStamp()
     {
-        BeginMarkup(() => _markup.BeginStamp(StampKind.Approved));
+        return BeginTool(MarkupToolKind.Approved, () => _markup.BeginStamp(StampKind.Approved));
     }
 
-    public void BeginDraftStamp()
+    public Task BeginDraftStamp()
     {
-        BeginMarkup(() => _markup.BeginStamp(StampKind.Draft));
+        return BeginTool(MarkupToolKind.Draft, () => _markup.BeginStamp(StampKind.Draft));
     }
 
-    public void BeginConfidentialStamp()
+    public Task BeginConfidentialStamp()
     {
-        BeginMarkup(() => _markup.BeginStamp(StampKind.Confidential));
+        return BeginTool(MarkupToolKind.Confidential, () => _markup.BeginStamp(StampKind.Confidential));
     }
 
-    public void BeginFinalStamp()
+    public Task BeginFinalStamp()
     {
-        BeginMarkup(() => _markup.BeginStamp(StampKind.Final));
+        return BeginTool(MarkupToolKind.Final, () => _markup.BeginStamp(StampKind.Final));
     }
 
-    public void BeginImageStamp(BitmapSource image)
+    public async Task BeginImageStamp(BitmapSource image)
     {
         var frozen = StampMarkup.Freeze(image);
-        BeginMarkup(() => _markup.BeginImageStamp(frozen));
+        await BeginTool(MarkupToolKind.Image, () => _markup.BeginImageStamp(frozen)).ConfigureAwait(true);
     }
 
-    public void BeginPdfStamp(byte[] pdf)
+    public Task BeginPdfStamp(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         var appearance = StampAppearance.Read(pdf);
-        BeginMarkup(() => _markup.BeginPdfStamp(pdf, appearance.Image, appearance.Size));
+        return BeginTool(MarkupToolKind.Pdf, () => _markup.BeginPdfStamp(pdf, appearance.Image, appearance.Size));
     }
 
-    private void BeginMarkup(Action begin)
+    private Task BeginTool(MarkupToolKind kind, Action begin)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
@@ -570,6 +544,84 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         CloseTextEditor();
         ReleasePointerCapture(_crop.Stop());
         _crop.Apply(CropLayer, _primary.Zoom);
+        var epoch = ++_toolEpoch;
+        if (!MarkupDefaults.Profile(kind).Any)
+        {
+            CommitTool(begin, epoch);
+            return Task.CompletedTask;
+        }
+
+        if (_markup.TryRecall(kind, out var cached))
+        {
+            _markup.Remember(kind, cached);
+            CommitTool(begin, epoch);
+            return Task.CompletedTask;
+        }
+
+        if (_markupDefaults is null)
+        {
+            _markup.Remember(kind, MarkupDefaults.Fallback(kind));
+            CommitTool(begin, epoch);
+            return Task.CompletedTask;
+        }
+
+        return LoadTool(kind, begin, epoch);
+    }
+
+    private async Task LoadTool(MarkupToolKind kind, Action begin, int epoch)
+    {
+        var store = _markupDefaults;
+        if (store is null)
+        {
+            return;
+        }
+
+        StoredDefaults loaded;
+        Exception? fault = null;
+        try
+        {
+            loaded = await MarkupDefaults.ReadAsync(store, kind).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (Common.Core.PersistenceFault.Is(ex))
+        {
+            loaded = default;
+            fault = ex;
+        }
+
+        await Dispatcher.InvokeAsync(() => ApplyLoaded(kind, begin, epoch, loaded, fault));
+    }
+
+    private void ApplyLoaded(MarkupToolKind kind, Action begin, int epoch, StoredDefaults loaded, Exception? fault)
+    {
+        if (_disposed || epoch != _toolEpoch)
+        {
+            return;
+        }
+
+        if (fault is not null)
+        {
+            PersistenceFault?.Invoke(this, new Common.Core.PersistenceFault(fault));
+            _markup.Remember(kind, MarkupDefaults.Fallback(kind));
+            CommitTool(begin, epoch);
+            return;
+        }
+
+        _markup.Remember(kind, loaded.Values);
+        if (loaded.Missing)
+        {
+            QueueSave(kind, loaded.Values);
+        }
+
+        CommitTool(begin, epoch);
+    }
+
+    private void CommitTool(Action begin, int epoch)
+    {
+        if (_disposed || epoch != _toolEpoch)
+        {
+            return;
+        }
+
         begin();
         ApplyMarkup();
         Focus();
@@ -1144,7 +1196,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         _markup.CopyEditorStyle(out var fontSize, out var color, out var style);
         _editor.Apply(fontSize, color, style);
         PublishProperties();
-        PublishTool();
         TakeKeyboard();
     }
 
@@ -1158,272 +1209,139 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         Focus();
     }
 
-    private void PublishTool()
+    private void PublishProperties()
     {
-        MarkupTool.Publish(_markup.Tool, _markup.HasMarkupSelection);
+        _markup.ReadPanel(out var kind, out var values);
+        var profile = MarkupDefaults.Profile(kind);
+        MarkupProperties.Push(
+            values.Color,
+            values.Thickness,
+            values.Opacity,
+            profile.Arrow,
+            values.Ends,
+            values.Head,
+            values.HeadSize,
+            profile.Text,
+            values.FontSize,
+            values.Style.IsValid ? values.Style : MarkupDefaults.TextStyleFallback(),
+            profile.Shape,
+            values.Shape,
+            profile.Stroke,
+            profile.Opacity);
+        MarkupTool.Publish(_markup.Tool, profile.Any);
         ApplyPointers();
     }
 
-    private void PublishProperties()
+    private void OnSurfaceColor(Color color) => EditDefault(() => _markup.ApplyColor(color));
+
+    private void OnSurfaceThickness(double thickness) => EditDefault(() => _markup.ApplyThickness(thickness));
+
+    private void OnSurfaceOpacity(double opacity) => EditDefault(() => _markup.ApplyOpacity(opacity));
+
+    private void OnSurfaceEnds(ArrowEnds ends) => EditDefault(() => _markup.ApplyEnds(ends));
+
+    private void OnSurfaceHead(ArrowHead head) => EditDefault(() => _markup.ApplyHead(head));
+
+    private void OnSurfaceHeadSize(double headSize) => EditDefault(() => _markup.ApplyHeadSize(headSize));
+
+    private void OnSurfaceFontSize(double fontSize) => EditDefault(() => _markup.ApplyFontSize(fontSize));
+
+    private void OnSurfaceStyle(TextStyle style) => EditDefault(() => _markup.ApplyStyle(style));
+
+    private void OnSurfaceShape(CloudShape shape) => EditDefault(() => _markup.ApplyShape(shape));
+
+    private void EditDefault(Action edit)
     {
-        _markup.CopyArrow(out var ends, out var head, out var headSize);
-        _markup.CopyCloud(out var shape);
-        _markup.CopyText(out var fontSize, out var style);
-        if (_markup.Selected.Count == 0 && _markup.SelectedCallouts.Count > 0 && _markup.SelectedClouds.Count == 0)
-        {
-            var callout = _markup.SelectedCallouts[0];
-            MarkupProperties.Push(
-                callout.Color,
-                callout.Thickness,
-                callout.Opacity,
-                _markup.ShowsArrow,
-                callout.Ends,
-                callout.Head,
-                callout.HeadSize,
-                _markup.ShowsText,
-                fontSize,
-                style,
-                _markup.ShowsCloud,
-                shape,
-                _markup.ShowsStroke);
-            return;
-        }
-
-        if (_markup.Selected.Count == 0 && _markup.SelectedClouds.Count > 0)
-        {
-            var cloud = _markup.SelectedClouds[0];
-            MarkupProperties.Push(
-                cloud.Color,
-                cloud.Thickness,
-                cloud.Opacity,
-                _markup.ShowsArrow,
-                ends,
-                head,
-                headSize,
-                _markup.ShowsText,
-                fontSize,
-                style,
-                _markup.ShowsCloud,
-                cloud.Shape,
-                _markup.ShowsStroke);
-            return;
-        }
-
-        if (_markup.Selected.Count == 0 && _markup.SelectedText.Count > 0)
-        {
-            var text = _markup.SelectedText[0];
-            MarkupProperties.Push(
-                text.Color,
-                _markup.Thickness,
-                _markup.Opacity,
-                _markup.ShowsArrow,
-                ends,
-                head,
-                headSize,
-                _markup.ShowsText,
-                fontSize,
-                style,
-                _markup.ShowsCloud,
-                shape,
-                _markup.ShowsStroke);
-            return;
-        }
-
-        if (_markup.Selected.Count == 0)
-        {
-            MarkupProperties.Push(
-                _markup.Color,
-                _markup.Thickness,
-                _markup.Opacity,
-                _markup.ShowsArrow,
-                ends,
-                head,
-                headSize,
-                _markup.ShowsText,
-                fontSize,
-                style,
-                _markup.ShowsCloud,
-                shape,
-                _markup.ShowsStroke);
-            return;
-        }
-
-        var first = _markup.Selected[0];
-        MarkupProperties.Push(
-            first.Color,
-            first.Thickness,
-            first.Opacity,
-            _markup.ShowsArrow,
-            ends,
-            head,
-            headSize,
-            _markup.ShowsText,
-            fontSize,
-            style,
-            _markup.ShowsCloud,
-            shape,
-            _markup.ShowsStroke);
-    }
-
-    private void OnSurfaceColor(Color color)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(edit);
         var defaults = !_markup.HasMarkupSelection;
-        _markup.ApplyColor(color);
+        edit();
         ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceThickness(double thickness)
-    {
-        if (_disposed)
+        if (!defaults || !_markup.TryRecall(_markup.Tool, out var values))
         {
             return;
         }
 
-        var defaults = !_markup.HasMarkupSelection;
-        _markup.ApplyThickness(thickness);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
+        QueueSave(_markup.Tool, values);
     }
 
-    private void OnSurfaceOpacity(double opacity)
+    private void QueueSave(MarkupToolKind kind, MarkupDefaultValues values)
     {
-        if (_disposed)
+        if (_markupDefaults is null || !MarkupDefaults.Profile(kind).Any)
         {
             return;
         }
 
-        var defaults = !_markup.HasMarkupSelection;
-        _markup.ApplyOpacity(opacity);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceEnds(ArrowEnds ends)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
-        _markup.ApplyEnds(ends);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceHead(ArrowHead head)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
-        _markup.ApplyHead(head);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceHeadSize(double headSize)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedArrow() && !_markup.HasSelectedCallout();
-        _markup.ApplyHeadSize(headSize);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceFontSize(double fontSize)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedCallout() && !_markup.HasSelectedText();
-        _markup.ApplyFontSize(fontSize);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceStyle(TextStyle style)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedText() && !_markup.HasSelectedCallout();
-        _markup.ApplyStyle(style);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void OnSurfaceShape(CloudShape shape)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var defaults = !_markup.HasSelectedCloud();
-        _markup.ApplyShape(shape);
-        ApplyMarkup();
-        if (defaults)
-        {
-            SaveChangedDefaults();
-        }
-    }
-
-    private void SaveChangedDefaults()
-    {
-        if (_markupDefaults is null)
-        {
-            return;
-        }
-
-        _pendingDefaults = CurrentDefaults();
+        _pendingSaves[kind] = values;
         if (_writingDefaults)
         {
             return;
         }
 
         _writingDefaults = true;
-        var write = WriteDefaults();
+        Watch(WriteDefaults());
+    }
+
+    private async Task WriteDefaults()
+    {
+        try
+        {
+            while (true)
+            {
+                UIPersistence? store = null;
+                var kind = MarkupToolKind.None;
+                MarkupDefaultValues values = default;
+                var ready = false;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (_markupDefaults is not UIPersistence current || _pendingSaves.Count == 0)
+                    {
+                        return;
+                    }
+
+                    store = current;
+                    kind = PendingKind();
+                    values = _pendingSaves[kind];
+                    _pendingSaves.Remove(kind);
+                    ready = true;
+                });
+
+                if (!ready || store is null)
+                {
+                    return;
+                }
+
+                try
+                {
+                    await MarkupDefaults.SaveAsync(store, kind, values).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (Common.Core.PersistenceFault.Is(ex))
+                {
+                    var captured = ex;
+                    await Dispatcher.InvokeAsync(() => PersistenceFault?.Invoke(this, new Common.Core.PersistenceFault(captured)));
+                }
+            }
+        }
+        finally
+        {
+            await Dispatcher.InvokeAsync(FinishWriter);
+        }
+    }
+
+    private void FinishWriter()
+    {
+        _writingDefaults = false;
+        if (_disposed || _pendingSaves.Count == 0)
+        {
+            return;
+        }
+
+        _writingDefaults = true;
+        Watch(WriteDefaults());
+    }
+
+    private void Watch(Task write)
+    {
         write.ContinueWith(
             completed =>
             {
@@ -1440,32 +1358,14 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             TaskScheduler.Default);
     }
 
-    private async Task WriteDefaults()
+    private MarkupToolKind PendingKind()
     {
-        try
+        foreach (var kind in _pendingSaves.Keys)
         {
-            while (true)
-            {
-                if (_markupDefaults is not UIPersistence store || _pendingDefaults is not MarkupDefaultValues values)
-                {
-                    return;
-                }
+            return kind;
+        }
 
-                _pendingDefaults = null;
-                try
-                {
-                    await MarkupDefaults.SaveAsync(store, values).ConfigureAwait(true);
-                }
-                catch (Exception ex) when (Common.Core.PersistenceFault.Is(ex))
-                {
-                    PersistenceFault?.Invoke(this, new Common.Core.PersistenceFault(ex));
-                }
-            }
-        }
-        finally
-        {
-            _writingDefaults = false;
-        }
+        return MarkupToolKind.None;
     }
 
     private void ClickPage(PagePane pane, Point viewPoint)
@@ -1496,31 +1396,6 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         ApplyMarkup();
-    }
-
-    private void ApplyDefaults(MarkupDefaultValues values)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _markup.SetDefaults(values);
-        PublishProperties();
-    }
-
-    private MarkupDefaultValues CurrentDefaults()
-    {
-        return new MarkupDefaultValues(
-            _markup.Color,
-            _markup.Thickness,
-            _markup.Opacity,
-            _markup.Ends,
-            _markup.Head,
-            _markup.HeadSize,
-            _markup.FontSize,
-            _markup.Shape,
-            _markup.Style);
     }
 
     private void CommitText(string text)

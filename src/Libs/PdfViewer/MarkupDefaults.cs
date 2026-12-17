@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using Common.Core;
@@ -16,59 +15,174 @@ internal readonly record struct MarkupDefaultValues(
     CloudShape Shape = CloudShape.Rectangular,
     TextStyle Style = default);
 
+internal readonly record struct MarkupToolProfile(
+    bool Color,
+    bool Stroke,
+    bool Opacity,
+    bool Arrow,
+    bool Text,
+    bool Shape)
+{
+    public bool Any => Color || Stroke || Opacity || Arrow || Text || Shape;
+}
+
+internal readonly record struct StoredDefaults(MarkupDefaultValues Values, bool Missing);
+
 internal static class MarkupDefaults
 {
-    private const string ColorKey = "Markup.Color";
-    private const string ThicknessKey = "Markup.Thickness";
-    private const string OpacityKey = "Markup.Opacity";
-    private const string EndsKey = "Markup.ArrowEnds";
-    private const string HeadKey = "Markup.ArrowHead";
-    private const string HeadSizeKey = "Markup.ArrowSize";
-    private const string FontSizeKey = "Markup.FontSize";
-    private const string ShapeKey = "Markup.CloudShape";
-    private const string FontFamilyKey = "Markup.FontFamily";
-    private const string BoldKey = "Markup.Bold";
-    private const string ItalicKey = "Markup.Italic";
-    private const string UnderlineKey = "Markup.Underline";
-    private const string AlignmentKey = "Markup.Alignment";
+    internal const string TextFamily = "Times New Roman";
 
-    public static async Task<MarkupDefaultValues> LoadAsync(
+    public static MarkupToolProfile Profile(MarkupToolKind kind)
+    {
+        return kind switch
+        {
+            MarkupToolKind.Line or MarkupToolKind.Rectangle => new(true, true, true, false, false, false),
+            MarkupToolKind.Highlight => new(true, false, true, false, false, false),
+            MarkupToolKind.Arrow => new(true, true, true, true, false, false),
+            MarkupToolKind.Cloud => new(true, true, true, false, false, true),
+            MarkupToolKind.Callout => new(true, true, true, true, true, false),
+            MarkupToolKind.Typewriter or MarkupToolKind.TextBox => new(true, false, false, false, true, false),
+            _ => default,
+        };
+    }
+
+    public static TextStyle TextStyleFallback()
+    {
+        return new TextStyle(TextFamily, false, false, false, TextAlignment.Left);
+    }
+
+    public static MarkupDefaultValues Fallback(MarkupToolKind kind)
+    {
+        var profile = Profile(kind);
+        var textOnly = profile.Text && !profile.Stroke && !profile.Opacity && !profile.Arrow && !profile.Shape;
+        return new MarkupDefaultValues(
+            textOnly ? Colors.Black : Colors.Red,
+            MarkupMode.DefaultThickness,
+            MarkupMode.DefaultOpacity,
+            ArrowEnds.End,
+            ArrowHead.Filled,
+            ArrowEnd.DefaultSize,
+            TextMarkup.DefaultFontSize,
+            CloudShape.Rectangular,
+            TextStyleFallback());
+    }
+
+    public static async Task<StoredDefaults> ReadAsync(
         UIPersistence store,
-        MarkupDefaultValues current,
+        MarkupToolKind kind,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        var colorText = await store.LoadAsync(ColorKey, cancellationToken).ConfigureAwait(false);
-        var thicknessText = await store.LoadAsync(ThicknessKey, cancellationToken).ConfigureAwait(false);
-        var opacityText = await store.LoadAsync(OpacityKey, cancellationToken).ConfigureAwait(false);
-        var endsText = await store.LoadAsync(EndsKey, cancellationToken).ConfigureAwait(false);
-        var headText = await store.LoadAsync(HeadKey, cancellationToken).ConfigureAwait(false);
-        var headSizeText = await store.LoadAsync(HeadSizeKey, cancellationToken).ConfigureAwait(false);
-        var fontSizeText = await store.LoadAsync(FontSizeKey, cancellationToken).ConfigureAwait(false);
-        var shapeText = await store.LoadAsync(ShapeKey, cancellationToken).ConfigureAwait(false);
-        var fontFamilyText = await store.LoadAsync(FontFamilyKey, cancellationToken).ConfigureAwait(false);
-        var boldText = await store.LoadAsync(BoldKey, cancellationToken).ConfigureAwait(false);
-        var italicText = await store.LoadAsync(ItalicKey, cancellationToken).ConfigureAwait(false);
-        var underlineText = await store.LoadAsync(UnderlineKey, cancellationToken).ConfigureAwait(false);
-        var alignmentText = await store.LoadAsync(AlignmentKey, cancellationToken).ConfigureAwait(false);
-        return new MarkupDefaultValues(
-            ReadColor(colorText, current.Color),
-            ReadNumber(thicknessText, PdfMarkup.IsThickness, current.Thickness),
-            ReadNumber(opacityText, PdfMarkup.IsOpacity, current.Opacity),
-            ReadEnum(endsText, current.Ends),
-            ReadEnum(headText, current.Head),
-            ReadNumber(headSizeText, ArrowEnd.IsSize, current.HeadSize),
-            ReadNumber(fontSizeText, TextMarkup.IsFontSize, current.FontSize),
-            ReadEnum(shapeText, current.Shape),
-            ReadStyle(fontFamilyText, boldText, italicText, underlineText, alignmentText, current.Style));
+        var profile = Profile(kind);
+        var values = Fallback(kind);
+        if (!profile.Any)
+        {
+            return new StoredDefaults(values, false);
+        }
+
+        var missing = false;
+        if (profile.Color)
+        {
+            var stored = await store.LoadAsync(Key(kind, "Color"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(stored, () => values = values with { Color = ReadColor(stored, values.Color) });
+        }
+
+        if (profile.Stroke)
+        {
+            var stored = await store.LoadAsync(Key(kind, "Thickness"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(stored, () => values = values with { Thickness = ReadNumber(stored, PdfMarkup.IsThickness, values.Thickness) });
+        }
+
+        if (profile.Opacity)
+        {
+            var stored = await store.LoadAsync(Key(kind, "Opacity"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(stored, () => values = values with { Opacity = ReadNumber(stored, PdfMarkup.IsOpacity, values.Opacity) });
+        }
+
+        if (profile.Arrow)
+        {
+            var ends = await store.LoadAsync(Key(kind, "ArrowEnds"), cancellationToken).ConfigureAwait(false);
+            var head = await store.LoadAsync(Key(kind, "ArrowHead"), cancellationToken).ConfigureAwait(false);
+            var size = await store.LoadAsync(Key(kind, "ArrowSize"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(ends, () => values = values with { Ends = ReadEnum(ends, values.Ends) });
+            missing |= Apply(head, () => values = values with { Head = ReadEnum(head, values.Head) });
+            missing |= Apply(size, () => values = values with { HeadSize = ReadNumber(size, ArrowEnd.IsSize, values.HeadSize) });
+        }
+
+        if (profile.Text)
+        {
+            var size = await store.LoadAsync(Key(kind, "FontSize"), cancellationToken).ConfigureAwait(false);
+            var family = await store.LoadAsync(Key(kind, "FontFamily"), cancellationToken).ConfigureAwait(false);
+            var bold = await store.LoadAsync(Key(kind, "Bold"), cancellationToken).ConfigureAwait(false);
+            var italic = await store.LoadAsync(Key(kind, "Italic"), cancellationToken).ConfigureAwait(false);
+            var underline = await store.LoadAsync(Key(kind, "Underline"), cancellationToken).ConfigureAwait(false);
+            var alignment = await store.LoadAsync(Key(kind, "Alignment"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(size, () => values = values with { FontSize = ReadNumber(size, TextMarkup.IsFontSize, values.FontSize) });
+            missing |= IsMissing(family) || IsMissing(bold) || IsMissing(italic) || IsMissing(underline) || IsMissing(alignment);
+            if (!IsMissing(family) || !IsMissing(bold) || !IsMissing(italic) || !IsMissing(underline) || !IsMissing(alignment))
+            {
+                values = values with { Style = ReadStyle(family, bold, italic, underline, alignment, values.Style) };
+            }
+        }
+
+        if (profile.Shape)
+        {
+            var stored = await store.LoadAsync(Key(kind, "CloudShape"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(stored, () => values = values with { Shape = ReadEnum(stored, values.Shape) });
+        }
+
+        return new StoredDefaults(values, missing);
     }
 
     public static async Task SaveAsync(
         UIPersistence store,
+        MarkupToolKind kind,
         MarkupDefaultValues values,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        Validate(values);
+        var profile = Profile(kind);
+        if (profile.Color)
+        {
+            await store.SaveAsync(Key(kind, "Color"), values.Color.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Stroke)
+        {
+            await store.SaveAsync(Key(kind, "Thickness"), InvariantNumber.Text(values.Thickness), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Opacity)
+        {
+            await store.SaveAsync(Key(kind, "Opacity"), InvariantNumber.Text(values.Opacity), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Arrow)
+        {
+            await store.SaveAsync(Key(kind, "ArrowEnds"), values.Ends.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "ArrowHead"), values.Head.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "ArrowSize"), InvariantNumber.Text(values.HeadSize), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Text)
+        {
+            await store.SaveAsync(Key(kind, "FontSize"), InvariantNumber.Text(values.FontSize), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "FontFamily"), values.Style.FontFamily, cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "Bold"), values.Style.Bold.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "Italic"), values.Style.Italic.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "Underline"), values.Style.Underline.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "Alignment"), values.Style.Alignment.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Shape)
+        {
+            await store.SaveAsync(Key(kind, "CloudShape"), values.Shape.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void Validate(MarkupDefaultValues values)
+    {
         if (!PdfMarkup.IsThickness(values.Thickness))
         {
             throw new ArgumentOutOfRangeException(nameof(values));
@@ -98,27 +212,34 @@ internal static class MarkupDefaults
         {
             throw new ArgumentOutOfRangeException(nameof(values));
         }
+    }
 
-        await store.SaveAsync(ColorKey, values.Color.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(ThicknessKey, InvariantNumber.Text(values.Thickness), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(OpacityKey, InvariantNumber.Text(values.Opacity), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(EndsKey, values.Ends.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(HeadKey, values.Head.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(HeadSizeKey, InvariantNumber.Text(values.HeadSize), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(FontSizeKey, InvariantNumber.Text(values.FontSize), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(ShapeKey, values.Shape.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(FontFamilyKey, values.Style.FontFamily, cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(BoldKey, values.Style.Bold.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(ItalicKey, values.Style.Italic.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(UnderlineKey, values.Style.Underline.ToString(), cancellationToken).ConfigureAwait(false);
-        await store.SaveAsync(AlignmentKey, values.Style.Alignment.ToString(), cancellationToken).ConfigureAwait(false);
+    private static bool Apply(string stored, Action read)
+    {
+        if (IsMissing(stored))
+        {
+            return true;
+        }
+
+        read();
+        return false;
+    }
+
+    private static bool IsMissing(string stored)
+    {
+        return string.IsNullOrWhiteSpace(stored);
+    }
+
+    private static string Key(MarkupToolKind kind, string name)
+    {
+        return "Markup." + kind.ToString() + "." + name;
     }
 
     private static Color ReadColor(string stored, Color current)
     {
         if (stored.Length != 9
             || stored[0] != '#'
-            || !uint.TryParse(stored.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var argb))
+            || !uint.TryParse(stored.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var argb))
         {
             return current;
         }
@@ -145,7 +266,7 @@ internal static class MarkupDefaults
         string alignment,
         TextStyle current)
     {
-        var fallback = current.IsValid ? current : TextStyle.Default;
+        var fallback = current.IsValid ? current : TextStyleFallback();
         var fontFamily = string.IsNullOrWhiteSpace(family) ? fallback.FontFamily : family;
         var isBold = bool.TryParse(bold, out var boldValue) ? boldValue : fallback.Bold;
         var isItalic = bool.TryParse(italic, out var italicValue) ? italicValue : fallback.Italic;

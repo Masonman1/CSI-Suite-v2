@@ -16,10 +16,10 @@ public sealed class MarkupCloudTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginCloud();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 6;
             control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-            control.BeginCloud();
             Assert.Equal(CloudShape.Rectangular, control.MarkupProperties.Shape);
             ViewerTestHost.Drag(window, control.PageImage, new Point(18, 18), new Point(70, 50));
 
@@ -129,9 +129,9 @@ public sealed class MarkupCloudTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
+            control.BeginCloud();
             control.MarkupColor = Colors.Red;
             control.MarkupThickness = 6;
-            control.BeginCloud();
             ViewerTestHost.Drag(window, control.PageImage, new Point(18, 18), new Point(70, 50));
             control.MarkupProperties.Shape = CloudShape.Freeform;
             ViewerTestHost.Drag(window, control.PageImage, new Point(16, 64), new Point(78, 96));
@@ -178,7 +178,7 @@ public sealed class MarkupCloudTests
             {
                 var store = new UIPersistence(path);
                 MarkupPropertyTests.Await(control.RestoreMarkupDefaultsAsync(store));
-                control.BeginCloud();
+                MarkupPropertyTests.Await(control.BeginCloud());
                 control.MarkupProperties.Color = Colors.Red;
                 control.MarkupProperties.Thickness = 5;
                 control.MarkupProperties.Opacity = 40;
@@ -186,6 +186,7 @@ public sealed class MarkupCloudTests
                 MarkupPropertyTests.WaitForStored(
                     path,
                     store,
+                    MarkupToolKind.Cloud,
                     Colors.Red,
                     5,
                     40,
@@ -195,17 +196,16 @@ public sealed class MarkupCloudTests
                 try
                 {
                     MarkupPropertyTests.Await(next.RestoreMarkupDefaultsAsync(store));
-                    Assert.Equal(Colors.Red, next.MarkupProperties.Color);
-                    Assert.Equal(5, next.MarkupProperties.Thickness);
-                    Assert.Equal(40, next.MarkupProperties.Opacity);
-                    Assert.Equal(CloudShape.Freeform, next.MarkupProperties.Shape);
-
                     next.Load(ViewerTestHost.SamplePath);
                     Window.GetWindow(control)!.Hide();
                     var host = ViewerTestHost.ShowForPointer(next);
                     try
                     {
-                        next.BeginCloud();
+                        MarkupPropertyTests.Await(next.BeginCloud());
+                        Assert.Equal(Colors.Red, next.MarkupProperties.Color);
+                        Assert.Equal(5, next.MarkupProperties.Thickness);
+                        Assert.Equal(40, next.MarkupProperties.Opacity);
+                        Assert.Equal(CloudShape.Freeform, next.MarkupProperties.Shape);
                         ViewerTestHost.Drag(host, next.PageImage, new Point(18, 18), new Point(70, 50));
                         var cloud = Assert.Single(next.CloudsOn(1));
                         Assert.Equal(CloudShape.Freeform, cloud.Shape);

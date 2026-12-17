@@ -224,8 +224,8 @@ public sealed class MarkupEditTests
         ViewerTestHost.RunShown(control =>
         {
             var window = Window.GetWindow(control)!;
-            control.MarkupColor = Colors.Red;
             control.BeginLine();
+            control.MarkupColor = Colors.Red;
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(70, 30));
             control.BeginRectangle();
             ViewerTestHost.Drag(window, control.PageImage, new Point(24, 56), new Point(72, 88));

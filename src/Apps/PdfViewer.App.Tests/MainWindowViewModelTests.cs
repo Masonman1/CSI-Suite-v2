@@ -486,29 +486,77 @@ public sealed class MainWindowViewModelTests
 
         public void AddBookmark() => BookmarkCalls++;
 
-        public void BeginLine() => LineCalls++;
+        public Task BeginLine()
+        {
+            LineCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginArrow() => ArrowCalls++;
+        public Task BeginArrow()
+        {
+            ArrowCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginRectangle() => RectangleCalls++;
+        public Task BeginRectangle()
+        {
+            RectangleCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginHighlight() => HighlightCalls++;
+        public Task BeginHighlight()
+        {
+            HighlightCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginTypewriter() => TypewriterCalls++;
+        public Task BeginTypewriter()
+        {
+            TypewriterCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginTextBox() => TextBoxCalls++;
+        public Task BeginTextBox()
+        {
+            TextBoxCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginCallout() => CalloutCalls++;
+        public Task BeginCallout()
+        {
+            CalloutCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginCloud() => CloudCalls++;
+        public Task BeginCloud()
+        {
+            CloudCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginApprovedStamp() => ApprovedCalls++;
+        public Task BeginApprovedStamp()
+        {
+            ApprovedCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginDraftStamp() => DraftCalls++;
+        public Task BeginDraftStamp()
+        {
+            DraftCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginConfidentialStamp() => ConfidentialCalls++;
+        public Task BeginConfidentialStamp()
+        {
+            ConfidentialCalls++;
+            return Task.CompletedTask;
+        }
 
-        public void BeginFinalStamp() => FinalCalls++;
+        public Task BeginFinalStamp()
+        {
+            FinalCalls++;
+            return Task.CompletedTask;
+        }
 
         public string? StampFile { get; set; }
 
@@ -518,14 +566,19 @@ public sealed class MainWindowViewModelTests
 
         public string? ChooseStampFile() => StampFile;
 
-        public void BeginPdfStamp(byte[] pdf)
+        public Task BeginPdfStamp(byte[] pdf)
         {
             ArgumentNullException.ThrowIfNull(pdf);
             PdfStampCalls++;
             PlacedPdf = pdf;
+            return Task.CompletedTask;
         }
 
-        public void BeginImageStamp() => ImageCalls++;
+        public Task BeginImageStamp()
+        {
+            ImageCalls++;
+            return Task.CompletedTask;
+        }
 
         public IReadOnlyList<string> Split()
         {

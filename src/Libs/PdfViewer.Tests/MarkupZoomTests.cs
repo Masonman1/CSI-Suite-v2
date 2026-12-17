@@ -73,10 +73,10 @@ public sealed class MarkupZoomTests
 
     private static void DrawLine(Window window, PdfViewerControl control)
     {
+        control.BeginLine();
         control.MarkupColor = Colors.Red;
         control.MarkupThickness = 24;
         control.MarkupOpacity = PdfMarkup.MaximumOpacity;
-        control.BeginLine();
         ViewerTestHost.Drag(window, control.PageImage, new Point(24, 48), new Point(72, 48));
         var line = Assert.Single(control.MarkupsOn(1));
         MarkupEditTests.AssertNear(line.Start, new Point(24, 48));
