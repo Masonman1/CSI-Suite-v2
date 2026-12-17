@@ -169,6 +169,38 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
+    public void Highlight_band_stays_aligned_after_the_high_res_swap()
+    {
+        WithHello((control, window, glyphs) =>
+        {
+            control.Zoom = PdfViewerControl.MaxZoom;
+            ViewerTestHost.Until(() => PdfViewerControlTests.Drawings(control.PageImage.Source).Count == 2);
+            control.UpdateLayout();
+            var underlay = (UIElement)control.HighlightLayer.Parent;
+            Assert.True(
+                control.PageHost.Children.IndexOf(underlay) < control.PageHost.Children.IndexOf(control.PageImage),
+                "highlight layer is in front of the page");
+
+            var ink = Find(control, glyphs, mark: true);
+            var paper = Find(control, glyphs, mark: false);
+            var clip = PdfViewerControlTests.Drawings(control.PageImage.Source)[^1];
+            Assert.True(clip.Rect.Contains(ink), $"clip {clip.Rect} missed ink {ink}");
+            Assert.True(clip.Rect.Contains(paper), $"clip {clip.Rect} missed paper {paper}");
+            var inkBefore = Sample(control, ink);
+            control.MarkupColor = Colors.Red;
+            control.MarkupOpacity = PdfMarkup.MaximumOpacity;
+            control.BeginHighlight();
+            ViewerTestHost.Drag(window, control.PageImage, Center(glyphs[0]), Center(glyphs[^1]));
+
+            var text = Assert.Single(control.MarkupsOn(1));
+            Assert.False(text.FreeLine);
+            Assert.NotEmpty(text.Glyphs);
+            AssertSame(Sample(control, ink), inkBefore);
+            AssertRed(Sample(control, paper));
+        });
+    }
+
+    [Fact]
     public void Highlight_ink_stays_under_the_page_text()
     {
         WithHello((control, window, glyphs) =>

@@ -14,7 +14,7 @@ namespace PdfViewer;
 public sealed partial class PdfViewerControl : UserControl, IDisposable
 {
     private const double MinZoom = 0.25;
-    private const double MaxZoom = 4;
+    internal const double MaxZoom = 8;
     private const double WheelFactor = 1.1;
 
     private enum SplitKind
@@ -864,6 +864,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 pane.PageImage,
                 pane.Scale,
                 pane.Detail,
+                new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
+                pane.ScrollPosition,
                 () =>
                 {
                     SyncUnderlay(pane);
@@ -909,13 +911,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
             if (pane.Ready.BasedPage == page && pane.Scale.RenderedZoom > 0)
             {
-                pane.Ready.Arm(
-                    pane.Page,
-                    pane.Zoom,
-                    pane.PaintPending,
-                    pane.Scale,
-                    pane.Detail,
-                    (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
+                ScheduleSharpen(pane);
                 pane.Offsets.Apply(pane.Viewport);
                 return;
             }
@@ -1604,6 +1600,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
 
         viewport.SizeChanged += OnViewportSizeChanged;
+        viewport.ScrollChanged += OnViewportScroll;
         viewport.LayoutUpdated += layout;
         viewport.PreviewMouseWheel += OnWheel;
         viewport.PreviewMouseDown += OnViewportInput;
@@ -1623,6 +1620,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         var viewport = pane.Viewport;
         var layout = menu ? _primaryLayout : _secondaryLayout;
         viewport.SizeChanged -= OnViewportSizeChanged;
+        viewport.ScrollChanged -= OnViewportScroll;
         if (layout is not null)
         {
             viewport.LayoutUpdated -= layout;
@@ -1926,13 +1924,35 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _crop.Apply(CropLayer, pane.Zoom);
         }
 
+        ScheduleSharpen(pane);
+    }
+
+    private void ScheduleSharpen(PagePane pane)
+    {
+        if (_disposed || pane.Page < 1)
+        {
+            return;
+        }
+
         pane.Ready.Arm(
             pane.Page,
             pane.Zoom,
             pane.PaintPending,
             pane.Scale,
             pane.Detail,
+            new Size(pane.Viewport.ViewportWidth, pane.Viewport.ViewportHeight),
+            pane.ScrollPosition,
             (shown, viewZoom) => Sharpen(pane, shown, viewZoom));
+    }
+
+    private void OnViewportScroll(object sender, ScrollChangedEventArgs e)
+    {
+        if (_disposed || (e.HorizontalChange == 0 && e.VerticalChange == 0))
+        {
+            return;
+        }
+
+        ScheduleSharpen(PaneFrom(sender));
     }
 
     private void ZoomAt(PagePane pane, double factor, MouseEventArgs e)

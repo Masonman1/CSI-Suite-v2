@@ -49,6 +49,8 @@ internal sealed class PageRenderReady
         Image target,
         PageImageScale scale,
         PageDetailRender detail,
+        Size viewport,
+        Point offset,
         Action refreshBase,
         Action<int, double> sharpen)
     {
@@ -75,18 +77,19 @@ internal sealed class PageRenderReady
             scale.Show(target, image, pageSize, zoom, viewZoom);
             BasedPage = page;
             refreshBase();
-            Arm(currentPage, viewZoom, paintPending, scale, detail, sharpen);
+            Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
             return true;
         }
 
-        if (readyViewZoom != viewZoom || zoom <= scale.RenderedZoom || scale.RenderedZoom <= 0)
+        var visible = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
+        if (readyViewZoom != viewZoom || scale.RenderedZoom <= 0 || visible.IsEmpty || !clip.IntersectsWith(visible))
         {
-            Arm(currentPage, viewZoom, paintPending, scale, detail, sharpen);
+            Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
             return true;
         }
 
         scale.Composite(target, image, clip, zoom);
-        Arm(currentPage, viewZoom, paintPending, scale, detail, sharpen);
+        Arm(currentPage, viewZoom, paintPending, scale, detail, viewport, offset, sharpen);
         return true;
     }
 
@@ -96,6 +99,8 @@ internal sealed class PageRenderReady
         bool paintPending,
         PageImageScale scale,
         PageDetailRender detail,
+        Size viewport,
+        Point offset,
         Action<int, double> sharpen)
     {
         if (BasedPage != page)
@@ -105,13 +110,14 @@ internal sealed class PageRenderReady
         }
 
         detail.Cancel();
-        if (paintPending || scale.RenderedZoom <= 0 || scale.TargetZoom(viewZoom) <= scale.RenderedZoom)
+        var visible = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
+        if (paintPending || scale.Covers(viewZoom, visible))
         {
             scale.Cancel();
             return;
         }
 
-        scale.Schedule(viewZoom, () => sharpen(page, viewZoom));
+        scale.Schedule(() => sharpen(page, viewZoom));
     }
 
     public void Sharpen(
@@ -132,22 +138,18 @@ internal sealed class PageRenderReady
             return;
         }
 
-        var target = scale.TargetZoom(viewZoom);
-        if (target <= scale.RenderedZoom || scale.PageSize.Width <= 0 || scale.PageSize.Height <= 0)
-        {
-            return;
-        }
-
-        if (viewport.Width <= 0 || viewport.Height <= 0)
+        if (scale.PageSize.Width <= 0 || scale.PageSize.Height <= 0 || viewport.Width <= 0 || viewport.Height <= 0)
         {
             return;
         }
 
         var clipRect = scale.ViewportClip(scale.PageSize, viewport, offset, viewZoom);
-        if (clipRect.IsEmpty)
+        if (clipRect.IsEmpty || scale.Covers(viewZoom, clipRect))
         {
             return;
         }
+
+        var target = scale.TargetZoom(viewZoom);
 
         var clip = new PdfPageClip(clipRect.X, clipRect.Y, clipRect.Width, clipRect.Height);
         detail.Start(renderer, page, target, clip, image =>

@@ -10,7 +10,9 @@ internal sealed class PageImageScale : IDisposable
 {
     internal const double FirstDpi = 120;
 
-    internal const double RenderDpi = 288;
+    internal const double RenderDpi = 8 * PdfUnits.DipPerInch;
+
+    private const double ClipSlack = 1;
 
     internal static readonly TimeSpan SettleInterval = TimeSpan.FromMilliseconds(150);
 
@@ -61,6 +63,29 @@ internal sealed class PageImageScale : IDisposable
     public double TargetZoom(double viewZoom)
     {
         return Math.Min(viewZoom, RenderZoom);
+    }
+
+    public bool Covers(double viewZoom, Rect visible)
+    {
+        if (_renderedZoom <= 0 || visible.IsEmpty)
+        {
+            return true;
+        }
+
+        if (TargetZoom(viewZoom) > _renderedZoom)
+        {
+            return false;
+        }
+
+        if (_clip is null || _clipRect.IsEmpty)
+        {
+            return true;
+        }
+
+        return _clipRect.Left <= visible.Left + ClipSlack
+            && _clipRect.Top <= visible.Top + ClipSlack
+            && _clipRect.Right + ClipSlack >= visible.Right
+            && _clipRect.Bottom + ClipSlack >= visible.Bottom;
     }
 
     public void Show(Image target, PdfPageImage raster, Size pageSize, double renderedZoom, double viewZoom)
@@ -152,16 +177,11 @@ internal sealed class PageImageScale : IDisposable
         return true;
     }
 
-    public void Schedule(double viewZoom, Action sharpen)
+    public void Schedule(Action sharpen)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(sharpen);
         Cancel();
-        if (TargetZoom(viewZoom) <= _renderedZoom)
-        {
-            return;
-        }
-
         _scheduledTicket = _ticket;
         _sharpen = sharpen;
         _timer.Start();
