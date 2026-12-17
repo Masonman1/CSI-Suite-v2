@@ -14,6 +14,24 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(Colors.Black, OnColorChanged));
 
+    public static readonly DependencyProperty TextColorProperty = DependencyProperty.Register(
+        nameof(TextColor),
+        typeof(Color),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Colors.Black, OnTextColorChanged));
+
+    public static readonly DependencyProperty FillColorProperty = DependencyProperty.Register(
+        nameof(FillColor),
+        typeof(Color),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Colors.Transparent, OnFillColorChanged));
+
+    public static readonly DependencyProperty FillOpacityProperty = DependencyProperty.Register(
+        nameof(FillOpacity),
+        typeof(double),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(0d, OnFillOpacityChanged, CoerceFillOpacity));
+
     public static readonly DependencyProperty ThicknessProperty = DependencyProperty.Register(
         nameof(Thickness),
         typeof(double),
@@ -52,6 +70,12 @@ public sealed class MarkupPropertySurface : DependencyObject
 
     public static readonly DependencyProperty ShowsOpacityProperty = DependencyProperty.Register(
         nameof(ShowsOpacity),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty ShowsFillProperty = DependencyProperty.Register(
+        nameof(ShowsFill),
         typeof(bool),
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
@@ -124,7 +148,26 @@ public sealed class MarkupPropertySurface : DependencyObject
 
     public static readonly DependencyProperty SwatchProperty = SwatchPropertyKey.DependencyProperty;
 
+    private static readonly DependencyPropertyKey TextSwatchPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(TextSwatch),
+        typeof(Brush),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Brush(Colors.Black)));
+
+    public static readonly DependencyProperty TextSwatchProperty = TextSwatchPropertyKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey FillSwatchPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(FillSwatch),
+        typeof(Brush),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(Brush(Colors.Transparent)));
+
+    public static readonly DependencyProperty FillSwatchProperty = FillSwatchPropertyKey.DependencyProperty;
+
     private Action<Color>? _colorEdited;
+    private Action<Color>? _textColorEdited;
+    private Action<Color>? _fillColorEdited;
+    private Action<double>? _fillOpacityEdited;
     private Action<double>? _thicknessEdited;
     private Action<double>? _opacityEdited;
     private Action<ArrowEnds>? _endsEdited;
@@ -139,6 +182,24 @@ public sealed class MarkupPropertySurface : DependencyObject
     {
         get => (Color)GetValue(ColorProperty);
         set => SetValue(ColorProperty, value);
+    }
+
+    public Color TextColor
+    {
+        get => (Color)GetValue(TextColorProperty);
+        set => SetValue(TextColorProperty, value);
+    }
+
+    public Color FillColor
+    {
+        get => (Color)GetValue(FillColorProperty);
+        set => SetValue(FillColorProperty, value);
+    }
+
+    public double FillOpacity
+    {
+        get => (double)GetValue(FillOpacityProperty);
+        set => SetValue(FillOpacityProperty, value);
     }
 
     public double Thickness
@@ -181,6 +242,12 @@ public sealed class MarkupPropertySurface : DependencyObject
     {
         get => (bool)GetValue(ShowsOpacityProperty);
         set => SetValue(ShowsOpacityProperty, value);
+    }
+
+    public bool ShowsFill
+    {
+        get => (bool)GetValue(ShowsFillProperty);
+        set => SetValue(ShowsFillProperty, value);
     }
 
     public CloudShape Shape
@@ -247,6 +314,10 @@ public sealed class MarkupPropertySurface : DependencyObject
 
     public Brush Swatch => (Brush)GetValue(SwatchProperty);
 
+    public Brush TextSwatch => (Brush)GetValue(TextSwatchProperty);
+
+    public Brush FillSwatch => (Brush)GetValue(FillSwatchProperty);
+
     internal void Bind(
         Action<Color> colorEdited,
         Action<double> thicknessEdited,
@@ -256,7 +327,10 @@ public sealed class MarkupPropertySurface : DependencyObject
         Action<double> headSizeEdited,
         Action<double> fontSizeEdited,
         Action<CloudShape> shapeEdited,
-        Action<TextStyle> styleEdited)
+        Action<TextStyle> styleEdited,
+        Action<Color> textColorEdited,
+        Action<Color> fillColorEdited,
+        Action<double> fillOpacityEdited)
     {
         ArgumentNullException.ThrowIfNull(colorEdited);
         ArgumentNullException.ThrowIfNull(thicknessEdited);
@@ -267,7 +341,13 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArgumentNullException.ThrowIfNull(fontSizeEdited);
         ArgumentNullException.ThrowIfNull(shapeEdited);
         ArgumentNullException.ThrowIfNull(styleEdited);
+        ArgumentNullException.ThrowIfNull(textColorEdited);
+        ArgumentNullException.ThrowIfNull(fillColorEdited);
+        ArgumentNullException.ThrowIfNull(fillOpacityEdited);
         _colorEdited = colorEdited;
+        _textColorEdited = textColorEdited;
+        _fillColorEdited = fillColorEdited;
+        _fillOpacityEdited = fillOpacityEdited;
         _thicknessEdited = thicknessEdited;
         _opacityEdited = opacityEdited;
         _endsEdited = endsEdited;
@@ -292,12 +372,19 @@ public sealed class MarkupPropertySurface : DependencyObject
         bool showsCloud,
         CloudShape shape,
         bool showsStroke,
-        bool showsOpacity)
+        bool showsOpacity,
+        bool showsFill,
+        Color textColor,
+        Color fillColor,
+        double fillOpacity)
     {
         _push = true;
         try
         {
             SetCurrentValue(ColorProperty, color);
+            SetCurrentValue(TextColorProperty, textColor);
+            SetCurrentValue(FillColorProperty, fillColor);
+            SetCurrentValue(FillOpacityProperty, fillOpacity);
             SetCurrentValue(ThicknessProperty, thickness);
             SetCurrentValue(OpacityProperty, opacity);
             SetValue(ShowsArrowProperty, showsArrow);
@@ -315,7 +402,10 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(ShapeProperty, shape);
             SetValue(ShowsStrokeProperty, showsStroke);
             SetValue(ShowsOpacityProperty, showsOpacity);
+            SetValue(ShowsFillProperty, showsFill);
             SetValue(SwatchPropertyKey, Brush(color));
+            SetValue(TextSwatchPropertyKey, Brush(textColor));
+            SetValue(FillSwatchPropertyKey, Brush(fillColor));
         }
         finally
         {
@@ -334,6 +424,43 @@ public sealed class MarkupPropertySurface : DependencyObject
         var color = (Color)e.NewValue;
         surface.SetValue(SwatchPropertyKey, Brush(color));
         surface._colorEdited?.Invoke(color);
+    }
+
+    private static void OnTextColorChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        var color = (Color)e.NewValue;
+        surface.SetValue(TextSwatchPropertyKey, Brush(color));
+        surface._textColorEdited?.Invoke(color);
+    }
+
+    private static void OnFillColorChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        var color = (Color)e.NewValue;
+        surface.SetValue(FillSwatchPropertyKey, Brush(color));
+        surface._fillColorEdited?.Invoke(color);
+    }
+
+    private static void OnFillOpacityChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._fillOpacityEdited?.Invoke((double)e.NewValue);
     }
 
     private static void OnThicknessChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
@@ -446,6 +573,18 @@ public sealed class MarkupPropertySurface : DependencyObject
 
         var whole = Whole(value);
         return PdfMarkup.IsOpacity(whole) ? whole : sender.GetValue(OpacityProperty);
+    }
+
+    private static object CoerceFillOpacity(DependencyObject sender, object baseValue)
+    {
+        var value = (double)baseValue;
+        if (!PdfMarkup.IsOpacity(value))
+        {
+            return sender.GetValue(FillOpacityProperty);
+        }
+
+        var whole = Whole(value);
+        return PdfMarkup.IsOpacity(whole) ? whole : sender.GetValue(FillOpacityProperty);
     }
 
     private static object CoerceHeadSize(DependencyObject sender, object baseValue)

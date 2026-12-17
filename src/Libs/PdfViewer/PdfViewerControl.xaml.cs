@@ -69,6 +69,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private readonly OutlineDrag _drag = new();
     private readonly OutlineRename _rename;
     private readonly OutlineMenus _menus;
+    private readonly ContextMenu _pageMenu;
+    private Point _menuPoint;
 
     private PagePane _active;
     private EventHandler? _primaryLayout;
@@ -100,6 +102,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public PdfViewerControl()
     {
         InitializeComponent();
+        _pageMenu = Viewport.ContextMenu ?? new ContextMenu();
         _primary = new PagePane(Viewport, PageImage, SetZoom, GoToPage);
         _secondary = new PagePane(SecondaryViewport, SecondaryPageImage, SetZoom, GoToPage);
         _active = _primary;
@@ -146,10 +149,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             ApplyMarkup,
             OpenEditor,
             SchedulePlacement,
+            PreparePageMenu,
             ExtendDown,
             HighlightGlyphs);
         MarkupProperties = new MarkupPropertySurface();
-        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize, OnSurfaceShape, OnSurfaceStyle);
+        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize, OnSurfaceShape, OnSurfaceStyle, OnSurfaceTextColor, OnSurfaceFillColor, OnSurfaceFillOpacity);
         MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
         PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
@@ -772,13 +776,76 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
     private void OnPageMenu(object sender, ContextMenuEventArgs e)
     {
-        if (_markup.TakeCalloutMenu())
+        if (!ReferenceEquals(Viewport.ContextMenu, _pageMenu))
         {
-            e.Handled = true;
             return;
         }
 
         _menus.PageOpening(e);
+    }
+
+    private void PreparePageMenu(Point pagePoint)
+    {
+        _menuPoint = pagePoint;
+        if (_markup.TryCalloutMenu(pagePoint, _primary.Page, out var markup, out var leader))
+        {
+            Viewport.ContextMenu = CalloutMenu(markup, leader);
+            return;
+        }
+
+        Viewport.ContextMenu = _pageMenu;
+    }
+
+    private ContextMenu CalloutMenu(CalloutMarkup markup, int leader)
+    {
+        var menu = new ContextMenu();
+        if (leader >= 0)
+        {
+            var delete = new MenuItem
+            {
+                Header = "Delete leader",
+                IsEnabled = markup.Leaders.Count > 1
+            };
+            delete.Click += (_, _) =>
+            {
+                if (_disposed || markup.Leaders.Count <= 1)
+                {
+                    return;
+                }
+
+                _markup.DeleteLeader(markup, leader);
+                ApplyMarkup();
+            };
+            menu.Items.Add(delete);
+            return menu;
+        }
+
+        var add = new MenuItem { Header = "Add leader" };
+        add.Click += (_, _) =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _markup.BeginAddLeader(markup, _menuPoint, _primary.Scale.PageSize);
+            ApplyMarkup();
+        };
+        var fit = new MenuItem { Header = "Fit box to text" };
+        fit.Click += (_, _) =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            _markup.FitCallout(markup, dip, _primary.Scale.PageSize);
+            ApplyMarkup();
+        };
+        menu.Items.Add(add);
+        menu.Items.Add(fit);
+        return menu;
     }
 
     private void OnOutlineMenu(object sender, MouseButtonEventArgs e)
@@ -1270,12 +1337,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             profile.Shape,
             values.Shape,
             profile.Stroke,
-            profile.Opacity);
+            profile.Opacity,
+            profile.Fill || profile.TextColor,
+            values.TextColor,
+            values.FillColor,
+            values.FillOpacity);
         MarkupTool.Publish(_markup.Tool, profile.Any);
         ApplyPointers();
     }
 
     private void OnSurfaceColor(Color color) => EditDefault(() => _markup.ApplyColor(color));
+
+    private void OnSurfaceTextColor(Color color) => EditDefault(() => _markup.ApplyTextColor(color));
+
+    private void OnSurfaceFillColor(Color color) => EditDefault(() => _markup.ApplyFillColor(color));
+
+    private void OnSurfaceFillOpacity(double fillOpacity) => EditDefault(() => _markup.ApplyFillOpacity(fillOpacity));
 
     private void OnSurfaceThickness(double thickness) => EditDefault(() => _markup.ApplyThickness(thickness));
 

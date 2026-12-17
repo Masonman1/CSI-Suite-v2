@@ -28,7 +28,8 @@ internal sealed class MarkupMode
     private enum CalloutPhase
     {
         Tip,
-        Elastic
+        Elastic,
+        Leader
     }
     private enum StrokeGesture
     {
@@ -64,8 +65,7 @@ internal sealed class MarkupMode
     private CalloutPhase _calloutPhase = CalloutPhase.Tip;
     private Point _arrowTip;
     private CalloutGrip _calloutGrip;
-    private bool _calloutDelete;
-    private bool _suppressCalloutMenu;
+    private CalloutMarkup? _leaderTarget;
     private CalloutMarkup? _freshCallout;
     private MarkupKind _kind = MarkupKind.Line;
     private TextMarkupKind _textKind = TextMarkupKind.Typewriter;
@@ -82,6 +82,9 @@ internal sealed class MarkupMode
     private int _epoch;
     private readonly Dictionary<MarkupToolKind, MarkupDefaultValues> _byTool = new();
     private Color _color = Colors.Red;
+    private Color _textColor = Colors.Black;
+    private Color _fillColor = Colors.Transparent;
+    private double _fillOpacity;
     private double _thickness = DefaultThickness;
     private double _opacity = DefaultOpacity;
     private ArrowEnds _ends = ArrowEnds.End;
@@ -181,6 +184,32 @@ internal sealed class MarkupMode
     {
         get => _color;
         set => _color = value;
+    }
+
+    public Color TextColor
+    {
+        get => _textColor;
+        set => _textColor = value;
+    }
+
+    public Color FillColor
+    {
+        get => _fillColor;
+        set => _fillColor = value;
+    }
+
+    public double FillOpacity
+    {
+        get => _fillOpacity;
+        set
+        {
+            if (!PdfMarkup.IsOpacity(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _fillOpacity = value;
+        }
     }
 
     public double Thickness
@@ -482,16 +511,13 @@ internal sealed class MarkupMode
         _pressPoint = pagePoint;
         _clickCount = clickCount;
         _typewriterEdit = null;
-        _calloutDelete = false;
-        if (!(_calloutTool && _calloutPhase == CalloutPhase.Elastic))
+        if (_calloutPhase == CalloutPhase.Leader)
         {
-            if (TryDeleteCalloutLeader(pagePoint, page, handleSize))
-            {
-                _selecting = false;
-                _dragging = true;
-                _calloutDelete = true;
-                return true;
-            }
+            _selecting = false;
+            _gesture = StrokeGesture.None;
+            _calloutSession.Move(pagePoint, pageSize);
+            _dragging = true;
+            return true;
         }
 
         if (!(_calloutTool && _calloutPhase == CalloutPhase.Elastic) && (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize) || TryBeginStampEdit(pagePoint, page, handleSize) || TryBeginTypewriterMove(pagePoint, page)))
@@ -580,6 +606,11 @@ internal sealed class MarkupMode
             return true;
         }
 
+        if (TrackLeader(pagePoint, pageSize) && !_dragging)
+        {
+            return true;
+        }
+
         if (!_dragging || _selecting)
         {
             return _dragging;
@@ -604,6 +635,12 @@ internal sealed class MarkupMode
         if (_gesture == StrokeGesture.Resize)
         {
             ApplyResize(pagePoint, pageSize);
+            return true;
+        }
+
+        if (_calloutPhase == CalloutPhase.Leader)
+        {
+            _calloutSession.Move(pagePoint, pageSize);
             return true;
         }
 
@@ -650,9 +687,9 @@ internal sealed class MarkupMode
         }
 
         _dragging = false;
-        if (_calloutDelete)
+        if (_calloutPhase == CalloutPhase.Leader)
         {
-            _calloutDelete = false;
+            PlaceAddedLeader();
             return true;
         }
 
@@ -802,15 +839,14 @@ internal sealed class MarkupMode
 
     public bool CancelDraft()
     {
-        var elastic = _calloutPhase == CalloutPhase.Elastic;
-        if (!_dragging && !elastic)
+        var drafting = _calloutPhase is CalloutPhase.Elastic or CalloutPhase.Leader;
+        if (!_dragging && !drafting)
         {
             return false;
         }
 
         _dragging = false;
         _selecting = false;
-        _calloutDelete = false;
         if (_gesture != StrokeGesture.None)
         {
             RestoreGesture();
@@ -822,6 +858,7 @@ internal sealed class MarkupMode
         _calloutSession.Cancel();
         _cloudSession.Cancel();
         _calloutPhase = CalloutPhase.Tip;
+        _leaderTarget = null;
         return true;
     }
 
@@ -914,6 +951,13 @@ internal sealed class MarkupMode
             {
                 _editingCallout = null;
             }
+
+            if (ReferenceEquals(_leaderTarget, markup))
+            {
+                _leaderTarget = null;
+                _calloutPhase = CalloutPhase.Tip;
+                _calloutSession.Cancel();
+            }
         }
 
         foreach (var markup in clouds)
@@ -944,7 +988,7 @@ internal sealed class MarkupMode
         if (HasMarkupSelection)
         {
             Edit(_selection.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), Replace);
-            Edit(_callouts.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCallout);
+            Edit(_callouts.Items, (markup) => markup.WithBorder(color), ReplaceCallout);
             Edit(_clouds.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCloud);
             Edit(_texts.Items, (markup) => markup.With(markup.Text, markup.FontSize, color), ReplaceText);
             return;
@@ -964,7 +1008,7 @@ internal sealed class MarkupMode
         if (HasMarkupSelection)
         {
             Edit(_selection.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), Replace);
-            Edit(_callouts.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCallout);
+            Edit(_callouts.Items, (markup) => markup.WithThickness(thickness), ReplaceCallout);
             Edit(_clouds.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCloud);
             return;
         }
@@ -983,12 +1027,52 @@ internal sealed class MarkupMode
         if (HasMarkupSelection)
         {
             Edit(_selection.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), Replace);
-            Edit(_callouts.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCallout);
             Edit(_clouds.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCloud);
             return;
         }
 
         Opacity = opacity;
+        NoteToolDefault();
+    }
+
+    public void ApplyTextColor(Color color)
+    {
+        if (HasMarkupSelection)
+        {
+            Edit(_callouts.Items, (markup) => markup.WithText(color), ReplaceCallout);
+            return;
+        }
+
+        TextColor = color;
+        NoteToolDefault();
+    }
+
+    public void ApplyFillColor(Color color)
+    {
+        if (HasMarkupSelection)
+        {
+            Edit(_callouts.Items, (markup) => markup.WithFill(color), ReplaceCallout);
+            return;
+        }
+
+        FillColor = color;
+        NoteToolDefault();
+    }
+
+    public void ApplyFillOpacity(double fillOpacity)
+    {
+        if (!PdfMarkup.IsOpacity(fillOpacity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fillOpacity));
+        }
+
+        if (HasMarkupSelection)
+        {
+            Edit(_callouts.Items, (markup) => markup.WithFill(fillOpacity), ReplaceCallout);
+            return;
+        }
+
+        FillOpacity = fillOpacity;
         NoteToolDefault();
     }
 
@@ -1103,7 +1187,7 @@ internal sealed class MarkupMode
 
     internal MarkupDefaultValues Snapshot()
     {
-        return new MarkupDefaultValues(Color, Thickness, Opacity, Ends, Head, HeadSize, FontSize, Shape, Style);
+        return new MarkupDefaultValues(Color, Thickness, Opacity, Ends, Head, HeadSize, FontSize, Shape, Style, TextColor, FillColor, FillOpacity);
     }
 
     internal void ReadPanel(out MarkupToolKind kind, out MarkupDefaultValues values)
@@ -1132,13 +1216,16 @@ internal sealed class MarkupMode
             values = new MarkupDefaultValues(
                 markup.Color,
                 markup.Thickness,
-                markup.Opacity,
+                _opacity,
                 markup.Ends,
                 markup.Head,
                 markup.HeadSize,
                 markup.FontSize,
                 _shape,
-                markup.Style);
+                markup.Style,
+                markup.TextColor,
+                markup.FillColor,
+                markup.FillOpacity);
             return;
         }
 
@@ -1200,6 +1287,9 @@ internal sealed class MarkupMode
     private void ApplyFields(MarkupDefaultValues values)
     {
         Color = values.Color;
+        TextColor = values.TextColor;
+        FillColor = values.FillColor;
+        FillOpacity = values.FillOpacity;
         Thickness = values.Thickness;
         Opacity = values.Opacity;
         Ends = values.Ends;
@@ -1248,7 +1338,7 @@ internal sealed class MarkupMode
         if (_editingCallout is CalloutMarkup callout)
         {
             fontSize = callout.FontSize;
-            color = callout.Color;
+            color = callout.TextColor;
             style = callout.Style;
             return;
         }
@@ -1273,9 +1363,15 @@ internal sealed class MarkupMode
         StampMarkup? stampDraft = null;
         CalloutMarkup? calloutDraft = null;
         CloudMarkup? cloudDraft = null;
+        var leaderDraft = false;
         if (page >= 1 && _calloutTool && _calloutPhase == CalloutPhase.Elastic)
         {
             calloutDraft = CalloutDraft(page);
+        }
+        else if (_calloutPhase == CalloutPhase.Leader)
+        {
+            calloutDraft = LeaderGhost();
+            leaderDraft = calloutDraft is not null;
         }
         else if (page >= 1 && _dragging && !_selecting && _gesture == StrokeGesture.None)
         {
@@ -1318,6 +1414,7 @@ internal sealed class MarkupMode
             _stampSelection.Items.ToArray(),
             TypewriterFrames(),
             _editingCallout,
+            leaderDraft,
             zoom);
         highlights.Show(strokes, draft, zoom);
     }
@@ -1494,6 +1591,13 @@ internal sealed class MarkupMode
 
     private void DropSelection()
     {
+        if (_calloutPhase == CalloutPhase.Leader)
+        {
+            _calloutPhase = CalloutPhase.Tip;
+            _leaderTarget = null;
+            _calloutSession.Cancel();
+        }
+
         var clearedCallouts = _callouts.Clear();
         var clearedClouds = _clouds.Clear();
         var clearedText = _texts.Clear();
@@ -1599,20 +1703,7 @@ internal sealed class MarkupMode
             return;
         }
 
-        var created = new CalloutMarkup(
-            page,
-            box.TopLeft,
-            box.BottomRight,
-            string.Empty,
-            _fontSize,
-            _color,
-            _thickness,
-            _opacity,
-            _ends,
-            _head,
-            _headSize,
-            _style,
-            new[] { _arrowTip });
+        var created = CreateCallout(page, box, new[] { _arrowTip });
         _store.Add(created);
         _calloutSession.Cancel();
         _calloutPhase = CalloutPhase.Tip;
@@ -1630,6 +1721,11 @@ internal sealed class MarkupMode
         }
 
         var box = CalloutLayout.BoxAt(_calloutSession.Current, _calloutSession.PageSize);
+        return CreateCallout(page, box, new[] { _arrowTip });
+    }
+
+    private CalloutMarkup CreateCallout(int page, Rect box, IReadOnlyList<Point> leaders)
+    {
         return new CalloutMarkup(
             page,
             box.TopLeft,
@@ -1637,13 +1733,15 @@ internal sealed class MarkupMode
             string.Empty,
             _fontSize,
             _color,
+            _textColor,
+            _fillColor,
+            _fillOpacity,
             _thickness,
-            _opacity,
             _ends,
             _head,
             _headSize,
             _style,
-            new[] { _arrowTip });
+            leaders);
     }
 
     private bool TryBeginCalloutEdit(Point pagePoint, int page, double handleSize)
@@ -1720,6 +1818,11 @@ internal sealed class MarkupMode
             _editingCallout = updated;
         }
 
+        if (ReferenceEquals(_leaderTarget, current))
+        {
+            _leaderTarget = updated;
+        }
+
         _calloutGesture.Note(current, updated);
     }
 
@@ -1737,43 +1840,14 @@ internal sealed class MarkupMode
             _editingCallout = null;
         }
 
+        if (ReferenceEquals(_leaderTarget, markup))
+        {
+            _leaderTarget = null;
+            _calloutPhase = CalloutPhase.Tip;
+            _calloutSession.Cancel();
+        }
+
         NoteSelection(true);
-    }
-
-    private bool TryDeleteCalloutLeader(Point pagePoint, int page, double handleSize)
-    {
-        if (page < 1)
-        {
-            return false;
-        }
-
-        var markups = _store.CalloutsForPage(page);
-        for (var index = markups.Count - 1; index >= 0; index--)
-        {
-            var candidate = markups[index];
-            if (!_callouts.Items.Contains(candidate))
-            {
-                continue;
-            }
-
-            if (!CalloutLayout.TryHitDelete(candidate, pagePoint, handleSize, out var leader))
-            {
-                continue;
-            }
-
-            if (candidate.Leaders.Count <= 1)
-            {
-                RemoveCallout(candidate);
-            }
-            else
-            {
-                ReplaceCallout(candidate, candidate.WithoutLeader(leader));
-            }
-
-            return true;
-        }
-
-        return false;
     }
 
     private bool TrackCallout(Point pagePoint, Size pageSize)
@@ -1787,47 +1861,123 @@ internal sealed class MarkupMode
         return true;
     }
 
-    public bool AddLeader(Point pagePoint, Size pageSize, int page)
+    private bool TrackLeader(Point pagePoint, Size pageSize)
     {
-        _suppressCalloutMenu = false;
-        if (page < 1 || _calloutPhase == CalloutPhase.Elastic)
+        if (_calloutPhase != CalloutPhase.Leader || !_calloutSession.IsLive || _gesture != StrokeGesture.None)
         {
             return false;
         }
 
-        CalloutMarkup? target = null;
-        foreach (var markup in _callouts.Items)
-        {
-            if (markup.Page == page)
-            {
-                target = markup;
-                break;
-            }
-        }
-
-        if (target is null)
-        {
-            return false;
-        }
-
-        var tip = PagePoint.Clamp(pagePoint, pageSize);
-        if (!CalloutLayout.HasLength(new Rect(target.Start, target.End), tip))
-        {
-            return false;
-        }
-
-        ReplaceCallout(target, target.WithTip(tip));
-        _suppressCalloutMenu = true;
+        _calloutSession.Move(pagePoint, pageSize);
         return true;
     }
 
-    internal bool CalloutMenuPending => _suppressCalloutMenu;
-
-    internal bool TakeCalloutMenu()
+    private CalloutMarkup? LeaderGhost()
     {
-        var pending = _suppressCalloutMenu;
-        _suppressCalloutMenu = false;
-        return pending;
+        if (_leaderTarget is not CalloutMarkup target || !_calloutSession.IsLive)
+        {
+            return null;
+        }
+
+        return target.WithLeaders(new[] { _calloutSession.Current });
+    }
+
+    private void PlaceAddedLeader()
+    {
+        var target = _leaderTarget;
+        if (target is null)
+        {
+            _calloutPhase = CalloutPhase.Tip;
+            _calloutSession.Cancel();
+            return;
+        }
+
+        var tip = _calloutSession.Current;
+        if (!CalloutLayout.HasLength(new Rect(target.Start, target.End), tip))
+        {
+            return;
+        }
+
+        ReplaceCallout(target, target.WithTip(tip));
+        _leaderTarget = null;
+        _calloutPhase = CalloutPhase.Tip;
+        _calloutSession.Cancel();
+    }
+
+    internal void BeginAddLeader(CalloutMarkup markup, Point pagePoint, Size pageSize)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (_calloutPhase == CalloutPhase.Elastic || !_callouts.Items.Contains(markup))
+        {
+            return;
+        }
+
+        _leaderTarget = markup;
+        _calloutPhase = CalloutPhase.Leader;
+        _calloutSession.Begin(pagePoint, pageSize);
+    }
+
+    internal void DeleteLeader(CalloutMarkup markup, int leader)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (markup.Leaders.Count <= 1)
+        {
+            return;
+        }
+
+        var updated = markup.WithoutLeader(leader);
+        if (ReferenceEquals(updated, markup))
+        {
+            return;
+        }
+
+        ReplaceCallout(markup, updated);
+    }
+
+    internal void FitCallout(CalloutMarkup markup, double pixelsPerDip, Size pageSize)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        ReplaceCallout(markup, markup.WithBox(CalloutLayout.Fit(markup, pixelsPerDip, pageSize)));
+    }
+
+    internal bool TryCalloutMenu(Point pagePoint, int page, out CalloutMarkup markup, out int leader)
+    {
+        markup = null!;
+        leader = -1;
+        if (page < 1 || _calloutPhase is CalloutPhase.Elastic or CalloutPhase.Leader)
+        {
+            return false;
+        }
+
+        foreach (var candidate in _callouts.Items)
+        {
+            if (candidate.Page != page)
+            {
+                continue;
+            }
+
+            if (CalloutLayout.HitsBox(candidate, pagePoint))
+            {
+                markup = candidate;
+                return true;
+            }
+        }
+
+        foreach (var candidate in _callouts.Items)
+        {
+            if (candidate.Page != page)
+            {
+                continue;
+            }
+
+            if (CalloutLayout.TryHitLeader(candidate, pagePoint, out leader))
+            {
+                markup = candidate;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal bool IsEditingCallout => _editingCallout is not null;

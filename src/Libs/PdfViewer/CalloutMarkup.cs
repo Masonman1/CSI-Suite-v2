@@ -10,7 +10,7 @@ internal readonly record struct CalloutGrip(MarkupHandle Handle, int Leader)
         return new CalloutGrip(handle, -1);
     }
 
-    public static CalloutGrip Delete(int index)
+    public static CalloutGrip Tip(int index)
     {
         return new CalloutGrip(MarkupHandle.End, index);
     }
@@ -27,8 +27,10 @@ internal sealed class CalloutMarkup
         string text,
         double fontSize,
         Color color,
+        Color textColor,
+        Color fillColor,
+        double fillOpacity,
         double thickness,
-        double opacity,
         ArrowEnds ends,
         ArrowHead head,
         double headSize,
@@ -57,9 +59,9 @@ internal sealed class CalloutMarkup
             throw new ArgumentOutOfRangeException(nameof(thickness));
         }
 
-        if (!PdfMarkup.IsOpacity(opacity))
+        if (!PdfMarkup.IsOpacity(fillOpacity))
         {
-            throw new ArgumentOutOfRangeException(nameof(opacity));
+            throw new ArgumentOutOfRangeException(nameof(fillOpacity));
         }
 
         if (!ArrowEnd.IsSize(headSize))
@@ -73,8 +75,10 @@ internal sealed class CalloutMarkup
         Text = text;
         FontSize = fontSize;
         Color = color;
+        TextColor = textColor;
+        FillColor = fillColor;
+        FillOpacity = fillOpacity;
         Thickness = thickness;
-        Opacity = opacity;
         Ends = ends;
         Head = head;
         HeadSize = headSize;
@@ -94,9 +98,13 @@ internal sealed class CalloutMarkup
 
     public Color Color { get; }
 
-    public double Thickness { get; }
+    public Color TextColor { get; }
 
-    public double Opacity { get; }
+    public Color FillColor { get; }
+
+    public double FillOpacity { get; }
+
+    public double Thickness { get; }
 
     public ArrowEnds Ends { get; }
 
@@ -108,9 +116,29 @@ internal sealed class CalloutMarkup
 
     public IReadOnlyList<Point> Leaders { get; }
 
-    public CalloutMarkup With(Color color, double thickness, double opacity)
+    public CalloutMarkup WithBorder(Color color)
     {
-        return Copy(color: color, thickness: thickness, opacity: opacity, leaders: Leaders);
+        return Copy(color: color, leaders: Leaders);
+    }
+
+    public CalloutMarkup WithText(Color textColor)
+    {
+        return Copy(textColor: textColor, leaders: Leaders);
+    }
+
+    public CalloutMarkup WithFill(Color fillColor)
+    {
+        return Copy(fillColor: fillColor, leaders: Leaders);
+    }
+
+    public CalloutMarkup WithFill(double fillOpacity)
+    {
+        return Copy(fillOpacity: fillOpacity, leaders: Leaders);
+    }
+
+    public CalloutMarkup WithThickness(double thickness)
+    {
+        return Copy(thickness: thickness, leaders: Leaders);
     }
 
     public CalloutMarkup With(string text)
@@ -142,9 +170,14 @@ internal sealed class CalloutMarkup
             leaders: Leaders);
     }
 
+    public CalloutMarkup WithBox(Rect box)
+    {
+        return Copy(start: box.TopLeft, end: box.BottomRight, leaders: Leaders);
+    }
+
     public CalloutMarkup WithoutLeader(int index)
     {
-        if (index < 0 || index >= Leaders.Count)
+        if (Leaders.Count <= 1 || index < 0 || index >= Leaders.Count)
         {
             return this;
         }
@@ -169,7 +202,16 @@ internal sealed class CalloutMarkup
     {
         if (grip.IsTip)
         {
-            return this;
+            if (grip.Leader < 0 || grip.Leader >= Leaders.Count)
+            {
+                return this;
+            }
+
+            var tip = Leaders[grip.Leader];
+            var moved = PagePoint.Clamp(new Point(tip.X + delta.X, tip.Y + delta.Y), pageSize);
+            var leaders = Leaders.ToArray();
+            leaders[grip.Leader] = moved;
+            return Copy(leaders: leaders);
         }
 
         if (!HasBoxHandle(grip.Handle))
@@ -200,6 +242,12 @@ internal sealed class CalloutMarkup
         return Copy(leaders: leaders);
     }
 
+    public CalloutMarkup WithLeaders(IReadOnlyList<Point> leaders)
+    {
+        ArgumentNullException.ThrowIfNull(leaders);
+        return Copy(leaders: leaders);
+    }
+
     internal bool HasGrip(CalloutGrip grip)
     {
         if (grip.IsTip)
@@ -216,8 +264,10 @@ internal sealed class CalloutMarkup
         string? text = null,
         double? fontSize = null,
         Color? color = null,
+        Color? textColor = null,
+        Color? fillColor = null,
+        double? fillOpacity = null,
         double? thickness = null,
-        double? opacity = null,
         ArrowEnds? ends = null,
         ArrowHead? head = null,
         double? headSize = null,
@@ -231,8 +281,10 @@ internal sealed class CalloutMarkup
             text ?? Text,
             fontSize ?? FontSize,
             color ?? Color,
+            textColor ?? TextColor,
+            fillColor ?? FillColor,
+            fillOpacity ?? FillOpacity,
             thickness ?? Thickness,
-            opacity ?? Opacity,
             ends ?? Ends,
             head ?? Head,
             headSize ?? HeadSize,

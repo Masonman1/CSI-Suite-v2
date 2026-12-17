@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace PdfViewer;
 
@@ -13,6 +14,8 @@ internal static class CalloutLayout
                 OverlayResources.Get<double>(OverlayResources.CalloutHeightKey));
         }
     }
+
+    internal static double Pad => OverlayResources.Get<double>(OverlayResources.CalloutPadKey);
 
     internal static Rect BoxAt(Point cursor, Size pageSize)
     {
@@ -42,6 +45,38 @@ internal static class CalloutLayout
         }
 
         return new Rect(x, y, width, height);
+    }
+
+    internal static Rect TextBounds(Rect box)
+    {
+        var pad = Pad;
+        return new Rect(box.X + pad, box.Y + pad, Math.Max(0, box.Width - (pad * 2)), Math.Max(0, box.Height - (pad * 2)));
+    }
+
+    internal static Rect Fit(CalloutMarkup markup, double pixelsPerDip, Size pageSize)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        var pad = Pad;
+        var dip = pixelsPerDip > 0 ? pixelsPerDip : 1;
+        var availableWidth = pageSize.Width > markup.Start.X ? pageSize.Width - markup.Start.X : pad * 2;
+        var availableHeight = pageSize.Height > markup.Start.Y ? pageSize.Height - markup.Start.Y : pad * 2;
+        var innerLimit = Math.Max(0, availableWidth - (pad * 2));
+        var natural = Measure(markup, dip, null);
+        double? maxWidth = natural.Width + (pad * 2) > availableWidth && innerLimit > 0 ? innerLimit : null;
+        var measured = maxWidth is null ? natural : Measure(markup, dip, maxWidth);
+        var width = Math.Max(MarkupSession.MinimumSize, measured.Width + (pad * 2));
+        var height = Math.Max(MarkupSession.MinimumSize, measured.Height + (pad * 2));
+        if (pageSize.Width > 0)
+        {
+            width = Math.Min(width, Math.Max(MarkupSession.MinimumSize, availableWidth));
+        }
+
+        if (pageSize.Height > 0)
+        {
+            height = Math.Min(height, Math.Max(MarkupSession.MinimumSize, availableHeight));
+        }
+
+        return new Rect(markup.Start.X, markup.Start.Y, width, height);
     }
 
     internal static Point Attachment(Rect box, Point tip)
@@ -97,7 +132,7 @@ internal static class CalloutLayout
             markup.End,
             markup.Color,
             markup.Thickness,
-            markup.Opacity);
+            PdfMarkup.MaximumOpacity);
     }
 
     internal static PdfMarkup Arrow(CalloutMarkup markup, Point tip)
@@ -110,7 +145,7 @@ internal static class CalloutLayout
             tip,
             markup.Color,
             markup.Thickness,
-            markup.Opacity,
+            PdfMarkup.MaximumOpacity,
             markup.Ends,
             markup.Head,
             markup.HeadSize);
@@ -160,25 +195,12 @@ internal static class CalloutLayout
         return MarkupSession.Hits(Box(markup), pagePoint);
     }
 
-    internal static bool TryHitHandle(CalloutMarkup markup, Point pagePoint, double handleSize, out CalloutGrip grip)
-    {
-        ArgumentNullException.ThrowIfNull(markup);
-        if (MarkupSession.TryHitHandle(Box(markup), pagePoint, handleSize, out var handle))
-        {
-            grip = CalloutGrip.Box(handle);
-            return true;
-        }
-
-        grip = default;
-        return false;
-    }
-
-    internal static bool TryHitDelete(CalloutMarkup markup, Point pagePoint, double handleSize, out int leader)
+    internal static bool TryHitLeader(CalloutMarkup markup, Point pagePoint, out int leader)
     {
         ArgumentNullException.ThrowIfNull(markup);
         for (var index = markup.Leaders.Count - 1; index >= 0; index--)
         {
-            if (HitsHandle(markup, DeletePoint(markup, index), pagePoint, handleSize))
+            if (MarkupSession.Hits(Arrow(markup, markup.Leaders[index]), pagePoint))
             {
                 leader = index;
                 return true;
@@ -189,23 +211,26 @@ internal static class CalloutLayout
         return false;
     }
 
-    internal static Point DeletePoint(CalloutMarkup markup, int index)
+    internal static bool TryHitHandle(CalloutMarkup markup, Point pagePoint, double handleSize, out CalloutGrip grip)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        var tip = markup.Leaders[index];
-        var anchor = Attachment(new Rect(markup.Start, markup.End), tip);
-        var dx = anchor.X - tip.X;
-        var dy = anchor.Y - tip.Y;
-        var length = Math.Sqrt((dx * dx) + (dy * dy));
-        var inset = markup.HeadSize + (OverlayResources.Get<double>(OverlayResources.HandleSizeKey) / 2);
-        if (length <= MarkupSession.MinimumSize)
+        for (var index = markup.Leaders.Count - 1; index >= 0; index--)
         {
-            return tip;
+            if (HitsHandle(markup, markup.Leaders[index], pagePoint, handleSize))
+            {
+                grip = CalloutGrip.Tip(index);
+                return true;
+            }
         }
 
-        var distance = Math.Min(inset, length / 2);
-        var scale = distance / length;
-        return new Point(tip.X + (dx * scale), tip.Y + (dy * scale));
+        if (MarkupSession.TryHitHandle(Box(markup), pagePoint, handleSize, out var handle))
+        {
+            grip = CalloutGrip.Box(handle);
+            return true;
+        }
+
+        grip = default;
+        return false;
     }
 
     internal static void VisitHandles(CalloutMarkup markup, Action<CalloutGrip, Point> visit)
@@ -215,8 +240,21 @@ internal static class CalloutLayout
         MarkupSession.VisitHandles(Box(markup), (handle, point) => visit(CalloutGrip.Box(handle), point));
         for (var index = 0; index < markup.Leaders.Count; index++)
         {
-            visit(CalloutGrip.Delete(index), DeletePoint(markup, index));
+            visit(CalloutGrip.Tip(index), markup.Leaders[index]);
         }
+    }
+
+    private static Size Measure(CalloutMarkup markup, double pixelsPerDip, double? maxWidth)
+    {
+        var formatted = TextMarkupLayout.Create(
+            markup.Text,
+            markup.FontSize,
+            Brushes.Black,
+            pixelsPerDip,
+            maxWidth,
+            null,
+            markup.Style);
+        return new Size(Math.Max(0, formatted.Width), Math.Max(0, formatted.Height));
     }
 
     private static bool HitsHandle(CalloutMarkup markup, Point handle, Point pagePoint, double handleSize)
@@ -228,7 +266,7 @@ internal static class CalloutLayout
             handle,
             markup.Color,
             markup.Thickness,
-            markup.Opacity);
+            PdfMarkup.MaximumOpacity);
         return MarkupSession.TryHitHandle(stub, pagePoint, handleSize, out _);
     }
 }

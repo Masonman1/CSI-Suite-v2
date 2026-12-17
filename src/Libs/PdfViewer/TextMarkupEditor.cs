@@ -11,6 +11,7 @@ internal sealed class TextMarkupEditor
     private TextBox? _box;
     private bool _textBox;
     private bool _typewriter;
+    private bool _bare;
     private bool _lineBreak;
     private double _dip = 1;
     private Point _start;
@@ -31,6 +32,7 @@ internal sealed class TextMarkupEditor
         Close();
         _textBox = placement.Kind == TextMarkupKind.TextBox;
         _typewriter = placement.Kind == TextMarkupKind.Typewriter;
+        _bare = bare;
         _lineBreak = _typewriter || bare;
         _dip = VisualTreeHelper.GetDpi(host).PixelsPerDip;
         if (_dip <= 0)
@@ -82,11 +84,21 @@ internal sealed class TextMarkupEditor
         var origin = _typewriter
             ? TextMarkupLayout.TypewriterOrigin(_start, fontSize, style, _dip)
             : _start;
+        var width = Math.Max(0, _end.X - _start.X);
+        var height = Math.Max(0, _end.Y - _start.Y);
+        if (_textBox && _bare)
+        {
+            var inner = CalloutLayout.TextBounds(new Rect(_start, _end));
+            origin = inner.Location;
+            width = inner.Width;
+            height = inner.Height;
+        }
+
         _box.Margin = new Thickness(origin.X, origin.Y, 0, 0);
         if (_textBox)
         {
-            _box.Width = Math.Max(0, _end.X - _start.X);
-            _box.Height = Math.Max(0, _end.Y - _start.Y);
+            _box.Width = width;
+            _box.Height = height;
             return;
         }
 

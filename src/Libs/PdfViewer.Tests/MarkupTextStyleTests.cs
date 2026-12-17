@@ -274,7 +274,8 @@ public sealed class MarkupTextStyleTests
                 control.BeginCallout();
                 Assert.Equal(Visibility.Visible, bar.FontProperties.Visibility);
                 Assert.Equal(Visibility.Visible, bar.StrokeProperties.Visibility);
-                Assert.Equal(Visibility.Visible, bar.OpacityProperties.Visibility);
+                Assert.Equal(Visibility.Collapsed, bar.OpacityProperties.Visibility);
+                Assert.Equal(Visibility.Visible, bar.CalloutColors.Visibility);
                 control.BeginCloud();
                 Assert.Equal(Visibility.Collapsed, bar.FontProperties.Visibility);
                 control.BeginHighlight();

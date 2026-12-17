@@ -70,13 +70,38 @@ public sealed partial class MarkupPropertyBar : UserControl
             return;
         }
 
-        using var dialog = MarkupColorDialog.Create(Surface.Color);
+        Pick(Surface.Color, color => Surface.Color = color);
+    }
+
+    private void OnTextSwatchClick(object sender, RoutedEventArgs e)
+    {
+        if (Surface is null)
+        {
+            return;
+        }
+
+        Pick(Surface.TextColor, color => Surface.TextColor = color);
+    }
+
+    private void OnFillSwatchClick(object sender, RoutedEventArgs e)
+    {
+        if (Surface is null)
+        {
+            return;
+        }
+
+        Pick(Surface.FillColor, color => Surface.FillColor = color);
+    }
+
+    private static void Pick(Color current, Action<Color> apply)
+    {
+        using var dialog = MarkupColorDialog.Create(current);
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
         {
             return;
         }
 
-        ApplyDialog(dialog);
+        apply(MarkupColorDialog.Read(dialog));
     }
 
     private void OnEndsChanged(object sender, SelectionChangedEventArgs e)

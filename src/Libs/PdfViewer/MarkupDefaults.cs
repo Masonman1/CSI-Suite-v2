@@ -13,7 +13,10 @@ internal readonly record struct MarkupDefaultValues(
     double HeadSize,
     double FontSize,
     CloudShape Shape = CloudShape.Rectangular,
-    TextStyle Style = default);
+    TextStyle Style = default,
+    Color TextColor = default,
+    Color FillColor = default,
+    double FillOpacity = 0);
 
 internal readonly record struct MarkupToolProfile(
     bool Color,
@@ -21,9 +24,11 @@ internal readonly record struct MarkupToolProfile(
     bool Opacity,
     bool Arrow,
     bool Text,
-    bool Shape)
+    bool Shape,
+    bool Fill = false,
+    bool TextColor = false)
 {
-    public bool Any => Color || Stroke || Opacity || Arrow || Text || Shape;
+    public bool Any => Color || Stroke || Opacity || Arrow || Text || Shape || Fill || TextColor;
 }
 
 internal readonly record struct StoredDefaults(MarkupDefaultValues Values, bool Missing);
@@ -40,7 +45,7 @@ internal static class MarkupDefaults
             MarkupToolKind.Highlight => new(true, false, true, false, false, false),
             MarkupToolKind.Arrow => new(true, true, true, true, false, false),
             MarkupToolKind.Cloud => new(true, true, true, false, false, true),
-            MarkupToolKind.Callout => new(true, true, true, true, true, false),
+            MarkupToolKind.Callout => new(true, true, false, true, true, false, true, true),
             MarkupToolKind.Typewriter or MarkupToolKind.TextBox => new(true, false, false, false, true, false),
             _ => default,
         };
@@ -64,7 +69,10 @@ internal static class MarkupDefaults
             ArrowEnd.DefaultSize,
             TextMarkup.DefaultFontSize,
             CloudShape.Rectangular,
-            TextStyleFallback());
+            TextStyleFallback(),
+            Colors.Black,
+            Colors.Transparent,
+            0);
     }
 
     public static async Task<StoredDefaults> ReadAsync(
@@ -131,6 +139,20 @@ internal static class MarkupDefaults
             missing |= Apply(stored, () => values = values with { Shape = ReadEnum(stored, values.Shape) });
         }
 
+        if (profile.TextColor)
+        {
+            var stored = await store.LoadAsync(Key(kind, "TextColor"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(stored, () => values = values with { TextColor = ReadColor(stored, values.TextColor) });
+        }
+
+        if (profile.Fill)
+        {
+            var color = await store.LoadAsync(Key(kind, "FillColor"), cancellationToken).ConfigureAwait(false);
+            var opacity = await store.LoadAsync(Key(kind, "FillOpacity"), cancellationToken).ConfigureAwait(false);
+            missing |= Apply(color, () => values = values with { FillColor = ReadColor(color, values.FillColor) });
+            missing |= Apply(opacity, () => values = values with { FillOpacity = ReadNumber(opacity, PdfMarkup.IsOpacity, values.FillOpacity) });
+        }
+
         return new StoredDefaults(values, missing);
     }
 
@@ -179,6 +201,17 @@ internal static class MarkupDefaults
         {
             await store.SaveAsync(Key(kind, "CloudShape"), values.Shape.ToString(), cancellationToken).ConfigureAwait(false);
         }
+
+        if (profile.TextColor)
+        {
+            await store.SaveAsync(Key(kind, "TextColor"), values.TextColor.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (profile.Fill)
+        {
+            await store.SaveAsync(Key(kind, "FillColor"), values.FillColor.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(Key(kind, "FillOpacity"), InvariantNumber.Text(values.FillOpacity), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static void Validate(MarkupDefaultValues values)
@@ -188,7 +221,7 @@ internal static class MarkupDefaults
             throw new ArgumentOutOfRangeException(nameof(values));
         }
 
-        if (!PdfMarkup.IsOpacity(values.Opacity))
+        if (!PdfMarkup.IsOpacity(values.Opacity) || !PdfMarkup.IsOpacity(values.FillOpacity))
         {
             throw new ArgumentOutOfRangeException(nameof(values));
         }

@@ -20,6 +20,7 @@ internal sealed class MarkupOverlay : PageOverlay
     private TextMarkup? _textDraft;
     private StampMarkup? _stampDraft;
     private CalloutMarkup? _calloutDraft;
+    private bool _leaderDraft;
     private CloudMarkup? _cloudDraft;
     private IReadOnlyList<PdfMarkup> _selected = Array.Empty<PdfMarkup>();
     private IReadOnlyList<CalloutMarkup> _selectedCallouts = Array.Empty<CalloutMarkup>();
@@ -47,6 +48,7 @@ internal sealed class MarkupOverlay : PageOverlay
         IReadOnlyList<StampMarkup> selectedStamps,
         IReadOnlyList<TextMarkup> selectedText,
         CalloutMarkup? editingCallout,
+        bool leaderDraft,
         double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
@@ -68,6 +70,7 @@ internal sealed class MarkupOverlay : PageOverlay
         _textDraft = textDraft;
         _stampDraft = stampDraft;
         _calloutDraft = calloutDraft;
+        _leaderDraft = leaderDraft;
         _cloudDraft = cloudDraft;
         _selected = selected;
         _selectedCallouts = selectedCallouts;
@@ -122,7 +125,14 @@ internal sealed class MarkupOverlay : PageOverlay
 
         if (_calloutDraft is CalloutMarkup calloutDraft)
         {
-            DrawCallout(drawingContext, calloutDraft, selected: false);
+            if (_leaderDraft)
+            {
+                DrawLeaderDraft(drawingContext, calloutDraft);
+            }
+            else
+            {
+                DrawCallout(drawingContext, calloutDraft, selected: false);
+            }
         }
 
         foreach (var markup in _clouds)
@@ -147,17 +157,7 @@ internal sealed class MarkupOverlay : PageOverlay
         {
             if (IsSelected(markup, _selectedCallouts) && !ReferenceEquals(markup, _editingCallout))
             {
-                CalloutLayout.VisitHandles(markup, (grip, point) =>
-                {
-                    if (grip.IsTip)
-                    {
-                        DrawDelete(drawingContext, point);
-                    }
-                    else
-                    {
-                        DrawHandle(drawingContext, point);
-                    }
-                });
+                CalloutLayout.VisitHandles(markup, (_, point) => DrawHandle(drawingContext, point));
             }
         }
 
@@ -209,23 +209,20 @@ internal sealed class MarkupOverlay : PageOverlay
             new Rect(point.X - half, point.Y - half, size, size));
     }
 
-    private void DrawDelete(DrawingContext drawingContext, Point point)
+    private void DrawLeaderDraft(DrawingContext drawingContext, CalloutMarkup markup)
     {
-        DrawHandle(drawingContext, point);
-        var size = HandleSize / ViewZoom;
-        var half = size / 2;
-        var pen = new Pen(HandleStrokeBrush, PenWidth / ViewZoom);
-        pen.Freeze();
-        drawingContext.DrawLine(pen, new Point(point.X - half, point.Y - half), new Point(point.X + half, point.Y + half));
-        drawingContext.DrawLine(pen, new Point(point.X - half, point.Y + half), new Point(point.X + half, point.Y - half));
+        DrawCalloutGeometry(drawingContext, markup, BorderPen(markup), heads: true, box: false);
     }
 
     private void DrawCallout(DrawingContext drawingContext, CalloutMarkup markup, bool selected)
     {
         var editing = ReferenceEquals(markup, _editingCallout);
-        var brush = MarkupInk.Brush(markup.Color, markup.Opacity);
-        var pen = new Pen(brush, markup.Thickness);
-        pen.Freeze();
+        var rect = new Rect(markup.Start, markup.End);
+        if (!editing)
+        {
+            DrawFill(drawingContext, markup, rect);
+        }
+
         if (selected && !editing)
         {
             var halo = new Pen(
@@ -235,8 +232,14 @@ internal sealed class MarkupOverlay : PageOverlay
             DrawCalloutGeometry(drawingContext, markup, halo, heads: false, box: true);
         }
 
-        DrawCalloutGeometry(drawingContext, markup, pen, heads: true, box: !editing);
+        DrawCalloutGeometry(drawingContext, markup, BorderPen(markup), heads: true, box: !editing);
         if (editing)
+        {
+            return;
+        }
+
+        var inner = CalloutLayout.TextBounds(rect);
+        if (inner.Width <= 0 || inner.Height <= 0 || markup.Text.Length == 0)
         {
             return;
         }
@@ -248,10 +251,32 @@ internal sealed class MarkupOverlay : PageOverlay
             markup.End,
             markup.Text,
             markup.FontSize,
-            markup.Color,
+            markup.TextColor,
             markup.Style);
-        var rect = new Rect(markup.Start, markup.End);
-        DrawFormatted(drawingContext, text, brush, markup.Start, rect.Width, rect.Height, rect);
+        var ink = new SolidColorBrush(markup.TextColor);
+        ink.Freeze();
+        DrawFormatted(drawingContext, text, ink, inner.Location, inner.Width, inner.Height, rect);
+    }
+
+    private static void DrawFill(DrawingContext drawingContext, CalloutMarkup markup, Rect rect)
+    {
+        if (markup.FillColor.A == 0 || markup.FillOpacity <= 0)
+        {
+            return;
+        }
+
+        var brush = MarkupInk.Brush(markup.FillColor, markup.FillOpacity);
+        brush.Freeze();
+        drawingContext.DrawRectangle(brush, null, rect);
+    }
+
+    private static Pen BorderPen(CalloutMarkup markup)
+    {
+        var brush = new SolidColorBrush(markup.Color);
+        brush.Freeze();
+        var pen = new Pen(brush, markup.Thickness);
+        pen.Freeze();
+        return pen;
     }
 
     private void DrawCloud(DrawingContext drawingContext, CloudMarkup markup, bool selected)

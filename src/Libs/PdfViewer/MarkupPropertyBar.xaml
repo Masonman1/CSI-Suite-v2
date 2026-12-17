@@ -28,6 +28,11 @@
                     AutomationProperties.Name="Stop">
                 <Image Source="Assets/stop.png" Stretch="Uniform" />
             </Button>
+            <TextBlock x:Name="BorderLabel"
+                       Text="Border"
+                       VerticalAlignment="Center"
+                       Margin="{DynamicResource App.ItemMargin}"
+                       Visibility="{Binding Surface.ShowsFill, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
             <Button x:Name="SwatchButton"
                     Width="{DynamicResource App.SwatchSize}"
                     Height="{DynamicResource App.SwatchSize}"
@@ -37,6 +42,55 @@
                     BorderBrush="{DynamicResource App.Foreground}"
                     BorderThickness="{DynamicResource App.SwatchBorder}"
                     Click="OnSwatchClick" />
+            <StackPanel x:Name="CalloutColors"
+                        Orientation="Horizontal"
+                        Visibility="{Binding Surface.ShowsFill, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                <TextBlock Text="Text"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <Button x:Name="TextSwatch"
+                        Width="{DynamicResource App.SwatchSize}"
+                        Height="{DynamicResource App.SwatchSize}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        Background="{Binding Surface.TextSwatch, ElementName=Bar}"
+                        BorderBrush="{DynamicResource App.Foreground}"
+                        BorderThickness="{DynamicResource App.SwatchBorder}"
+                        Click="OnTextSwatchClick" />
+                <TextBlock Text="Fill"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <Button x:Name="FillSwatch"
+                        Width="{DynamicResource App.SwatchSize}"
+                        Height="{DynamicResource App.SwatchSize}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        Background="{Binding Surface.FillSwatch, ElementName=Bar}"
+                        BorderBrush="{DynamicResource App.Foreground}"
+                        BorderThickness="{DynamicResource App.SwatchBorder}"
+                        Click="OnFillSwatchClick" />
+                <TextBlock Text="Fill opacity"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <TextBox x:Name="FillOpacityBox"
+                         Width="{DynamicResource App.NumberWidth}"
+                         Margin="{DynamicResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         LostFocus="OnNumberLostFocus"
+                         Text="{Binding Surface.FillOpacity, ElementName=Bar, Mode=TwoWay, UpdateSourceTrigger=Explicit, StringFormat={}{0:0}}" />
+                <Slider x:Name="FillOpacitySlider"
+                        Width="{DynamicResource App.SliderWidth}"
+                        Margin="{DynamicResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True"
+                        TickFrequency="{x:Static local:MarkupPropertyBar.IntegerStep}"
+                        Minimum="{x:Static local:MarkupPropertyBar.OpacityMinimum}"
+                        Maximum="{x:Static local:MarkupPropertyBar.OpacityMaximum}"
+                        Value="{Binding Surface.FillOpacity, ElementName=Bar, Mode=TwoWay}" />
+                <TextBlock Text="%"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+            </StackPanel>
             <StackPanel x:Name="StrokeProperties"
                         Orientation="Horizontal"
                         Visibility="{Binding Surface.ShowsStroke, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Visible, TargetNullValue=Visible}">

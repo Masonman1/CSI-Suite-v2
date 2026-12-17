@@ -15,6 +15,7 @@ internal sealed class PointerGate
     private readonly Action _applyMarkup;
     private readonly Action<TextMarkup, string, bool> _openEditor;
     private readonly Action<TextMarkup> _schedulePlacement;
+    private readonly Action<Point> _prepareMenu;
     private readonly Func<bool> _extend;
     private readonly Func<IReadOnlyList<Rect>> _glyphs;
 
@@ -28,6 +29,7 @@ internal sealed class PointerGate
         Action applyMarkup,
         Action<TextMarkup, string, bool> openEditor,
         Action<TextMarkup> schedulePlacement,
+        Action<Point> prepareMenu,
         Func<bool> extend,
         Func<IReadOnlyList<Rect>> glyphs)
     {
@@ -40,6 +42,7 @@ internal sealed class PointerGate
         ArgumentNullException.ThrowIfNull(applyMarkup);
         ArgumentNullException.ThrowIfNull(openEditor);
         ArgumentNullException.ThrowIfNull(schedulePlacement);
+        ArgumentNullException.ThrowIfNull(prepareMenu);
         ArgumentNullException.ThrowIfNull(extend);
         ArgumentNullException.ThrowIfNull(glyphs);
         _tool = tool;
@@ -51,6 +54,7 @@ internal sealed class PointerGate
         _applyMarkup = applyMarkup;
         _openEditor = openEditor;
         _schedulePlacement = schedulePlacement;
+        _prepareMenu = prepareMenu;
         _extend = extend;
         _glyphs = glyphs;
     }
@@ -103,23 +107,13 @@ internal sealed class PointerGate
             return;
         }
 
-        if (!_markup.AddLeader(pagePoint, _primary.Scale.PageSize, _primary.Page))
-        {
-            return;
-        }
-
-        e.Handled = true;
-        _applyMarkup();
+        _prepareMenu(pagePoint);
     }
 
     public void RightUp(PagePane pane, MouseButtonEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(e);
-        if (pane == _primary && _markup.CalloutMenuPending)
-        {
-            e.Handled = true;
-        }
     }
 
     public void Lost(PagePane pane)
