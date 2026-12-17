@@ -1,4 +1,4 @@
-Last completed: Replace the page load and render path in the viewer host with Lxman PdfLibrary.
-Next allowed: Align markup, selection, and the property bar to the Lxman page coordinates. Keep VectorPage.RenderToDrawing as the only page display.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/CapPixelsPerPointTests.cs, src/Libs/PdfViewer.Tests/MarkupHighlightTests.cs, src/Libs/PdfViewer.Tests/PageRasterCacheTests.cs, src/Libs/PdfViewer.Tests/PdfBookmarkTests.cs, src/Libs/PdfViewer.Tests/PdfViewerControlTests.cs, src/Libs/PdfViewer/CapPixelsPerPoint.cs, src/Libs/PdfViewer/PageDetailRender.cs, src/Libs/PdfViewer/PageImageScale.cs, src/Libs/PdfViewer/PagePane.cs, src/Libs/PdfViewer/PageRasterCache.cs, src/Libs/PdfViewer/PageRenderReady.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/VectorPage.cs
-Deviation: none
+Last completed: Re-wire text extraction for highlight bands to Lxman.
+Next allowed: Consume PageFragment line boxes in the highlight path and retire PDFium character boxes from that path. Keep VectorPage.RenderToDrawing as the only page display.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/PageFragmentsTests.cs, src/Libs/PdfViewer/PageFragments.cs, src/Libs/PdfViewer/VectorPage.cs
+Deviation: Highlight snap still reads PDFium character boxes because Lxman run rectangles do not match the existing ink-box tests.

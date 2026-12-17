@@ -54,6 +54,16 @@ internal sealed class VectorPage : IDisposable
         return true;
     }
 
+    public IReadOnlyList<PageFragment> Fragments(int page)
+    {
+        if (_document is null || page < 1)
+        {
+            return Array.Empty<PageFragment>();
+        }
+
+        return PageFragments.Read(_document.GetPage(page - 1));
+    }
+
     public void Dispose()
     {
         Close();
