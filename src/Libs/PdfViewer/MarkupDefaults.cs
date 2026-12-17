@@ -11,7 +11,8 @@ internal readonly record struct MarkupDefaultValues(
     ArrowEnds Ends,
     ArrowHead Head,
     double HeadSize,
-    double FontSize);
+    double FontSize,
+    CloudShape Shape = CloudShape.Rectangular);
 
 internal static class MarkupDefaults
 {
@@ -22,6 +23,7 @@ internal static class MarkupDefaults
     private const string HeadKey = "Markup.ArrowHead";
     private const string HeadSizeKey = "Markup.ArrowSize";
     private const string FontSizeKey = "Markup.FontSize";
+    private const string ShapeKey = "Markup.CloudShape";
 
     public static async Task<MarkupDefaultValues> LoadAsync(
         UIPersistence store,
@@ -36,6 +38,7 @@ internal static class MarkupDefaults
         var headText = await store.LoadAsync(HeadKey, cancellationToken).ConfigureAwait(false);
         var headSizeText = await store.LoadAsync(HeadSizeKey, cancellationToken).ConfigureAwait(false);
         var fontSizeText = await store.LoadAsync(FontSizeKey, cancellationToken).ConfigureAwait(false);
+        var shapeText = await store.LoadAsync(ShapeKey, cancellationToken).ConfigureAwait(false);
         return new MarkupDefaultValues(
             ReadColor(colorText, current.Color),
             ReadNumber(thicknessText, PdfMarkup.IsThickness, current.Thickness),
@@ -43,7 +46,8 @@ internal static class MarkupDefaults
             ReadEnum(endsText, current.Ends),
             ReadEnum(headText, current.Head),
             ReadNumber(headSizeText, ArrowEnd.IsSize, current.HeadSize),
-            ReadNumber(fontSizeText, TextMarkup.IsFontSize, current.FontSize));
+            ReadNumber(fontSizeText, TextMarkup.IsFontSize, current.FontSize),
+            ReadEnum(shapeText, current.Shape));
     }
 
     public static async Task SaveAsync(
@@ -72,6 +76,11 @@ internal static class MarkupDefaults
             throw new ArgumentOutOfRangeException(nameof(values));
         }
 
+        if (!Enum.IsDefined(values.Shape))
+        {
+            throw new ArgumentOutOfRangeException(nameof(values));
+        }
+
         await store.SaveAsync(ColorKey, values.Color.ToString(), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(ThicknessKey, InvariantNumber.Text(values.Thickness), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(OpacityKey, InvariantNumber.Text(values.Opacity), cancellationToken).ConfigureAwait(false);
@@ -79,6 +88,7 @@ internal static class MarkupDefaults
         await store.SaveAsync(HeadKey, values.Head.ToString(), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(HeadSizeKey, InvariantNumber.Text(values.HeadSize), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(FontSizeKey, InvariantNumber.Text(values.FontSize), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(ShapeKey, values.Shape.ToString(), cancellationToken).ConfigureAwait(false);
     }
 
     private static Color ReadColor(string stored, Color current)

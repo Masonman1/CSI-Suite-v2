@@ -97,6 +97,16 @@ public sealed partial class MarkupPropertyBar : UserControl
         Surface.Head = head;
     }
 
+    private void OnShapeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Surface is null || sender is not Selector box || box.SelectedItem is not CloudShape shape)
+        {
+            return;
+        }
+
+        Surface.Shape = shape;
+    }
+
     private void OnNumberLostFocus(object sender, RoutedEventArgs e)
     {
         if (sender is not TextBox box)

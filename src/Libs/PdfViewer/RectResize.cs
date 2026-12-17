@@ -45,4 +45,20 @@ internal static class RectResize
 
         return new Rect(new Point(left, top), new Point(right, bottom));
     }
+
+    internal static Edge ToEdge(MarkupHandle handle)
+    {
+        return handle switch
+        {
+            MarkupHandle.North => Edge.North,
+            MarkupHandle.NorthEast => Edge.NorthEast,
+            MarkupHandle.East => Edge.East,
+            MarkupHandle.SouthEast => Edge.SouthEast,
+            MarkupHandle.South => Edge.South,
+            MarkupHandle.SouthWest => Edge.SouthWest,
+            MarkupHandle.West => Edge.West,
+            MarkupHandle.NorthWest => Edge.NorthWest,
+            _ => throw new ArgumentOutOfRangeException(nameof(handle)),
+        };
+    }
 }

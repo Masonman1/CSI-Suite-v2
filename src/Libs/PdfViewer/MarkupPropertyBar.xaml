@@ -76,6 +76,21 @@
             <TextBlock Text="%"
                        VerticalAlignment="Center"
                        Margin="{DynamicResource App.ItemMargin}" />
+            <StackPanel x:Name="CloudProperties"
+                        Orientation="Horizontal"
+                        Visibility="{Binding Surface.ShowsCloud, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                <TextBlock Text="Shape"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <ComboBox x:Name="ShapeBox"
+                          Margin="{DynamicResource App.ItemMargin}"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnShapeChanged"
+                          SelectedItem="{Binding Surface.Shape, ElementName=Bar, Mode=OneWay}">
+                    <local:CloudShape>Rectangular</local:CloudShape>
+                    <local:CloudShape>Freeform</local:CloudShape>
+                </ComboBox>
+            </StackPanel>
             <StackPanel x:Name="FontProperties"
                         Orientation="Horizontal"
                         Visibility="{Binding Surface.ShowsCallout, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">

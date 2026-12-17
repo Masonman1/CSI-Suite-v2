@@ -148,24 +148,8 @@ internal sealed class PdfMarkup
             return handle == MarkupHandle.Start ? With(point, End) : With(Start, point);
         }
 
-        var resized = RectResize.Apply(new Rect(Start, End), ToEdge(handle), pagePoint, pageSize, MarkupSession.MinimumSize);
+        var resized = RectResize.Apply(new Rect(Start, End), RectResize.ToEdge(handle), pagePoint, pageSize, MarkupSession.MinimumSize);
         return With(resized.TopLeft, resized.BottomRight);
-    }
-
-    private static RectResize.Edge ToEdge(MarkupHandle handle)
-    {
-        return handle switch
-        {
-            MarkupHandle.North => RectResize.Edge.North,
-            MarkupHandle.NorthEast => RectResize.Edge.NorthEast,
-            MarkupHandle.East => RectResize.Edge.East,
-            MarkupHandle.SouthEast => RectResize.Edge.SouthEast,
-            MarkupHandle.South => RectResize.Edge.South,
-            MarkupHandle.SouthWest => RectResize.Edge.SouthWest,
-            MarkupHandle.West => RectResize.Edge.West,
-            MarkupHandle.NorthWest => RectResize.Edge.NorthWest,
-            _ => throw new ArgumentOutOfRangeException(nameof(handle)),
-        };
     }
 
     internal static bool IsThickness(double thickness)

@@ -135,7 +135,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             SchedulePlacement,
             ExtendDown);
         MarkupProperties = new MarkupPropertySurface();
-        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize);
+        MarkupProperties.Bind(OnSurfaceColor, OnSurfaceThickness, OnSurfaceOpacity, OnSurfaceEnds, OnSurfaceHead, OnSurfaceHeadSize, OnSurfaceFontSize, OnSurfaceShape);
         MarkupTool = new MarkupToolState(new ViewerCommand(CancelMarkup));
         PublishProperties();
         PageHost.Children.Add(_select.PrimaryOverlay);
@@ -392,6 +392,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
+    internal IReadOnlyList<CloudMarkup> SelectedClouds
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _markup.SelectedClouds;
+        }
+    }
+
     public async Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -435,6 +444,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         return _markup.CalloutsOn(page);
     }
 
+    internal IReadOnlyList<CloudMarkup> CloudsOn(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsurePage(page);
+        return _markup.CloudsOn(page);
+    }
+
     public void BeginLine()
     {
         BeginMarkup(() => _markup.Begin(MarkupKind.Line));
@@ -453,6 +469,11 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     public void BeginCallout()
     {
         BeginMarkup(() => _markup.BeginCallout());
+    }
+
+    public void BeginCloud()
+    {
+        BeginMarkup(() => _markup.BeginCloud());
     }
 
     public void BeginTypewriter()
@@ -1082,8 +1103,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     private void PublishProperties()
     {
         _markup.CopyArrow(out var ends, out var head, out var headSize);
+        _markup.CopyCloud(out var shape);
         var fontSize = _markup.FontSize;
-        if (_markup.Selected.Count == 0 && _markup.SelectedCallouts.Count > 0)
+        if (_markup.Selected.Count == 0 && _markup.SelectedCallouts.Count > 0 && _markup.SelectedClouds.Count == 0)
         {
             var callout = _markup.SelectedCallouts[0];
             MarkupProperties.Push(
@@ -1095,7 +1117,32 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 callout.Head,
                 callout.HeadSize,
                 _markup.ShowsCallout,
-                callout.FontSize);
+                callout.FontSize,
+                _markup.ShowsCloud,
+                shape);
+            return;
+        }
+
+        if (_markup.Selected.Count == 0 && _markup.SelectedClouds.Count > 0)
+        {
+            var cloud = _markup.SelectedClouds[0];
+            if (_markup.SelectedCallouts.Count > 0)
+            {
+                fontSize = _markup.SelectedCallouts[0].FontSize;
+            }
+
+            MarkupProperties.Push(
+                cloud.Color,
+                cloud.Thickness,
+                cloud.Opacity,
+                _markup.ShowsArrow,
+                ends,
+                head,
+                headSize,
+                _markup.ShowsCallout,
+                fontSize,
+                _markup.ShowsCloud,
+                cloud.Shape);
             return;
         }
 
@@ -1115,7 +1162,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
                 head,
                 headSize,
                 _markup.ShowsCallout,
-                fontSize);
+                fontSize,
+                _markup.ShowsCloud,
+                shape);
             return;
         }
 
@@ -1129,7 +1178,9 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             head,
             headSize,
             _markup.ShowsCallout,
-            fontSize);
+            fontSize,
+            _markup.ShowsCloud,
+            shape);
     }
 
     private void OnSurfaceColor(Color color)
@@ -1237,6 +1288,22 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
 
         var defaults = !_markup.HasSelectedCallout();
         _markup.ApplyFontSize(fontSize);
+        ApplyMarkup();
+        if (defaults)
+        {
+            SaveChangedDefaults();
+        }
+    }
+
+    private void OnSurfaceShape(CloudShape shape)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var defaults = !_markup.HasSelectedCloud();
+        _markup.ApplyShape(shape);
         ApplyMarkup();
         if (defaults)
         {
@@ -1353,7 +1420,8 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             _markup.Ends,
             _markup.Head,
             _markup.HeadSize,
-            _markup.FontSize);
+            _markup.FontSize,
+            _markup.Shape);
     }
 
     private void CommitText(string text)

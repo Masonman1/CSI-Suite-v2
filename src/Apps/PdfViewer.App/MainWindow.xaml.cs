@@ -74,6 +74,8 @@ public partial class MainWindow : Window, IPdfHostShell
 
     void IPdfHostShell.BeginCallout() => Viewer.BeginCallout();
 
+    void IPdfHostShell.BeginCloud() => Viewer.BeginCloud();
+
     void IPdfHostShell.BeginTypewriter() => Viewer.BeginTypewriter();
 
     void IPdfHostShell.BeginTextBox() => Viewer.BeginTextBox();

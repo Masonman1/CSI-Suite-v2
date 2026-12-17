@@ -450,7 +450,8 @@ public sealed class MarkupPropertyTests
         double opacity,
         ArrowEnds ends = ArrowEnds.End,
         ArrowHead head = ArrowHead.Filled,
-        double headSize = ArrowEnd.DefaultSize)
+        double headSize = ArrowEnd.DefaultSize,
+        CloudShape shape = CloudShape.Rectangular)
     {
         DateTime? stableWrite = null;
         ViewerTestHost.Until(() =>
@@ -477,7 +478,8 @@ public sealed class MarkupPropertyTests
                     && loaded.Opacity == opacity
                     && loaded.Ends == ends
                     && loaded.Head == head
-                    && loaded.HeadSize == headSize;
+                    && loaded.HeadSize == headSize
+                    && loaded.Shape == shape;
 
                 async Task Load()
                 {

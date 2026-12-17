@@ -13,11 +13,14 @@ internal sealed class MarkupMode
     private readonly TextMarkupSession _textSession = new();
     private readonly StampMarkupSession _stampSession = new();
     private readonly CalloutSession _calloutSession = new();
+    private readonly CloudSession _cloudSession = new();
     private readonly MarkupStore _store = new();
     private readonly MarkupSelection _selection = new();
     private readonly MarkupSelection<CalloutMarkup> _callouts = new(CalloutLayout.Hits, CalloutLayout.Hits);
-    private readonly List<CalloutMarkup> _calloutOriginal = new();
-    private readonly List<CalloutMarkup> _calloutCurrent = new();
+    private readonly MarkupSelection<CloudMarkup> _clouds = new(CloudLayout.Hits, CloudLayout.Hits);
+    private readonly MarkupGesture<PdfMarkup> _strokeGesture;
+    private readonly MarkupGesture<CalloutMarkup> _calloutGesture;
+    private readonly MarkupGesture<CloudMarkup> _cloudGesture;
     private enum CalloutPhase
     {
         Box,
@@ -33,9 +36,16 @@ internal sealed class MarkupMode
         Resize
     }
 
-    private readonly List<PdfMarkup> _gestureOriginal = new();
-    private readonly List<PdfMarkup> _gestureCurrent = new();
+    private Action<Vector, Size>? _moveGesture;
+    private Action<Vector, Size>? _resizeGesture;
     private bool _active;
+
+    public MarkupMode()
+    {
+        _strokeGesture = new MarkupGesture<PdfMarkup>(Replace);
+        _calloutGesture = new MarkupGesture<CalloutMarkup>(ReplaceCallout);
+        _cloudGesture = new MarkupGesture<CloudMarkup>(ReplaceCloud);
+    }
     private bool _dragging;
     private bool _selecting;
     private StrokeGesture _gesture;
@@ -44,6 +54,8 @@ internal sealed class MarkupMode
     private bool _textTool;
     private bool _stampTool;
     private bool _calloutTool;
+    private bool _cloudTool;
+    private bool _cloudFreeform;
     private CalloutPhase _calloutPhase = CalloutPhase.Box;
     private Point _calloutStart;
     private Point _calloutEnd;
@@ -64,6 +76,7 @@ internal sealed class MarkupMode
     private ArrowHead _head = ArrowHead.Filled;
     private double _headSize = ArrowEnd.DefaultSize;
     private double _fontSize = TextMarkup.DefaultFontSize;
+    private CloudShape _shape = CloudShape.Rectangular;
     private bool _claimKeyboard;
 
     public bool IsActive => _active;
@@ -80,6 +93,11 @@ internal sealed class MarkupMode
             if (_calloutTool)
             {
                 return MarkupToolKind.Callout;
+            }
+
+            if (_cloudTool)
+            {
+                return MarkupToolKind.Cloud;
             }
 
             if (_textTool)
@@ -119,11 +137,15 @@ internal sealed class MarkupMode
 
     internal bool ShowsCallout => Tool == MarkupToolKind.Callout || HasSelectedCallout();
 
-    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0;
+    internal bool ShowsCloud => Tool == MarkupToolKind.Cloud || HasSelectedCloud();
+
+    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0;
 
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
     public IReadOnlyList<CalloutMarkup> SelectedCallouts => _callouts.Items;
+
+    public IReadOnlyList<CloudMarkup> SelectedClouds => _clouds.Items;
 
     internal bool ClaimKeyboard()
     {
@@ -212,6 +234,20 @@ internal sealed class MarkupMode
         }
     }
 
+    public CloudShape Shape
+    {
+        get => _shape;
+        set
+        {
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _shape = value;
+        }
+    }
+
     public void Begin(MarkupKind kind)
     {
         CancelDraft();
@@ -221,6 +257,7 @@ internal sealed class MarkupMode
         _textTool = false;
         _stampTool = false;
         _calloutTool = false;
+        _cloudTool = false;
         _kind = kind;
     }
 
@@ -233,6 +270,7 @@ internal sealed class MarkupMode
         _textTool = true;
         _stampTool = false;
         _calloutTool = false;
+        _cloudTool = false;
         _textKind = kind;
     }
 
@@ -245,8 +283,21 @@ internal sealed class MarkupMode
         _textTool = false;
         _stampTool = false;
         _calloutTool = true;
+        _cloudTool = false;
         _calloutPhase = CalloutPhase.Box;
         _leaderTarget = null;
+    }
+
+    public void BeginCloud()
+    {
+        CancelDraft();
+        Abandon();
+        DropSelection();
+        _active = true;
+        _textTool = false;
+        _stampTool = false;
+        _calloutTool = false;
+        _cloudTool = true;
     }
 
     public void BeginStamp(StampKind kind)
@@ -258,6 +309,7 @@ internal sealed class MarkupMode
         _textTool = false;
         _stampTool = true;
         _calloutTool = false;
+        _cloudTool = false;
         _stampKind = kind;
         _stampImage = null;
     }
@@ -272,6 +324,7 @@ internal sealed class MarkupMode
         _textTool = false;
         _stampTool = true;
         _calloutTool = false;
+        _cloudTool = false;
         _stampKind = null;
         _stampImage = frozen;
     }
@@ -314,6 +367,11 @@ internal sealed class MarkupMode
     public IReadOnlyList<CalloutMarkup> CalloutsOn(int page)
     {
         return _store.CalloutsForPage(page);
+    }
+
+    public IReadOnlyList<CloudMarkup> CloudsOn(int page)
+    {
+        return _store.CloudsForPage(page);
     }
 
     public bool TryEdit(Point pagePoint, int page, out TextMarkup markup)
@@ -359,7 +417,7 @@ internal sealed class MarkupMode
     public bool Press(Point pagePoint, Size pageSize, int page, double handleSize)
     {
         _pressPoint = pagePoint;
-        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize))
+        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize))
         {
             _selecting = false;
             _dragging = true;
@@ -376,6 +434,26 @@ internal sealed class MarkupMode
         if (_calloutTool)
         {
             _calloutSession.Press(pagePoint, pageSize);
+        }
+        else if (_cloudTool)
+        {
+            if (page >= 1 && _clouds.Hit(pagePoint, _store.CloudsForPage(page)) is not null)
+            {
+                _selecting = true;
+            }
+            else
+            {
+                DropSelection();
+                _cloudFreeform = _shape == CloudShape.Freeform;
+                if (_cloudFreeform)
+                {
+                    _cloudSession.Press(pagePoint, pageSize);
+                }
+                else
+                {
+                    _session.Press(pagePoint, pageSize);
+                }
+            }
         }
         else if (_textTool)
         {
@@ -432,6 +510,17 @@ internal sealed class MarkupMode
         {
             _calloutSession.Move(pagePoint, pageSize);
         }
+        else if (_cloudTool)
+        {
+            if (_cloudFreeform)
+            {
+                _cloudSession.Move(pagePoint, pageSize);
+            }
+            else
+            {
+                _session.Move(pagePoint, pageSize);
+            }
+        }
         else if (_textTool)
         {
             _textSession.Move(pagePoint, pageSize);
@@ -479,6 +568,12 @@ internal sealed class MarkupMode
         if (_calloutTool)
         {
             ReleaseCallout(page);
+            return true;
+        }
+
+        if (_cloudTool)
+        {
+            ReleaseCloud(page, extend);
             return true;
         }
 
@@ -578,6 +673,7 @@ internal sealed class MarkupMode
         _textSession.Cancel();
         _stampSession.Cancel();
         _calloutSession.Cancel();
+        _cloudSession.Cancel();
         _calloutPhase = CalloutPhase.Box;
         _leaderTarget = null;
         return true;
@@ -596,15 +692,22 @@ internal sealed class MarkupMode
         }
 
         var strokes = _store.ForPage(page);
-        var callout = _callouts.Hit(pagePoint, _store.CalloutsForPage(page));
-        if (callout is not null && _selection.Hit(pagePoint, strokes) is null)
+        var strokeHit = _selection.Hit(pagePoint, strokes);
+        if (strokeHit is null && _callouts.Hit(pagePoint, _store.CalloutsForPage(page)) is CalloutMarkup callout)
         {
             SelectCallout(callout, extend);
             return;
         }
 
-        var cleared = !extend && _callouts.Clear();
-        NoteSelection(cleared || _selection.Click(pagePoint, strokes, extend));
+        if (strokeHit is null && _clouds.Hit(pagePoint, _store.CloudsForPage(page)) is CloudMarkup cloud)
+        {
+            SelectCloud(cloud, extend);
+            return;
+        }
+
+        var clearedCallouts = !extend && _callouts.Clear();
+        var clearedClouds = !extend && _clouds.Clear();
+        NoteSelection(clearedCallouts || clearedClouds || _selection.Click(pagePoint, strokes, extend));
     }
 
     public void SelectIn(Rect pageRect, int page, bool extend)
@@ -614,14 +717,18 @@ internal sealed class MarkupMode
             return;
         }
 
-        NoteSelection(_callouts.Rectangle(pageRect, _store.CalloutsForPage(page), extend) || _selection.Rectangle(pageRect, _store.ForPage(page), extend));
+        var changed = _callouts.Rectangle(pageRect, _store.CalloutsForPage(page), extend);
+        changed = _clouds.Rectangle(pageRect, _store.CloudsForPage(page), extend) || changed;
+        changed = _selection.Rectangle(pageRect, _store.ForPage(page), extend) || changed;
+        NoteSelection(changed);
     }
 
     public bool DeleteSelected()
     {
         var selected = _selection.Take();
         var callouts = _callouts.Take();
-        if (selected.Count == 0 && callouts.Count == 0)
+        var clouds = _clouds.Take();
+        if (selected.Count == 0 && callouts.Count == 0 && clouds.Count == 0)
         {
             return false;
         }
@@ -646,6 +753,11 @@ internal sealed class MarkupMode
             }
         }
 
+        foreach (var markup in clouds)
+        {
+            _store.Remove(markup);
+        }
+
         NoteSelection(true);
         return true;
     }
@@ -660,6 +772,7 @@ internal sealed class MarkupMode
 
         Edit(_selection.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), Replace);
         Edit(_callouts.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCallout);
+        Edit(_clouds.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCloud);
     }
 
     public void ApplyThickness(double thickness)
@@ -677,6 +790,7 @@ internal sealed class MarkupMode
 
         Edit(_selection.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), Replace);
         Edit(_callouts.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCallout);
+        Edit(_clouds.Items, (markup) => markup.With(markup.Color, thickness, markup.Opacity), ReplaceCloud);
     }
 
     public void ApplyOpacity(double opacity)
@@ -694,6 +808,7 @@ internal sealed class MarkupMode
 
         Edit(_selection.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), Replace);
         Edit(_callouts.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCallout);
+        Edit(_clouds.Items, (markup) => markup.With(markup.Color, markup.Thickness, opacity), ReplaceCloud);
     }
 
     public void ApplyEnds(ArrowEnds ends)
@@ -753,6 +868,22 @@ internal sealed class MarkupMode
         Edit(_callouts.Items, (markup) => markup.With(fontSize), ReplaceCallout);
     }
 
+    public void ApplyShape(CloudShape shape)
+    {
+        if (!Enum.IsDefined(shape))
+        {
+            throw new ArgumentOutOfRangeException(nameof(shape));
+        }
+
+        if (!HasSelectedCloud())
+        {
+            Shape = shape;
+            return;
+        }
+
+        Edit(_clouds.Items, (markup) => markup.With(shape), ReplaceCloud);
+    }
+
     public void SetDefaults(MarkupDefaultValues values)
     {
         Color = values.Color;
@@ -762,6 +893,7 @@ internal sealed class MarkupMode
         Head = values.Head;
         HeadSize = values.HeadSize;
         FontSize = values.FontSize;
+        Shape = values.Shape;
     }
 
     internal bool HasSelectedArrow()
@@ -780,6 +912,22 @@ internal sealed class MarkupMode
     internal bool HasSelectedCallout()
     {
         return _callouts.Items.Count > 0;
+    }
+
+    internal bool HasSelectedCloud()
+    {
+        return _clouds.Items.Count > 0;
+    }
+
+    internal void CopyCloud(out CloudShape shape)
+    {
+        if (_clouds.Items.Count > 0)
+        {
+            shape = _clouds.Items[0].Shape;
+            return;
+        }
+
+        shape = _shape;
     }
 
     internal void CopyEditorStyle(out double fontSize, out Color color)
@@ -822,15 +970,21 @@ internal sealed class MarkupMode
         var text = page >= 1 ? VisibleText(page) : Array.Empty<TextMarkup>();
         var stamps = page >= 1 ? _store.StampsForPage(page) : Array.Empty<StampMarkup>();
         var callouts = page >= 1 ? _store.CalloutsForPage(page) : Array.Empty<CalloutMarkup>();
+        var clouds = page >= 1 ? _store.CloudsForPage(page) : Array.Empty<CloudMarkup>();
         PdfMarkup? draft = null;
         TextMarkup? textDraft = null;
         StampMarkup? stampDraft = null;
         CalloutMarkup? calloutDraft = null;
+        CloudMarkup? cloudDraft = null;
         if (page >= 1 && _dragging && !_selecting && _gesture == StrokeGesture.None)
         {
             if (_calloutTool)
             {
                 calloutDraft = CalloutDraft(page);
+            }
+            else if (_cloudTool)
+            {
+                cloudDraft = CloudDraft(page);
             }
             else if (_textTool)
             {
@@ -851,220 +1005,193 @@ internal sealed class MarkupMode
             text,
             stamps,
             callouts,
+            clouds,
             draft,
             textDraft,
             stampDraft,
             calloutDraft,
+            cloudDraft,
             _selection.Items.ToArray(),
             _callouts.Items.ToArray(),
+            _clouds.Items.ToArray(),
             zoom);
     }
 
     private bool TryBeginStrokeEdit(Point pagePoint, int page, double handleSize)
     {
-        if (_textTool || _stampTool || _calloutTool || page < 1)
+        if (_textTool || _stampTool || _calloutTool || _cloudTool || page < 1)
         {
             return false;
         }
 
-        var markups = _store.ForPage(page);
-        if (TryHitSelectedHandle(markups, pagePoint, handleSize, out var handle))
-        {
-            var resizing = new List<PdfMarkup>();
-            foreach (var markup in _selection.Items)
+        return TryBeginEdit(
+            pagePoint,
+            page,
+            _store.ForPage(page),
+            _selection.Items,
+            _strokeGesture,
+            candidate =>
             {
-                if (markup.Page == page && markup.HasHandle(handle))
+                if (!MarkupSession.TryHitHandle(candidate, pagePoint, handleSize, out var handle))
                 {
-                    resizing.Add(markup);
+                    return false;
                 }
+
+                _handle = handle;
+                return true;
+            },
+            markup => markup.HasHandle(_handle),
+            (markup, point) => MarkupSession.Hits(markup, point),
+            markup => markup.Page,
+            VisitStrokePoints,
+            static (markup, shift) => markup.With(shift),
+            (markup, delta, pageSize) => markup.With(_handle, delta, pageSize));
+    }
+
+    private bool TryBeginEdit<T>(
+        Point pagePoint,
+        int page,
+        IReadOnlyList<T> markups,
+        IReadOnlyList<T> selected,
+        MarkupGesture<T> gesture,
+        Func<T, bool> hitHandle,
+        Func<T, bool> hasHandle,
+        Func<T, Point, bool> hits,
+        Func<T, int> pageOf,
+        Action<T, Action<Point>> visitPoints,
+        Func<T, Vector, T> shift,
+        Func<T, Vector, Size, T> resize)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(markups);
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(hitHandle);
+        ArgumentNullException.ThrowIfNull(hasHandle);
+        ArgumentNullException.ThrowIfNull(hits);
+        ArgumentNullException.ThrowIfNull(pageOf);
+        for (var index = markups.Count - 1; index >= 0; index--)
+        {
+            var candidate = markups[index];
+            if (!selected.Contains(candidate) || !hitHandle(candidate))
+            {
+                continue;
             }
 
+            var resizing = Matching(selected, page, pageOf, hasHandle);
             if (resizing.Count == 0)
             {
                 return false;
             }
 
-            BeginGesture(resizing, StrokeGesture.PendingResize);
-            _handle = handle;
+            BeginGesture(gesture, resizing, StrokeGesture.PendingResize, visitPoints, shift, resize);
             return true;
         }
 
-        if (_selection.Hit(pagePoint, markups) is PdfMarkup body && _selection.Items.Contains(body))
+        var body = MarkupSelection<T>.Hit(pagePoint, markups, hits);
+        if (body is not null && selected.Contains(body))
         {
-            var moving = new List<PdfMarkup>();
-            foreach (var markup in _selection.Items)
-            {
-                if (markup.Page == page)
-                {
-                    moving.Add(markup);
-                }
-            }
-
+            var moving = Matching(selected, page, pageOf, _ => true);
             if (moving.Count == 0)
             {
                 return false;
             }
 
-            BeginGesture(moving, StrokeGesture.PendingMove);
+            BeginGesture(gesture, moving, StrokeGesture.PendingMove, visitPoints, shift, resize);
             return true;
         }
 
         return false;
     }
 
-    private bool TryHitSelectedHandle(IReadOnlyList<PdfMarkup> markups, Point pagePoint, double handleSize, out MarkupHandle handle)
+    private void BeginGesture<T>(
+        MarkupGesture<T> gesture,
+        IReadOnlyList<T> markups,
+        StrokeGesture kind,
+        Action<T, Action<Point>> visitPoints,
+        Func<T, Vector, T> shift,
+        Func<T, Vector, Size, T> resize)
+        where T : class
     {
-        for (var index = markups.Count - 1; index >= 0; index--)
-        {
-            var candidate = markups[index];
-            if (_selection.Items.Contains(candidate) && MarkupSession.TryHitHandle(candidate, pagePoint, handleSize, out handle))
-            {
-                return true;
-            }
-        }
-
-        handle = default;
-        return false;
-    }
-
-    private void BeginGesture(IReadOnlyList<PdfMarkup> markups, StrokeGesture gesture)
-    {
-        _gestureOriginal.Clear();
-        _gestureCurrent.Clear();
-        foreach (var markup in markups)
-        {
-            _gestureOriginal.Add(markup);
-            _gestureCurrent.Add(markup);
-        }
-
-        _gesture = gesture;
+        ClearGesture();
+        gesture.Begin(markups);
+        _gesture = kind;
+        _moveGesture = (delta, pageSize) => gesture.Move(delta, pageSize, visitPoints, shift);
+        _resizeGesture = (delta, pageSize) => gesture.Update(markup => resize(markup, delta, pageSize));
     }
 
     private void ApplyMove(Point pagePoint, Size pageSize)
     {
-        if (_calloutOriginal.Count > 0)
-        {
-            ApplyCalloutMove(pagePoint, pageSize);
-            return;
-        }
-
-        var delta = ClampDelta(_gestureOriginal, pagePoint - _pressPoint, pageSize);
-        for (var index = 0; index < _gestureOriginal.Count; index++)
-        {
-            ReplaceGesture(index, _gestureOriginal[index].With(delta));
-        }
+        _moveGesture?.Invoke(pagePoint - _pressPoint, pageSize);
     }
 
     private void ApplyResize(Point pagePoint, Size pageSize)
     {
-        if (_calloutOriginal.Count > 0)
-        {
-            var calloutDelta = pagePoint - _pressPoint;
-            for (var index = 0; index < _calloutOriginal.Count; index++)
-            {
-                ReplaceCalloutGesture(index, _calloutOriginal[index].With(_calloutGrip, calloutDelta, pageSize));
-            }
-
-            return;
-        }
-
-        var delta = pagePoint - _pressPoint;
-        for (var index = 0; index < _gestureOriginal.Count; index++)
-        {
-            ReplaceGesture(index, _gestureOriginal[index].With(_handle, delta, pageSize));
-        }
-    }
-
-    private void ReplaceGesture(int index, PdfMarkup updated)
-    {
-        var current = _gestureCurrent[index];
-        if (ReferenceEquals(current, updated))
-        {
-            return;
-        }
-
-        Replace(current, updated);
-        _gestureCurrent[index] = updated;
+        _resizeGesture?.Invoke(pagePoint - _pressPoint, pageSize);
     }
 
     private void ClearGesture()
     {
         _gesture = StrokeGesture.None;
-        _gestureOriginal.Clear();
-        _gestureCurrent.Clear();
-        _calloutOriginal.Clear();
-        _calloutCurrent.Clear();
+        _moveGesture = null;
+        _resizeGesture = null;
+        _strokeGesture.Clear();
+        _calloutGesture.Clear();
+        _cloudGesture.Clear();
     }
 
     private void RestoreGesture()
     {
-        if (_calloutOriginal.Count > 0)
-        {
-            for (var index = 0; index < _calloutOriginal.Count; index++)
-            {
-                var original = _calloutOriginal[index];
-                var current = _calloutCurrent[index];
-                if (ReferenceEquals(original, current))
-                {
-                    continue;
-                }
-
-                ReplaceCallout(current, original);
-            }
-
-            ClearGesture();
-            return;
-        }
-
-        for (var index = 0; index < _gestureOriginal.Count; index++)
-        {
-            var original = _gestureOriginal[index];
-            var current = _gestureCurrent[index];
-            if (ReferenceEquals(original, current))
-            {
-                continue;
-            }
-
-            Replace(current, original);
-        }
-
+        _strokeGesture.Restore();
+        _calloutGesture.Restore();
+        _cloudGesture.Restore();
         ClearGesture();
     }
 
-    private static Vector ClampDelta(IReadOnlyList<PdfMarkup> markups, Vector delta, Size pageSize)
+    private static List<T> Matching<T>(IReadOnlyList<T> items, int page, Func<T, int> pageOf, Func<T, bool> include)
     {
-        var dx = delta.X;
-        var dy = delta.Y;
-        foreach (var markup in markups)
+        var list = new List<T>();
+        foreach (var item in items)
         {
-            dx = ClampShift(markup.Start.X, markup.End.X, dx, pageSize.Width);
-            dy = ClampShift(markup.Start.Y, markup.End.Y, dy, pageSize.Height);
+            if (pageOf(item) == page && include(item))
+            {
+                list.Add(item);
+            }
         }
 
-        return new Vector(dx, dy);
+        return list;
     }
 
-    private static double ClampShift(double first, double second, double delta, double limit)
+    private static void VisitStrokePoints(PdfMarkup markup, Action<Point> visit)
     {
-        var low = Math.Min(first, second);
-        var high = Math.Max(first, second);
-        if (low + delta < 0)
-        {
-            delta = -low;
-        }
+        visit(markup.Start);
+        visit(markup.End);
+    }
 
-        if (high + delta > limit)
+    private static void VisitCalloutPoints(CalloutMarkup markup, Action<Point> visit)
+    {
+        visit(markup.Start);
+        visit(markup.End);
+        foreach (var tip in markup.Leaders)
         {
-            delta = limit - high;
+            visit(tip);
         }
+    }
 
-        return delta;
+    private static void VisitCloudPoints(CloudMarkup markup, Action<Point> visit)
+    {
+        visit(markup.Start);
+        visit(markup.End);
+        foreach (var point in markup.Points)
+        {
+            visit(point);
+        }
     }
 
     private void DropSelection()
     {
-        var cleared = _callouts.Clear();
-        NoteSelection(_selection.Clear() || cleared);
+        var clearedCallouts = _callouts.Clear();
+        var clearedClouds = _clouds.Clear();
+        NoteSelection(_selection.Clear() || clearedCallouts || clearedClouds);
     }
 
     private void NoteSelection(bool changed)
@@ -1234,115 +1361,33 @@ internal sealed class MarkupMode
 
     private bool TryBeginCalloutEdit(Point pagePoint, int page, double handleSize)
     {
-        if (_textTool || _stampTool || page < 1)
+        if (_textTool || _stampTool || _cloudTool || page < 1)
         {
             return false;
         }
 
-        var markups = _store.CalloutsForPage(page);
-        for (var index = markups.Count - 1; index >= 0; index--)
-        {
-            var candidate = markups[index];
-            if (!_callouts.Items.Contains(candidate))
+        return TryBeginEdit(
+            pagePoint,
+            page,
+            _store.CalloutsForPage(page),
+            _callouts.Items,
+            _calloutGesture,
+            candidate =>
             {
-                continue;
-            }
-
-            if (!CalloutLayout.TryHitHandle(candidate, pagePoint, handleSize, out var grip))
-            {
-                continue;
-            }
-
-            var resizing = new List<CalloutMarkup>();
-            foreach (var markup in _callouts.Items)
-            {
-                if (markup.Page == page && markup.HasGrip(grip))
+                if (!CalloutLayout.TryHitHandle(candidate, pagePoint, handleSize, out var grip))
                 {
-                    resizing.Add(markup);
+                    return false;
                 }
-            }
 
-            if (resizing.Count == 0)
-            {
-                return false;
-            }
-
-            BeginCalloutGesture(resizing, StrokeGesture.PendingResize);
-            _calloutGrip = grip;
-            return true;
-        }
-
-        if (_callouts.Hit(pagePoint, markups) is CalloutMarkup body && _callouts.Items.Contains(body))
-        {
-            var moving = new List<CalloutMarkup>();
-            foreach (var markup in _callouts.Items)
-            {
-                if (markup.Page == page)
-                {
-                    moving.Add(markup);
-                }
-            }
-
-            if (moving.Count == 0)
-            {
-                return false;
-            }
-
-            BeginCalloutGesture(moving, StrokeGesture.PendingMove);
-            return true;
-        }
-
-        return false;
-    }
-
-    private void BeginCalloutGesture(IReadOnlyList<CalloutMarkup> markups, StrokeGesture gesture)
-    {
-        _gestureOriginal.Clear();
-        _gestureCurrent.Clear();
-        _calloutOriginal.Clear();
-        _calloutCurrent.Clear();
-        foreach (var markup in markups)
-        {
-            _calloutOriginal.Add(markup);
-            _calloutCurrent.Add(markup);
-        }
-
-        _gesture = gesture;
-    }
-
-    private void ApplyCalloutMove(Point pagePoint, Size pageSize)
-    {
-        var delta = pagePoint - _pressPoint;
-        var dx = delta.X;
-        var dy = delta.Y;
-        foreach (var markup in _calloutOriginal)
-        {
-            dx = ClampShift(markup.Start.X, markup.End.X, dx, pageSize.Width);
-            dy = ClampShift(markup.Start.Y, markup.End.Y, dy, pageSize.Height);
-            foreach (var tip in markup.Leaders)
-            {
-                dx = ClampShift(tip.X, tip.X, dx, pageSize.Width);
-                dy = ClampShift(tip.Y, tip.Y, dy, pageSize.Height);
-            }
-        }
-
-        var shift = new Vector(dx, dy);
-        for (var index = 0; index < _calloutOriginal.Count; index++)
-        {
-            ReplaceCalloutGesture(index, _calloutOriginal[index].With(shift));
-        }
-    }
-
-    private void ReplaceCalloutGesture(int index, CalloutMarkup updated)
-    {
-        var current = _calloutCurrent[index];
-        if (ReferenceEquals(current, updated))
-        {
-            return;
-        }
-
-        ReplaceCallout(current, updated);
-        _calloutCurrent[index] = updated;
+                _calloutGrip = grip;
+                return true;
+            },
+            markup => markup.HasGrip(_calloutGrip),
+            (markup, point) => CalloutLayout.Hits(markup, point),
+            markup => markup.Page,
+            VisitCalloutPoints,
+            static (markup, shift) => markup.With(shift),
+            (markup, delta, pageSize) => markup.With(_calloutGrip, delta, pageSize));
     }
 
     private void SelectCallout(CalloutMarkup markup, bool extend)
@@ -1351,6 +1396,7 @@ internal sealed class MarkupMode
         if (!extend)
         {
             _selection.Clear();
+            _clouds.Clear();
         }
 
         NoteSelection(true);
@@ -1385,11 +1431,95 @@ internal sealed class MarkupMode
             _editingCallout = updated;
         }
 
-        var gesture = _calloutCurrent.IndexOf(current);
-        if (gesture >= 0)
+        _calloutGesture.Note(current, updated);
+    }
+
+    private void ReleaseCloud(int page, bool extend)
+    {
+        if (_cloudFreeform)
         {
-            _calloutCurrent[gesture] = updated;
+            if (_cloudSession.Release(out var points))
+            {
+                _store.Add(CloudMarkup.Freeform(page, points, _color, _thickness, _opacity));
+                DropSelection();
+                return;
+            }
         }
+        else
+        {
+            var box = _session.Release(MarkupKind.Rectangle, page, _color, _thickness, _opacity, _ends, _head, _headSize);
+            if (box is not null)
+            {
+                _store.Add(CloudMarkup.Rectangular(page, box.Start, box.End, _color, _thickness, _opacity));
+                DropSelection();
+                return;
+            }
+        }
+
+        SelectAt(_pressPoint, page, extend);
+    }
+
+    private CloudMarkup? CloudDraft(int page)
+    {
+        if (_cloudFreeform)
+        {
+            return _cloudSession.TryPoints(out var points)
+                ? CloudMarkup.Freeform(page, points, _color, _thickness, _opacity)
+                : null;
+        }
+
+        var box = _session.Draft(MarkupKind.Rectangle, page, _color, _thickness, _opacity, _ends, _head, _headSize);
+        return box is null ? null : CloudMarkup.Rectangular(page, box.Start, box.End, _color, _thickness, _opacity);
+    }
+
+    private bool TryBeginCloudEdit(Point pagePoint, int page, double handleSize)
+    {
+        if (_textTool || _stampTool || _calloutTool || page < 1)
+        {
+            return false;
+        }
+
+        return TryBeginEdit(
+            pagePoint,
+            page,
+            _store.CloudsForPage(page),
+            _clouds.Items,
+            _cloudGesture,
+            candidate =>
+            {
+                if (!CloudLayout.TryHitHandle(candidate, pagePoint, handleSize, out var handle))
+                {
+                    return false;
+                }
+
+                _handle = handle;
+                return true;
+            },
+            markup => markup.HasHandle(_handle),
+            (markup, point) => CloudLayout.Hits(markup, point),
+            markup => markup.Page,
+            VisitCloudPoints,
+            static (markup, shift) => markup.With(shift),
+            (markup, delta, pageSize) => markup.With(_handle, delta, pageSize));
+    }
+
+    private void SelectCloud(CloudMarkup markup, bool extend)
+    {
+        _clouds.Select(markup, extend);
+        if (!extend)
+        {
+            _selection.Clear();
+            _callouts.Clear();
+        }
+
+        NoteSelection(true);
+    }
+
+    private void ReplaceCloud(CloudMarkup current, CloudMarkup updated)
+    {
+        _store.Replace(current, updated);
+        _clouds.Replace(current, updated);
+        _cloudGesture.Note(current, updated);
     }
 
     private static TextMarkup CalloutText(CalloutMarkup markup)

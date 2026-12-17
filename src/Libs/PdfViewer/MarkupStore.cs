@@ -6,11 +6,13 @@ internal sealed class MarkupStore
     private static readonly IReadOnlyList<TextMarkup> EmptyText = Array.Empty<TextMarkup>();
     private static readonly IReadOnlyList<StampMarkup> EmptyStamps = Array.Empty<StampMarkup>();
     private static readonly IReadOnlyList<CalloutMarkup> EmptyCallouts = Array.Empty<CalloutMarkup>();
+    private static readonly IReadOnlyList<CloudMarkup> EmptyClouds = Array.Empty<CloudMarkup>();
 
     private readonly Dictionary<int, List<PdfMarkup>> _pages = new();
     private readonly Dictionary<int, List<TextMarkup>> _text = new();
     private readonly Dictionary<int, List<StampMarkup>> _stamps = new();
     private readonly Dictionary<int, List<CalloutMarkup>> _callouts = new();
+    private readonly Dictionary<int, List<CloudMarkup>> _clouds = new();
 
     public void Add(PdfMarkup markup)
     {
@@ -36,6 +38,12 @@ internal sealed class MarkupStore
         AddPage(_callouts, markup.Page, markup);
     }
 
+    public void Add(CloudMarkup markup)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        AddPage(_clouds, markup.Page, markup);
+    }
+
     public void Replace(PdfMarkup current, PdfMarkup updated)
     {
         ReplacePage(_pages, current, updated, current.Page, updated.Page);
@@ -54,6 +62,16 @@ internal sealed class MarkupStore
     public void Remove(CalloutMarkup markup)
     {
         RemovePage(_callouts, markup, markup.Page);
+    }
+
+    public void Replace(CloudMarkup current, CloudMarkup updated)
+    {
+        ReplacePage(_clouds, current, updated, current.Page, updated.Page);
+    }
+
+    public void Remove(CloudMarkup markup)
+    {
+        RemovePage(_clouds, markup, markup.Page);
     }
 
     public void Replace(TextMarkup current, TextMarkup updated)
@@ -81,12 +99,18 @@ internal sealed class MarkupStore
         return Page(_callouts, page, EmptyCallouts);
     }
 
+    public IReadOnlyList<CloudMarkup> CloudsForPage(int page)
+    {
+        return Page(_clouds, page, EmptyClouds);
+    }
+
     public void Clear()
     {
         _pages.Clear();
         _text.Clear();
         _stamps.Clear();
         _callouts.Clear();
+        _clouds.Clear();
     }
 
     private static void AddPage<T>(Dictionary<int, List<T>> pages, int page, T markup)

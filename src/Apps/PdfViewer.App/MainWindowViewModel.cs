@@ -20,6 +20,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly RelayCommand _typewriterCommand;
     private readonly RelayCommand _textBoxCommand;
     private readonly RelayCommand _calloutCommand;
+    private readonly RelayCommand _cloudCommand;
     private readonly RelayCommand _approvedStampCommand;
     private readonly RelayCommand _draftStampCommand;
     private readonly RelayCommand _confidentialStampCommand;
@@ -47,6 +48,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _typewriterCommand = Tool(_shell.BeginTypewriter);
         _textBoxCommand = Tool(_shell.BeginTextBox);
         _calloutCommand = Tool(_shell.BeginCallout);
+        _cloudCommand = Tool(_shell.BeginCloud);
         _approvedStampCommand = Tool(_shell.BeginApprovedStamp);
         _draftStampCommand = Tool(_shell.BeginDraftStamp);
         _confidentialStampCommand = Tool(_shell.BeginConfidentialStamp);
@@ -65,6 +67,7 @@ public sealed class MainWindowViewModel : ObservableObject
             _typewriterCommand,
             _textBoxCommand,
             _calloutCommand,
+            _cloudCommand,
             _approvedStampCommand,
             _draftStampCommand,
             _confidentialStampCommand,
@@ -104,6 +107,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand TextBoxCommand => _textBoxCommand;
 
     public ICommand CalloutCommand => _calloutCommand;
+
+    public ICommand CloudCommand => _cloudCommand;
 
     public ICommand ApprovedStampCommand => _approvedStampCommand;
 

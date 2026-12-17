@@ -159,7 +159,7 @@ internal sealed class CalloutMarkup
         var origin = MarkupSession.HandlePoint(probe, grip.Handle);
         var resized = RectResize.Apply(
             new Rect(Start, End),
-            ToEdge(grip.Handle),
+            RectResize.ToEdge(grip.Handle),
             new Point(origin.X + delta.X, origin.Y + delta.Y),
             pageSize,
             MarkupSession.MinimumSize);
@@ -226,21 +226,5 @@ internal sealed class CalloutMarkup
             or MarkupHandle.NorthWest
             or MarkupHandle.SouthEast
             or MarkupHandle.SouthWest;
-    }
-
-    private static RectResize.Edge ToEdge(MarkupHandle handle)
-    {
-        return handle switch
-        {
-            MarkupHandle.North => RectResize.Edge.North,
-            MarkupHandle.NorthEast => RectResize.Edge.NorthEast,
-            MarkupHandle.East => RectResize.Edge.East,
-            MarkupHandle.SouthEast => RectResize.Edge.SouthEast,
-            MarkupHandle.South => RectResize.Edge.South,
-            MarkupHandle.SouthWest => RectResize.Edge.SouthWest,
-            MarkupHandle.West => RectResize.Edge.West,
-            MarkupHandle.NorthWest => RectResize.Edge.NorthWest,
-            _ => throw new ArgumentOutOfRangeException(nameof(handle)),
-        };
     }
 }

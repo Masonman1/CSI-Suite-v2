@@ -15,44 +15,55 @@ internal sealed class MarkupOverlay : PageOverlay
     private IReadOnlyList<TextMarkup> _text = Array.Empty<TextMarkup>();
     private IReadOnlyList<StampMarkup> _stamps = Array.Empty<StampMarkup>();
     private IReadOnlyList<CalloutMarkup> _callouts = Array.Empty<CalloutMarkup>();
+    private IReadOnlyList<CloudMarkup> _clouds = Array.Empty<CloudMarkup>();
     private PdfMarkup? _draft;
     private TextMarkup? _textDraft;
     private StampMarkup? _stampDraft;
     private CalloutMarkup? _calloutDraft;
+    private CloudMarkup? _cloudDraft;
     private IReadOnlyList<PdfMarkup> _selected = Array.Empty<PdfMarkup>();
     private IReadOnlyList<CalloutMarkup> _selectedCallouts = Array.Empty<CalloutMarkup>();
+    private IReadOnlyList<CloudMarkup> _selectedClouds = Array.Empty<CloudMarkup>();
 
-    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _callouts.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null || _calloutDraft is not null;
+    internal bool IsShown => _markups.Count > 0 || _text.Count > 0 || _stamps.Count > 0 || _callouts.Count > 0 || _clouds.Count > 0 || _draft is not null || _textDraft is not null || _stampDraft is not null || _calloutDraft is not null || _cloudDraft is not null;
 
     public void Show(
         IReadOnlyList<PdfMarkup> markups,
         IReadOnlyList<TextMarkup> text,
         IReadOnlyList<StampMarkup> stamps,
         IReadOnlyList<CalloutMarkup> callouts,
+        IReadOnlyList<CloudMarkup> clouds,
         PdfMarkup? draft,
         TextMarkup? textDraft,
         StampMarkup? stampDraft,
         CalloutMarkup? calloutDraft,
+        CloudMarkup? cloudDraft,
         IReadOnlyList<PdfMarkup> selected,
         IReadOnlyList<CalloutMarkup> selectedCallouts,
+        IReadOnlyList<CloudMarkup> selectedClouds,
         double zoom)
     {
         ArgumentNullException.ThrowIfNull(markups);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(stamps);
         ArgumentNullException.ThrowIfNull(callouts);
+        ArgumentNullException.ThrowIfNull(clouds);
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(selectedCallouts);
+        ArgumentNullException.ThrowIfNull(selectedClouds);
         _markups = markups;
         _text = text;
         _stamps = stamps;
         _callouts = callouts;
+        _clouds = clouds;
         _draft = draft;
         _textDraft = textDraft;
         _stampDraft = stampDraft;
         _calloutDraft = calloutDraft;
+        _cloudDraft = cloudDraft;
         _selected = selected;
         _selectedCallouts = selectedCallouts;
+        _selectedClouds = selectedClouds;
         SetZoom(zoom);
     }
 
@@ -60,7 +71,7 @@ internal sealed class MarkupOverlay : PageOverlay
     {
         foreach (var markup in _markups)
         {
-            if (IsSelected(markup))
+            if (IsSelected(markup, _selected))
             {
                 DrawSelection(drawingContext, markup);
             }
@@ -95,7 +106,7 @@ internal sealed class MarkupOverlay : PageOverlay
 
         foreach (var markup in _callouts)
         {
-            DrawCallout(drawingContext, markup, IsSelected(markup));
+            DrawCallout(drawingContext, markup, IsSelected(markup, _selectedCallouts));
         }
 
         if (_calloutDraft is CalloutMarkup calloutDraft)
@@ -103,19 +114,37 @@ internal sealed class MarkupOverlay : PageOverlay
             DrawCallout(drawingContext, calloutDraft, selected: false);
         }
 
+        foreach (var markup in _clouds)
+        {
+            DrawCloud(drawingContext, markup, IsSelected(markup, _selectedClouds));
+        }
+
+        if (_cloudDraft is CloudMarkup cloudDraft)
+        {
+            DrawCloud(drawingContext, cloudDraft, selected: false);
+        }
+
         foreach (var markup in _markups)
         {
-            if (IsSelected(markup))
+            if (IsSelected(markup, _selected))
             {
-                DrawHandles(drawingContext, markup);
+                DrawHandles<MarkupHandle>(drawingContext, visit => MarkupSession.VisitHandles(markup, visit));
             }
         }
 
         foreach (var markup in _callouts)
         {
-            if (IsSelected(markup))
+            if (IsSelected(markup, _selectedCallouts))
             {
-                DrawCalloutHandles(drawingContext, markup);
+                DrawHandles<CalloutGrip>(drawingContext, visit => CalloutLayout.VisitHandles(markup, visit));
+            }
+        }
+
+        foreach (var markup in _clouds)
+        {
+            if (IsSelected(markup, _selectedClouds))
+            {
+                DrawHandles<MarkupHandle>(drawingContext, visit => CloudLayout.VisitHandles(markup, visit));
             }
         }
     }
@@ -129,14 +158,9 @@ internal sealed class MarkupOverlay : PageOverlay
         DrawStroke(drawingContext, markup, pen);
     }
 
-    private void DrawHandles(DrawingContext drawingContext, PdfMarkup markup)
+    private void DrawHandles<THandle>(DrawingContext drawingContext, Action<Action<THandle, Point>> visit)
     {
-        MarkupSession.VisitHandles(markup, (_, point) => DrawHandle(drawingContext, point));
-    }
-
-    private void DrawCalloutHandles(DrawingContext drawingContext, CalloutMarkup markup)
-    {
-        CalloutLayout.VisitHandles(markup, (_, point) => DrawHandle(drawingContext, point));
+        visit((_, point) => DrawHandle(drawingContext, point));
     }
 
     private void DrawHandle(DrawingContext drawingContext, Point point)
@@ -178,6 +202,23 @@ internal sealed class MarkupOverlay : PageOverlay
         DrawFormatted(drawingContext, text, brush, markup.Start, rect.Width, rect.Height, rect);
     }
 
+    private void DrawCloud(DrawingContext drawingContext, CloudMarkup markup, bool selected)
+    {
+        if (selected)
+        {
+            var halo = new Pen(
+                OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey),
+                markup.Thickness + OverlayResources.Get<double>(OverlayResources.SelectionExtraKey));
+            halo.Freeze();
+            CloudFigure.Draw(drawingContext, markup, halo);
+        }
+
+        var brush = Freeze(markup.Color, markup.Opacity);
+        var pen = new Pen(brush, markup.Thickness);
+        pen.Freeze();
+        CloudFigure.Draw(drawingContext, markup, pen);
+    }
+
     private static void DrawCalloutGeometry(DrawingContext drawingContext, CalloutMarkup markup, Pen pen, bool heads)
     {
         drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
@@ -212,24 +253,12 @@ internal sealed class MarkupOverlay : PageOverlay
         drawingContext.DrawRectangle(null, pen, new Rect(markup.Start, markup.End));
     }
 
-    private bool IsSelected(PdfMarkup markup)
+    private static bool IsSelected<T>(T markup, IReadOnlyList<T> selected)
+        where T : class
     {
-        foreach (var selected in _selected)
+        foreach (var item in selected)
         {
-            if (ReferenceEquals(selected, markup))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool IsSelected(CalloutMarkup markup)
-    {
-        foreach (var selected in _selectedCallouts)
-        {
-            if (ReferenceEquals(selected, markup))
+            if (ReferenceEquals(item, markup))
             {
                 return true;
             }

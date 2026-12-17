@@ -38,6 +38,18 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
 
+    public static readonly DependencyProperty ShowsCloudProperty = DependencyProperty.Register(
+        nameof(ShowsCloud),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty ShapeProperty = DependencyProperty.Register(
+        nameof(Shape),
+        typeof(CloudShape),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(CloudShape.Rectangular, OnShapeChanged));
+
     public static readonly DependencyProperty FontSizeProperty = DependencyProperty.Register(
         nameof(FontSize),
         typeof(double),
@@ -77,6 +89,7 @@ public sealed class MarkupPropertySurface : DependencyObject
     private Action<ArrowHead>? _headEdited;
     private Action<double>? _headSizeEdited;
     private Action<double>? _fontSizeEdited;
+    private Action<CloudShape>? _shapeEdited;
     private bool _push;
 
     public Color Color
@@ -107,6 +120,18 @@ public sealed class MarkupPropertySurface : DependencyObject
     {
         get => (bool)GetValue(ShowsCalloutProperty);
         set => SetValue(ShowsCalloutProperty, value);
+    }
+
+    public bool ShowsCloud
+    {
+        get => (bool)GetValue(ShowsCloudProperty);
+        set => SetValue(ShowsCloudProperty, value);
+    }
+
+    public CloudShape Shape
+    {
+        get => (CloudShape)GetValue(ShapeProperty);
+        set => SetValue(ShapeProperty, value);
     }
 
     public double FontSize
@@ -142,7 +167,8 @@ public sealed class MarkupPropertySurface : DependencyObject
         Action<ArrowEnds> endsEdited,
         Action<ArrowHead> headEdited,
         Action<double> headSizeEdited,
-        Action<double> fontSizeEdited)
+        Action<double> fontSizeEdited,
+        Action<CloudShape> shapeEdited)
     {
         ArgumentNullException.ThrowIfNull(colorEdited);
         ArgumentNullException.ThrowIfNull(thicknessEdited);
@@ -151,6 +177,7 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArgumentNullException.ThrowIfNull(headEdited);
         ArgumentNullException.ThrowIfNull(headSizeEdited);
         ArgumentNullException.ThrowIfNull(fontSizeEdited);
+        ArgumentNullException.ThrowIfNull(shapeEdited);
         _colorEdited = colorEdited;
         _thicknessEdited = thicknessEdited;
         _opacityEdited = opacityEdited;
@@ -158,6 +185,7 @@ public sealed class MarkupPropertySurface : DependencyObject
         _headEdited = headEdited;
         _headSizeEdited = headSizeEdited;
         _fontSizeEdited = fontSizeEdited;
+        _shapeEdited = shapeEdited;
     }
 
     internal void Push(
@@ -169,7 +197,9 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArrowHead head,
         double headSize,
         bool showsCallout,
-        double fontSize)
+        double fontSize,
+        bool showsCloud,
+        CloudShape shape)
     {
         _push = true;
         try
@@ -183,6 +213,8 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(HeadSizeProperty, headSize);
             SetValue(ShowsCalloutProperty, showsCallout);
             SetCurrentValue(FontSizeProperty, fontSize);
+            SetValue(ShowsCloudProperty, showsCloud);
+            SetCurrentValue(ShapeProperty, shape);
             SetValue(SwatchPropertyKey, Brush(color));
         }
         finally
@@ -268,6 +300,17 @@ public sealed class MarkupPropertySurface : DependencyObject
         }
 
         surface._fontSizeEdited?.Invoke((double)e.NewValue);
+    }
+
+    private static void OnShapeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._shapeEdited?.Invoke((CloudShape)e.NewValue);
     }
 
     private static object CoerceThickness(DependencyObject sender, object baseValue)

@@ -24,6 +24,8 @@ public interface IPdfHostShell
 
     void BeginCallout();
 
+    void BeginCloud();
+
     void BeginTypewriter();
 
     void BeginTextBox();
