@@ -93,6 +93,22 @@ internal sealed class PageImageScale : IDisposable
             && clip.Bottom + ClipSlack >= visible.Bottom;
     }
 
+    public void ShowDrawing(Image target, DrawingImage drawing, Size pageSize, double viewZoom)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(drawing);
+        Cancel();
+        _pageSize = pageSize;
+        _renderedZoom = RenderZoom;
+        _clip = null;
+        _clipRect = Rect.Empty;
+        _base = null;
+        target.Stretch = Stretch.None;
+        target.Source = drawing;
+        Apply(target, viewZoom);
+    }
+
     public void Show(Image target, PdfPageImage raster, Size pageSize, double renderedZoom, double viewZoom)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

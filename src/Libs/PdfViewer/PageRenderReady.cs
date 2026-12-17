@@ -38,6 +38,12 @@ internal sealed class PageRenderReady
         BasedPage = 0;
     }
 
+    public void Hold(int page)
+    {
+        BasedPage = page;
+        _kind = Kind.None;
+    }
+
     public void StoreBase(PdfPageImage image, Size pageSize, double zoom, int page)
     {
         _kind = Kind.Base;
