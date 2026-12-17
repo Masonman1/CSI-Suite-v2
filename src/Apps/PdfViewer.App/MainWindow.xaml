@@ -32,6 +32,15 @@
                     <MenuItem Header="_Confidential" Command="{Binding ConfidentialStampCommand}" />
                     <MenuItem Header="_Final" Command="{Binding FinalStampCommand}" />
                     <MenuItem Header="_Image..." Command="{Binding ImageStampCommand}" />
+                    <MenuItem Header="Add stamp _file..." Command="{Binding AddStampCommand}" />
+                    <MenuItem Header="Stamp _library" ItemsSource="{Binding LibraryStamps}">
+                        <MenuItem.ItemContainerStyle>
+                            <Style TargetType="MenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="Command" Value="{Binding PlaceCommand}" />
+                            </Style>
+                        </MenuItem.ItemContainerStyle>
+                    </MenuItem>
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="_Split" Command="{Binding SplitCommand}" />

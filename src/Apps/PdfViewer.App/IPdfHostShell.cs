@@ -42,6 +42,10 @@ public interface IPdfHostShell
 
     void BeginImageStamp();
 
+    string? ChooseStampFile();
+
+    void BeginPdfStamp(byte[] pdf);
+
     IReadOnlyList<string> Split();
 
     void Extract(string path);

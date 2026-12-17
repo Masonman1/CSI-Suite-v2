@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace PdfViewer;
@@ -70,6 +71,27 @@ internal sealed class StampMarkupSession
         return Create(image, page);
     }
 
+    public StampMarkup? Draft(byte[] pdf, DrawingImage drawing, Size pageSize, int page)
+    {
+        if (!_dragging)
+        {
+            return null;
+        }
+
+        return Create(pdf, drawing, pageSize, page);
+    }
+
+    public StampMarkup? Release(byte[] pdf, DrawingImage drawing, Size pageSize, int page)
+    {
+        if (!_dragging)
+        {
+            return null;
+        }
+
+        _dragging = false;
+        return Create(pdf, drawing, pageSize, page);
+    }
+
     public void Cancel()
     {
         _dragging = false;
@@ -83,6 +105,11 @@ internal sealed class StampMarkupSession
     private StampMarkup Create(BitmapSource image, int page)
     {
         return new StampMarkup(image, page, _anchor, Scale());
+    }
+
+    private StampMarkup Create(byte[] pdf, DrawingImage drawing, Size pageSize, int page)
+    {
+        return new StampMarkup(pdf, drawing, pageSize, page, _anchor, Scale());
     }
 
     private double Scale()

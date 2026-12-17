@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using Common.Core;
+using PdfViewer;
 using PdfViewer.App;
 using PdfViewer.Tests;
 using Xunit;
@@ -19,7 +20,7 @@ public sealed class MainWindowCloseTests
             await new WindowPlacement().SaveAsync(store, 12, 24, 800, 600, "Normal");
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement());
+                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))));
                 window.WindowState = WindowState.Maximized;
                 window.Close();
                 MarkupPropertyTests.Await(window.PlacementSaved);
@@ -51,7 +52,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement())
+                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))))
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -20,
@@ -91,7 +92,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(Path.Combine(blocker, "ui.json"));
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement())
+                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))))
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = 12,

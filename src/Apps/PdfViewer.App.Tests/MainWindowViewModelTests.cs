@@ -1,5 +1,9 @@
 using System.IO;
+using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
+using PdfViewer;
 using PdfViewer.App;
+using PdfViewer.Tests;
 using Xunit;
 
 namespace PdfViewer.App.Tests;
@@ -9,14 +13,15 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public void Constructor_rejects_a_missing_shell()
     {
-        Assert.Throws<ArgumentNullException>(() => new MainWindowViewModel(null!));
+        Assert.Throws<ArgumentNullException>(() => new MainWindowViewModel(null!, new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps"))));
+        Assert.Throws<ArgumentNullException>(() => new MainWindowViewModel(new FakeShell(), null!));
     }
 
     [Fact]
     public void Document_commands_stay_disabled_until_a_document_is_open()
     {
         var shell = new FakeShell();
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         Assert.True(viewModel.OpenCommand.CanExecute(null));
         Assert.False(viewModel.HasDocument);
         AssertDisabled(viewModel);
@@ -31,7 +36,7 @@ public sealed class MainWindowViewModelTests
     public void Cancelled_open_does_not_load()
     {
         var shell = new FakeShell { OpenPath = " " };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         Assert.Equal(0, shell.LoadCalls);
         Assert.False(viewModel.HasDocument);
@@ -42,7 +47,7 @@ public sealed class MainWindowViewModelTests
     public void Open_enables_tools_and_each_tool_calls_the_shell_once()
     {
         var shell = new FakeShell { OpenPath = "a.pdf" };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
 
         Assert.True(viewModel.HasDocument);
@@ -104,7 +109,7 @@ public sealed class MainWindowViewModelTests
     public void Failed_open_clears_the_document_and_sets_the_status()
     {
         var shell = new FakeShell { OpenPath = "a.pdf" };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
 
         shell.LoadError = new InvalidDataException("The file is not a readable PDF.");
@@ -132,7 +137,7 @@ public sealed class MainWindowViewModelTests
         };
         try
         {
-            var viewModel = new MainWindowViewModel(shell);
+            var viewModel = Create(shell);
             viewModel.OpenCommand.Execute(null);
             viewModel.SaveCommand.Execute(null);
             await WaitFor(() => viewModel.Status == "Saved");
@@ -162,7 +167,7 @@ public sealed class MainWindowViewModelTests
     public void Cancelled_save_does_not_read_or_write_the_document()
     {
         var shell = new FakeShell { OpenPath = "a.pdf", SavePath = " " };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         viewModel.SaveCommand.Execute(null);
 
@@ -197,7 +202,7 @@ public sealed class MainWindowViewModelTests
                 SavePath = target,
                 Bytes = [1, 2, 3]
             };
-            var viewModel = new MainWindowViewModel(shell);
+            var viewModel = Create(shell);
             viewModel.OpenCommand.Execute(null);
             viewModel.SaveCommand.Execute(null);
             await WaitFor(() => viewModel.Status == expected);
@@ -221,7 +226,7 @@ public sealed class MainWindowViewModelTests
             OpenPath = "a.pdf",
             CropError = new InvalidOperationException("No document is open.")
         };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         viewModel.CropCommand.Execute(null);
 
@@ -236,7 +241,7 @@ public sealed class MainWindowViewModelTests
         var shell = new FakeShell { OpenPath = "a.pdf" };
         shell.SplitFiles.Add("one.pdf");
         shell.SplitFiles.Add("two.pdf");
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         viewModel.SplitCommand.Execute(null);
 
@@ -249,7 +254,7 @@ public sealed class MainWindowViewModelTests
     public void Cancelled_extract_does_not_write()
     {
         var shell = new FakeShell { OpenPath = "a.pdf", ExtractPath = null };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         viewModel.ExtractCommand.Execute(null);
 
@@ -262,7 +267,7 @@ public sealed class MainWindowViewModelTests
     public void Extract_sends_the_chosen_path()
     {
         var shell = new FakeShell { OpenPath = "a.pdf", ExtractPath = "out.pdf" };
-        var viewModel = new MainWindowViewModel(shell);
+        var viewModel = Create(shell);
         viewModel.OpenCommand.Execute(null);
         viewModel.ExtractCommand.Execute(null);
 
@@ -272,9 +277,52 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void Adding_a_stamp_file_lists_it_and_survives_reload()
+    {
+        ViewerTestHost.Run(() =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(directory);
+                var pdf = PdfDocumentBuilder.Create()
+                    .AddPage(new PdfSize(36, 18), page => page.AddRectangle(1, 1, 8, 8, PdfColor.FromRgb(1, 0, 0), null, 0))
+                    .ToByteArray();
+                var file = Path.Combine(directory, "Seal.pdf");
+                File.WriteAllBytes(file, pdf);
+                var shell = new FakeShell { StampFile = file, OpenPath = "a.pdf" };
+                var library = new StampLibrary(Path.Combine(directory, "library"));
+                var viewModel = new MainWindowViewModel(shell, library);
+                Assert.True(viewModel.AddStampCommand.CanExecute(null));
+                Assert.Empty(viewModel.LibraryStamps);
+
+                viewModel.AddStampCommand.Execute(null);
+                ViewerTestHost.Until(() => viewModel.Status == "Stamp added");
+
+                var listed = Assert.Single(viewModel.LibraryStamps);
+                Assert.Equal("Seal", listed.Name);
+                Assert.False(listed.PlaceCommand.CanExecute(null));
+
+                viewModel.OpenCommand.Execute(null);
+                Assert.True(listed.PlaceCommand.CanExecute(null));
+                listed.PlaceCommand.Execute(null);
+                Assert.Equal(1, shell.PdfStampCalls);
+                Assert.Equal(pdf, shell.PlacedPdf);
+
+                var reloaded = new MainWindowViewModel(new FakeShell(), library);
+                Assert.Equal("Seal", Assert.Single(reloaded.LibraryStamps).Name);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        });
+    }
+
+    [Fact]
     public void Report_sets_the_status()
     {
-        var viewModel = new MainWindowViewModel(new FakeShell());
+        var viewModel = Create(new FakeShell());
         var raised = 0;
         viewModel.PropertyChanged += (_, args) =>
         {
@@ -288,6 +336,11 @@ public sealed class MainWindowViewModelTests
         viewModel.Report("placement");
         Assert.Equal(1, raised);
         Assert.Equal("placement", viewModel.Status);
+    }
+
+    private static MainWindowViewModel Create(FakeShell shell)
+    {
+        return new MainWindowViewModel(shell, new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))));
     }
 
     private static void AssertDisabled(MainWindowViewModel viewModel)
@@ -456,6 +509,21 @@ public sealed class MainWindowViewModelTests
         public void BeginConfidentialStamp() => ConfidentialCalls++;
 
         public void BeginFinalStamp() => FinalCalls++;
+
+        public string? StampFile { get; set; }
+
+        public byte[]? PlacedPdf { get; private set; }
+
+        public int PdfStampCalls { get; private set; }
+
+        public string? ChooseStampFile() => StampFile;
+
+        public void BeginPdfStamp(byte[] pdf)
+        {
+            ArgumentNullException.ThrowIfNull(pdf);
+            PdfStampCalls++;
+            PlacedPdf = pdf;
+        }
 
         public void BeginImageStamp() => ImageCalls++;
 

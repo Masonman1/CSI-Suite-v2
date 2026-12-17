@@ -1,13 +1,16 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Input;
 using Common.UI;
+using PdfViewer;
 
 namespace PdfViewer.App;
 
 public sealed class MainWindowViewModel : ObservableObject
 {
     private readonly IPdfHostShell _shell;
+    private readonly StampLibrary _stamps;
     private readonly RelayCommand _openCommand;
     private readonly RelayCommand _saveCommand;
     private readonly RelayCommand _splitCommand;
@@ -27,16 +30,20 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly RelayCommand _confidentialStampCommand;
     private readonly RelayCommand _finalStampCommand;
     private readonly RelayCommand _imageStampCommand;
+    private readonly RelayCommand _addStampCommand;
+    private readonly List<RelayCommand> _placeCommands = new();
     private readonly RelayCommand[] _documentCommands;
     private string? _path;
     private string _status = string.Empty;
     private bool _hasDocument;
     private bool _busy;
 
-    public MainWindowViewModel(IPdfHostShell shell)
+    public MainWindowViewModel(IPdfHostShell shell, StampLibrary stamps)
     {
         ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(stamps);
         _shell = shell;
+        _stamps = stamps;
         _openCommand = new RelayCommand(OpenAsync, () => !_busy);
         _saveCommand = new RelayCommand(SaveAsync, DocumentReady);
         _splitCommand = new RelayCommand(SplitAsync, DocumentReady);
@@ -56,6 +63,8 @@ public sealed class MainWindowViewModel : ObservableObject
         _confidentialStampCommand = Tool(_shell.BeginConfidentialStamp);
         _finalStampCommand = Tool(_shell.BeginFinalStamp);
         _imageStampCommand = Tool(_shell.BeginImageStamp);
+        _addStampCommand = new RelayCommand(AddStampAsync, () => !_busy);
+        ReloadStamps();
         _documentCommands =
         [
             _saveCommand,
@@ -124,6 +133,10 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand FinalStampCommand => _finalStampCommand;
 
     public ICommand ImageStampCommand => _imageStampCommand;
+
+    public ICommand AddStampCommand => _addStampCommand;
+
+    public ObservableCollection<LibraryStamp> LibraryStamps { get; } = new();
 
     public void Report(string message)
     {
@@ -304,16 +317,61 @@ public sealed class MainWindowViewModel : ObservableObject
         RaiseDocumentCommands();
     }
 
+    private async Task AddStampAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var path = _shell.ChooseStampFile();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(path);
+            _stamps.Add(Path.GetFileNameWithoutExtension(path), bytes);
+            ReloadStamps();
+            Status = "Stamp added";
+        }
+        catch (Exception ex) when (IsHostFailure(ex))
+        {
+            Status = ex.Message;
+        }
+    }
+
+    private void ReloadStamps()
+    {
+        LibraryStamps.Clear();
+        _placeCommands.Clear();
+        foreach (var entry in _stamps.Load())
+        {
+            var pdf = entry.Pdf;
+            var command = new RelayCommand(() => Run(() => _shell.BeginPdfStamp(pdf)), DocumentReady);
+            _placeCommands.Add(command);
+            LibraryStamps.Add(new LibraryStamp(entry.Name, command));
+        }
+    }
+
     private void SetBusy(bool busy)
     {
         _busy = busy;
         _openCommand.RaiseCanExecuteChanged();
+        _addStampCommand.RaiseCanExecuteChanged();
         RaiseDocumentCommands();
     }
 
     private void RaiseDocumentCommands()
     {
         foreach (var command in _documentCommands)
+        {
+            command.RaiseCanExecuteChanged();
+        }
+
+        foreach (var command in _placeCommands)
         {
             command.RaiseCanExecuteChanged();
         }

@@ -19,9 +19,11 @@ internal sealed class MarkupMode
     private readonly MarkupSelection<CalloutMarkup> _callouts = new(CalloutLayout.Hits, CalloutLayout.Hits);
     private readonly MarkupSelection<CloudMarkup> _clouds = new(CloudLayout.Hits, CloudLayout.Hits);
     private readonly MarkupSelection<TextMarkup> _texts = new(TextMarkupLayout.Hits, TextMarkupLayout.Hits);
+    private readonly MarkupSelection<StampMarkup> _stampSelection = new(StampMarkupLayout.Hits, StampMarkupLayout.Hits);
     private readonly MarkupGesture<PdfMarkup> _strokeGesture;
     private readonly MarkupGesture<CalloutMarkup> _calloutGesture;
     private readonly MarkupGesture<CloudMarkup> _cloudGesture;
+    private readonly MarkupGesture<StampMarkup> _stampGesture;
     private enum CalloutPhase
     {
         Box,
@@ -46,6 +48,7 @@ internal sealed class MarkupMode
         _strokeGesture = new MarkupGesture<PdfMarkup>(Replace);
         _calloutGesture = new MarkupGesture<CalloutMarkup>(ReplaceCallout);
         _cloudGesture = new MarkupGesture<CloudMarkup>(ReplaceCloud);
+        _stampGesture = new MarkupGesture<StampMarkup>(ReplaceStamp);
     }
     private bool _dragging;
     private bool _selecting;
@@ -66,6 +69,9 @@ internal sealed class MarkupMode
     private TextMarkupKind _textKind = TextMarkupKind.Typewriter;
     private StampKind? _stampKind;
     private BitmapSource? _stampImage;
+    private byte[]? _stampPdf;
+    private DrawingImage? _stampDrawing;
+    private Size _stampPageSize;
     private TextMarkup? _pending;
     private TextMarkup? _editing;
     private CalloutMarkup? _editingCallout;
@@ -111,6 +117,11 @@ internal sealed class MarkupMode
 
             if (_stampTool)
             {
+                if (_stampPdf is not null)
+                {
+                    return MarkupToolKind.Pdf;
+                }
+
                 if (_stampImage is not null)
                 {
                     return MarkupToolKind.Image;
@@ -151,7 +162,7 @@ internal sealed class MarkupMode
 
     private bool ShowsHighlight => Tool == MarkupToolKind.Highlight || HasSelectedHighlight();
 
-    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0 || _texts.Items.Count > 0;
+    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0 || _texts.Items.Count > 0 || _stampSelection.Items.Count > 0;
 
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
@@ -160,6 +171,8 @@ internal sealed class MarkupMode
     public IReadOnlyList<TextMarkup> SelectedText => _texts.Items;
 
     public IReadOnlyList<CloudMarkup> SelectedClouds => _clouds.Items;
+
+    public IReadOnlyList<StampMarkup> SelectedStamps => _stampSelection.Items;
 
     internal bool ClaimKeyboard()
     {
@@ -340,6 +353,8 @@ internal sealed class MarkupMode
         _cloudTool = false;
         _stampKind = kind;
         _stampImage = null;
+        _stampPdf = null;
+        _stampDrawing = null;
     }
 
     public void BeginImageStamp(BitmapSource image)
@@ -355,6 +370,32 @@ internal sealed class MarkupMode
         _cloudTool = false;
         _stampKind = null;
         _stampImage = frozen;
+        _stampPdf = null;
+        _stampDrawing = null;
+    }
+
+    public void BeginPdfStamp(byte[] pdf, DrawingImage drawing, Size pageSize)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        ArgumentNullException.ThrowIfNull(drawing);
+        if (pdf.Length == 0 || !(pageSize.Width > 0) || !(pageSize.Height > 0))
+        {
+            throw new ArgumentException("Stamp PDF is required.", nameof(pdf));
+        }
+
+        CancelDraft();
+        Abandon();
+        DropSelection();
+        _active = true;
+        _textTool = false;
+        _stampTool = true;
+        _calloutTool = false;
+        _cloudTool = false;
+        _stampKind = null;
+        _stampImage = null;
+        _stampPdf = pdf;
+        _stampDrawing = drawing;
+        _stampPageSize = pageSize;
     }
 
     public bool Cancel()
@@ -445,7 +486,7 @@ internal sealed class MarkupMode
     public bool Press(Point pagePoint, Size pageSize, int page, double handleSize)
     {
         _pressPoint = pagePoint;
-        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize))
+        if (TryBeginStrokeEdit(pagePoint, page, handleSize) || TryBeginCalloutEdit(pagePoint, page, handleSize) || TryBeginCloudEdit(pagePoint, page, handleSize) || TryBeginStampEdit(pagePoint, page, handleSize))
         {
             _selecting = false;
             _dragging = true;
@@ -746,10 +787,17 @@ internal sealed class MarkupMode
             return;
         }
 
+        if (strokeHit is null && _stampSelection.Hit(pagePoint, _store.StampsForPage(page)) is StampMarkup stampMarkup)
+        {
+            SelectStamp(stampMarkup, extend);
+            return;
+        }
+
         var clearedCallouts = !extend && _callouts.Clear();
         var clearedClouds = !extend && _clouds.Clear();
         var clearedText = !extend && _texts.Clear();
-        NoteSelection(clearedCallouts || clearedClouds || clearedText || _selection.Click(pagePoint, strokes, extend));
+        var clearedStamps = !extend && _stampSelection.Clear();
+        NoteSelection(clearedCallouts || clearedClouds || clearedText || clearedStamps || _selection.Click(pagePoint, strokes, extend));
     }
 
     public void SelectIn(Rect pageRect, int page, bool extend)
@@ -762,6 +810,7 @@ internal sealed class MarkupMode
         var changed = _callouts.Rectangle(pageRect, _store.CalloutsForPage(page), extend);
         changed = _clouds.Rectangle(pageRect, _store.CloudsForPage(page), extend) || changed;
         changed = _texts.Rectangle(pageRect, _store.TextForPage(page), extend) || changed;
+        changed = _stampSelection.Rectangle(pageRect, _store.StampsForPage(page), extend) || changed;
         changed = _selection.Rectangle(pageRect, _store.ForPage(page), extend) || changed;
         NoteSelection(changed);
     }
@@ -772,7 +821,8 @@ internal sealed class MarkupMode
         var callouts = _callouts.Take();
         var clouds = _clouds.Take();
         var texts = _texts.Take();
-        if (selected.Count == 0 && callouts.Count == 0 && clouds.Count == 0 && texts.Count == 0)
+        var stamps = _stampSelection.Take();
+        if (selected.Count == 0 && callouts.Count == 0 && clouds.Count == 0 && texts.Count == 0 && stamps.Count == 0)
         {
             return false;
         }
@@ -809,6 +859,11 @@ internal sealed class MarkupMode
             {
                 _editing = null;
             }
+        }
+
+        foreach (var markup in stamps)
+        {
+            _store.Remove(markup);
         }
 
         NoteSelection(true);
@@ -1133,6 +1188,7 @@ internal sealed class MarkupMode
             _selection.Items.ToArray(),
             _callouts.Items.ToArray(),
             _clouds.Items.ToArray(),
+            _stampSelection.Items.ToArray(),
             zoom);
         highlights.Show(strokes, draft, zoom);
     }
@@ -1257,6 +1313,7 @@ internal sealed class MarkupMode
         _strokeGesture.Clear();
         _calloutGesture.Clear();
         _cloudGesture.Clear();
+        _stampGesture.Clear();
     }
 
     private void RestoreGesture()
@@ -1264,6 +1321,7 @@ internal sealed class MarkupMode
         _strokeGesture.Restore();
         _calloutGesture.Restore();
         _cloudGesture.Restore();
+        _stampGesture.Restore();
         ClearGesture();
     }
 
@@ -1312,7 +1370,8 @@ internal sealed class MarkupMode
         var clearedCallouts = _callouts.Clear();
         var clearedClouds = _clouds.Clear();
         var clearedText = _texts.Clear();
-        NoteSelection(_selection.Clear() || clearedCallouts || clearedClouds || clearedText);
+        var clearedStamps = _stampSelection.Clear();
+        NoteSelection(_selection.Clear() || clearedCallouts || clearedClouds || clearedText || clearedStamps);
     }
 
     private void NoteSelection(bool changed)
@@ -1347,6 +1406,13 @@ internal sealed class MarkupMode
 
     private StampMarkup? CaptureStamp(int page, bool commit)
     {
+        if (_stampPdf is byte[] pdf && _stampDrawing is DrawingImage drawing)
+        {
+            return commit
+                ? _stampSession.Release(pdf, drawing, _stampPageSize, page)
+                : _stampSession.Draft(pdf, drawing, _stampPageSize, page);
+        }
+
         if (_stampImage is BitmapSource image)
         {
             return commit ? _stampSession.Release(image, page) : _stampSession.Draft(image, page);
@@ -1522,6 +1588,7 @@ internal sealed class MarkupMode
             _selection.Clear();
             _clouds.Clear();
             _texts.Clear();
+            _stampSelection.Clear();
         }
 
         NoteSelection(true);
@@ -1762,6 +1829,7 @@ internal sealed class MarkupMode
             _selection.Clear();
             _callouts.Clear();
             _texts.Clear();
+            _stampSelection.Clear();
         }
 
         NoteSelection(true);
@@ -1775,9 +1843,71 @@ internal sealed class MarkupMode
             _selection.Clear();
             _callouts.Clear();
             _clouds.Clear();
+            _stampSelection.Clear();
         }
 
         NoteSelection(true);
+    }
+
+    private bool TryBeginStampEdit(Point pagePoint, int page, double handleSize)
+    {
+        if (_active || page < 1)
+        {
+            return false;
+        }
+
+        return TryBeginEdit(
+            pagePoint,
+            page,
+            _store.StampsForPage(page),
+            _stampSelection.Items,
+            _stampGesture,
+            candidate =>
+            {
+                if (!MarkupSession.TryHitHandle(StampMarkupLayout.BoundsMarkup(candidate), pagePoint, handleSize, out var handle))
+                {
+                    return false;
+                }
+
+                _handle = handle;
+                return true;
+            },
+            markup => markup.HasHandle(_handle),
+            (markup, point) => StampMarkupLayout.Hits(markup, point),
+            markup => markup.Page,
+            VisitStampPoints,
+            static (markup, shift) => markup.With(shift),
+            (markup, delta, pageSize) => markup.With(_handle, delta, pageSize));
+    }
+
+    private void SelectStamp(StampMarkup markup, bool extend)
+    {
+        _stampSelection.Select(markup, extend);
+        if (!extend)
+        {
+            _selection.Clear();
+            _callouts.Clear();
+            _clouds.Clear();
+            _texts.Clear();
+        }
+
+        NoteSelection(true);
+    }
+
+    private void ReplaceStamp(StampMarkup current, StampMarkup updated)
+    {
+        _store.Replace(current, updated);
+        _stampSelection.Replace(current, updated);
+        _stampGesture.Note(current, updated);
+    }
+
+    private static void VisitStampPoints(StampMarkup markup, Action<Point> visit)
+    {
+        var bounds = StampMarkupLayout.Bounds(markup);
+        visit(bounds.TopLeft);
+        visit(bounds.TopRight);
+        visit(bounds.BottomRight);
+        visit(bounds.BottomLeft);
     }
 
     private void ReplaceText(TextMarkup current, TextMarkup updated)

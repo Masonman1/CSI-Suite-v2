@@ -12,6 +12,7 @@ public partial class MainWindow : Window, IPdfHostShell
 {
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
     private const string ImageFilter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
+    private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -20,15 +21,16 @@ public partial class MainWindow : Window, IPdfHostShell
 
     internal Task PlacementSaved => _placementSaved;
 
-    public MainWindow(UIPersistence persistence, WindowPlacement placement)
+    public MainWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
     {
         ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(placement);
+        ArgumentNullException.ThrowIfNull(stamps);
         InitializeComponent();
         _persistence = persistence;
         _placement = placement;
         WindowBounds.Apply(this, placement);
-        _viewModel = new MainWindowViewModel(this);
+        _viewModel = new MainWindowViewModel(this, stamps);
         DataContext = _viewModel;
         Viewer.PersistenceFault += OnPersistenceFault;
         Closed += OnClosed;
@@ -110,6 +112,19 @@ public partial class MainWindow : Window, IPdfHostShell
         image.EndInit();
         Viewer.BeginImageStamp(image);
     }
+
+    string? IPdfHostShell.ChooseStampFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Add stamp",
+            Filter = StampFilter,
+            CheckFileExists = true
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    void IPdfHostShell.BeginPdfStamp(byte[] pdf) => Viewer.BeginPdfStamp(pdf);
 
     IReadOnlyList<string> IPdfHostShell.Split() => Viewer.SplitByPage();
 

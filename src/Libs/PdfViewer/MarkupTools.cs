@@ -18,6 +18,7 @@ internal enum MarkupToolKind
     Confidential,
     Final,
     Image,
+    Pdf,
 }
 
 internal static class MarkupTools
@@ -39,6 +40,7 @@ internal static class MarkupTools
             MarkupToolKind.Confidential => "Confidential",
             MarkupToolKind.Final => "Final",
             MarkupToolKind.Image => "Image",
+            MarkupToolKind.Pdf => "Stamp",
             _ => string.Empty,
         };
     }

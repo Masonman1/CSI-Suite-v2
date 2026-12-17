@@ -428,6 +428,15 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         }
     }
 
+    internal IReadOnlyList<StampMarkup> SelectedStamps
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _markup.SelectedStamps;
+        }
+    }
+
     public async Task RestoreMarkupDefaultsAsync(UIPersistence store, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -544,6 +553,13 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         var frozen = StampMarkup.Freeze(image);
         BeginMarkup(() => _markup.BeginImageStamp(frozen));
+    }
+
+    public void BeginPdfStamp(byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        var appearance = StampAppearance.Read(pdf);
+        BeginMarkup(() => _markup.BeginPdfStamp(pdf, appearance.Image, appearance.Size));
     }
 
     private void BeginMarkup(Action begin)
