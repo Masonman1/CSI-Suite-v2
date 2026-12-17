@@ -18,6 +18,7 @@ internal sealed class MarkupMode
     private readonly MarkupSelection _selection = new();
     private readonly MarkupSelection<CalloutMarkup> _callouts = new(CalloutLayout.Hits, CalloutLayout.Hits);
     private readonly MarkupSelection<CloudMarkup> _clouds = new(CloudLayout.Hits, CloudLayout.Hits);
+    private readonly MarkupSelection<TextMarkup> _texts = new(TextMarkupLayout.Hits, TextMarkupLayout.Hits);
     private readonly MarkupGesture<PdfMarkup> _strokeGesture;
     private readonly MarkupGesture<CalloutMarkup> _calloutGesture;
     private readonly MarkupGesture<CloudMarkup> _cloudGesture;
@@ -76,6 +77,7 @@ internal sealed class MarkupMode
     private ArrowHead _head = ArrowHead.Filled;
     private double _headSize = ArrowEnd.DefaultSize;
     private double _fontSize = TextMarkup.DefaultFontSize;
+    private TextStyle _style = TextStyle.Default;
     private CloudShape _shape = CloudShape.Rectangular;
     private bool _claimKeyboard;
 
@@ -140,15 +142,22 @@ internal sealed class MarkupMode
 
     internal bool ShowsCallout => Tool == MarkupToolKind.Callout || HasSelectedCallout();
 
+    internal bool ShowsText =>
+        Tool is MarkupToolKind.Typewriter or MarkupToolKind.TextBox or MarkupToolKind.Callout
+        || HasSelectedText()
+        || HasSelectedCallout();
+
     internal bool ShowsCloud => Tool == MarkupToolKind.Cloud || HasSelectedCloud();
 
     private bool ShowsHighlight => Tool == MarkupToolKind.Highlight || HasSelectedHighlight();
 
-    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0;
+    internal bool HasMarkupSelection => _selection.Items.Count > 0 || _callouts.Items.Count > 0 || _clouds.Items.Count > 0 || _texts.Items.Count > 0;
 
     public IReadOnlyList<PdfMarkup> Selected => _selection.Items;
 
     public IReadOnlyList<CalloutMarkup> SelectedCallouts => _callouts.Items;
+
+    public IReadOnlyList<TextMarkup> SelectedText => _texts.Items;
 
     public IReadOnlyList<CloudMarkup> SelectedClouds => _clouds.Items;
 
@@ -236,6 +245,20 @@ internal sealed class MarkupMode
             }
 
             _fontSize = value;
+        }
+    }
+
+    public TextStyle Style
+    {
+        get => _style;
+        set
+        {
+            if (!value.IsValid)
+            {
+                throw new ArgumentException("Text style is invalid.", nameof(value));
+            }
+
+            _style = value;
         }
     }
 
@@ -585,7 +608,7 @@ internal sealed class MarkupMode
 
         if (_textTool)
         {
-            _pending = _textSession.Release(_textKind, page, _color, _fontSize);
+            _pending = _textSession.Release(_textKind, page, _color, _fontSize, _style);
             return true;
         }
 
@@ -647,14 +670,14 @@ internal sealed class MarkupMode
 
         if (_editing is TextMarkup existing)
         {
-            _store.Replace(existing, existing.With(text, _fontSize, _color));
+            _store.Replace(existing, existing.With(text, _fontSize, _color).With(_style));
             _editing = null;
             return;
         }
 
         if (_pending is TextMarkup placement)
         {
-            _store.Add(new TextMarkup(placement.Kind, placement.Page, placement.Start, placement.End, text, _fontSize, _color));
+            _store.Add(new TextMarkup(placement.Kind, placement.Page, placement.Start, placement.End, text, _fontSize, _color, _style));
             _pending = null;
         }
     }
@@ -717,9 +740,16 @@ internal sealed class MarkupMode
             return;
         }
 
+        if (strokeHit is null && _texts.Hit(pagePoint, _store.TextForPage(page)) is TextMarkup textMarkup)
+        {
+            SelectText(textMarkup, extend);
+            return;
+        }
+
         var clearedCallouts = !extend && _callouts.Clear();
         var clearedClouds = !extend && _clouds.Clear();
-        NoteSelection(clearedCallouts || clearedClouds || _selection.Click(pagePoint, strokes, extend));
+        var clearedText = !extend && _texts.Clear();
+        NoteSelection(clearedCallouts || clearedClouds || clearedText || _selection.Click(pagePoint, strokes, extend));
     }
 
     public void SelectIn(Rect pageRect, int page, bool extend)
@@ -731,6 +761,7 @@ internal sealed class MarkupMode
 
         var changed = _callouts.Rectangle(pageRect, _store.CalloutsForPage(page), extend);
         changed = _clouds.Rectangle(pageRect, _store.CloudsForPage(page), extend) || changed;
+        changed = _texts.Rectangle(pageRect, _store.TextForPage(page), extend) || changed;
         changed = _selection.Rectangle(pageRect, _store.ForPage(page), extend) || changed;
         NoteSelection(changed);
     }
@@ -740,7 +771,8 @@ internal sealed class MarkupMode
         var selected = _selection.Take();
         var callouts = _callouts.Take();
         var clouds = _clouds.Take();
-        if (selected.Count == 0 && callouts.Count == 0 && clouds.Count == 0)
+        var texts = _texts.Take();
+        if (selected.Count == 0 && callouts.Count == 0 && clouds.Count == 0 && texts.Count == 0)
         {
             return false;
         }
@@ -770,6 +802,15 @@ internal sealed class MarkupMode
             _store.Remove(markup);
         }
 
+        foreach (var markup in texts)
+        {
+            _store.Remove(markup);
+            if (ReferenceEquals(_editing, markup))
+            {
+                _editing = null;
+            }
+        }
+
         NoteSelection(true);
         return true;
     }
@@ -785,6 +826,7 @@ internal sealed class MarkupMode
         Edit(_selection.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), Replace);
         Edit(_callouts.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCallout);
         Edit(_clouds.Items, (markup) => markup.With(color, markup.Thickness, markup.Opacity), ReplaceCloud);
+        Edit(_texts.Items, (markup) => markup.With(markup.Text, markup.FontSize, color), ReplaceText);
     }
 
     public void ApplyThickness(double thickness)
@@ -871,13 +913,31 @@ internal sealed class MarkupMode
             throw new ArgumentOutOfRangeException(nameof(fontSize));
         }
 
-        if (!HasSelectedCallout())
+        if (!HasSelectedCallout() && !HasSelectedText())
         {
             FontSize = fontSize;
             return;
         }
 
+        Edit(_texts.Items, (markup) => markup.With(fontSize), ReplaceText);
         Edit(_callouts.Items, (markup) => markup.With(fontSize), ReplaceCallout);
+    }
+
+    public void ApplyStyle(TextStyle style)
+    {
+        if (!style.IsValid)
+        {
+            throw new ArgumentException("Text style is invalid.", nameof(style));
+        }
+
+        if (!HasSelectedText() && !HasSelectedCallout())
+        {
+            Style = style;
+            return;
+        }
+
+        Edit(_texts.Items, (markup) => markup.With(style), ReplaceText);
+        Edit(_callouts.Items, (markup) => markup.With(style), ReplaceCallout);
     }
 
     public void ApplyShape(CloudShape shape)
@@ -905,6 +965,7 @@ internal sealed class MarkupMode
         Head = values.Head;
         HeadSize = values.HeadSize;
         FontSize = values.FontSize;
+        Style = values.Style.IsValid ? values.Style : TextStyle.Default;
         Shape = values.Shape;
     }
 
@@ -924,6 +985,11 @@ internal sealed class MarkupMode
     internal bool HasSelectedCallout()
     {
         return _callouts.Items.Count > 0;
+    }
+
+    internal bool HasSelectedText()
+    {
+        return _texts.Items.Count > 0;
     }
 
     internal bool HasSelectedCloud()
@@ -955,17 +1021,39 @@ internal sealed class MarkupMode
         shape = _shape;
     }
 
-    internal void CopyEditorStyle(out double fontSize, out Color color)
+    internal void CopyText(out double fontSize, out TextStyle style)
+    {
+        if (_texts.Items.Count > 0)
+        {
+            fontSize = _texts.Items[0].FontSize;
+            style = _texts.Items[0].Style;
+            return;
+        }
+
+        if (_callouts.Items.Count > 0)
+        {
+            fontSize = _callouts.Items[0].FontSize;
+            style = _callouts.Items[0].Style;
+            return;
+        }
+
+        fontSize = _fontSize;
+        style = _style;
+    }
+
+    internal void CopyEditorStyle(out double fontSize, out Color color, out TextStyle style)
     {
         if (_editingCallout is CalloutMarkup callout)
         {
             fontSize = callout.FontSize;
             color = callout.Color;
+            style = callout.Style;
             return;
         }
 
         fontSize = _fontSize;
         color = _color;
+        style = _style;
     }
 
     internal void CopyArrow(out ArrowEnds ends, out ArrowHead head, out double headSize)
@@ -1014,7 +1102,7 @@ internal sealed class MarkupMode
             }
             else if (_textTool)
             {
-                textDraft = _textSession.Draft(_textKind, page, _color, _fontSize);
+                textDraft = _textSession.Draft(_textKind, page, _color, _fontSize, _style);
             }
             else if (_stampTool)
             {
@@ -1221,7 +1309,8 @@ internal sealed class MarkupMode
     {
         var clearedCallouts = _callouts.Clear();
         var clearedClouds = _clouds.Clear();
-        NoteSelection(_selection.Clear() || clearedCallouts || clearedClouds);
+        var clearedText = _texts.Clear();
+        NoteSelection(_selection.Clear() || clearedCallouts || clearedClouds || clearedText);
     }
 
     private void NoteSelection(bool changed)
@@ -1309,6 +1398,7 @@ internal sealed class MarkupMode
                     _ends,
                     _head,
                     _headSize,
+                    _style,
                     new[] { tip });
                 _store.Add(created);
                 _calloutPhase = CalloutPhase.Extra;
@@ -1361,6 +1451,7 @@ internal sealed class MarkupMode
                 _ends,
                 _head,
                 _headSize,
+                _style,
                 new[] { _calloutSession.Current });
         }
 
@@ -1386,6 +1477,7 @@ internal sealed class MarkupMode
             _ends,
             _head,
             _headSize,
+            _style,
             Array.Empty<Point>());
     }
 
@@ -1427,6 +1519,7 @@ internal sealed class MarkupMode
         {
             _selection.Clear();
             _clouds.Clear();
+            _texts.Clear();
         }
 
         NoteSelection(true);
@@ -1576,9 +1669,33 @@ internal sealed class MarkupMode
         {
             _selection.Clear();
             _callouts.Clear();
+            _texts.Clear();
         }
 
         NoteSelection(true);
+    }
+
+    private void SelectText(TextMarkup markup, bool extend)
+    {
+        _texts.Select(markup, extend);
+        if (!extend)
+        {
+            _selection.Clear();
+            _callouts.Clear();
+            _clouds.Clear();
+        }
+
+        NoteSelection(true);
+    }
+
+    private void ReplaceText(TextMarkup current, TextMarkup updated)
+    {
+        _store.Replace(current, updated);
+        _texts.Replace(current, updated);
+        if (ReferenceEquals(_editing, current))
+        {
+            _editing = updated;
+        }
     }
 
     private void ReplaceCloud(CloudMarkup current, CloudMarkup updated)
@@ -1597,6 +1714,7 @@ internal sealed class MarkupMode
             markup.End,
             markup.Text,
             markup.FontSize,
-            markup.Color);
+            markup.Color,
+            markup.Style);
     }
 }

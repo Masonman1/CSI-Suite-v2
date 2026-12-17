@@ -28,7 +28,7 @@ internal sealed class TextMarkupSession
         _current = PagePoint.Clamp(pagePoint, pageSize);
     }
 
-    public TextMarkup? Draft(TextMarkupKind kind, int page, Color color, double fontSize)
+    public TextMarkup? Draft(TextMarkupKind kind, int page, Color color, double fontSize, TextStyle style)
     {
         if (!_dragging || kind != TextMarkupKind.TextBox)
         {
@@ -36,10 +36,10 @@ internal sealed class TextMarkupSession
         }
 
         var (start, end) = Box(_anchor, _current);
-        return new TextMarkup(kind, page, start, end, string.Empty, fontSize, color);
+        return new TextMarkup(kind, page, start, end, string.Empty, fontSize, color, style);
     }
 
-    public TextMarkup? Release(TextMarkupKind kind, int page, Color color, double fontSize)
+    public TextMarkup? Release(TextMarkupKind kind, int page, Color color, double fontSize, TextStyle style)
     {
         if (!_dragging)
         {
@@ -49,7 +49,7 @@ internal sealed class TextMarkupSession
         _dragging = false;
         if (kind == TextMarkupKind.Typewriter)
         {
-            return new TextMarkup(kind, page, _anchor, _anchor, string.Empty, fontSize, color);
+            return new TextMarkup(kind, page, _anchor, _anchor, string.Empty, fontSize, color, style);
         }
 
         if (!IsKept(_anchor, _current))
@@ -58,7 +58,7 @@ internal sealed class TextMarkupSession
         }
 
         var (start, end) = Box(_anchor, _current);
-        return new TextMarkup(kind, page, start, end, string.Empty, fontSize, color);
+        return new TextMarkup(kind, page, start, end, string.Empty, fontSize, color, style);
     }
 
     public void Cancel()

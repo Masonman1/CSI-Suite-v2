@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Media;
 
 namespace PdfViewer;
 
@@ -28,6 +29,7 @@ public sealed partial class MarkupPropertyBar : UserControl
     public MarkupPropertyBar()
     {
         InitializeComponent();
+        LoadFontFamilies();
     }
 
     public MarkupPropertySurface? Surface
@@ -97,6 +99,26 @@ public sealed partial class MarkupPropertyBar : UserControl
         Surface.Head = head;
     }
 
+    private void OnFontFamilyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Surface is null || sender is not Selector box || box.SelectedItem is not string family || family.Length == 0)
+        {
+            return;
+        }
+
+        Surface.FontFamily = family;
+    }
+
+    private void OnAlignmentChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Surface is null || sender is not Selector box || box.SelectedItem is not TextAlignment alignment)
+        {
+            return;
+        }
+
+        Surface.Alignment = alignment;
+    }
+
     private void OnShapeChanged(object sender, SelectionChangedEventArgs e)
     {
         if (Surface is null || sender is not Selector box || box.SelectedItem is not CloudShape shape)
@@ -117,5 +139,27 @@ public sealed partial class MarkupPropertyBar : UserControl
         var expression = BindingOperations.GetBindingExpression(box, TextBox.TextProperty);
         expression?.UpdateSource();
         expression?.UpdateTarget();
+    }
+
+    private void LoadFontFamilies()
+    {
+        var seen = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+        var names = new List<string>();
+        foreach (var family in Fonts.SystemFontFamilies)
+        {
+            var name = family.Source;
+            if (name.Length == 0 || !seen.Add(name))
+            {
+                continue;
+            }
+
+            names.Add(name);
+        }
+
+        names.Sort(StringComparer.CurrentCultureIgnoreCase);
+        foreach (var name in names)
+        {
+            FontFamilyBox.Items.Add(name);
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows;
 using System.Windows.Media;
 using Common.Core;
 
@@ -12,7 +13,8 @@ internal readonly record struct MarkupDefaultValues(
     ArrowHead Head,
     double HeadSize,
     double FontSize,
-    CloudShape Shape = CloudShape.Rectangular);
+    CloudShape Shape = CloudShape.Rectangular,
+    TextStyle Style = default);
 
 internal static class MarkupDefaults
 {
@@ -24,6 +26,11 @@ internal static class MarkupDefaults
     private const string HeadSizeKey = "Markup.ArrowSize";
     private const string FontSizeKey = "Markup.FontSize";
     private const string ShapeKey = "Markup.CloudShape";
+    private const string FontFamilyKey = "Markup.FontFamily";
+    private const string BoldKey = "Markup.Bold";
+    private const string ItalicKey = "Markup.Italic";
+    private const string UnderlineKey = "Markup.Underline";
+    private const string AlignmentKey = "Markup.Alignment";
 
     public static async Task<MarkupDefaultValues> LoadAsync(
         UIPersistence store,
@@ -39,6 +46,11 @@ internal static class MarkupDefaults
         var headSizeText = await store.LoadAsync(HeadSizeKey, cancellationToken).ConfigureAwait(false);
         var fontSizeText = await store.LoadAsync(FontSizeKey, cancellationToken).ConfigureAwait(false);
         var shapeText = await store.LoadAsync(ShapeKey, cancellationToken).ConfigureAwait(false);
+        var fontFamilyText = await store.LoadAsync(FontFamilyKey, cancellationToken).ConfigureAwait(false);
+        var boldText = await store.LoadAsync(BoldKey, cancellationToken).ConfigureAwait(false);
+        var italicText = await store.LoadAsync(ItalicKey, cancellationToken).ConfigureAwait(false);
+        var underlineText = await store.LoadAsync(UnderlineKey, cancellationToken).ConfigureAwait(false);
+        var alignmentText = await store.LoadAsync(AlignmentKey, cancellationToken).ConfigureAwait(false);
         return new MarkupDefaultValues(
             ReadColor(colorText, current.Color),
             ReadNumber(thicknessText, PdfMarkup.IsThickness, current.Thickness),
@@ -47,7 +59,8 @@ internal static class MarkupDefaults
             ReadEnum(headText, current.Head),
             ReadNumber(headSizeText, ArrowEnd.IsSize, current.HeadSize),
             ReadNumber(fontSizeText, TextMarkup.IsFontSize, current.FontSize),
-            ReadEnum(shapeText, current.Shape));
+            ReadEnum(shapeText, current.Shape),
+            ReadStyle(fontFamilyText, boldText, italicText, underlineText, alignmentText, current.Style));
     }
 
     public static async Task SaveAsync(
@@ -81,6 +94,11 @@ internal static class MarkupDefaults
             throw new ArgumentOutOfRangeException(nameof(values));
         }
 
+        if (!values.Style.IsValid)
+        {
+            throw new ArgumentOutOfRangeException(nameof(values));
+        }
+
         await store.SaveAsync(ColorKey, values.Color.ToString(), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(ThicknessKey, InvariantNumber.Text(values.Thickness), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(OpacityKey, InvariantNumber.Text(values.Opacity), cancellationToken).ConfigureAwait(false);
@@ -89,6 +107,11 @@ internal static class MarkupDefaults
         await store.SaveAsync(HeadSizeKey, InvariantNumber.Text(values.HeadSize), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(FontSizeKey, InvariantNumber.Text(values.FontSize), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(ShapeKey, values.Shape.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(FontFamilyKey, values.Style.FontFamily, cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(BoldKey, values.Style.Bold.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(ItalicKey, values.Style.Italic.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(UnderlineKey, values.Style.Underline.ToString(), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(AlignmentKey, values.Style.Alignment.ToString(), cancellationToken).ConfigureAwait(false);
     }
 
     private static Color ReadColor(string stored, Color current)
@@ -112,5 +135,24 @@ internal static class MarkupDefaults
         where T : struct, Enum
     {
         return Enum.TryParse(stored, out T value) && Enum.IsDefined(value) ? value : current;
+    }
+
+    private static TextStyle ReadStyle(
+        string family,
+        string bold,
+        string italic,
+        string underline,
+        string alignment,
+        TextStyle current)
+    {
+        var fallback = current.IsValid ? current : TextStyle.Default;
+        var fontFamily = string.IsNullOrWhiteSpace(family) ? fallback.FontFamily : family;
+        var isBold = bool.TryParse(bold, out var boldValue) ? boldValue : fallback.Bold;
+        var isItalic = bool.TryParse(italic, out var italicValue) ? italicValue : fallback.Italic;
+        var isUnderline = bool.TryParse(underline, out var underlineValue) ? underlineValue : fallback.Underline;
+        var align = Enum.TryParse(alignment, out TextAlignment parsed) && TextStyle.IsAlignment(parsed)
+            ? parsed
+            : fallback.Alignment;
+        return new TextStyle(fontFamily, isBold, isItalic, isUnderline, align);
     }
 }

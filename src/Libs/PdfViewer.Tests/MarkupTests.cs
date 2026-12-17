@@ -648,7 +648,7 @@ public sealed class MarkupTests
         });
     }
 
-    private static void CommitText(PdfViewerControl control, string text)
+    internal static void CommitText(PdfViewerControl control, string text)
     {
         Editor(control).Text = text;
         ViewerTestHost.RaiseKey(control, Key.Enter);

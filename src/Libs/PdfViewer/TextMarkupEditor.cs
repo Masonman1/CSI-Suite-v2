@@ -20,7 +20,7 @@ internal sealed class TextMarkupEditor
 
     public bool IsOpen => _box is not null;
 
-    public void Open(Panel host, TextMarkup placement, string text, bool select, double fontSize, Color color)
+    public void Open(Panel host, TextMarkup placement, string text, bool select, double fontSize, Color color, TextStyle style)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement);
@@ -42,7 +42,7 @@ internal sealed class TextMarkupEditor
         box.LostKeyboardFocus += OnLostFocus;
         _box = box;
         host.Children.Add(box);
-        Apply(fontSize, color);
+        Apply(fontSize, color, style);
         box.Focus();
         if (select)
         {
@@ -50,7 +50,7 @@ internal sealed class TextMarkupEditor
         }
     }
 
-    public void Apply(double fontSize, Color color)
+    public void Apply(double fontSize, Color color, TextStyle style)
     {
         if (_box is null)
         {
@@ -59,7 +59,11 @@ internal sealed class TextMarkupEditor
 
         var brush = new SolidColorBrush(color);
         brush.Freeze();
-        _box.FontFamily = new FontFamily(OverlayResources.Get<string>(OverlayResources.FontFamilyKey));
+        _box.FontFamily = new FontFamily(style.FontFamily);
+        _box.FontWeight = style.Bold ? FontWeights.Bold : FontWeights.Normal;
+        _box.FontStyle = style.Italic ? FontStyles.Italic : FontStyles.Normal;
+        _box.TextDecorations = style.Underline ? TextDecorations.Underline : null;
+        _box.TextAlignment = style.Alignment;
         _box.FontSize = fontSize;
         _box.Foreground = brush;
         _box.CaretBrush = brush;

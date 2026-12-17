@@ -451,7 +451,12 @@ public sealed class MarkupPropertyTests
         ArrowEnds ends = ArrowEnds.End,
         ArrowHead head = ArrowHead.Filled,
         double headSize = ArrowEnd.DefaultSize,
-        CloudShape shape = CloudShape.Rectangular)
+        CloudShape shape = CloudShape.Rectangular,
+        string? fontFamily = null,
+        bool bold = false,
+        bool italic = false,
+        bool underline = false,
+        TextAlignment alignment = TextAlignment.Left)
     {
         DateTime? stableWrite = null;
         var stableSince = 0L;
@@ -477,6 +482,7 @@ public sealed class MarkupPropertyTests
                 return false;
             }
 
+            var expectedFamily = fontFamily ?? TextStyle.Default.FontFamily;
             MarkupDefaultValues loaded = default;
             Await(Read());
             return loaded.Color == color
@@ -485,7 +491,12 @@ public sealed class MarkupPropertyTests
                 && loaded.Ends == ends
                 && loaded.Head == head
                 && loaded.HeadSize == headSize
-                && loaded.Shape == shape;
+                && loaded.Shape == shape
+                && loaded.Style.FontFamily == expectedFamily
+                && loaded.Style.Bold == bold
+                && loaded.Style.Italic == italic
+                && loaded.Style.Underline == underline
+                && loaded.Style.Alignment == alignment;
 
             async Task Read()
             {

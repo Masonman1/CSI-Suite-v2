@@ -32,8 +32,8 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
 
-    public static readonly DependencyProperty ShowsCalloutProperty = DependencyProperty.Register(
-        nameof(ShowsCallout),
+    public static readonly DependencyProperty ShowsTextProperty = DependencyProperty.Register(
+        nameof(ShowsText),
         typeof(bool),
         typeof(MarkupPropertySurface),
         new PropertyMetadata(false));
@@ -61,6 +61,36 @@ public sealed class MarkupPropertySurface : DependencyObject
         typeof(double),
         typeof(MarkupPropertySurface),
         new PropertyMetadata(TextMarkup.DefaultFontSize, OnFontSizeChanged, CoerceFontSize));
+
+    public static readonly DependencyProperty FontFamilyProperty = DependencyProperty.Register(
+        nameof(FontFamily),
+        typeof(string),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(TextStyle.Default.FontFamily, OnStyleChanged, CoerceFontFamily));
+
+    public static readonly DependencyProperty BoldProperty = DependencyProperty.Register(
+        nameof(Bold),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false, OnStyleChanged));
+
+    public static readonly DependencyProperty ItalicProperty = DependencyProperty.Register(
+        nameof(Italic),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false, OnStyleChanged));
+
+    public static readonly DependencyProperty UnderlineProperty = DependencyProperty.Register(
+        nameof(Underline),
+        typeof(bool),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(false, OnStyleChanged));
+
+    public static readonly DependencyProperty AlignmentProperty = DependencyProperty.Register(
+        nameof(Alignment),
+        typeof(TextAlignment),
+        typeof(MarkupPropertySurface),
+        new PropertyMetadata(TextAlignment.Left, OnStyleChanged, CoerceAlignment));
 
     public static readonly DependencyProperty EndsProperty = DependencyProperty.Register(
         nameof(Ends),
@@ -95,6 +125,7 @@ public sealed class MarkupPropertySurface : DependencyObject
     private Action<ArrowHead>? _headEdited;
     private Action<double>? _headSizeEdited;
     private Action<double>? _fontSizeEdited;
+    private Action<TextStyle>? _styleEdited;
     private Action<CloudShape>? _shapeEdited;
     private bool _push;
 
@@ -122,10 +153,10 @@ public sealed class MarkupPropertySurface : DependencyObject
         set => SetValue(ShowsArrowProperty, value);
     }
 
-    public bool ShowsCallout
+    public bool ShowsText
     {
-        get => (bool)GetValue(ShowsCalloutProperty);
-        set => SetValue(ShowsCalloutProperty, value);
+        get => (bool)GetValue(ShowsTextProperty);
+        set => SetValue(ShowsTextProperty, value);
     }
 
     public bool ShowsCloud
@@ -151,6 +182,38 @@ public sealed class MarkupPropertySurface : DependencyObject
         get => (double)GetValue(FontSizeProperty);
         set => SetValue(FontSizeProperty, value);
     }
+
+    public string FontFamily
+    {
+        get => (string)GetValue(FontFamilyProperty);
+        set => SetValue(FontFamilyProperty, value);
+    }
+
+    public bool Bold
+    {
+        get => (bool)GetValue(BoldProperty);
+        set => SetValue(BoldProperty, value);
+    }
+
+    public bool Italic
+    {
+        get => (bool)GetValue(ItalicProperty);
+        set => SetValue(ItalicProperty, value);
+    }
+
+    public bool Underline
+    {
+        get => (bool)GetValue(UnderlineProperty);
+        set => SetValue(UnderlineProperty, value);
+    }
+
+    public TextAlignment Alignment
+    {
+        get => (TextAlignment)GetValue(AlignmentProperty);
+        set => SetValue(AlignmentProperty, value);
+    }
+
+    internal TextStyle Style => new(FontFamily, Bold, Italic, Underline, Alignment);
 
     public ArrowEnds Ends
     {
@@ -180,7 +243,8 @@ public sealed class MarkupPropertySurface : DependencyObject
         Action<ArrowHead> headEdited,
         Action<double> headSizeEdited,
         Action<double> fontSizeEdited,
-        Action<CloudShape> shapeEdited)
+        Action<CloudShape> shapeEdited,
+        Action<TextStyle> styleEdited)
     {
         ArgumentNullException.ThrowIfNull(colorEdited);
         ArgumentNullException.ThrowIfNull(thicknessEdited);
@@ -190,6 +254,7 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArgumentNullException.ThrowIfNull(headSizeEdited);
         ArgumentNullException.ThrowIfNull(fontSizeEdited);
         ArgumentNullException.ThrowIfNull(shapeEdited);
+        ArgumentNullException.ThrowIfNull(styleEdited);
         _colorEdited = colorEdited;
         _thicknessEdited = thicknessEdited;
         _opacityEdited = opacityEdited;
@@ -198,6 +263,7 @@ public sealed class MarkupPropertySurface : DependencyObject
         _headSizeEdited = headSizeEdited;
         _fontSizeEdited = fontSizeEdited;
         _shapeEdited = shapeEdited;
+        _styleEdited = styleEdited;
     }
 
     internal void Push(
@@ -208,8 +274,9 @@ public sealed class MarkupPropertySurface : DependencyObject
         ArrowEnds ends,
         ArrowHead head,
         double headSize,
-        bool showsCallout,
+        bool showsText,
         double fontSize,
+        TextStyle style,
         bool showsCloud,
         CloudShape shape,
         bool showsStroke)
@@ -224,8 +291,13 @@ public sealed class MarkupPropertySurface : DependencyObject
             SetCurrentValue(EndsProperty, ends);
             SetCurrentValue(HeadProperty, head);
             SetCurrentValue(HeadSizeProperty, headSize);
-            SetValue(ShowsCalloutProperty, showsCallout);
+            SetValue(ShowsTextProperty, showsText);
             SetCurrentValue(FontSizeProperty, fontSize);
+            SetCurrentValue(FontFamilyProperty, style.FontFamily);
+            SetCurrentValue(BoldProperty, style.Bold);
+            SetCurrentValue(ItalicProperty, style.Italic);
+            SetCurrentValue(UnderlineProperty, style.Underline);
+            SetCurrentValue(AlignmentProperty, style.Alignment);
             SetValue(ShowsCloudProperty, showsCloud);
             SetCurrentValue(ShapeProperty, shape);
             SetValue(ShowsStrokeProperty, showsStroke);
@@ -305,6 +377,17 @@ public sealed class MarkupPropertySurface : DependencyObject
         surface._headSizeEdited?.Invoke((double)e.NewValue);
     }
 
+    private static void OnStyleChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var surface = (MarkupPropertySurface)sender;
+        if (surface._push)
+        {
+            return;
+        }
+
+        surface._styleEdited?.Invoke(surface.Style);
+    }
+
     private static void OnFontSizeChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         var surface = (MarkupPropertySurface)sender;
@@ -373,6 +456,26 @@ public sealed class MarkupPropertySurface : DependencyObject
 
         var whole = Whole(value);
         return TextMarkup.IsFontSize(whole) ? whole : sender.GetValue(FontSizeProperty);
+    }
+
+    private static object CoerceFontFamily(DependencyObject sender, object baseValue)
+    {
+        if (baseValue is not string value || string.IsNullOrWhiteSpace(value))
+        {
+            return sender.GetValue(FontFamilyProperty);
+        }
+
+        return value;
+    }
+
+    private static object CoerceAlignment(DependencyObject sender, object baseValue)
+    {
+        if (baseValue is not TextAlignment alignment || !TextStyle.IsAlignment(alignment))
+        {
+            return sender.GetValue(AlignmentProperty);
+        }
+
+        return alignment;
     }
 
     private static double Whole(double value)

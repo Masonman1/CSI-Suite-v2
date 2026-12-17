@@ -16,8 +16,8 @@ public sealed class TextMarkupSessionTests
         var session = new TextMarkupSession();
         session.Press(new Point(20, 30), Page);
         session.Move(new Point(60, 70), Page);
-        Assert.Null(session.Draft(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize));
-        var markup = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize));
+        Assert.Null(session.Draft(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
+        var markup = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
         Assert.Equal(TextMarkupKind.Typewriter, markup.Kind);
         Assert.Equal(new Point(20, 30), markup.Start);
         Assert.Equal(new Point(20, 30), markup.End);
@@ -42,7 +42,7 @@ public sealed class TextMarkupSessionTests
         var session = new TextMarkupSession();
         session.Press(new Point(10, 10), Page);
         session.Move(new Point(10.4, 40), Page);
-        Assert.Null(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize));
+        Assert.Null(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
     }
 
     [Fact]
@@ -50,12 +50,12 @@ public sealed class TextMarkupSessionTests
     {
         var session = new TextMarkupSession();
         session.Press(new Point(-10, 20), Page);
-        var typewriter = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize));
+        var typewriter = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.Typewriter, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
         Assert.Equal(new Point(0, 20), typewriter.Start);
 
         session.Press(new Point(-10, -5), Page);
         session.Move(new Point(150, 80), Page);
-        var box = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize));
+        var box = Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
         Assert.Equal(new Point(0, 0), box.Start);
         Assert.Equal(new Point(100, 80), box.End);
     }
@@ -72,7 +72,8 @@ public sealed class TextMarkupSessionTests
                 new Point(20, 30),
                 "Hi",
                 TextMarkup.DefaultFontSize,
-                Colors.Black);
+                Colors.Black,
+                TextStyle.Default);
             Assert.True(TextMarkupLayout.Hits(typewriter, new Point(20, 30)));
             Assert.False(TextMarkupLayout.Hits(typewriter, new Point(0, 0)));
 
@@ -83,7 +84,8 @@ public sealed class TextMarkupSessionTests
                 new Point(40, 40),
                 "Box",
                 TextMarkup.DefaultFontSize,
-                Colors.Black);
+                Colors.Black,
+                TextStyle.Default);
             Assert.True(TextMarkupLayout.Hits(box, new Point(10, 10)));
             Assert.True(TextMarkupLayout.Hits(box, new Point(25, 25)));
             Assert.False(TextMarkupLayout.Hits(box, new Point(0, 0)));
@@ -95,6 +97,6 @@ public sealed class TextMarkupSessionTests
         var session = new TextMarkupSession();
         session.Press(start, Page);
         session.Move(end, Page);
-        return Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize));
+        return Assert.IsType<TextMarkup>(session.Release(TextMarkupKind.TextBox, 1, Red, TextMarkup.DefaultFontSize, TextStyle.Default));
     }
 }

@@ -8,14 +8,27 @@ internal static class TextMarkupLayout
 {
     internal static FormattedText Create(string text, double emSize, Brush foreground, double pixelsPerDip, double? maxWidth, double? maxHeight)
     {
+        return Create(text, emSize, foreground, pixelsPerDip, maxWidth, maxHeight, TextStyle.Default);
+    }
+
+    internal static FormattedText Create(string text, double emSize, Brush foreground, double pixelsPerDip, double? maxWidth, double? maxHeight, TextStyle style)
+    {
         var formatted = new FormattedText(
             text,
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
-            new Typeface(OverlayResources.Get<string>(OverlayResources.FontFamilyKey)),
+            Typeface(style),
             emSize,
             foreground,
-            pixelsPerDip);
+            pixelsPerDip)
+        {
+            TextAlignment = style.Alignment
+        };
+        if (style.Underline)
+        {
+            formatted.SetTextDecorations(TextDecorations.Underline);
+        }
+
         if (maxWidth is double width)
         {
             formatted.MaxTextWidth = width;
@@ -32,18 +45,43 @@ internal static class TextMarkupLayout
     internal static bool Hits(TextMarkup markup, Point pagePoint)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        if (markup.Kind == TextMarkupKind.TextBox)
-        {
-            return new Rect(markup.Start, markup.End).Contains(pagePoint);
-        }
+        return Bounds(markup).Contains(pagePoint);
+    }
 
-        if (markup.Text.Length == 0)
+    internal static bool Hits(TextMarkup markup, Rect pageRect)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        if (pageRect.Width < 0 || pageRect.Height < 0)
         {
             return false;
         }
 
-        var formatted = Create(markup.Text, markup.FontSize, Brushes.Black, 1, null, null);
-        var bounds = new Rect(markup.Start.X, markup.Start.Y, formatted.Width, formatted.Height);
-        return bounds.Contains(pagePoint);
+        var bounds = Bounds(markup);
+        return bounds.Width > 0 && bounds.Height > 0 && bounds.IntersectsWith(pageRect);
+    }
+
+    private static Rect Bounds(TextMarkup markup)
+    {
+        if (markup.Kind == TextMarkupKind.TextBox)
+        {
+            return new Rect(markup.Start, markup.End);
+        }
+
+        if (markup.Text.Length == 0)
+        {
+            return Rect.Empty;
+        }
+
+        var formatted = Create(markup.Text, markup.FontSize, Brushes.Black, 1, null, null, markup.Style);
+        return new Rect(markup.Start.X, markup.Start.Y, formatted.Width, formatted.Height);
+    }
+
+    private static Typeface Typeface(TextStyle style)
+    {
+        return new Typeface(
+            new FontFamily(style.FontFamily),
+            style.Italic ? FontStyles.Italic : FontStyles.Normal,
+            style.Bold ? FontWeights.Bold : FontWeights.Normal,
+            FontStretches.Normal);
     }
 }

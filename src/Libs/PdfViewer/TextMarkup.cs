@@ -13,7 +13,7 @@ internal sealed class TextMarkup
 {
     public const double DefaultFontSize = 12;
 
-    public TextMarkup(TextMarkupKind kind, int page, Point start, Point end, string text, double fontSize, Color color)
+    public TextMarkup(TextMarkupKind kind, int page, Point start, Point end, string text, double fontSize, Color color, TextStyle style)
     {
         if (page < 1)
         {
@@ -26,6 +26,11 @@ internal sealed class TextMarkup
             throw new ArgumentOutOfRangeException(nameof(fontSize));
         }
 
+        if (!style.IsValid)
+        {
+            throw new ArgumentException("Text style is invalid.", nameof(style));
+        }
+
         Kind = kind;
         Page = page;
         Start = start;
@@ -33,6 +38,7 @@ internal sealed class TextMarkup
         Text = text;
         FontSize = fontSize;
         Color = color;
+        Style = style;
     }
 
     public TextMarkupKind Kind { get; }
@@ -49,9 +55,21 @@ internal sealed class TextMarkup
 
     public Color Color { get; }
 
+    public TextStyle Style { get; }
+
     public TextMarkup With(string text, double fontSize, Color color)
     {
-        return new TextMarkup(Kind, Page, Start, End, text, fontSize, color);
+        return new TextMarkup(Kind, Page, Start, End, text, fontSize, color, Style);
+    }
+
+    public TextMarkup With(double fontSize)
+    {
+        return new TextMarkup(Kind, Page, Start, End, Text, fontSize, Color, Style);
+    }
+
+    public TextMarkup With(TextStyle style)
+    {
+        return new TextMarkup(Kind, Page, Start, End, Text, FontSize, Color, style);
     }
 
     internal static bool IsFontSize(double fontSize)

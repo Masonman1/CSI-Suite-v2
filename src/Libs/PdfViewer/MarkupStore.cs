@@ -79,6 +79,11 @@ internal sealed class MarkupStore
         ReplacePage(_text, current, updated, current.Page, updated.Page);
     }
 
+    public void Remove(TextMarkup markup)
+    {
+        RemovePage(_text, markup, markup.Page);
+    }
+
     public IReadOnlyList<PdfMarkup> ForPage(int page)
     {
         return Page(_pages, page, EmptyStrokes);

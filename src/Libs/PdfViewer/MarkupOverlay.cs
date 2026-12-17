@@ -197,7 +197,8 @@ internal sealed class MarkupOverlay : PageOverlay
             markup.End,
             markup.Text,
             markup.FontSize,
-            markup.Color);
+            markup.Color,
+            markup.Style);
         var rect = new Rect(markup.Start, markup.End);
         DrawFormatted(drawingContext, text, brush, markup.Start, rect.Width, rect.Height, rect);
     }
@@ -330,7 +331,8 @@ internal sealed class MarkupOverlay : PageOverlay
             brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip,
             maxWidth,
-            maxHeight);
+            maxHeight,
+            markup.Style);
         if (clip is Rect rect)
         {
             drawingContext.PushClip(new RectangleGeometry(rect));

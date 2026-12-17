@@ -97,8 +97,16 @@
             </StackPanel>
             <StackPanel x:Name="FontProperties"
                         Orientation="Horizontal"
-                        Visibility="{Binding Surface.ShowsCallout, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                        Visibility="{Binding Surface.ShowsText, ElementName=Bar, Converter={StaticResource ToolVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
                 <TextBlock Text="Font"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <ComboBox x:Name="FontFamilyBox"
+                          Margin="{DynamicResource App.ItemMargin}"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnFontFamilyChanged"
+                          SelectedItem="{Binding Surface.FontFamily, ElementName=Bar, Mode=OneWay}" />
+                <TextBlock Text="Size"
                            VerticalAlignment="Center"
                            Margin="{DynamicResource App.ItemMargin}" />
                 <TextBox x:Name="FontBox"
@@ -116,6 +124,36 @@
                         Minimum="{x:Static local:MarkupPropertyBar.ThicknessMinimum}"
                         Maximum="{x:Static local:MarkupPropertyBar.ThicknessMaximum}"
                         Value="{Binding Surface.FontSize, ElementName=Bar, Mode=TwoWay}" />
+                <ToggleButton x:Name="BoldButton"
+                              Content="B"
+                              FontWeight="Bold"
+                              Margin="{DynamicResource App.ItemMargin}"
+                              VerticalAlignment="Center"
+                              IsChecked="{Binding Surface.Bold, ElementName=Bar, Mode=TwoWay}" />
+                <ToggleButton x:Name="ItalicButton"
+                              Content="I"
+                              FontStyle="Italic"
+                              Margin="{DynamicResource App.ItemMargin}"
+                              VerticalAlignment="Center"
+                              IsChecked="{Binding Surface.Italic, ElementName=Bar, Mode=TwoWay}" />
+                <ToggleButton x:Name="UnderlineButton"
+                              Margin="{DynamicResource App.ItemMargin}"
+                              VerticalAlignment="Center"
+                              IsChecked="{Binding Surface.Underline, ElementName=Bar, Mode=TwoWay}">
+                    <TextBlock Text="U" TextDecorations="Underline" />
+                </ToggleButton>
+                <TextBlock Text="Align"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource App.ItemMargin}" />
+                <ComboBox x:Name="AlignmentBox"
+                          Margin="{DynamicResource App.ItemMargin}"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnAlignmentChanged"
+                          SelectedItem="{Binding Surface.Alignment, ElementName=Bar, Mode=OneWay}">
+                    <TextAlignment>Left</TextAlignment>
+                    <TextAlignment>Center</TextAlignment>
+                    <TextAlignment>Right</TextAlignment>
+                </ComboBox>
             </StackPanel>
             <StackPanel x:Name="ArrowProperties"
                         Orientation="Horizontal"

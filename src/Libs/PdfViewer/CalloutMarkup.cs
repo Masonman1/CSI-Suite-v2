@@ -32,6 +32,7 @@ internal sealed class CalloutMarkup
         ArrowEnds ends,
         ArrowHead head,
         double headSize,
+        TextStyle style,
         IReadOnlyList<Point> leaders)
     {
         if (page < 1)
@@ -44,6 +45,11 @@ internal sealed class CalloutMarkup
         if (!TextMarkup.IsFontSize(fontSize))
         {
             throw new ArgumentOutOfRangeException(nameof(fontSize));
+        }
+
+        if (!style.IsValid)
+        {
+            throw new ArgumentException("Text style is invalid.", nameof(style));
         }
 
         if (!PdfMarkup.IsThickness(thickness))
@@ -72,6 +78,7 @@ internal sealed class CalloutMarkup
         Ends = ends;
         Head = head;
         HeadSize = headSize;
+        Style = style;
         Leaders = leaders.ToArray();
     }
 
@@ -97,6 +104,8 @@ internal sealed class CalloutMarkup
 
     public double HeadSize { get; }
 
+    public TextStyle Style { get; }
+
     public IReadOnlyList<Point> Leaders { get; }
 
     public CalloutMarkup With(Color color, double thickness, double opacity)
@@ -113,6 +122,11 @@ internal sealed class CalloutMarkup
     public CalloutMarkup With(double fontSize)
     {
         return Copy(fontSize: fontSize, leaders: Leaders);
+    }
+
+    public CalloutMarkup With(TextStyle style)
+    {
+        return Copy(style: style, leaders: Leaders);
     }
 
     public CalloutMarkup With(ArrowEnds ends, ArrowHead head, double headSize)
@@ -199,6 +213,7 @@ internal sealed class CalloutMarkup
         ArrowEnds? ends = null,
         ArrowHead? head = null,
         double? headSize = null,
+        TextStyle? style = null,
         IReadOnlyList<Point>? leaders = null)
     {
         return new CalloutMarkup(
@@ -213,6 +228,7 @@ internal sealed class CalloutMarkup
             ends ?? Ends,
             head ?? Head,
             headSize ?? HeadSize,
+            style ?? Style,
             leaders ?? Leaders);
     }
 
