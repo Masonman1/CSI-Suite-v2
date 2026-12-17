@@ -116,23 +116,7 @@ internal static class HighlightSnap
 
     private static bool SameLine(List<Rect> line, Rect glyph)
     {
-        var top = line[0].Top;
-        var bottom = line[0].Bottom;
-        for (var index = 1; index < line.Count; index++)
-        {
-            var item = line[index];
-            top = Math.Min(top, item.Top);
-            bottom = Math.Max(bottom, item.Bottom);
-        }
-
-        var overlap = Math.Min(bottom, glyph.Bottom) - Math.Max(top, glyph.Top);
-        if (overlap <= 0)
-        {
-            return false;
-        }
-
-        var span = Math.Min(bottom - top, glyph.Height);
-        return overlap * 2 >= span;
+        return PageFragments.SameTextLine(Union(line), glyph);
     }
 
     private static Rect Union(IReadOnlyList<Rect> glyphs)

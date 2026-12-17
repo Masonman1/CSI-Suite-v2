@@ -154,6 +154,94 @@ public sealed class MarkupHighlightTests
     }
 
     [Fact]
+    public void Drag_over_one_line_of_a_title_block_stays_on_that_line()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(360, 240), page =>
+                {
+                    page.AddText("H", 16, 150, "Helvetica", 56);
+                    page.AddText("North", 120, 188, "Helvetica", 12);
+                    page.AddText("Middle", 120, 172, "Helvetica", 12);
+                    page.AddText("South", 120, 156, "Helvetica", 12);
+                    page.AddText("East", 260, 188, "Helvetica", 12);
+                    page.AddText("Center", 260, 172, "Helvetica", 12);
+                    page.AddText("West", 260, 156, "Helvetica", 12);
+                })
+                .Save(path);
+            IReadOnlyList<PageFragment> fragments;
+            using (var vector = new VectorPage())
+            {
+                vector.Open(path);
+                fragments = vector.Fragments(1);
+            }
+
+            var block = Fragment(fragments, "H");
+            var middle = Fragment(fragments, "Middle");
+            var south = Fragment(fragments, "South");
+            var center = Fragment(fragments, "Center");
+            Assert.True(block.Bounds.Height > middle.Bounds.Height * 2, $"block {block.Bounds} is not taller than {middle.Bounds}");
+            Assert.False(middle.Bounds.IntersectsWith(block.Bounds));
+            Assert.False(middle.LineBox.IsEmpty);
+            Assert.True(middle.LineBox.Height <= middle.Bounds.Height);
+            Assert.False(middle.LineBox.IntersectsWith(south.Bounds));
+            Assert.False(middle.LineBox.IntersectsWith(center.Bounds));
+            Assert.False(middle.LineBox.IntersectsWith(block.Bounds));
+            Assert.True(block.LineBox.IsEmpty);
+            var lines = LineBoxes(fragments);
+            Assert.False(HighlightSnap.TryBounds(lines, Center(block.Bounds), Center(block.Bounds), out _));
+
+            var chars = Glyphs(path);
+            var onLine = new List<Rect>();
+            foreach (var glyph in chars)
+            {
+                if (middle.Bounds.Contains(Center(glyph)))
+                {
+                    onLine.Add(glyph);
+                }
+            }
+
+            Assert.NotEmpty(onLine);
+            ViewerTestHost.RunShown(control =>
+            {
+                control.Load(path);
+                control.UpdateLayout();
+                var ink = Find(control, onLine.ToArray(), mark: true);
+                var inkBefore = Sample(control, ink);
+                control.MarkupColor = Colors.Red;
+                control.MarkupOpacity = 40;
+                control.BeginHighlight();
+                var from = new Point(middle.Bounds.Left + 1, Center(middle.Bounds).Y);
+                var to = new Point(middle.Bounds.Right - 1, Center(middle.Bounds).Y);
+                ViewerTestHost.Drag(Window.GetWindow(control)!, control.PageImage, from, to);
+
+                var text = Assert.Single(control.MarkupsOn(1));
+                Assert.False(text.FreeLine);
+                var band = Assert.Single(text.Glyphs);
+                Assert.Equal(middle.LineBox, band);
+                Assert.True(band.Height <= middle.Bounds.Height);
+                Assert.False(band.IntersectsWith(south.Bounds));
+                Assert.False(band.IntersectsWith(center.Bounds));
+                Assert.False(band.IntersectsWith(block.Bounds));
+                Assert.False(band.Contains(Center(block.Bounds)));
+                Assert.False(band.Contains(Center(center.Bounds)));
+                Assert.False(band.Contains(Center(south.Bounds)));
+                AssertTranslucent(control, Center(middle.Bounds));
+                AssertSame(Sample(control, ink), inkBefore);
+            }, null, 640, 640);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Text_highlight_draws_one_continuous_band_behind_the_line()
     {
         WithHello((control, window, glyphs, line) =>
@@ -550,6 +638,35 @@ public sealed class MarkupHighlightTests
                 File.Delete(path);
             }
         }
+    }
+
+    private static PageFragment Fragment(IReadOnlyList<PageFragment> fragments, string text)
+    {
+        foreach (var fragment in fragments)
+        {
+            if (fragment.Text == text)
+            {
+                return fragment;
+            }
+        }
+
+        throw new InvalidOperationException("Missing fragment " + text);
+    }
+
+    private static List<Rect> LineBoxes(IReadOnlyList<PageFragment> fragments)
+    {
+        var lines = new List<Rect>();
+        foreach (var fragment in fragments)
+        {
+            if (fragment.LineBox.IsEmpty || lines.Contains(fragment.LineBox))
+            {
+                continue;
+            }
+
+            lines.Add(fragment.LineBox);
+        }
+
+        return lines;
     }
 
     private static Rect[] Glyphs(string path)

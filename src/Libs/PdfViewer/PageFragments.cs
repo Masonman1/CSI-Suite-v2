@@ -15,6 +15,8 @@ internal readonly record struct PageFragment(
 internal static class PageFragments
 {
     private const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;
+    private const double TallLineFactor = 2;
+    private const double LineGapFactor = 6;
 
     public static IReadOnlyList<PageFragment> Read(PdfPage? page)
     {
@@ -87,14 +89,22 @@ internal static class PageFragments
 
     private static Rect[] LineBoxes(List<Run> runs)
     {
+        var limit = NormalHeight(runs) * TallLineFactor;
         var lineOf = new int[runs.Count];
+        Array.Fill(lineOf, -1);
         var boxes = new List<Rect>();
         for (var index = 0; index < runs.Count; index++)
         {
+            var bounds = runs[index].Bounds;
+            if (bounds.Height > limit)
+            {
+                continue;
+            }
+
             var line = -1;
             for (var earlier = 0; earlier < index; earlier++)
             {
-                if (!SharesLine(runs[earlier].Bounds, runs[index].Bounds))
+                if (lineOf[earlier] < 0 || !SameTextLine(runs[earlier].Bounds, bounds))
                 {
                     continue;
                 }
@@ -106,11 +116,11 @@ internal static class PageFragments
             if (line < 0)
             {
                 line = boxes.Count;
-                boxes.Add(runs[index].Bounds);
+                boxes.Add(bounds);
             }
             else
             {
-                boxes[line] = Rect.Union(boxes[line], runs[index].Bounds);
+                boxes[line] = Rect.Union(boxes[line], bounds);
             }
 
             lineOf[index] = line;
@@ -119,15 +129,55 @@ internal static class PageFragments
         var result = new Rect[runs.Count];
         for (var index = 0; index < runs.Count; index++)
         {
-            result[index] = boxes[lineOf[index]];
+            var line = lineOf[index];
+            result[index] = line < 0 ? Rect.Empty : boxes[line];
         }
 
         return result;
     }
 
-    private static bool SharesLine(Rect left, Rect right)
+    internal static bool SameTextLine(Rect left, Rect right)
     {
-        return Math.Min(left.Bottom, right.Bottom) > Math.Max(left.Top, right.Top);
+        var overlap = Math.Min(left.Bottom, right.Bottom) - Math.Max(left.Top, right.Top);
+        if (overlap <= 0)
+        {
+            return false;
+        }
+
+        var span = Math.Min(left.Height, right.Height);
+        if (overlap * 2 < span)
+        {
+            return false;
+        }
+
+        return HorizontalGap(left, right) <= Math.Max(left.Height, right.Height) * LineGapFactor;
+    }
+
+    private static double NormalHeight(List<Run> runs)
+    {
+        var heights = new double[runs.Count];
+        for (var index = 0; index < runs.Count; index++)
+        {
+            heights[index] = runs[index].Bounds.Height;
+        }
+
+        Array.Sort(heights);
+        return heights[(heights.Length - 1) / 2];
+    }
+
+    private static double HorizontalGap(Rect left, Rect right)
+    {
+        if (left.Right < right.Left)
+        {
+            return right.Left - left.Right;
+        }
+
+        if (right.Right < left.Left)
+        {
+            return left.Left - right.Right;
+        }
+
+        return 0;
     }
 
     private readonly record struct Run(string Text, Rect Bounds, double FontSize, string FontName);
