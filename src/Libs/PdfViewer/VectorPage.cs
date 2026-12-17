@@ -13,6 +13,8 @@ internal sealed class VectorPage : IDisposable
     private readonly Dictionary<int, (DrawingImage Image, Size Size)> _pages = new();
     private PdfDocument? _document;
 
+    internal PdfDocument Document => _document ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+
     public void Open(string path)
     {
         Close();

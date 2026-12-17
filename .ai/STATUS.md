@@ -1,4 +1,4 @@
-Last completed: Re-wire text extraction for highlight bands to Lxman.
+Last completed: Restore crop and hit-testing on the Lxman path.
 Next allowed: Consume PageFragment line boxes in the highlight path and retire PDFium character boxes from that path. Keep VectorPage.RenderToDrawing as the only page display.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/PageFragmentsTests.cs, src/Libs/PdfViewer/PageFragments.cs, src/Libs/PdfViewer/VectorPage.cs
-Deviation: Highlight snap still reads PDFium character boxes because Lxman run rectangles do not match the existing ink-box tests.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupEditTests.cs, src/Libs/PdfViewer.Tests/PdfCropTests.cs, src/Libs/PdfViewer/PdfPageCropper.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/SelectTool.cs, src/Libs/PdfViewer/VectorPage.cs
+Deviation: A rotated image on an unrotated page is omitted from the cropped page.

@@ -12,6 +12,25 @@ public sealed class MarkupEditTests
     private static readonly Size Page = new(96, 96);
 
     [Fact]
+    public void Click_selects_a_markup_and_an_empty_click_clears_it()
+    {
+        ViewerTestHost.RunShown(control =>
+        {
+            var window = Window.GetWindow(control)!;
+            control.BeginLine();
+            ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(70, 30));
+            ViewerTestHost.RaiseKey(control, Key.Escape);
+
+            ViewerTestHost.Drag(window, control.PageImage, new Point(45, 30), new Point(45, 30));
+            Assert.Single(control.SelectedMarkups);
+
+            ViewerTestHost.Drag(window, control.PageImage, new Point(10, 80), new Point(10, 80));
+            Assert.Empty(control.SelectedMarkups);
+            Assert.Single(control.MarkupsOn(1));
+        });
+    }
+
+    [Fact]
     public void Resize_keeps_the_opposite_point()
     {
         var line = Line(new Point(20, 30), new Point(70, 50));

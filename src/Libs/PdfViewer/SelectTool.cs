@@ -43,7 +43,7 @@ internal sealed class SelectTool : PointerTool
             return;
         }
 
-        _overlays.For(pane).Show(new Rect(_bandOrigin, e.GetPosition(pane.PageImage)), pane.Zoom);
+        _overlays.For(pane).Show(new Rect(_bandOrigin, pane.Scale.ToPage(e.GetPosition(pane.PageImage))), pane.Zoom);
         e.Handled = true;
     }
 
@@ -75,7 +75,7 @@ internal sealed class SelectTool : PointerTool
 
     protected override void Down(PagePane pane, MouseButtonEventArgs e)
     {
-        BeginBand(pane, e.GetPosition(pane.PageImage));
+        BeginBand(pane, pane.Scale.ToPage(e.GetPosition(pane.PageImage)));
         e.Handled = true;
     }
 

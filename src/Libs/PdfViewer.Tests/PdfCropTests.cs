@@ -5,7 +5,11 @@ using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using PDFiumCore;
 using Xunit;
@@ -95,6 +99,18 @@ public sealed class PdfCropTests
     }
 
     [Fact]
+    public void CreateCroppedPdf_keeps_an_image_inside_the_selection()
+    {
+        UsePdf(ImagePdf(), control =>
+        {
+            var image = Render(control.CreateCroppedPdf(Selection));
+            var red = Pixel(image, 2, 2);
+            Assert.True(red.R > 200 && red.G < 40 && red.B < 40, $"red={red}");
+            Assert.False(HasBlue(image));
+        });
+    }
+
+    [Fact]
     public void CreateCroppedPdf_rejects_empty_missing_rotated_and_closed_documents()
     {
         RunSta(() =>
@@ -157,6 +173,49 @@ public sealed class PdfCropTests
         }
 
         return BuildPdf(content.ToString());
+    }
+
+    private static byte[] ImagePdf()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(72, 72), page =>
+                {
+                    page.AddImage(RedJpeg(), 24, 44, 4, 4);
+                    page.AddRectangle(0, 0, 10, 10, PdfColor.FromRgb(0, 0, 1), null, 0);
+                })
+                .Save(path);
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    private static byte[] RedJpeg()
+    {
+        var pixels = new byte[16 * 16 * 4];
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = 0;
+            pixels[i + 1] = 0;
+            pixels[i + 2] = 255;
+            pixels[i + 3] = 255;
+        }
+
+        var source = BitmapSource.Create(16, 16, PdfUnits.DipPerInch, PdfUnits.DipPerInch, PixelFormats.Bgra32, null, pixels, 16 * 4);
+        source.Freeze();
+        var encoder = new JpegBitmapEncoder { QualityLevel = 100 };
+        encoder.Frames.Add(BitmapFrame.Create(source));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     private static byte[] BuildPdf(string content, int rotate = 0)
@@ -266,6 +325,22 @@ public sealed class PdfCropTests
     {
         var index = ((y * image.Width) + x) * 4;
         return (image.Pixels[index], image.Pixels[index + 1], image.Pixels[index + 2], image.Pixels[index + 3]);
+    }
+
+    private static bool HasBlue(PdfPageImage image)
+    {
+        for (var i = 0; i < image.Pixels.Length; i += 4)
+        {
+            var blue = image.Pixels[i];
+            var green = image.Pixels[i + 1];
+            var red = image.Pixels[i + 2];
+            if (blue > 200 && red < 40 && green < 40)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool HasRed(PdfPageImage image)

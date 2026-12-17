@@ -269,7 +269,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
-        return PdfPageCropper.Crop(_renderer.CopyDocument(), _primary.Page, pageRectangle);
+        return PdfPageCropper.Crop(_vector.Document, _primary.Page, pageRectangle);
     }
 
     public void RenameBookmark(PdfBookmark bookmark, string title)
