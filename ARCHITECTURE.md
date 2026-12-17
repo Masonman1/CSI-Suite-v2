@@ -24,7 +24,11 @@ Apps do not reach into resource dictionaries or the settings file directly.
 
 ## C# / WPF rules
 
-- Exception handling: catch only at the boundary (UI command, top-level service method, or app startup). No empty catch blocks. Prefer specific exception types. Let unexpected exceptions bubble.
+- Exception handling: catch only at a true boundary (UI command handler, top-level service method, or app startup).
+- Empty catch blocks are forbidden everywhere.
+- A catch that does not rethrow must catch a specific exception type (or a small closed set) and must handle only that expected fault.
+- Broad catch (Exception) or bare catch is allowed only at a true boundary and only when it rethrows or converts the exception into a known fault type.
+- Logging and continuing, or returning a default and continuing, is not an acceptable handler unless the exception is a documented expected fault.
 - Async: UI code never blocks on .Result or .Wait(). Async methods are async all the way. No async void except event handlers. Long-running work is off the UI thread.
 - MVVM boundaries: Views contain no business logic and no direct service/repository calls. ViewModels expose state and commands; they do not reference UI types. Dependencies are injected or resolved at the composition root.
 - Disposal: Anything that implements IDisposable is disposed. Event handlers are unsubscribed when the subscriber is no longer needed.

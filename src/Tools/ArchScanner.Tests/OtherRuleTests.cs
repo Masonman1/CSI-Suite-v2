@@ -66,9 +66,11 @@ public sealed class OtherRuleTests
         try
         {
             var findings = Scan.Tree(root);
-            var caught = Assert.Single(findings);
-            Assert.Equal("catch-boundary", caught.Rule);
+            var caught = Assert.Single(findings, finding => finding.Rule == "catch-boundary");
             Assert.Contains("Worker.Hidden", caught.Text, StringComparison.Ordinal);
+            var broad = Assert.Single(findings, finding => finding.Rule == "broad-catch");
+            Assert.Contains("Worker.Hidden", broad.Text, StringComparison.Ordinal);
+            Assert.Equal(2, findings.Count);
         }
         finally
         {

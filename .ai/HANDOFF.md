@@ -1,7 +1,7 @@
-Success: Add a custom always-on insertion caret for the typewriter tool, visual selection, in-place edit, and free drag move.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupPropertyTests.cs, src/Libs/PdfViewer.Tests/MarkupTests.cs, src/Libs/PdfViewer.Tests/MarkupTextStyleTests.cs, src/Libs/PdfViewer.Tests/TextMarkupSessionTests.cs, src/Libs/PdfViewer.Tests/TypewriterMarkupTests.cs, src/Libs/PdfViewer/Assets/typewriter-cursor.png, src/Libs/PdfViewer/CursorFile.cs, src/Libs/PdfViewer/HighlightCursor.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/MarkupTools.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PointerGate.cs, src/Libs/PdfViewer/TextMarkup.cs, src/Libs/PdfViewer/TextMarkupEditor.cs, src/Libs/PdfViewer/TextMarkupLayout.cs, src/Libs/PdfViewer/TypewriterCursor.cs
+Success: Tighten exception-handling rule and CatchBoundaryRule
+Files: .ai/HANDOFF.md, .ai/STATUS.md, ARCHITECTURE.md, src/Tools/ArchScanner/CatchBoundaryRule.cs, src/Tools/ArchScanner.Tests/OtherRuleTests.cs
 Deviation: none
 Notes for next session:
-- The typewriter cursor is Assets/typewriter-cursor.png. Hotspot is (14, 25), the stem where it meets the bottom caret. Start and End stay that click. TextMarkupLayout.TypewriterOrigin places the baseline on it.
-- A single click selects. A second click with no drag edits. Shift+Enter inserts a newline. Enter or focus loss commits. Escape restores the previous text. The frame is the text bounds plus Overlay.TextPad, with corner handles only, and it is hidden while editing.
-- A drag of a selected typewriter moves it on both axes with no Shift constraint, while the typewriter tool is active and from the select tool.
+- Empty catches under src/Libs are empty-catch, including at a host boundary.
+- catch (Exception), a qualified Exception, or a bare catch with no throw statement is broad-catch. PersistenceFault in the type or filter stays allowed.
+- catch-boundary is unchanged. Reports_a_library_catch_outside_the_boundary expects both catch-boundary and broad-catch.

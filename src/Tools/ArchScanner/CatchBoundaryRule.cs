@@ -17,6 +17,22 @@ internal static class CatchBoundaryRule
 
             foreach (var clause in unit.Tree.GetRoot().DescendantNodes().OfType<CatchClauseSyntax>())
             {
+                if (IsEmpty(clause))
+                {
+                    findings.Add(new Finding(
+                        "empty-catch",
+                        "empty catch in " + Site(clause),
+                        new[] { SyntaxFacts.Span(unit.Path, clause) }));
+                }
+
+                if (IsBroad(clause) && !Rethrows(clause) && !IsPersistence(clause))
+                {
+                    findings.Add(new Finding(
+                        "broad-catch",
+                        "broad catch in " + Site(clause) + " does not rethrow",
+                        new[] { SyntaxFacts.Span(unit.Path, clause) }));
+                }
+
                 if (Allowed(clause, unit.Path))
                 {
                     continue;
@@ -53,6 +69,22 @@ internal static class CatchBoundaryRule
         }
 
         return false;
+    }
+
+    private static bool IsEmpty(CatchClauseSyntax clause)
+    {
+        return clause.Block.Statements.Count == 0;
+    }
+
+    private static bool IsBroad(CatchClauseSyntax clause)
+    {
+        if (clause.Declaration is null)
+        {
+            return true;
+        }
+
+        var type = SyntaxFacts.NameText(clause.Declaration.Type);
+        return type == "Exception" || type.EndsWith(".Exception", StringComparison.Ordinal);
     }
 
     private static bool Rethrows(CatchClauseSyntax clause)
