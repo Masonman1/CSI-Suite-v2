@@ -1,7 +1,7 @@
-Success: Playground.App opens and runs entirely on DocumentSession / PageSurface. The old viewer control is no longer shown or started from Playground.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/MainWindowCloseTests.cs, src/Apps/Playground.App.Tests/MainWindowViewModelTests.cs, src/Apps/Playground.App.Tests/Playground.App.Tests.csproj, src/Apps/Playground.App.Tests/SurfaceHostCloseTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/App.xaml.cs, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs, src/Apps/Playground.App/SurfaceHostWindow.xaml, src/Apps/Playground.App/SurfaceHostWindow.xaml.cs
+Success: PdfViewer.App opens and runs entirely on DocumentSession / PageSurface. The old viewer control is no longer shown or started from this app.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowCloseTests.cs, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/PdfViewer.App.Tests/MainWindowViewModelTests.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/IPdfHostShell.cs, src/Apps/PdfViewer.App/LibraryStamp.cs, src/Apps/PdfViewer.App/MainWindow.xaml, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/PdfViewer.App/MainWindowViewModel.cs, src/Apps/Playground.App.Tests/SurfaceHostCloseTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/App.xaml.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none
 Notes for next session:
-- The rewrite lives only on rewrite/viewer-surface. PdfViewerControl and MarkupMode stay in the tree for PdfViewer.App.
-- Playground starts SurfaceHostWindow. sample.pdf loads through DocumentSession. Window placement is saved from that window.
-- PdfViewer.App still constructs the old control. Do not merge this branch.
+- SurfaceHostWindow is the one host, in the PdfViewer library. Playground and PdfViewer.App both open it. PdfViewer.App sets the title to PDF Viewer.
+- PdfViewerControl and MarkupMode stay in the tree and are not started by either app.
+- This work is only on rewrite/viewer-surface. Do not merge it.

@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using Common.Core;
 using Common.UI;
+using PdfViewer;
 
 namespace Playground.App;
 

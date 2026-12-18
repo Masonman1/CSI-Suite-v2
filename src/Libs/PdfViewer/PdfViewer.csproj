@@ -13,7 +13,10 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="PdfViewer.Tests" />
+    <InternalsVisibleTo Include="PdfViewer.App" />
+    <InternalsVisibleTo Include="PdfViewer.App.Tests" />
     <InternalsVisibleTo Include="Playground.App" />
+    <InternalsVisibleTo Include="Playground.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

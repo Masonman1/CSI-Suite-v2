@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
-using Playground.App;
+using PdfViewer;
 using PdfViewer.Tests;
 using Xunit;
 

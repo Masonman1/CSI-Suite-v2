@@ -7,9 +7,8 @@ using System.Windows.Media;
 using Common.Core;
 using Common.UI;
 using Microsoft.Win32;
-using PdfViewer;
 
-namespace Playground.App;
+namespace PdfViewer;
 
 public partial class SurfaceHostWindow : Window
 {
@@ -26,6 +25,7 @@ public partial class SurfaceHostWindow : Window
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
+    private string? _afterTools;
     private int _pageNumber;
     private bool _refreshing;
 
@@ -52,6 +52,12 @@ public partial class SurfaceHostWindow : Window
         Fault.Text = message;
     }
 
+    internal void ReportAfterTools(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        _afterTools = message;
+    }
+
     internal Task LoadSampleAsync()
     {
         return OpenDocumentAsync(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
@@ -61,6 +67,10 @@ public partial class SurfaceHostWindow : Window
     {
         Loaded -= OnLoaded;
         await SwitchToolAsync(SurfaceToolKind.Rectangle);
+        if (_afterTools is not null)
+        {
+            Report(_afterTools);
+        }
     }
 
     private async void OnOpen(object sender, RoutedEventArgs e)
@@ -86,7 +96,7 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    internal async Task OpenDocumentAsync(string path)
+    public async Task OpenDocumentAsync(string path)
     {
         if (_active is null && !await SwitchToolAsync(_kind))
         {
@@ -109,9 +119,29 @@ public partial class SurfaceHostWindow : Window
             ShowPage(FirstPage);
             Fault.Text = string.Empty;
         }
-        catch (Exception ex) when (IsOpenFailure(ex))
+        catch (IOException ex)
         {
-            Fault.Text = ex.Message;
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (NotSupportedException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (FormatException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowFault(ex);
         }
         finally
         {
@@ -131,9 +161,33 @@ public partial class SurfaceHostWindow : Window
             session.Save();
             Fault.Text = string.Empty;
         }
-        catch (Exception ex) when (IsSaveFailure(ex))
+        catch (IOException ex)
         {
-            Fault.Text = ex.Message;
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (NotSupportedException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (FormatException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            ShowFault(ex);
         }
     }
 
@@ -226,9 +280,29 @@ public partial class SurfaceHostWindow : Window
             await SwitchToolAsync(SurfaceToolKind.Stamp);
             Fault.Text = string.Empty;
         }
-        catch (Exception ex) when (IsOpenFailure(ex))
+        catch (IOException ex)
         {
-            Fault.Text = ex.Message;
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (NotSupportedException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (FormatException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowFault(ex);
         }
     }
 
@@ -803,18 +877,8 @@ public partial class SurfaceHostWindow : Window
         await _placementSaved;
     }
 
-    private static bool IsOpenFailure(Exception exception)
+    private void ShowFault(Exception exception)
     {
-        return exception is IOException
-            or UnauthorizedAccessException
-            or InvalidDataException
-            or NotSupportedException
-            or FormatException
-            or InvalidOperationException;
-    }
-
-    private static bool IsSaveFailure(Exception exception)
-    {
-        return IsOpenFailure(exception) || exception is ArgumentOutOfRangeException;
+        Fault.Text = exception.Message;
     }
 }

@@ -5,9 +5,8 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using PdfViewer;
 
-namespace Playground.App;
+namespace PdfViewer;
 
 public sealed class SurfacePageView : FrameworkElement
 {

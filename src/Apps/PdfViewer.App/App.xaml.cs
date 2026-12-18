@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using Common.Core;
 using Common.UI;
@@ -17,21 +16,25 @@ public partial class App : Application
     {
         Startup -= OnStarted;
         ThemeManager.Apply(Resources);
-        var persistencePath = UiJsonPath.Build("PdfViewer");
-        var persistence = new UIPersistence(persistencePath);
-        var stampRoot = Path.GetDirectoryName(persistencePath) ?? throw new InvalidOperationException("Stamp library folder is missing.");
-        var stamps = new StampLibrary(Path.Combine(stampRoot, "stamps"));
+        var persistence = new UIPersistence(UiJsonPath.Build("PdfViewer"));
         string? placementError = null;
         var placement = await WindowPlacementLoad.LoadAsync(persistence, message => placementError = message);
-
-        var window = new MainWindow(persistence, placement);
-        window.DataContext = new MainWindowViewModel(window, stamps);
+        var window = CreateMainWindow(persistence, placement);
         if (placementError is not null)
         {
-            window.Report(placementError);
+            window.ReportAfterTools(placementError);
         }
 
-        await window.RestoreMarkupDefaultsAsync();
         window.Show();
+    }
+
+    internal static SurfaceHostWindow CreateMainWindow(UIPersistence persistence, WindowPlacement placement)
+    {
+        ArgumentNullException.ThrowIfNull(persistence);
+        ArgumentNullException.ThrowIfNull(placement);
+        return new SurfaceHostWindow(persistence, placement)
+        {
+            Title = "PDF Viewer"
+        };
     }
 }
