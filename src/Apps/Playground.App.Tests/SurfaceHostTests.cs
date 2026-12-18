@@ -1,7 +1,10 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
+using PdfLibrary.Builder;
 using PdfViewer.Tests;
 using Xunit;
 
@@ -88,6 +91,76 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_moves_between_pages_and_saves()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings));
+                try
+                {
+                    var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));
+                    var next = Assert.IsType<Button>(window.FindName("NextPageButton"));
+                    var save = Assert.IsType<Button>(window.FindName("SaveButton"));
+                    var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
+                    Assert.Equal("Previous", previous.Content);
+                    Assert.Equal("Next", next.Content);
+                    Assert.Equal("Save", save.Content);
+                    Assert.False(previous.IsEnabled);
+                    Assert.False(next.IsEnabled);
+                    Assert.False(save.IsEnabled);
+                    Assert.Equal(string.Empty, label.Text);
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    Assert.Equal("1 / 2", label.Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    Assert.False(previous.IsEnabled);
+                    Assert.True(next.IsEnabled);
+                    next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2 / 2", label.Text);
+                    Assert.True(previous.IsEnabled);
+                    Assert.False(next.IsEnabled);
+                    var source = PresentationSource.FromVisual(window);
+                    Assert.NotNull(source);
+                    var up = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.PageUp)
+                    {
+                        RoutedEvent = Keyboard.PreviewKeyDownEvent
+                    };
+                    window.RaiseEvent(up);
+                    Assert.Equal("1 / 2", label.Text);
+                    save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    Assert.Equal("1 / 2", label.Text);
+                    Assert.True(save.IsEnabled);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 }

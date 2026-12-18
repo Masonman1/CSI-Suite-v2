@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace PdfViewer;
 
 internal sealed class DocumentSession : IDisposable
@@ -10,20 +12,35 @@ internal sealed class DocumentSession : IDisposable
 
     public string? Path => _path;
 
+    public int PageCount => _pages.Count;
+
     public IReadOnlyDictionary<int, PageSurface> Pages => _pages;
 
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = [];
 
     public MarkupLayer Markup => _markup;
 
+    public PageSurface Page(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_pages.TryGetValue(page, out var surface))
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        return surface;
+    }
+
     public void Load(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _pages.Clear();
+        _markup.Clear();
         Bookmarks = [];
         _path = null;
 
+        var pdf = File.ReadAllBytes(path);
         IReadOnlyList<PdfBookmark> bookmarks;
         using (var renderer = new PdfPageRenderer())
         {
@@ -31,21 +48,32 @@ internal sealed class DocumentSession : IDisposable
             bookmarks = renderer.Bookmarks;
         }
 
-        _vector.Open(path);
+        _vector.Open(pdf);
         _path = path;
         Bookmarks = bookmarks;
         var document = _vector.Document;
         for (var number = 1; number <= document.PageCount; number++)
         {
             var page = document.GetPage(number - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-            var surface = new PageSurface(_markup);
+            var surface = number == 1 ? new PageSurface(_markup) : new PageSurface();
             surface.Render(page);
             _pages.Add(number, surface);
         }
+
+        Place(SurfaceMarkupFile.Read(pdf));
     }
 
     public void Save()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (string.IsNullOrWhiteSpace(_path))
+        {
+            return;
+        }
+
+        var written = SurfaceMarkupFile.Write(PdfOutlineWriter.Write(File.ReadAllBytes(_path), Bookmarks), Capture());
+        File.WriteAllBytes(_path, written);
+        _vector.Open(written);
     }
 
     public void Dispose()
@@ -60,5 +88,42 @@ internal sealed class DocumentSession : IDisposable
         Bookmarks = [];
         _path = null;
         _vector.Dispose();
+    }
+
+    private List<PlacedSurfaceMarkup> Capture()
+    {
+        var markups = new List<PlacedSurfaceMarkup>();
+        for (var page = 1; page <= _pages.Count; page++)
+        {
+            foreach (var item in _pages[page].Layer.Items)
+            {
+                markups.Add(new PlacedSurfaceMarkup(page, item));
+            }
+        }
+
+        return markups;
+    }
+
+    private void Place(IReadOnlyList<PlacedSurfaceMarkup> markups)
+    {
+        foreach (var placed in markups)
+        {
+            if (placed.Page > _pages.Count)
+            {
+                throw new InvalidDataException("The saved markup is invalid.");
+            }
+        }
+
+        var dirty = new HashSet<int>();
+        foreach (var placed in markups)
+        {
+            _pages[placed.Page].Layer.Add(placed.Markup);
+            dirty.Add(placed.Page);
+        }
+
+        foreach (var page in dirty)
+        {
+            _pages[page].Layer.Rebuild();
+        }
     }
 }

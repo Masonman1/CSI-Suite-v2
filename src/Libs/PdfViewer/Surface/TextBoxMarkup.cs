@@ -17,6 +17,17 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
         _bounds = Frame(start, end, _content);
     }
 
+    private TextBoxMarkup(Rect bounds, TextContent content)
+    {
+        _content = content;
+        _bounds = bounds;
+    }
+
+    internal static TextBoxMarkup Restore(Rect bounds, SurfaceText style, string text)
+    {
+        return new TextBoxMarkup(bounds, new TextContent(text, style.FontFamily, style.FontSize, style.Color));
+    }
+
     public TextContent Content => _content;
 
     public string Text => _content.Text;

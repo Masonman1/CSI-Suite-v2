@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
@@ -17,6 +19,7 @@ public partial class SurfaceHostWindow : Window
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
+    private int _pageNumber;
     private bool _refreshing;
 
     public SurfaceHostWindow(UIPersistence persistence)
@@ -60,7 +63,7 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private async Task OpenDocumentAsync(string path)
+    internal async Task OpenDocumentAsync(string path)
     {
         if (_active is null && !await SwitchToolAsync(_kind))
         {
@@ -71,20 +74,17 @@ public partial class SurfaceHostWindow : Window
         try
         {
             session.Load(path);
-            if (!session.Pages.TryGetValue(FirstPage, out var page))
+            if (session.PageCount < FirstPage)
             {
                 Fault.Text = "The document has no pages.";
                 return;
             }
 
-            PageView.Show(page);
             var opened = session;
             session = _session;
             _session = opened;
-            AttachTool();
-            ShowProperties();
+            ShowPage(FirstPage);
             Fault.Text = string.Empty;
-            PageView.Focus();
         }
         catch (Exception ex) when (IsOpenFailure(ex))
         {
@@ -94,6 +94,52 @@ public partial class SurfaceHostWindow : Window
         {
             session?.Dispose();
         }
+    }
+
+    private void OnSave(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
+        {
+            return;
+        }
+
+        try
+        {
+            session.Save();
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (IsSaveFailure(ex))
+        {
+            Fault.Text = ex.Message;
+        }
+    }
+
+    private void OnPreviousPage(object sender, RoutedEventArgs e)
+    {
+        ShowPage(_pageNumber - 1);
+    }
+
+    private void OnNextPage(object sender, RoutedEventArgs e)
+    {
+        ShowPage(_pageNumber + 1);
+    }
+
+    private void ShowPage(int page)
+    {
+        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount)
+        {
+            return;
+        }
+
+        _pageNumber = page;
+        PageView.Show(session.Page(page));
+        AttachTool();
+        ShowProperties();
+        PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{page} / {session.PageCount}");
+        PreviousPageButton.IsEnabled = page > FirstPage;
+        NextPageButton.IsEnabled = page < session.PageCount;
+        SaveButton.IsEnabled = true;
+        PageView.Focus();
     }
 
     private async void OnRectangle(object sender, RoutedEventArgs e)
@@ -272,12 +318,12 @@ public partial class SurfaceHostWindow : Window
 
     private void AttachTool()
     {
-        if (_active is not SurfaceToolDefaults defaults || CurrentPage() is not PageSurface page || _session is not DocumentSession session)
+        if (_active is not SurfaceToolDefaults defaults || CurrentPage() is not PageSurface page)
         {
             return;
         }
 
-        page.Attach(CreateTool(session.Markup, page.Overlay, defaults));
+        page.Attach(CreateTool(page.Layer, page.Overlay, defaults));
     }
 
     private static ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
@@ -382,9 +428,9 @@ public partial class SurfaceHostWindow : Window
 
     private PageSurface? CurrentPage()
     {
-        if (_session is DocumentSession session && session.Pages.TryGetValue(FirstPage, out var page))
+        if (_session is DocumentSession session && _pageNumber >= FirstPage && _pageNumber <= session.PageCount)
         {
-            return page;
+            return session.Page(_pageNumber);
         }
 
         return null;
@@ -392,13 +438,35 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Space || PageView.IsEditing)
+        if (e.Key == Key.Space)
+        {
+            if (PageView.IsEditing)
+            {
+                return;
+            }
+
+            PageView.SetSpace(true);
+            e.Handled = true;
+            return;
+        }
+
+        if (PageView.IsEditing || e.OriginalSource is TextBox)
         {
             return;
         }
 
-        PageView.SetSpace(true);
-        e.Handled = true;
+        if (e.Key is Key.PageDown or Key.Right)
+        {
+            ShowPage(_pageNumber + 1);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.PageUp or Key.Left)
+        {
+            ShowPage(_pageNumber - 1);
+            e.Handled = true;
+        }
     }
 
     private void OnPreviewKeyUp(object sender, KeyEventArgs e)
@@ -428,5 +496,10 @@ public partial class SurfaceHostWindow : Window
             or NotSupportedException
             or FormatException
             or InvalidOperationException;
+    }
+
+    private static bool IsSaveFailure(Exception exception)
+    {
+        return IsOpenFailure(exception) || exception is ArgumentOutOfRangeException;
     }
 }

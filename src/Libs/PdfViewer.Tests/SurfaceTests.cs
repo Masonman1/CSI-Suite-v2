@@ -943,12 +943,181 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Switching_pages_keeps_markups_on_their_pages()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Equal(2, session.PageCount);
+                Assert.Same(session.Pages[1], session.Page(1));
+                Assert.Same(session.Pages[2], session.Page(2));
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.Page(0));
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.Page(3));
+
+                var first = session.Page(1);
+                var second = session.Page(2);
+                Assert.Same(session.Markup, first.Layer);
+                Assert.NotSame(session.Markup, second.Layer);
+                var rectStart = new Point(30, 40);
+                var rectEnd = new Point(120, 150);
+                first.Attach(new RectangleTool(first.Layer, first.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
+                Draw(first, rectStart, rectEnd);
+                var lineStart = new Point(40, 60);
+                var lineEnd = new Point(180, 200);
+                second.Attach(new LineTool(second.Layer, second.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+                Draw(second, lineStart, lineEnd);
+
+                var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(session.Page(1).Layer.Items));
+                var line = Assert.IsType<LineMarkup>(Assert.Single(session.Page(2).Layer.Items));
+                Assert.Equal(new Rect(rectStart, rectEnd), rectangle.Bounds);
+                Assert.Equal(lineStart, line.Start);
+                Assert.Equal(lineEnd, line.End);
+                Assert.Same(rectangle, Assert.Single(session.Markup.Items));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Save_then_load_restores_markups_on_their_pages()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .AddBookmark("Chapter", 0)
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+                SetColor(rectangleDefaults, Colors.Blue);
+                SetThickness(rectangleDefaults, 4);
+                var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
+                SetColor(lineDefaults, Colors.Green);
+                SetThickness(lineDefaults, 2);
+                var textDefaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+                SetFontSize(textDefaults, 18);
+                SetColor(textDefaults, Colors.Navy);
+                var typewriterDefaults = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
+                var calloutDefaults = LoadDefaults(storePath, SurfaceToolKind.Callout);
+
+                var first = session.Page(1);
+                var rectStart = new Point(30, 40);
+                var rectEnd = new Point(120, 150);
+                first.Attach(new RectangleTool(first.Layer, first.Overlay, rectangleDefaults));
+                Draw(first, rectStart, rectEnd);
+                var boxStart = new Point(160, 40);
+                var boxEnd = new Point(360, 150);
+                first.Attach(new TextBoxTool(first.Layer, first.Overlay, textDefaults));
+                Draw(first, boxStart, boxEnd);
+                first.CommitEdit("Hello\nWorld");
+                var insertion = new Point(80, 220);
+                first.Attach(new TypewriterTool(first.Layer, first.Overlay, typewriterDefaults));
+                Draw(first, insertion, new Point(120, 260));
+                first.CommitEdit("Typed");
+
+                var second = session.Page(2);
+                var lineStart = new Point(24, 36);
+                var lineEnd = new Point(200, 120);
+                second.Attach(new LineTool(second.Layer, second.Overlay, lineDefaults));
+                Draw(second, lineStart, lineEnd);
+                var tip = new Point(40, 220);
+                var boxOrigin = new Point(180, 40);
+                var added = new Point(30, 80);
+                second.Attach(new CalloutTool(second.Layer, second.Overlay, calloutDefaults));
+                second.PointerDown(tip);
+                second.PointerUp(tip);
+                second.PointerDown(boxOrigin);
+                second.PointerUp(boxOrigin);
+                second.CommitEdit("Note");
+                second.BeginAddLeader();
+                second.PointerDown(added);
+                second.PointerUp(added);
+
+                var rectangle = Assert.IsType<RectangleMarkup>(first.Layer.Items[0]);
+                var textBox = Assert.IsType<TextBoxMarkup>(first.Layer.Items[1]);
+                var typewriter = Assert.IsType<TypewriterMarkup>(first.Layer.Items[2]);
+                var line = Assert.IsType<LineMarkup>(second.Layer.Items[0]);
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[1]);
+                var bookmark = session.Bookmarks[0];
+                session.Save();
+
+                using var loaded = new DocumentSession();
+                loaded.Load(path);
+                Assert.Equal(2, loaded.PageCount);
+                Assert.Equal(bookmark.Title, loaded.Bookmarks[0].Title);
+                Assert.Equal(bookmark.Page, loaded.Bookmarks[0].Page);
+                Assert.Equal(bookmark.Children.Count, loaded.Bookmarks[0].Children.Count);
+
+                var loadedRectangle = Assert.IsType<RectangleMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[1]);
+                var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedLine = Assert.IsType<LineMarkup>(loaded.Page(2).Layer.Items[0]);
+                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(2).Layer.Items[1]);
+                Assert.Equal(3, loaded.Page(1).Layer.Items.Count);
+                Assert.Equal(2, loaded.Page(2).Layer.Items.Count);
+                Assert.Equal(rectangle.Bounds, loadedRectangle.Bounds);
+                Assert.Equal(Colors.Blue, loadedRectangle.Color);
+                Assert.Equal(4, loadedRectangle.Thickness);
+                Assert.Equal(textBox.Bounds, loadedText.Bounds);
+                Assert.Equal(textBox.Text, loadedText.Text);
+                Assert.Equal(textBox.FontFamily, loadedText.FontFamily);
+                Assert.Equal(textBox.FontSize, loadedText.FontSize);
+                Assert.Equal(textBox.Color, loadedText.Color);
+                Assert.Equal(typewriter.Insertion, loadedTypewriter.Insertion);
+                Assert.Equal(typewriter.Text, loadedTypewriter.Text);
+                Assert.Equal(typewriter.FontFamily, loadedTypewriter.FontFamily);
+                Assert.Equal(typewriter.FontSize, loadedTypewriter.FontSize);
+                Assert.Equal(typewriter.Color, loadedTypewriter.Color);
+                Assert.Equal(line.Start, loadedLine.Start);
+                Assert.Equal(line.End, loadedLine.End);
+                Assert.Equal(Colors.Green, loadedLine.Color);
+                Assert.Equal(2, loadedLine.Thickness);
+                Assert.Equal(callout.Box, loadedCallout.Box);
+                Assert.Equal(callout.Text, loadedCallout.Text);
+                Assert.Equal(callout.FontFamily, loadedCallout.FontFamily);
+                Assert.Equal(callout.FontSize, loadedCallout.FontSize);
+                Assert.Equal(callout.Color, loadedCallout.Color);
+                Assert.Equal(callout.LeaderCount, loadedCallout.LeaderCount);
+                Assert.Equal(callout.LeaderTip(0), loadedCallout.LeaderTip(0));
+                Assert.Equal(callout.LeaderTip(1), loadedCallout.LeaderTip(1));
+                Assert.Empty(loaded.Page(1).Layer.Items.OfType<LineMarkup>());
+                Assert.Empty(loaded.Page(2).Layer.Items.OfType<RectangleMarkup>());
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static void AssertLoaded(DocumentSession session, string path)
     {
         using var renderer = new PdfPageRenderer();
         renderer.Load(path);
         Assert.Equal(path, session.Path);
         Assert.Equal(renderer.PageCount, session.Pages.Count);
+        Assert.Equal(renderer.PageCount, session.PageCount);
         Assert.Equal(renderer.Bookmarks.Count, session.Bookmarks.Count);
         for (var index = 0; index < renderer.Bookmarks.Count; index++)
         {
@@ -960,10 +1129,20 @@ public sealed class SurfaceTests
         for (var number = 1; number <= renderer.PageCount; number++)
         {
             var surface = session.Pages[number];
+            Assert.Same(session.Page(number), surface);
             Assert.NotEmpty(surface.Content.Children);
             Assert.False(surface.Content.Bounds.IsEmpty);
-            Assert.Same(session.Markup.Drawing, surface.Markup);
+            Assert.Empty(surface.Layer.Items);
             Assert.Empty(surface.Markup.Children);
+            if (number == 1)
+            {
+                Assert.Same(session.Markup.Drawing, surface.Markup);
+                Assert.Same(session.Markup, surface.Layer);
+            }
+            else
+            {
+                Assert.NotSame(session.Markup, surface.Layer);
+            }
             Assert.Empty(surface.Overlay.Children);
             Assert.Empty(surface.Adorners.Children);
             Assert.Null(surface.Selected);

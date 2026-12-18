@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using PdfLibrary.Document;
@@ -19,6 +20,13 @@ internal sealed class VectorPage : IDisposable
     {
         Close();
         _document = PdfDocument.Load(path);
+    }
+
+    public void Open(byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        Close();
+        _document = PdfDocument.Load(new MemoryStream(pdf), leaveOpen: false);
     }
 
     public bool TryPage(int page, out DrawingImage image, out Size size)

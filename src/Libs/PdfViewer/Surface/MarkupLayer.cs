@@ -18,6 +18,12 @@ internal sealed class MarkupLayer
         _items.Add(item);
     }
 
+    public void Clear()
+    {
+        _items.Clear();
+        Rebuild();
+    }
+
     public IMarkup? HitTest(Point point)
     {
         for (var index = _items.Count - 1; index >= 0; index--)

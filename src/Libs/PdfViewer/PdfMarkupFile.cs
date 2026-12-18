@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -17,52 +16,24 @@ internal static class PdfMarkupFile
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(store);
-        var payload = Payload(store);
-        var document = PdfCrossReference.Open(pdf);
-        var catalog = document.Dict(document.Root);
-        if (payload is null && catalog.Get(EntryName) is null)
-        {
-            return pdf;
-        }
-
-        int? markup = null;
-        var objects = new List<PdfObject>();
-        if (payload is not null)
-        {
-            markup = document.Size;
-            objects.Add(new PdfObject(markup.Value, ObjectBody(payload)));
-        }
-
-        objects.Add(new PdfObject(document.Root, Catalog(catalog, markup)));
-        return document.Append(objects);
+        return PdfPayload.Write(pdf, EntryName, PayloadName, Payload(store));
     }
 
     public static void ReadInto(byte[] pdf, MarkupStore store)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(store);
-        var document = PdfCrossReference.TryOpen(pdf);
-        if (document is null)
+        var payload = PdfPayload.Read(pdf, EntryName, PayloadName);
+        if (payload is null)
         {
             Empty(store);
             return;
-        }
-
-        if (document.Dict(document.Root).Get(EntryName) is not PdfRef reference)
-        {
-            Empty(store);
-            return;
-        }
-
-        if (document.Dict(reference.Number).Get(PayloadName) is not PdfRaw raw)
-        {
-            throw new InvalidDataException("The saved markup is missing.");
         }
 
         FileDocument? file;
         try
         {
-            file = JsonSerializer.Deserialize<FileDocument>(JsonText(raw.Text));
+            file = JsonSerializer.Deserialize<FileDocument>(payload);
         }
         catch (JsonException ex)
         {
@@ -114,117 +85,6 @@ internal static class PdfMarkupFile
             Clouds = clouds.ConvertAll(CloudRecordOf)
         };
         return JsonSerializer.SerializeToUtf8Bytes(file);
-    }
-
-    private static string Catalog(PdfDict catalog, int? markup)
-    {
-        var text = new StringBuilder();
-        text.Append("<<");
-        foreach (var (name, value) in catalog.Items)
-        {
-            if (name == EntryName)
-            {
-                continue;
-            }
-
-            text.Append(' ');
-            text.Append(PdfTokenReader.WriteName(name));
-            text.Append(' ');
-            text.Append(PdfTokenReader.Write(value));
-        }
-
-        if (markup is int number)
-        {
-            text.Append(' ');
-            text.Append(PdfTokenReader.WriteName(EntryName));
-            text.Append(' ');
-            text.Append(number.ToString(CultureInfo.InvariantCulture));
-            text.Append(" 0 R");
-        }
-
-        text.Append(" >>");
-        return text.ToString();
-    }
-
-    private static string ObjectBody(byte[] json)
-    {
-        var text = new StringBuilder();
-        text.Append("<< ");
-        text.Append(PdfTokenReader.WriteName(PayloadName));
-        text.Append(' ');
-        text.Append(Hex(json));
-        text.Append(" >>");
-        return text.ToString();
-    }
-
-    private static string Hex(byte[] data)
-    {
-        var text = new StringBuilder(data.Length * 2 + 2);
-        text.Append('<');
-        foreach (var value in data)
-        {
-            text.Append(value.ToString("X2", CultureInfo.InvariantCulture));
-        }
-
-        text.Append('>');
-        return text.ToString();
-    }
-
-    private static string JsonText(string raw)
-    {
-        if (raw.Length < 2 || raw[0] != '<' || raw[^1] != '>')
-        {
-            throw new InvalidDataException("The saved markup is invalid.");
-        }
-
-        var hex = raw.AsSpan(1, raw.Length - 2);
-        var bytes = new byte[hex.Length / 2];
-        var count = 0;
-        var high = -1;
-        foreach (var character in hex)
-        {
-            if (character is ' ' or '\n' or '\r' or '\t' or '\f')
-            {
-                continue;
-            }
-
-            var nibble = HexValue(character);
-            if (high < 0)
-            {
-                high = nibble;
-                continue;
-            }
-
-            bytes[count++] = (byte)((high << 4) + nibble);
-            high = -1;
-        }
-
-        if (high >= 0 || count == 0)
-        {
-            throw new InvalidDataException("The saved markup is invalid.");
-        }
-
-        return Encoding.UTF8.GetString(bytes, 0, count);
-    }
-
-    private static int HexValue(char character)
-    {
-        if (character is >= '0' and <= '9')
-        {
-            return character - '0';
-        }
-
-        if (character is >= 'A' and <= 'F')
-        {
-            return character - 'A' + 10;
-        }
-
-        if (character is >= 'a' and <= 'f')
-        {
-            return character - 'a' + 10;
-        }
-
-        throw new InvalidDataException("The saved markup is invalid.");
     }
 
     private static List<PdfMarkup> Strokes(List<StrokeRecord>? records)

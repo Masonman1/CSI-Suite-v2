@@ -16,6 +16,13 @@ internal sealed class TypewriterMarkup : IMarkup, ITextEdit
         _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
     }
 
+    internal static TypewriterMarkup Restore(Point insertion, SurfaceText style, string text)
+    {
+        var markup = new TypewriterMarkup(insertion, style);
+        markup.Commit(text);
+        return markup;
+    }
+
     public Point Insertion { get; private set; }
 
     public TextContent Content => _content;

@@ -61,6 +61,13 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         return new CalloutMarkup(box, [tip], style);
     }
 
+    internal static CalloutMarkup Restore(Rect box, IReadOnlyList<Point> tips, SurfaceText style, string text)
+    {
+        var markup = new CalloutMarkup(box, tips, style);
+        markup.Commit(text);
+        return markup;
+    }
+
     public Point LeaderTip(int index)
     {
         return _tips[index];
