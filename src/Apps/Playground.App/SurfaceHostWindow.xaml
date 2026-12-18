@@ -3,10 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Playground.App"
         xmlns:core="clr-namespace:Common.Core;assembly=Common.Core"
-        Title="Surface"
+        Title="Playground"
         Width="{x:Static core:WindowSize.Width}"
         Height="{x:Static core:WindowSize.Height}"
-        WindowStartupLocation="CenterScreen"
         Background="{StaticResource App.Background}"
         Foreground="{StaticResource App.Foreground}"
         FontSize="{StaticResource App.FontSize}">

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
+using Common.UI;
 using Microsoft.Win32;
 using PdfViewer;
 
@@ -17,25 +18,43 @@ public partial class SurfaceHostWindow : Window
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
 
     private readonly UIPersistence _persistence;
+    private readonly WindowPlacement _placement;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampLibrary? _stamps;
     private StampSource? _stamp;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
+    private Task _placementSaved = Task.CompletedTask;
     private int _pageNumber;
     private bool _refreshing;
 
-    public SurfaceHostWindow(UIPersistence persistence)
+    internal Task PlacementSaved => _placementSaved;
+
+    public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement)
     {
         ArgumentNullException.ThrowIfNull(persistence);
+        ArgumentNullException.ThrowIfNull(placement);
         _persistence = persistence;
+        _placement = placement;
         InitializeComponent();
+        WindowBounds.Apply(this, placement);
         PageView.SelectionChanged += OnSelectionChanged;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
         Closed += OnClosed;
+    }
+
+    internal void Report(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        Fault.Text = message;
+    }
+
+    internal Task LoadSampleAsync()
+    {
+        return OpenDocumentAsync(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -773,12 +792,15 @@ public partial class SurfaceHostWindow : Window
         e.Handled = true;
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
         PageView.SelectionChanged -= OnSelectionChanged;
+        var bounds = WindowBounds.Read(this);
         _session?.Dispose();
         _session = null;
+        _placementSaved = WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, Report);
+        await _placementSaved;
     }
 
     private static bool IsOpenFailure(Exception exception)

@@ -20,10 +20,10 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path));
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
                 try
                 {
-                    Assert.Equal("Surface", window.Title);
+                    Assert.Equal("Playground", window.Title);
                     Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
@@ -47,6 +47,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
                 }
             });
         }
@@ -64,7 +65,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path));
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
                 try
                 {
                     window.Show();
@@ -94,6 +95,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
                 }
             });
         }
@@ -111,7 +113,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path));
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
                 try
                 {
                     window.Show();
@@ -137,6 +139,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
                 }
             });
         }
@@ -154,7 +157,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path));
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
                 try
                 {
                     window.Show();
@@ -182,6 +185,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
                 }
             });
         }
@@ -204,7 +208,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings));
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
                 try
                 {
                     var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));
@@ -248,6 +252,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
                 }
             });
         }
@@ -258,6 +263,46 @@ public sealed class SurfaceHostTests
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public void Surface_host_loads_the_sample_through_the_session()
+    {
+        var settings = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
+                    var save = Assert.IsType<Button>(window.FindName("SaveButton"));
+                    Assert.Equal(string.Empty, label.Text);
+                    Assert.False(save.IsEnabled);
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.LoadSampleAsync();
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    Assert.Equal("1 / 2", label.Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(save.IsEnabled);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    MarkupPropertyTests.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
         }
     }
 }

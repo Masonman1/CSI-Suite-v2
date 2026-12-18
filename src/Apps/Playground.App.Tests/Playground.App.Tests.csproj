@@ -12,6 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="..\Playground.App\sample.pdf" Link="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Playground.App\Playground.App.csproj" />
     <ProjectReference Include="..\..\Libs\PdfViewer.Tests\PdfViewer.Tests.csproj" />
   </ItemGroup>

@@ -16,10 +16,14 @@ public partial class App : Application
         Startup -= OnStarted;
         ThemeManager.Apply(Resources);
         var persistence = new UIPersistence(UiJsonPath.Build("Playground"));
-        var viewModel = new MainWindowViewModel(persistence);
-        var placement = await WindowPlacementLoad.LoadAsync(persistence, viewModel.Report);
-        var window = new MainWindow(persistence, placement) { DataContext = viewModel };
-
+        string? placementError = null;
+        var placement = await WindowPlacementLoad.LoadAsync(persistence, message => placementError = message);
+        var window = new SurfaceHostWindow(persistence, placement);
         window.Show();
+        await window.LoadSampleAsync();
+        if (placementError is not null)
+        {
+            window.Report(placementError);
+        }
     }
 }

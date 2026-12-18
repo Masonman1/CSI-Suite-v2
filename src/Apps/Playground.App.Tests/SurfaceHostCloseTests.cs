@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using Common.Core;
 using Playground.App;
 using PdfViewer.Tests;
@@ -7,7 +8,7 @@ using Xunit;
 
 namespace Playground.App.Tests;
 
-public sealed class MainWindowCloseTests
+public sealed class SurfaceHostCloseTests
 {
     [Fact]
     public async Task Close_with_maximized_window_does_not_throw()
@@ -19,7 +20,7 @@ public sealed class MainWindowCloseTests
             await new WindowPlacement().SaveAsync(store, 12, 24, 800, 600, "Normal");
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement());
+                var window = new SurfaceHostWindow(store, new WindowPlacement());
                 window.WindowState = WindowState.Maximized;
                 window.Close();
                 MarkupPropertyTests.Await(window.PlacementSaved);
@@ -51,7 +52,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement())
+                var window = new SurfaceHostWindow(store, new WindowPlacement())
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -20,
@@ -75,7 +76,7 @@ public sealed class MainWindowCloseTests
             Assert.Equal("Normal", loaded.State);
             ViewerTestHost.Run(() =>
             {
-                var restored = new MainWindow(store, loaded);
+                var restored = new SurfaceHostWindow(store, loaded);
                 try
                 {
                     Assert.Equal(-20, restored.Left);
@@ -108,10 +109,8 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(Path.Combine(blocker, "ui.json"));
             ViewerTestHost.Run(() =>
             {
-                var viewModel = new MainWindowViewModel(store);
-                var window = new MainWindow(store, new WindowPlacement())
+                var window = new SurfaceHostWindow(store, new WindowPlacement())
                 {
-                    DataContext = viewModel,
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = 12,
                     Top = 24,
@@ -120,7 +119,7 @@ public sealed class MainWindowCloseTests
                 };
                 window.Close();
                 MarkupPropertyTests.Await(window.PlacementSaved);
-                Assert.Equal(expected, viewModel.Status);
+                Assert.Equal(expected, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
             });
         }
         finally
