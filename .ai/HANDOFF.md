@@ -1,7 +1,7 @@
-Success: Window placement owner and async fixes
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/Playground.App/App.xaml.cs, src/Apps/Playground.App/MainWindow.xaml.cs, src/Libs/Common.UI/RelayCommand.cs, src/Libs/Common.UI/WindowPlacementSave.cs
+Success: MVVM composition
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowCloseTests.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/Playground.App.Tests/MainWindowViewModelTests.cs, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/Playground.App/MainWindowViewModel.cs
 Deviation: none
 Notes for next session:
-- Close-save lives in Common.UI.WindowPlacementSave.SaveAsync. Each Closed handler awaits that task and supplies its own report callback.
-- App startup work runs in the Startup handler OnStarted. There is no OnStartup override.
-- RelayCommand.Execute is void. A faulted or canceled task is surfaced with GetResult when the task completes.
+- PdfViewer App creates MainWindowViewModel with the window as IPdfHostShell and assigns DataContext. The window does not construct the view model.
+- Playground loads sample.pdf through MainWindowViewModel.LoadSample after markup defaults are restored. OnLoaded passes Viewer.Load.
+- Startup work stays in OnStarted. There is no OnStartup override.

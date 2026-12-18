@@ -54,6 +54,15 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void LoadSample_passes_the_sample_pdf_path()
+    {
+        var viewModel = new MainWindowViewModel(new UIPersistence(TempFiles.NewPath()));
+        string? loaded = null;
+        viewModel.LoadSample(path => loaded = path);
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "sample.pdf"), loaded);
+    }
+
+    [Fact]
     public async Task Failed_save_sets_status_to_the_io_message_and_leaves_commands_enabled()
     {
         var blocker = Path.Combine(Path.GetTempPath(), "csi-block-" + Guid.NewGuid().ToString("N"));

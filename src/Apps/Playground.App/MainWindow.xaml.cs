@@ -1,5 +1,4 @@
-﻿using System.IO;
-using System.Windows;
+﻿using System.Windows;
 using Common.Core;
 using Common.UI;
 
@@ -29,19 +28,23 @@ public partial class MainWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        var viewModel = DataContext as MainWindowViewModel;
         try
         {
             await Viewer.RestoreMarkupDefaultsAsync(_persistence);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            if (DataContext is MainWindowViewModel viewModel)
+            if (viewModel is not null)
             {
                 viewModel.Report(ex.Message);
             }
         }
 
-        Viewer.Load(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+        if (viewModel is not null)
+        {
+            viewModel.LoadSample(Viewer.Load);
+        }
     }
 
     private void OnPersistenceFault(object? sender, PersistenceFault fault)

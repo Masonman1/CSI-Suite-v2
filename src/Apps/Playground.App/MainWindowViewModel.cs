@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Input;
 using Common.Core;
 using Common.UI;
@@ -39,6 +40,12 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(message);
         Status = message;
+    }
+
+    public void LoadSample(Action<string> load)
+    {
+        ArgumentNullException.ThrowIfNull(load);
+        load(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
     }
 
     public ICommand SaveCommand => _saveCommand;

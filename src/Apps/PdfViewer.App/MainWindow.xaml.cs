@@ -16,31 +16,33 @@ public partial class MainWindow : Window, IPdfHostShell
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
-    private readonly MainWindowViewModel _viewModel;
     private Task _placementSaved = Task.CompletedTask;
 
     internal Task PlacementSaved => _placementSaved;
 
-    public MainWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
+    public MainWindow(UIPersistence persistence, WindowPlacement placement)
     {
         ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(placement);
-        ArgumentNullException.ThrowIfNull(stamps);
         InitializeComponent();
         _persistence = persistence;
         _placement = placement;
         WindowBounds.Apply(this, placement);
-        _viewModel = new MainWindowViewModel(this, stamps);
-        DataContext = _viewModel;
         Viewer.PersistenceFault += OnPersistenceFault;
         Closed += OnClosed;
     }
 
-    public void Report(string message) => _viewModel.Report(message);
+    public void Report(string message)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.Report(message);
+        }
+    }
 
     private void OnPersistenceFault(object? sender, PersistenceFault fault)
     {
-        _viewModel.Report(fault.Exception.Message);
+        Report(fault.Exception.Message);
     }
 
     string? IPdfHostShell.ChooseOpenPath()
@@ -169,7 +171,7 @@ public partial class MainWindow : Window, IPdfHostShell
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            _viewModel.Report(ex.Message);
+            Report(ex.Message);
         }
     }
 }

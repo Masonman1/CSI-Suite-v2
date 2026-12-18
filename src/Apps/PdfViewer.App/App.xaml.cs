@@ -24,7 +24,8 @@ public partial class App : Application
         string? placementError = null;
         var placement = await WindowPlacementLoad.LoadAsync(persistence, message => placementError = message);
 
-        var window = new MainWindow(persistence, placement, stamps);
+        var window = new MainWindow(persistence, placement);
+        window.DataContext = new MainWindowViewModel(window, stamps);
         if (placementError is not null)
         {
             window.Report(placementError);

@@ -20,7 +20,7 @@ public sealed class MainWindowCloseTests
             await new WindowPlacement().SaveAsync(store, 12, 24, 800, 600, "Normal");
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))));
+                var window = new MainWindow(store, new WindowPlacement());
                 window.WindowState = WindowState.Maximized;
                 window.Close();
                 MarkupPropertyTests.Await(window.PlacementSaved);
@@ -52,7 +52,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))))
+                var window = new MainWindow(store, new WindowPlacement())
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -20,
@@ -92,7 +92,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(Path.Combine(blocker, "ui.json"));
             ViewerTestHost.Run(() =>
             {
-                var window = new MainWindow(store, new WindowPlacement(), new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))))
+                var window = new MainWindow(store, new WindowPlacement())
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = 12,
@@ -100,6 +100,7 @@ public sealed class MainWindowCloseTests
                     Width = 800,
                     Height = 600
                 };
+                window.DataContext = new MainWindowViewModel(window, new StampLibrary(Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"))));
                 window.Close();
                 MarkupPropertyTests.Await(window.PlacementSaved);
                 var viewModel = Assert.IsType<MainWindowViewModel>(window.DataContext);
