@@ -78,6 +78,24 @@ internal sealed class PdfCrossReference
         return new PdfCrossReference(data, offsets, trailer, xref);
     }
 
+    public static PdfCrossReference? TryOpen(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (!HasClassicXref(data))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Open(data);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public byte[] Append(IReadOnlyList<PdfObject> objects)
     {
         using var output = new MemoryStream();
@@ -225,6 +243,46 @@ internal sealed class PdfCrossReference
         }
 
         return value;
+    }
+
+    private static bool HasClassicXref(byte[] data)
+    {
+        var start = Last(data, "startxref"u8);
+        if (start < 0)
+        {
+            return false;
+        }
+
+        var index = start + "startxref".Length;
+        while (index < data.Length && IsXrefSpace(data[index]))
+        {
+            index++;
+        }
+
+        var end = index;
+        while (end < data.Length && data[end] is >= (byte)'0' and <= (byte)'9')
+        {
+            end++;
+        }
+
+        if (end == index
+            || !int.TryParse(
+                Encoding.Latin1.GetString(data, index, end - index),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var offset)
+            || offset < 0
+            || offset >= data.Length)
+        {
+            return false;
+        }
+
+        return new PdfTokenReader(data, offset).TryKeyword("xref");
+    }
+
+    private static bool IsXrefSpace(byte value)
+    {
+        return value is 0 or 9 or 10 or 12 or 13 or 32;
     }
 
     private static int Last(byte[] data, ReadOnlySpan<byte> pattern)

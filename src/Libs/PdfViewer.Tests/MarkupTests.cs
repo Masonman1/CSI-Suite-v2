@@ -373,7 +373,7 @@ public sealed class MarkupTests
     }
 
     [Fact]
-    public void Save_split_and_extract_leave_text_markups_off_the_file()
+    public void Save_then_load_keeps_text_while_split_and_extract_omit_it()
     {
         ViewerTestHost.RunShown(control =>
         {
@@ -381,31 +381,106 @@ public sealed class MarkupTests
             control.BeginTypewriter();
             ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(20, 30));
             CommitText(control, "OverlayOnly");
-
-            Assert.DoesNotContain("OverlayOnly", Latin1(control.Save()));
-            Assert.DoesNotContain("OverlayOnly", Latin1(control.ExtractPages(1)));
             var kept = Assert.Single(control.TextMarkupsOn(1));
 
             var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
+            var savedPath = Path.Combine(directory, "saved.pdf");
             var path = Path.Combine(directory, "book.pdf");
+            File.WriteAllBytes(savedPath, control.Save());
             File.Copy(ViewerTestHost.SamplePath, path);
             try
             {
+                using (var loaded = new PdfViewerControl())
+                {
+                    loaded.Load(savedPath);
+                    var text = Assert.Single(loaded.TextMarkupsOn(1));
+                    Assert.Equal(kept.Text, text.Text);
+                    Assert.Equal(kept.Start, text.Start);
+                    Assert.Equal(kept.FontSize, text.FontSize);
+                    Assert.Equal(kept.Color, text.Color);
+                }
+
+                Assert.DoesNotContain("OverlayOnly", Latin1(control.ExtractPages(1)));
                 foreach (var file in control.SplitByPage(path))
                 {
                     Assert.DoesNotContain("OverlayOnly", Latin1(File.ReadAllBytes(file)));
                 }
 
-                var text = Assert.Single(control.TextMarkupsOn(1));
-                Assert.Equal(kept.Text, text.Text);
-                Assert.Equal(kept.Start, text.Start);
+                var still = Assert.Single(control.TextMarkupsOn(1));
+                Assert.Equal(kept.Text, still.Text);
+                Assert.Equal(kept.Start, still.Start);
             }
             finally
             {
                 Directory.Delete(directory, true);
             }
         });
+    }
+
+    [Fact]
+    public void Save_then_load_keeps_markups_from_the_file_and_the_session()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "marked.pdf");
+        try
+        {
+            ViewerTestHost.RunShown(control =>
+            {
+                var window = Window.GetWindow(control)!;
+                control.BeginLine();
+                control.MarkupColor = Colors.Red;
+                control.MarkupThickness = 2;
+                ViewerTestHost.Drag(window, control.PageImage, new Point(20, 30), new Point(60, 70));
+                control.AddBookmark(null, "Kept", 1);
+                File.WriteAllBytes(path, control.Save());
+            });
+
+            ViewerTestHost.RunShown(control =>
+            {
+                var window = Window.GetWindow(control)!;
+                control.Load(path);
+                var loaded = Assert.Single(control.MarkupsOn(1));
+                Assert.Equal(MarkupKind.Line, loaded.Kind);
+                Assert.Equal(Colors.Red, loaded.Color);
+                Assert.Equal(2d, loaded.Thickness);
+                AssertNear(loaded.Start, new Point(20, 30));
+                AssertNear(loaded.End, new Point(60, 70));
+                Assert.Equal("Kept", Assert.Single(control.Bookmarks).Title);
+                Assert.Equal(1, control.Bookmarks[0].Page);
+
+                control.BeginLine();
+                control.MarkupColor = Colors.Blue;
+                control.MarkupThickness = 4;
+                ViewerTestHost.Drag(window, control.PageImage, new Point(12, 16), new Point(36, 28));
+                File.WriteAllBytes(Path.Combine(directory, "session.pdf"), control.Save());
+            }, null, 800);
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var control = new PdfViewerControl();
+                control.Load(Path.Combine(directory, "session.pdf"));
+                var lines = control.MarkupsOn(1);
+                Assert.Equal(2, lines.Count);
+                Assert.Equal(MarkupKind.Line, lines[0].Kind);
+                Assert.Equal(Colors.Red, lines[0].Color);
+                Assert.Equal(2d, lines[0].Thickness);
+                AssertNear(lines[0].Start, new Point(20, 30));
+                AssertNear(lines[0].End, new Point(60, 70));
+                Assert.Equal(MarkupKind.Line, lines[1].Kind);
+                Assert.Equal(Colors.Blue, lines[1].Color);
+                Assert.Equal(4d, lines[1].Thickness);
+                AssertNear(lines[1].Start, new Point(12, 16));
+                AssertNear(lines[1].End, new Point(36, 28));
+                Assert.Equal("Kept", Assert.Single(control.Bookmarks).Title);
+                Assert.Equal(1, control.Bookmarks[0].Page);
+            });
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]

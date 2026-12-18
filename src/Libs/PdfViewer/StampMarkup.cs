@@ -111,6 +111,11 @@ internal sealed class StampMarkup
         return new StampMarkup(Kind, Image, Pdf, Drawing, PageSize, Page, bounds.TopLeft, Scale, bounds.Size);
     }
 
+    internal StampMarkup WithPlaced(Size placed)
+    {
+        return new StampMarkup(Kind, Image, Pdf, Drawing, PageSize, Page, Position, Scale, placed);
+    }
+
     internal static BitmapSource Freeze(BitmapSource image)
     {
         ArgumentNullException.ThrowIfNull(image);

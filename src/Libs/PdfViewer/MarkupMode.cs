@@ -437,6 +437,16 @@ internal sealed class MarkupMode
         return ended;
     }
 
+    internal byte[] WriteStore(byte[] pdf)
+    {
+        return PdfMarkupFile.Write(pdf, _store);
+    }
+
+    internal void ReadStore(byte[] pdf)
+    {
+        PdfMarkupFile.ReadInto(pdf, _store);
+    }
+
     public IReadOnlyList<PdfMarkup> On(int page)
     {
         return _store.ForPage(page);

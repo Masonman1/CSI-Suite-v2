@@ -319,7 +319,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDocument();
-        return PdfOutlineWriter.Write(_renderer.CopyDocument(), Bookmarks);
+        return _markup.WriteStore(PdfOutlineWriter.Write(_renderer.CopyDocument(), Bookmarks));
     }
 
     public IReadOnlyList<string> SplitByPage(string? path = null)
@@ -666,6 +666,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
         CloseTextEditor();
         var ended = _crop.Stop();
         ReleasePointerCapture(_markup.Clear() || ended);
+        _markup.ReadStore(_renderer.CopyDocument());
         ShowBookmarks(_renderer.Bookmarks);
         _primary.ClearShownPage();
         _primary.Scale.Clear(PageImage);

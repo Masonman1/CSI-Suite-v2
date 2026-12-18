@@ -128,6 +128,85 @@ internal sealed class MarkupStore
         _clouds.Clear();
     }
 
+    public void CopyTo(
+        List<PdfMarkup> strokes,
+        List<TextMarkup> text,
+        List<StampMarkup> stamps,
+        List<CalloutMarkup> callouts,
+        List<CloudMarkup> clouds)
+    {
+        ArgumentNullException.ThrowIfNull(strokes);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(stamps);
+        ArgumentNullException.ThrowIfNull(callouts);
+        ArgumentNullException.ThrowIfNull(clouds);
+        strokes.Clear();
+        text.Clear();
+        stamps.Clear();
+        callouts.Clear();
+        clouds.Clear();
+        CopyPages(_pages, strokes);
+        CopyPages(_text, text);
+        CopyPages(_stamps, stamps);
+        CopyPages(_callouts, callouts);
+        CopyPages(_clouds, clouds);
+    }
+
+    public void ReplaceAll(
+        IReadOnlyList<PdfMarkup> strokes,
+        IReadOnlyList<TextMarkup> text,
+        IReadOnlyList<StampMarkup> stamps,
+        IReadOnlyList<CalloutMarkup> callouts,
+        IReadOnlyList<CloudMarkup> clouds)
+    {
+        ArgumentNullException.ThrowIfNull(strokes);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(stamps);
+        ArgumentNullException.ThrowIfNull(callouts);
+        ArgumentNullException.ThrowIfNull(clouds);
+        Clear();
+        foreach (var markup in strokes)
+        {
+            Add(markup);
+        }
+
+        foreach (var markup in text)
+        {
+            Add(markup);
+        }
+
+        foreach (var markup in stamps)
+        {
+            Add(markup);
+        }
+
+        foreach (var markup in callouts)
+        {
+            Add(markup);
+        }
+
+        foreach (var markup in clouds)
+        {
+            Add(markup);
+        }
+    }
+
+    private static void CopyPages<T>(Dictionary<int, List<T>> pages, List<T> target)
+    {
+        if (pages.Count == 0)
+        {
+            return;
+        }
+
+        var keys = new int[pages.Count];
+        pages.Keys.CopyTo(keys, 0);
+        Array.Sort(keys);
+        foreach (var key in keys)
+        {
+            target.AddRange(pages[key]);
+        }
+    }
+
     private static void AddPage<T>(Dictionary<int, List<T>> pages, int page, T markup)
     {
         if (!pages.TryGetValue(page, out var list))
