@@ -214,14 +214,16 @@ public sealed class SurfaceHostTests
                 {
                     var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));
                     var next = Assert.IsType<Button>(window.FindName("NextPageButton"));
-                    var save = Assert.IsType<Button>(window.FindName("SaveButton"));
+                    var save = Assert.IsType<MenuItem>(window.FindName("SaveButton"));
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
                     Assert.Equal("Previous", previous.Content);
                     Assert.Equal("Next", next.Content);
-                    Assert.Equal("Save", save.Content);
+                    Assert.Equal("Save", save.Header);
                     Assert.False(previous.IsEnabled);
                     Assert.False(next.IsEnabled);
                     Assert.False(save.IsEnabled);
+                    Assert.Equal(string.Empty, field.Text);
                     Assert.Equal(string.Empty, label.Text);
                     window.Show();
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
@@ -229,12 +231,14 @@ public sealed class SurfaceHostTests
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
-                    Assert.Equal("1 / 2", label.Text);
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.False(previous.IsEnabled);
                     Assert.True(next.IsEnabled);
                     next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("2 / 2", label.Text);
+                    Assert.Equal("2", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.True(previous.IsEnabled);
                     Assert.False(next.IsEnabled);
                     var source = PresentationSource.FromVisual(window);
@@ -244,10 +248,12 @@ public sealed class SurfaceHostTests
                         RoutedEvent = Keyboard.PreviewKeyDownEvent
                     };
                     window.RaiseEvent(up);
-                    Assert.Equal("1 / 2", label.Text);
-                    save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
+                    save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
-                    Assert.Equal("1 / 2", label.Text);
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.True(save.IsEnabled);
                 }
                 finally
@@ -278,8 +284,10 @@ public sealed class SurfaceHostTests
                 var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
                 try
                 {
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
-                    var save = Assert.IsType<Button>(window.FindName("SaveButton"));
+                    var save = Assert.IsType<MenuItem>(window.FindName("SaveButton"));
+                    Assert.Equal(string.Empty, field.Text);
                     Assert.Equal(string.Empty, label.Text);
                     Assert.False(save.IsEnabled);
                     window.Show();
@@ -288,7 +296,8 @@ public sealed class SurfaceHostTests
                     var opening = window.LoadSampleAsync();
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
-                    Assert.Equal("1 / 2", label.Text);
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
                     Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
                     Assert.True(save.IsEnabled);
@@ -304,6 +313,83 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(settings);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_changes_page_from_the_thumbnail_list_and_the_bottom_bar()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Three", 72, 520, "Helvetica", 12))
+                .AddBookmark("Notes", 1)
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
+                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    Assert.Equal(3, list.Items.Count);
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 3", label.Text);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    list.SelectedIndex = 2;
+                    Assert.Equal("3", field.Text);
+                    Assert.Equal("/ 3", label.Text);
+                    var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+                    var bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
+                    Assert.Equal("Notes", bookmark.Header);
+                    bookmark.IsSelected = true;
+                    Assert.Equal("2", field.Text);
+                    var last = Assert.IsType<Button>(window.FindName("LastPageButton"));
+                    var first = Assert.IsType<Button>(window.FindName("FirstPageButton"));
+                    last.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("3", field.Text);
+                    Assert.False(last.IsEnabled);
+                    first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    Assert.False(first.IsEnabled);
+                    field.Text = "2";
+                    field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    Assert.Equal("2", field.Text);
+                    Assert.Equal("/ 3", label.Text);
+                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(window.FindName("PropertiesBar")).Visibility);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<Border>(window.FindName("PropertiesBar")).Visibility);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 }

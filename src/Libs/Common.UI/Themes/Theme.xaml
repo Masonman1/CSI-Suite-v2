@@ -15,5 +15,18 @@
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>
     <Thickness x:Key="App.SwatchBorder">1</Thickness>
     <Thickness x:Key="App.PaneTabBorder">0,0,0,1</Thickness>
+    <Thickness x:Key="App.TopRule">0,1,0,0</Thickness>
+    <Thickness x:Key="App.RightRule">0,0,1,0</Thickness>
+    <Thickness x:Key="App.ThumbCaptionMargin">0,4,0,8</Thickness>
     <sys:Double x:Key="App.SeparatorWidth">1</sys:Double>
+    <sys:Double x:Key="App.ChromeFontSize">13</sys:Double>
+    <sys:Double x:Key="App.PaneWidth">168</sys:Double>
+    <sys:Double x:Key="App.ThumbWidth">96</sys:Double>
+    <sys:Double x:Key="App.ThumbHeight">128</sys:Double>
+    <SolidColorBrush x:Key="App.ChromeBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.PaneBackground" Color="#F7F5F0" />
+    <SolidColorBrush x:Key="App.DocumentBackground" Color="#E4E0D6" />
+    <SolidColorBrush x:Key="App.Border" Color="#D0CBC0" />
+    <SolidColorBrush x:Key="App.ActiveTool" Color="#D9D3C5" />
+    <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
 </ResourceDictionary>

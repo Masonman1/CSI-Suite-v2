@@ -28,10 +28,14 @@ public sealed class SurfacePageView : FrameworkElement
     private bool _panning;
     private bool _drawing;
     private bool _space;
+    private bool _hand;
+    private bool _select;
     private bool _suppressDraw;
     private TextEditAdorner? _adorner;
 
     public event EventHandler? SelectionChanged;
+
+    internal event EventHandler? TransformChanged;
 
     public SurfacePageView()
     {
@@ -76,6 +80,47 @@ public sealed class SurfacePageView : FrameworkElement
     {
         _space = down;
         UpdateCursor();
+    }
+
+    internal void SetHand(bool hand)
+    {
+        _hand = hand;
+        UpdateCursor();
+    }
+
+    internal void SetSelect(bool select)
+    {
+        _select = select;
+        UpdateCursor();
+    }
+
+    internal void ZoomIn()
+    {
+        ZoomAt(ViewCenter(), WheelFactor);
+    }
+
+    internal void ZoomOut()
+    {
+        ZoomAt(ViewCenter(), 1d / WheelFactor);
+    }
+
+    internal void FitWidth()
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        var width = _page.Content.Bounds.Width;
+        var view = RenderSize.Width;
+        if (width <= 0 || view <= 0 || !double.IsFinite(width) || !double.IsFinite(view))
+        {
+            return;
+        }
+
+        _page.SetZoom(Math.Clamp(view / width, MinZoom, MaxZoom));
+        _page.Pan(0, 0);
+        ApplyTransform();
     }
 
     protected override int VisualChildrenCount => _children.Count;
@@ -161,7 +206,7 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        if (_space)
+        if (_space || _hand)
         {
             BeginPan(point, MouseButton.Left);
         }
@@ -319,12 +364,25 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        var cursor = e.GetPosition(this);
+        e.Handled = true;
+        ZoomAt(e.GetPosition(this), e.Delta > 0 ? WheelFactor : 1d / WheelFactor);
+    }
+
+    private void ZoomAt(Point cursor, double factor)
+    {
+        if (_page is null || factor <= 0 || !double.IsFinite(factor))
+        {
+            return;
+        }
+
         var matrix = _page.Transform.Value;
         var zoom = matrix.M11;
-        var factor = e.Delta > 0 ? WheelFactor : 1d / WheelFactor;
+        if (zoom <= 0 || !double.IsFinite(zoom))
+        {
+            return;
+        }
+
         var next = Math.Clamp(zoom * factor, MinZoom, MaxZoom);
-        e.Handled = true;
         if (next == zoom)
         {
             return;
@@ -335,6 +393,11 @@ public sealed class SurfacePageView : FrameworkElement
         _page.SetZoom(next);
         _page.Pan(cursor.X - (pageX * next), cursor.Y - (pageY * next));
         ApplyTransform();
+    }
+
+    private Point ViewCenter()
+    {
+        return new Point(RenderSize.Width / 2, RenderSize.Height / 2);
     }
 
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
@@ -445,6 +508,8 @@ public sealed class SurfacePageView : FrameworkElement
         {
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
         }
+
+        TransformChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SyncEditor()
@@ -508,7 +573,7 @@ public sealed class SurfacePageView : FrameworkElement
         return new Rect(transform.Transform(pageBounds.TopLeft), transform.Transform(pageBounds.BottomRight));
     }
 
-    private double Zoom()
+    internal double Zoom()
     {
         var scale = _page?.Transform.Value.M11 ?? 1;
         return scale > 0 && double.IsFinite(scale) ? scale : 1;
@@ -522,7 +587,13 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        Cursor = _space || _panning ? Cursors.Hand : Cursors.Cross;
+        if (_space || _hand || _panning)
+        {
+            Cursor = Cursors.Hand;
+            return;
+        }
+
+        Cursor = _select ? Cursors.Arrow : Cursors.Cross;
     }
 
     private static void Draw(DrawingVisual visual, DrawingGroup group)

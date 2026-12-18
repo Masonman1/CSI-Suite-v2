@@ -8,5 +8,7 @@ internal enum SurfaceToolKind
     TextBox,
     Typewriter,
     Callout,
-    Stamp
+    Stamp,
+    Select,
+    Hand
 }

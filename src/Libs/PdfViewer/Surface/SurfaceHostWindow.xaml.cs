@@ -40,6 +40,7 @@ public partial class SurfaceHostWindow : Window
         InitializeComponent();
         WindowBounds.Apply(this, placement);
         PageView.SelectionChanged += OnSelectionChanged;
+        PageView.TransformChanged += OnTransformChanged;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -116,6 +117,8 @@ public partial class SurfaceHostWindow : Window
             var opened = session;
             session = _session;
             _session = opened;
+            _pageNumber = 0;
+            FillNavigation();
             ShowPage(FirstPage);
             Fault.Text = string.Empty;
         }
@@ -191,6 +194,24 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
+    private void OnExit(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void OnDelete(object sender, RoutedEventArgs e)
+    {
+        if (CurrentPage() is PageSurface page)
+        {
+            page.DeleteSelected();
+        }
+    }
+
+    private void OnFirstPage(object sender, RoutedEventArgs e)
+    {
+        ShowPage(FirstPage);
+    }
+
     private void OnPreviousPage(object sender, RoutedEventArgs e)
     {
         ShowPage(_pageNumber - 1);
@@ -201,9 +222,75 @@ public partial class SurfaceHostWindow : Window
         ShowPage(_pageNumber + 1);
     }
 
+    private void OnLastPage(object sender, RoutedEventArgs e)
+    {
+        if (_session is DocumentSession session)
+        {
+            ShowPage(session.PageCount);
+        }
+    }
+
+    private void OnPageFieldKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        ApplyPageField();
+        e.Handled = true;
+    }
+
+    private void OnPageField(object sender, RoutedEventArgs e)
+    {
+        ApplyPageField();
+    }
+
+    private void OnZoomIn(object sender, RoutedEventArgs e)
+    {
+        PageView.ZoomIn();
+    }
+
+    private void OnZoomOut(object sender, RoutedEventArgs e)
+    {
+        PageView.ZoomOut();
+    }
+
+    private void OnFitWidth(object sender, RoutedEventArgs e)
+    {
+        PageView.FitWidth();
+    }
+
+    private void OnTogglePane(object sender, RoutedEventArgs e)
+    {
+        var open = SidePane.Visibility != Visibility.Visible;
+        SidePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        PaneToggle.Content = open ? "Hide" : "Pages";
+    }
+
+    private void OnPageSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshing || PageList.SelectedItem is not ListBoxItem item || item.Tag is not int page)
+        {
+            return;
+        }
+
+        ShowPage(page);
+    }
+
+    private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (_refreshing || e.NewValue is not TreeViewItem item || item.Tag is not int page)
+        {
+            return;
+        }
+
+        ShowPage(page);
+    }
+
     private void ShowPage(int page)
     {
-        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount)
+        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount || page == _pageNumber)
         {
             return;
         }
@@ -213,11 +300,34 @@ public partial class SurfaceHostWindow : Window
         PageView.Show(session.Page(page));
         AttachTool();
         ShowProperties();
-        PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{page} / {session.PageCount}");
-        PreviousPageButton.IsEnabled = page > FirstPage;
-        NextPageButton.IsEnabled = page < session.PageCount;
+        _refreshing = true;
+        PageField.Text = page.ToString(CultureInfo.InvariantCulture);
+        PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
+        if (page - FirstPage < PageList.Items.Count)
+        {
+            PageList.SelectedIndex = page - FirstPage;
+        }
+
+        var hasPrevious = page > FirstPage;
+        var hasNext = page < session.PageCount;
+        FirstPageButton.IsEnabled = hasPrevious;
+        PreviousPageButton.IsEnabled = hasPrevious;
+        NextPageButton.IsEnabled = hasNext;
+        LastPageButton.IsEnabled = hasNext;
+        PageField.IsEnabled = true;
         SaveButton.IsEnabled = true;
+        _refreshing = false;
         PageView.Focus();
+    }
+
+    private async void OnSelect(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Select);
+    }
+
+    private async void OnHand(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Hand);
     }
 
     private async void OnRectangle(object sender, RoutedEventArgs e)
@@ -486,6 +596,7 @@ public partial class SurfaceHostWindow : Window
         {
             _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
+            ApplyInteraction();
             AttachTool();
             ShowProperties();
             Fault.Text = string.Empty;
@@ -607,6 +718,11 @@ public partial class SurfaceHostWindow : Window
 
     private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
     {
+        if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand)
+        {
+            return new SurfacePointerTool();
+        }
+
         if (defaults.Kind == SurfaceToolKind.Stamp)
         {
             return new StampTool(layer, _stamp);
@@ -661,6 +777,7 @@ public partial class SurfaceHostWindow : Window
             HighlightProperties.Visibility = Visibility.Visible;
             HighlightColorButton.Background = new SolidColorBrush(highlightColor);
             _refreshing = false;
+            ShowPropertiesBar();
             return;
         }
 
@@ -678,6 +795,7 @@ public partial class SurfaceHostWindow : Window
             FillColorButton.Background = new SolidColorBrush(callout.Fill);
             FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
             _refreshing = false;
+            ShowPropertiesBar();
             return;
         }
 
@@ -691,6 +809,7 @@ public partial class SurfaceHostWindow : Window
             TextColorButton.Background = new SolidColorBrush(textColor);
             FontSizeBox.Text = InvariantNumber.Text(fontSize);
             _refreshing = false;
+            ShowPropertiesBar();
             return;
         }
 
@@ -698,6 +817,7 @@ public partial class SurfaceHostWindow : Window
         if (!TryViewStroke(out var color, out var thickness))
         {
             StrokeProperties.Visibility = Visibility.Collapsed;
+            ShowPropertiesBar();
             return;
         }
 
@@ -706,11 +826,32 @@ public partial class SurfaceHostWindow : Window
         ColorButton.Background = new SolidColorBrush(color);
         ThicknessBox.Text = InvariantNumber.Text(thickness);
         _refreshing = false;
+        ShowPropertiesBar();
+    }
+
+    private void ShowPropertiesBar()
+    {
+        var open = StrokeProperties.Visibility == Visibility.Visible
+            || TextProperties.Visibility == Visibility.Visible
+            || CalloutProperties.Visibility == Visibility.Visible
+            || HighlightProperties.Visibility == Visibility.Visible;
+        PropertiesBar.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private bool TryViewHighlight(out Color color)
     {
         color = default;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is not HighlightMarkup highlight)
+            {
+                return false;
+            }
+
+            color = highlight.Color;
+            return true;
+        }
+
         if (_active is not SurfaceToolDefaults defaults || !defaults.ShowsHighlight)
         {
             return false;
@@ -729,6 +870,18 @@ public partial class SurfaceHostWindow : Window
     {
         fontSize = 0;
         color = default;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is not ITextEdit text)
+            {
+                return false;
+            }
+
+            fontSize = text.FontSize;
+            color = text.Color;
+            return true;
+        }
+
         if (_active is not SurfaceToolDefaults defaults)
         {
             return false;
@@ -753,6 +906,18 @@ public partial class SurfaceHostWindow : Window
     {
         fontSize = 0;
         callout = default;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is not PdfViewer.Surface.CalloutMarkup markup)
+            {
+                return false;
+            }
+
+            fontSize = markup.FontSize;
+            callout = markup.Appearance;
+            return true;
+        }
+
         if (_active is not SurfaceToolDefaults defaults || !defaults.ShowsCallout)
         {
             return false;
@@ -772,6 +937,18 @@ public partial class SurfaceHostWindow : Window
     {
         color = default;
         thickness = 0;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is not StrokeMarkup markup)
+            {
+                return false;
+            }
+
+            color = markup.Color;
+            thickness = markup.Thickness;
+            return true;
+        }
+
         if (_active is not SurfaceToolDefaults defaults)
         {
             return false;
@@ -813,8 +990,148 @@ public partial class SurfaceHostWindow : Window
         return null;
     }
 
+    private IMarkup? SelectedMarkup()
+    {
+        return CurrentPage()?.Selected;
+    }
+
+    private void ApplyInteraction()
+    {
+        PageView.SetHand(_kind == SurfaceToolKind.Hand);
+        PageView.SetSelect(_kind == SurfaceToolKind.Select);
+        Mark(SelectButton, SurfaceToolKind.Select);
+        Mark(HandButton, SurfaceToolKind.Hand);
+        Mark(HighlightButton, SurfaceToolKind.Highlight);
+        Mark(TextButton, SurfaceToolKind.TextBox);
+        Mark(TypewriterButton, SurfaceToolKind.Typewriter);
+        Mark(CalloutButton, SurfaceToolKind.Callout);
+        Mark(RectangleButton, SurfaceToolKind.Rectangle);
+        Mark(LineButton, SurfaceToolKind.Line);
+        Mark(StampButton, SurfaceToolKind.Stamp);
+    }
+
+    private void Mark(Button button, SurfaceToolKind kind)
+    {
+        button.Background = (Brush)FindResource(_kind == kind ? "App.ActiveTool" : "App.ToolBackground");
+    }
+
+    private void OnTransformChanged(object? sender, EventArgs e)
+    {
+        var percent = (int)Math.Round(PageView.Zoom() * 100d, MidpointRounding.AwayFromZero);
+        ZoomLabel.Text = percent.ToString(CultureInfo.InvariantCulture) + "%";
+    }
+
+    private void ApplyPageField()
+    {
+        if (_refreshing || _session is not DocumentSession session || _pageNumber < FirstPage)
+        {
+            return;
+        }
+
+        var text = PageNumberText(PageField.Text);
+        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var page)
+            || page < FirstPage
+            || page > session.PageCount)
+        {
+            PageField.Text = _pageNumber.ToString(CultureInfo.InvariantCulture);
+            return;
+        }
+
+        if (page == _pageNumber)
+        {
+            return;
+        }
+
+        ShowPage(page);
+    }
+
+    private static string PageNumberText(string text)
+    {
+        var trimmed = text.Trim();
+        var slash = trimmed.IndexOf('/');
+        return slash < 0 ? trimmed : trimmed[..slash].Trim();
+    }
+
+    private void FillNavigation()
+    {
+        _refreshing = true;
+        PageList.Items.Clear();
+        BookmarkTree.Items.Clear();
+        if (_session is DocumentSession session)
+        {
+            for (var number = FirstPage; number <= session.PageCount; number++)
+            {
+                PageList.Items.Add(CreateThumb(number, session.Page(number).Content));
+            }
+
+            foreach (var bookmark in session.Bookmarks)
+            {
+                BookmarkTree.Items.Add(CreateBookmark(bookmark));
+            }
+        }
+
+        _refreshing = false;
+    }
+
+    private ListBoxItem CreateThumb(int page, DrawingGroup content)
+    {
+        var plate = new System.Windows.Shapes.Rectangle
+        {
+            Fill = new DrawingBrush(content)
+            {
+                Stretch = Stretch.Uniform
+            },
+            Style = (Style)FindResource("ThumbPlate")
+        };
+        var caption = new TextBlock
+        {
+            Text = page.ToString(CultureInfo.InvariantCulture),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = (Thickness)FindResource("App.ThumbCaptionMargin")
+        };
+        var frame = new Border
+        {
+            Child = plate,
+            Background = (Brush)FindResource("App.ChromeBackground"),
+            BorderBrush = (Brush)FindResource("App.Border"),
+            BorderThickness = (Thickness)FindResource("App.SwatchBorder"),
+            Margin = (Thickness)FindResource("App.BarPadding"),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        var stack = new StackPanel();
+        stack.Children.Add(frame);
+        stack.Children.Add(caption);
+        return new ListBoxItem
+        {
+            Content = stack,
+            Tag = page,
+            HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+    }
+
+    private TreeViewItem CreateBookmark(PdfBookmark bookmark)
+    {
+        var item = new TreeViewItem
+        {
+            Header = bookmark.Title,
+            Tag = bookmark.Page,
+            IsExpanded = true
+        };
+        foreach (var child in bookmark.Children)
+        {
+            item.Items.Add(CreateBookmark(child));
+        }
+
+        return item;
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.OriginalSource is TextBox)
+        {
+            return;
+        }
+
         if (e.Key == Key.Space)
         {
             if (PageView.IsEditing)
@@ -827,7 +1144,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (PageView.IsEditing || e.OriginalSource is TextBox)
+        if (PageView.IsEditing)
         {
             return;
         }
@@ -871,6 +1188,7 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         PageView.SelectionChanged -= OnSelectionChanged;
+        PageView.TransformChanged -= OnTransformChanged;
         var bounds = WindowBounds.Read(this);
         _session?.Dispose();
         _session = null;

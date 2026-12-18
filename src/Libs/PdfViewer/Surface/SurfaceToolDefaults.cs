@@ -80,7 +80,7 @@ internal sealed class SurfaceToolDefaults
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        if (kind == SurfaceToolKind.Stamp)
+        if (kind is SurfaceToolKind.Stamp or SurfaceToolKind.Select or SurfaceToolKind.Hand)
         {
             return new SurfaceToolDefaults(store, kind);
         }

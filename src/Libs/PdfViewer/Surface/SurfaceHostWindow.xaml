@@ -9,174 +9,339 @@
         Background="{StaticResource App.Background}"
         Foreground="{StaticResource App.Foreground}"
         FontSize="{StaticResource App.FontSize}">
-    <DockPanel Margin="{StaticResource App.Padding}">
-        <StackPanel DockPanel.Dock="Top">
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Left">
-                <Button Content="Open"
-                        Click="OnOpen" />
-                <Button x:Name="SaveButton"
-                        Content="Save"
-                        Margin="{StaticResource App.ItemMargin}"
-                        IsEnabled="False"
-                        Click="OnSave" />
-                <Button x:Name="PreviousPageButton"
-                        Content="Previous"
-                        Margin="{StaticResource App.ItemMargin}"
-                        IsEnabled="False"
-                        Click="OnPreviousPage" />
-                <TextBlock x:Name="PageLabel"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <Button x:Name="NextPageButton"
-                        Content="Next"
-                        Margin="{StaticResource App.ItemMargin}"
-                        IsEnabled="False"
-                        Click="OnNextPage" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Left">
-                <Button x:Name="RectangleButton"
-                        Content="Rectangle"
-                        Click="OnRectangle" />
-                <Button x:Name="LineButton"
-                        Content="Line"
-                        Click="OnLine" />
+    <Window.Resources>
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Margin" Value="{StaticResource App.ItemMargin}" />
+            <Setter Property="Padding" Value="{StaticResource App.BarPadding}" />
+            <Setter Property="Background" Value="{StaticResource App.ToolBackground}" />
+            <Setter Property="BorderBrush" Value="{StaticResource App.Border}" />
+            <Setter Property="BorderThickness" Value="{StaticResource App.SwatchBorder}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ToolButton}" />
+        <Style x:Key="ThumbPlate" TargetType="Rectangle">
+            <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
+            <Setter Property="Height" Value="{StaticResource App.ThumbHeight}" />
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource App.ChromeBackground}"
+                BorderBrush="{StaticResource App.Border}"
+                BorderThickness="{StaticResource App.PaneTabBorder}">
+            <Menu Background="{StaticResource App.ChromeBackground}"
+                  FontSize="{StaticResource App.ChromeFontSize}"
+                  Padding="{StaticResource App.BarPadding}">
+                <MenuItem Header="File">
+                    <MenuItem Header="Open" Click="OnOpen" />
+                    <MenuItem x:Name="SaveButton"
+                              Header="Save"
+                              IsEnabled="False"
+                              Click="OnSave" />
+                    <MenuItem Header="Print" IsEnabled="False" />
+                    <MenuItem Header="Exit" Click="OnExit" />
+                </MenuItem>
+                <MenuItem Header="Edit">
+                    <MenuItem Header="Undo" IsEnabled="False" />
+                    <MenuItem Header="Redo" IsEnabled="False" />
+                    <MenuItem Header="Delete" Click="OnDelete" />
+                </MenuItem>
+                <MenuItem Header="View">
+                    <MenuItem Header="Zoom in" Click="OnZoomIn" />
+                    <MenuItem Header="Zoom out" Click="OnZoomOut" />
+                    <MenuItem Header="Fit width" Click="OnFitWidth" />
+                    <MenuItem Header="Pages" Click="OnTogglePane" />
+                </MenuItem>
+                <MenuItem Header="Document">
+                    <MenuItem Header="First page" Click="OnFirstPage" />
+                    <MenuItem Header="Previous page" Click="OnPreviousPage" />
+                    <MenuItem Header="Next page" Click="OnNextPage" />
+                    <MenuItem Header="Last page" Click="OnLastPage" />
+                </MenuItem>
+                <MenuItem Header="Tools">
+                    <MenuItem Header="Select" Click="OnSelect" />
+                    <MenuItem Header="Hand" Click="OnHand" />
+                    <MenuItem Header="Highlight" Click="OnHighlight" />
+                    <MenuItem Header="Text box" Click="OnTextBox" />
+                    <MenuItem Header="Typewriter" Click="OnTypewriter" />
+                    <MenuItem Header="Callout" Click="OnCallout" />
+                    <MenuItem Header="Rectangle" Click="OnRectangle" />
+                    <MenuItem Header="Line" Click="OnLine" />
+                    <MenuItem Header="Stamp" Click="OnStamp" />
+                    <MenuItem Header="Import stamp" Click="OnImportStamp" />
+                </MenuItem>
+            </Menu>
+        </Border>
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource App.ChromeBackground}"
+                BorderBrush="{StaticResource App.Border}"
+                BorderThickness="{StaticResource App.PaneTabBorder}"
+                Padding="{StaticResource App.BarPadding}"
+                TextElement.FontSize="{StaticResource App.ChromeFontSize}">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="SelectButton"
+                        Content="Select"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnSelect" />
+                <Button x:Name="HandButton"
+                        Content="Hand"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnHand" />
                 <Button x:Name="HighlightButton"
                         Content="Highlight"
+                        Style="{StaticResource ToolButton}"
                         Click="OnHighlight" />
                 <Button x:Name="TextButton"
                         Content="Text box"
+                        Style="{StaticResource ToolButton}"
                         Click="OnTextBox" />
                 <Button x:Name="TypewriterButton"
                         Content="Typewriter"
+                        Style="{StaticResource ToolButton}"
                         Click="OnTypewriter" />
                 <Button x:Name="CalloutButton"
                         Content="Callout"
+                        Style="{StaticResource ToolButton}"
                         Click="OnCallout" />
+                <Button x:Name="RectangleButton"
+                        Content="Rectangle"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnRectangle" />
+                <Button x:Name="LineButton"
+                        Content="Line"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnLine" />
                 <Button x:Name="StampButton"
                         Content="Stamp"
-                        Margin="{StaticResource App.ItemMargin}"
+                        Style="{StaticResource ToolButton}"
                         Click="OnStamp" />
                 <Button x:Name="ImportStampButton"
                         Content="Import stamp"
-                        Margin="{StaticResource App.ItemMargin}"
+                        Style="{StaticResource ToolButton}"
                         Click="OnImportStamp" />
             </StackPanel>
-            <StackPanel x:Name="StrokeProperties"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Left">
-                <TextBlock Text="Color"
-                           VerticalAlignment="Center" />
-                <Button x:Name="ColorButton"
-                        Width="{StaticResource App.SwatchSize}"
-                        Height="{StaticResource App.SwatchSize}"
-                        Margin="{StaticResource App.ItemMargin}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{StaticResource App.Foreground}"
-                        BorderThickness="{StaticResource App.SwatchBorder}"
-                        Click="OnColor" />
-                <TextBlock Text="Thickness"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <TextBox x:Name="ThicknessBox"
-                         Width="{StaticResource App.NumberWidth}"
-                         Margin="{StaticResource App.ItemMargin}"
-                         VerticalAlignment="Center"
-                         LostFocus="OnThickness" />
-            </StackPanel>
-            <StackPanel x:Name="HighlightProperties"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Left"
-                        Visibility="Collapsed">
-                <TextBlock Text="Color"
-                           VerticalAlignment="Center" />
-                <Button x:Name="HighlightColorButton"
-                        Width="{StaticResource App.SwatchSize}"
-                        Height="{StaticResource App.SwatchSize}"
-                        Margin="{StaticResource App.ItemMargin}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{StaticResource App.Foreground}"
-                        BorderThickness="{StaticResource App.SwatchBorder}"
-                        Click="OnHighlightColor" />
-            </StackPanel>
-            <StackPanel x:Name="TextProperties"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Left"
-                        Visibility="Collapsed">
-                <StackPanel x:Name="TextColorProperties"
-                            Orientation="Horizontal">
+        </Border>
+        <Border x:Name="PropertiesBar"
+                DockPanel.Dock="Top"
+                Background="{StaticResource App.ChromeBackground}"
+                BorderBrush="{StaticResource App.Border}"
+                BorderThickness="{StaticResource App.PaneTabBorder}"
+                Padding="{StaticResource App.BarPadding}"
+                TextElement.FontSize="{StaticResource App.ChromeFontSize}">
+            <StackPanel>
+                <StackPanel x:Name="StrokeProperties"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left">
                     <TextBlock Text="Color"
                                VerticalAlignment="Center" />
-                    <Button x:Name="TextColorButton"
+                    <Button x:Name="ColorButton"
                             Width="{StaticResource App.SwatchSize}"
                             Height="{StaticResource App.SwatchSize}"
                             Margin="{StaticResource App.ItemMargin}"
                             VerticalAlignment="Center"
                             BorderBrush="{StaticResource App.Foreground}"
                             BorderThickness="{StaticResource App.SwatchBorder}"
-                            Click="OnTextColor" />
+                            Click="OnColor" />
+                    <TextBlock Text="Thickness"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <TextBox x:Name="ThicknessBox"
+                             Width="{StaticResource App.NumberWidth}"
+                             Margin="{StaticResource App.ItemMargin}"
+                             VerticalAlignment="Center"
+                             LostFocus="OnThickness" />
                 </StackPanel>
-                <TextBlock Text="Font size"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <TextBox x:Name="FontSizeBox"
-                         Width="{StaticResource App.NumberWidth}"
-                         Margin="{StaticResource App.ItemMargin}"
-                         VerticalAlignment="Center"
-                         LostFocus="OnFontSize" />
+                <StackPanel x:Name="HighlightProperties"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed">
+                    <TextBlock Text="Color"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="HighlightColorButton"
+                            Width="{StaticResource App.SwatchSize}"
+                            Height="{StaticResource App.SwatchSize}"
+                            Margin="{StaticResource App.ItemMargin}"
+                            VerticalAlignment="Center"
+                            BorderBrush="{StaticResource App.Foreground}"
+                            BorderThickness="{StaticResource App.SwatchBorder}"
+                            Click="OnHighlightColor" />
+                </StackPanel>
+                <StackPanel x:Name="TextProperties"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed">
+                    <StackPanel x:Name="TextColorProperties"
+                                Orientation="Horizontal">
+                        <TextBlock Text="Color"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="TextColorButton"
+                                Width="{StaticResource App.SwatchSize}"
+                                Height="{StaticResource App.SwatchSize}"
+                                Margin="{StaticResource App.ItemMargin}"
+                                VerticalAlignment="Center"
+                                BorderBrush="{StaticResource App.Foreground}"
+                                BorderThickness="{StaticResource App.SwatchBorder}"
+                                Click="OnTextColor" />
+                    </StackPanel>
+                    <TextBlock Text="Font size"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <TextBox x:Name="FontSizeBox"
+                             Width="{StaticResource App.NumberWidth}"
+                             Margin="{StaticResource App.ItemMargin}"
+                             VerticalAlignment="Center"
+                             LostFocus="OnFontSize" />
+                </StackPanel>
+                <StackPanel x:Name="CalloutProperties"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed">
+                    <TextBlock Text="Border"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="BorderColorButton"
+                            Width="{StaticResource App.SwatchSize}"
+                            Height="{StaticResource App.SwatchSize}"
+                            Margin="{StaticResource App.ItemMargin}"
+                            VerticalAlignment="Center"
+                            BorderBrush="{StaticResource App.Foreground}"
+                            BorderThickness="{StaticResource App.SwatchBorder}"
+                            Click="OnBorderColor" />
+                    <TextBlock Text="Text"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <Button x:Name="CalloutTextButton"
+                            Width="{StaticResource App.SwatchSize}"
+                            Height="{StaticResource App.SwatchSize}"
+                            Margin="{StaticResource App.ItemMargin}"
+                            VerticalAlignment="Center"
+                            BorderBrush="{StaticResource App.Foreground}"
+                            BorderThickness="{StaticResource App.SwatchBorder}"
+                            Click="OnCalloutTextColor" />
+                    <TextBlock Text="Fill"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <Button x:Name="FillColorButton"
+                            Width="{StaticResource App.SwatchSize}"
+                            Height="{StaticResource App.SwatchSize}"
+                            Margin="{StaticResource App.ItemMargin}"
+                            VerticalAlignment="Center"
+                            BorderBrush="{StaticResource App.Foreground}"
+                            BorderThickness="{StaticResource App.SwatchBorder}"
+                            Click="OnFillColor" />
+                    <TextBlock Text="Fill opacity"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <TextBox x:Name="FillOpacityBox"
+                             Width="{StaticResource App.NumberWidth}"
+                             Margin="{StaticResource App.ItemMargin}"
+                             VerticalAlignment="Center"
+                             LostFocus="OnFillOpacity" />
+                </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="CalloutProperties"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Left"
-                        Visibility="Collapsed">
-                <TextBlock Text="Border"
-                           VerticalAlignment="Center" />
-                <Button x:Name="BorderColorButton"
-                        Width="{StaticResource App.SwatchSize}"
-                        Height="{StaticResource App.SwatchSize}"
-                        Margin="{StaticResource App.ItemMargin}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{StaticResource App.Foreground}"
-                        BorderThickness="{StaticResource App.SwatchBorder}"
-                        Click="OnBorderColor" />
-                <TextBlock Text="Text"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <Button x:Name="CalloutTextButton"
-                        Width="{StaticResource App.SwatchSize}"
-                        Height="{StaticResource App.SwatchSize}"
-                        Margin="{StaticResource App.ItemMargin}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{StaticResource App.Foreground}"
-                        BorderThickness="{StaticResource App.SwatchBorder}"
-                        Click="OnCalloutTextColor" />
-                <TextBlock Text="Fill"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <Button x:Name="FillColorButton"
-                        Width="{StaticResource App.SwatchSize}"
-                        Height="{StaticResource App.SwatchSize}"
-                        Margin="{StaticResource App.ItemMargin}"
-                        VerticalAlignment="Center"
-                        BorderBrush="{StaticResource App.Foreground}"
-                        BorderThickness="{StaticResource App.SwatchBorder}"
-                        Click="OnFillColor" />
-                <TextBlock Text="Fill opacity"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <TextBox x:Name="FillOpacityBox"
-                         Width="{StaticResource App.NumberWidth}"
-                         Margin="{StaticResource App.ItemMargin}"
-                         VerticalAlignment="Center"
-                         LostFocus="OnFillOpacity" />
-            </StackPanel>
-            <TextBlock x:Name="Fault"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-        <Border ClipToBounds="True"
-                Background="{StaticResource App.Background}">
-            <local:SurfacePageView x:Name="PageView" />
         </Border>
+        <TextBlock x:Name="Fault"
+                   DockPanel.Dock="Top"
+                   TextWrapping="Wrap"
+                   Margin="{StaticResource App.BarPadding}"
+                   FontSize="{StaticResource App.ChromeFontSize}" />
+        <Border DockPanel.Dock="Bottom"
+                Background="{StaticResource App.ChromeBackground}"
+                BorderBrush="{StaticResource App.Border}"
+                BorderThickness="{StaticResource App.TopRule}"
+                Padding="{StaticResource App.BarPadding}"
+                TextElement.FontSize="{StaticResource App.ChromeFontSize}">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="FirstPageButton"
+                        Content="First"
+                        Style="{StaticResource NavButton}"
+                        IsEnabled="False"
+                        Click="OnFirstPage" />
+                <Button x:Name="PreviousPageButton"
+                        Content="Previous"
+                        Style="{StaticResource NavButton}"
+                        IsEnabled="False"
+                        Click="OnPreviousPage" />
+                <TextBox x:Name="PageField"
+                         Width="{StaticResource App.NumberWidth}"
+                         Margin="{StaticResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         TextAlignment="Center"
+                         IsEnabled="False"
+                         LostFocus="OnPageField"
+                         KeyDown="OnPageFieldKey" />
+                <TextBlock x:Name="PageLabel"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource App.ItemMargin}" />
+                <Button x:Name="NextPageButton"
+                        Content="Next"
+                        Style="{StaticResource NavButton}"
+                        IsEnabled="False"
+                        Click="OnNextPage" />
+                <Button x:Name="LastPageButton"
+                        Content="Last"
+                        Style="{StaticResource NavButton}"
+                        IsEnabled="False"
+                        Click="OnLastPage" />
+                <Button x:Name="ZoomOutButton"
+                        Content="Zoom out"
+                        Style="{StaticResource NavButton}"
+                        Click="OnZoomOut" />
+                <TextBlock x:Name="ZoomLabel"
+                           Text="100%"
+                           MinWidth="{StaticResource App.NumberWidth}"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource App.ItemMargin}"
+                           TextAlignment="Center" />
+                <Button x:Name="ZoomInButton"
+                        Content="Zoom in"
+                        Style="{StaticResource NavButton}"
+                        Click="OnZoomIn" />
+                <Button x:Name="FitWidthButton"
+                        Content="Fit width"
+                        Style="{StaticResource NavButton}"
+                        Click="OnFitWidth" />
+            </StackPanel>
+        </Border>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0"
+                    Background="{StaticResource App.PaneBackground}"
+                    BorderBrush="{StaticResource App.Border}"
+                    BorderThickness="{StaticResource App.RightRule}"
+                    TextElement.FontSize="{StaticResource App.ChromeFontSize}">
+                <DockPanel>
+                    <Button x:Name="PaneToggle"
+                            DockPanel.Dock="Top"
+                            Content="Hide"
+                            Style="{StaticResource NavButton}"
+                            Click="OnTogglePane" />
+                    <Border x:Name="SidePane" Width="{StaticResource App.PaneWidth}">
+                        <TabControl Background="{StaticResource App.PaneBackground}" BorderThickness="0">
+                            <TabItem Header="Pages">
+                                <ListBox x:Name="PageList"
+                                         SelectionChanged="OnPageSelected"
+                                         Background="{StaticResource App.PaneBackground}"
+                                         BorderThickness="0"
+                                         HorizontalContentAlignment="Center" />
+                            </TabItem>
+                            <TabItem Header="Bookmarks">
+                                <TreeView x:Name="BookmarkTree"
+                                          SelectedItemChanged="OnBookmarkSelected"
+                                          Background="{StaticResource App.PaneBackground}"
+                                          BorderThickness="0" />
+                            </TabItem>
+                        </TabControl>
+                    </Border>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1"
+                    ClipToBounds="True"
+                    Background="{StaticResource App.DocumentBackground}">
+                <local:SurfacePageView x:Name="PageView" />
+            </Border>
+        </Grid>
     </DockPanel>
 </Window>

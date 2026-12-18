@@ -1,7 +1,7 @@
-Success: Opening a PDF must not freeze the UI. Render the current page immediately. Render other pages lazily when they are first shown.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: The host window matches a typical PDF editor shell. Document stays in the center. Tools and navigation move out of the stacked button rows.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfacePointerTool.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
 Deviation: none
 Notes for next session:
-- Load creates a PageSurface for every page and calls Render only for page 1. EnsureRendered fills one unrendered page and does nothing when that page is already rendered.
-- ShowPage is the host apply point. It calls EnsureRendered, then shows the page. DrawingGroup render stays on the UI thread.
+- ShowPage is still the page apply point. It calls EnsureRendered only for the page being shown. Thumbnails share that page drawing and do not render ahead.
+- Zoom, pan, and fit width go through SurfacePageView and only change PageSurface.Transform. Select and Hand store no property defaults.
 - This work is only on rewrite/viewer-surface. Do not merge it and do not open a pull request.

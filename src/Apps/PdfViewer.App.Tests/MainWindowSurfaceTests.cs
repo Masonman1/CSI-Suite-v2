@@ -26,7 +26,7 @@ public sealed class MainWindowSurfaceTests
                     Assert.Equal("PDF Viewer", window.Title);
                     Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.Null(window.FindName("Viewer"));
-                    Assert.Equal("Save", Assert.IsType<Button>(window.FindName("SaveButton")).Content);
+                    Assert.Equal("Save", Assert.IsType<MenuItem>(window.FindName("SaveButton")).Header);
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
                     Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
@@ -76,7 +76,8 @@ public sealed class MainWindowSurfaceTests
                 {
                     var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));
                     var next = Assert.IsType<Button>(window.FindName("NextPageButton"));
-                    var save = Assert.IsType<Button>(window.FindName("SaveButton"));
+                    var save = Assert.IsType<MenuItem>(window.FindName("SaveButton"));
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
                     Assert.False(previous.IsEnabled);
                     Assert.False(next.IsEnabled);
@@ -87,12 +88,14 @@ public sealed class MainWindowSurfaceTests
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
-                    Assert.Equal("1 / 2", label.Text);
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.False(previous.IsEnabled);
                     Assert.True(next.IsEnabled);
                     next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("2 / 2", label.Text);
+                    Assert.Equal("2", field.Text);
+                    Assert.Equal("/ 2", label.Text);
                     Assert.True(previous.IsEnabled);
                     Assert.False(next.IsEnabled);
                     var source = PresentationSource.FromVisual(window);
@@ -102,8 +105,9 @@ public sealed class MainWindowSurfaceTests
                         RoutedEvent = Keyboard.PreviewKeyDownEvent
                     };
                     window.RaiseEvent(up);
-                    Assert.Equal("1 / 2", label.Text);
-                    save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 2", label.Text);
+                    save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.True(save.IsEnabled);
                 }
