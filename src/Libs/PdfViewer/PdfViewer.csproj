@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Common.Core\Common.Core.csproj" />
+    <ProjectReference Include="..\Common.UI\Common.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,9 @@
              Background="{DynamicResource App.Background}"
              Foreground="{DynamicResource App.Foreground}">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="ToolVisibility" />
+        <local:ViewerTheme>
+            <BooleanToVisibilityConverter x:Key="ToolVisibility" />
+        </local:ViewerTheme>
     </UserControl.Resources>
     <Border x:Name="Body"
             Padding="{DynamicResource App.BarPadding}"
