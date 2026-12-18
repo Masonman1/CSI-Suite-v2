@@ -208,6 +208,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        session.EnsureRendered(page);
         _pageNumber = page;
         PageView.Show(session.Page(page));
         AttachTool();

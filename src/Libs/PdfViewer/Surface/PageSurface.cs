@@ -26,6 +26,7 @@ internal sealed class PageSurface
     private double _zoom = 1;
     private double _panX;
     private double _panY;
+    private bool _rendered;
 
     public PageSurface(MarkupLayer? layer = null)
     {
@@ -43,6 +44,8 @@ internal sealed class PageSurface
     }
 
     public DrawingGroup Content { get; }
+
+    public bool IsRendered => _rendered;
 
     public DrawingGroup Markup { get; }
 
@@ -86,9 +89,15 @@ internal sealed class PageSurface
     public void Render(PdfPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
+        if (_rendered)
+        {
+            return;
+        }
+
         var drawing = page.RenderToDrawing(VectorPage.DipScale);
         using var context = Content.Open();
         context.DrawDrawing(drawing);
+        _rendered = true;
     }
 
     public void Attach(ISurfaceTool tool)

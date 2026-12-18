@@ -338,7 +338,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Load_creates_one_rendered_surface_per_page()
+    public void Load_creates_every_page_and_renders_only_the_first()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -357,6 +357,57 @@ public sealed class SurfaceTests
 
                 session.Load(ViewerTestHost.SamplePath);
                 AssertLoaded(session, ViewerTestHost.SamplePath);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void EnsureRendered_fills_only_the_requested_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Again", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Equal(3, session.PageCount);
+                var first = session.Page(1);
+                var second = session.Page(2);
+                var third = session.Page(3);
+                Assert.NotEmpty(first.Content.Children);
+                Assert.Empty(second.Content.Children);
+                Assert.Empty(third.Content.Children);
+
+                var firstDrawing = first.Content.Children[0];
+                session.EnsureRendered(1);
+                Assert.Same(firstDrawing, first.Content.Children[0]);
+                Assert.Empty(second.Content.Children);
+                Assert.Empty(third.Content.Children);
+
+                session.EnsureRendered(2);
+                Assert.NotEmpty(second.Content.Children);
+                Assert.False(second.Content.Bounds.IsEmpty);
+                Assert.Same(firstDrawing, first.Content.Children[0]);
+                Assert.Empty(third.Content.Children);
+
+                var secondDrawing = second.Content.Children[0];
+                session.EnsureRendered(2);
+                Assert.Same(secondDrawing, second.Content.Children[0]);
+                Assert.Same(firstDrawing, first.Content.Children[0]);
+                Assert.Empty(third.Content.Children);
             });
         }
         finally
@@ -1578,8 +1629,16 @@ public sealed class SurfaceTests
         {
             var surface = session.Pages[number];
             Assert.Same(session.Page(number), surface);
-            Assert.NotEmpty(surface.Content.Children);
-            Assert.False(surface.Content.Bounds.IsEmpty);
+            if (number == 1)
+            {
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.False(surface.Content.Bounds.IsEmpty);
+            }
+            else
+            {
+                Assert.Empty(surface.Content.Children);
+            }
+
             Assert.Empty(surface.Layer.Items);
             Assert.Empty(surface.Markup.Children);
             if (number == 1)

@@ -65,13 +65,28 @@ internal sealed class DocumentSession : IDisposable
         var document = _vector.Document;
         for (var number = 1; number <= document.PageCount; number++)
         {
-            var page = document.GetPage(number - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
             var surface = number == 1 ? new PageSurface(_markup) : new PageSurface();
-            surface.Render(page);
             _pages.Add(number, surface);
         }
 
+        if (document.PageCount > 0)
+        {
+            RenderPage(1);
+        }
+
         Place(SurfaceMarkupFile.Read(pdf));
+    }
+
+    public void EnsureRendered(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var surface = Page(page);
+        if (surface.IsRendered)
+        {
+            return;
+        }
+
+        RenderPage(page);
     }
 
     public void Save()
@@ -113,6 +128,12 @@ internal sealed class DocumentSession : IDisposable
         }
 
         return markups;
+    }
+
+    private void RenderPage(int page)
+    {
+        var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        _pages[page].Render(pdfPage);
     }
 
     private void Place(IReadOnlyList<PlacedSurfaceMarkup> markups)
