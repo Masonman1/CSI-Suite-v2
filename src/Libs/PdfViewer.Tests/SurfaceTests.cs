@@ -1111,6 +1111,173 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Fit_box_keeps_multiline_text_inside_and_still_resizes()
+    {
+        var path = CreatePdf();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Page(1);
+                var style = new SurfaceText(SurfaceText.FallbackFamily, SurfaceText.FallbackSize, SurfaceText.FallbackColor);
+                var text = "Hello\nWorld";
+                var origin = new Point(2000, 48);
+                var box = new TextBoxMarkup(origin, new Point(origin.X + 4, origin.Y + 4), style);
+                box.Commit(text);
+                surface.Layer.Add(box);
+                surface.Layer.Rebuild();
+                var inside = new Point(origin.X + 6, origin.Y + 6);
+                Assert.True(box.HitTest(inside));
+                Assert.True(surface.TryPrepareTextBoxMenu(inside));
+                Assert.Same(box, surface.Selected);
+                Assert.True(surface.FitPreparedBox());
+                AssertTextFits(box.Content, box.Bounds, origin);
+
+                var corner = new Point(box.Bounds.Right - 2, box.Bounds.Bottom - 2);
+                Assert.True(box.HitsHandle(corner));
+                var target = new Point(box.Bounds.Right + 24, box.Bounds.Bottom + 16);
+                surface.PointerDown(corner);
+                surface.PointerMove(target);
+                surface.PointerUp(target);
+                Assert.Equal(origin, box.Bounds.TopLeft);
+                Assert.Equal(target, box.Bounds.BottomRight);
+                Assert.Equal(text, box.Text);
+
+                var tip = new Point(36, 36);
+                var callout = PdfViewer.Surface.CalloutMarkup.Create(origin, tip, style, SurfaceCallout.Fallback);
+                callout.Commit(text);
+                surface.Layer.Add(callout);
+                surface.Layer.Rebuild();
+                Assert.True(surface.TryPrepareCalloutMenu(tip, out var deleteLeader, out _));
+                Assert.True(deleteLeader);
+                var untouched = callout.Box;
+                Assert.False(surface.FitPreparedBox());
+                Assert.Equal(untouched, callout.Box);
+
+                var boxPoint = new Point(origin.X + 12, origin.Y + 12);
+                Assert.True(callout.Box.Contains(boxPoint));
+                Assert.True(surface.TryPrepareCalloutMenu(boxPoint, out deleteLeader, out _));
+                Assert.False(deleteLeader);
+                Assert.True(surface.FitPreparedBox());
+                AssertTextFits(callout.Content, callout.Box, origin);
+                Assert.Equal(tip, callout.LeaderTip(0));
+
+                var calloutCorner = new Point(callout.Box.Right - 2, callout.Box.Bottom - 2);
+                var calloutTarget = new Point(callout.Box.Right + 20, callout.Box.Bottom + 12);
+                surface.PointerDown(calloutCorner);
+                surface.PointerMove(calloutTarget);
+                surface.PointerUp(calloutTarget);
+                Assert.Equal(origin, callout.Box.TopLeft);
+                Assert.Equal(calloutTarget, callout.Box.BottomRight);
+                Assert.Equal(text, callout.Text);
+                Assert.Equal(tip, callout.LeaderTip(0));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+        }
+    }
+
+    [Fact]
+    public void Callout_fill_defaults_to_transparent_and_edits_one_callout()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var store = new UIPersistence(storePath);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Callout);
+            Assert.True(defaults.ShowsCallout);
+            Assert.False(defaults.ShowsStroke);
+            Assert.True(defaults.ShowsText);
+            Assert.Equal(Colors.Transparent, defaults.Callout.Fill);
+            Assert.Equal(0, defaults.Callout.FillOpacity);
+            Assert.Equal(SurfaceStroke.FallbackColor, defaults.Callout.Border);
+            Assert.Equal(Colors.Black, defaults.Callout.Text);
+            Assert.Equal(Colors.Transparent.ToString(), Read(store, SurfaceCalloutDefaults.FillColorKey));
+            Assert.Equal(InvariantNumber.Text(0), Read(store, SurfaceCalloutDefaults.FillOpacityKey));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Callout)));
+
+            var typewriter = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
+            Assert.False(typewriter.ShowsStroke);
+            Assert.False(typewriter.ShowsCallout);
+            Assert.True(typewriter.ShowsText);
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Typewriter)));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
+                PlaceCallout(surface, new Point(40, 200), new Point(180, 40));
+                surface.CommitEdit("One");
+                PlaceCallout(surface, new Point(40, 420), new Point(180, 260));
+                surface.CommitEdit("Two");
+                var first = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[0]);
+                var second = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                Assert.Equal(Colors.Transparent, first.FillColor);
+                Assert.Equal(0, first.FillOpacity);
+                Assert.False(HasFill(layer.Drawing, Colors.Blue, 40));
+                var border = first.BorderColor;
+                var textColor = first.Color;
+                var select = new Point(first.Box.Left + 20, first.Box.Top + 16);
+                surface.PointerDown(select);
+                surface.PointerUp(select);
+                Assert.Same(first, surface.Selected);
+                surface.UpdateCallout(first, first.Appearance.WithFill(Colors.Blue, 40));
+                Assert.Equal(Colors.Blue, first.FillColor);
+                Assert.Equal(40, first.FillOpacity);
+                Assert.Equal(border, first.BorderColor);
+                Assert.Equal(textColor, first.Color);
+                Assert.Equal(Colors.Transparent, second.FillColor);
+                Assert.Equal(0, second.FillOpacity);
+                Assert.Equal(Colors.Transparent, defaults.Callout.Fill);
+                Assert.Equal(0, defaults.Callout.FillOpacity);
+                Assert.True(HasFill(layer.Drawing, Colors.Blue, 40));
+
+                defaults.SetCalloutAsync(defaults.Callout.WithFill(Colors.Green, 25)).GetAwaiter().GetResult();
+                PlaceCallout(surface, new Point(360, 200), new Point(480, 40));
+                surface.CommitEdit("Three");
+                var third = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[2]);
+                Assert.Equal(Colors.Green, third.FillColor);
+                Assert.Equal(25, third.FillOpacity);
+                Assert.Equal(Colors.Blue, first.FillColor);
+                Assert.Equal(40, first.FillOpacity);
+                Assert.Equal(Colors.Transparent, second.FillColor);
+                Assert.Equal(Colors.Green, defaults.Callout.Fill);
+                Assert.Equal(25, defaults.Callout.FillOpacity);
+
+                session.Save();
+                using var loaded = new DocumentSession();
+                loaded.Load(path);
+                var loadedFirst = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedSecond = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[1]);
+                var loadedThird = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[2]);
+                Assert.Equal(Colors.Blue, loadedFirst.FillColor);
+                Assert.Equal(40, loadedFirst.FillOpacity);
+                Assert.Equal(border, loadedFirst.BorderColor);
+                Assert.Equal(textColor, loadedFirst.Color);
+                Assert.Equal(Colors.Transparent, loadedSecond.FillColor);
+                Assert.Equal(0, loadedSecond.FillOpacity);
+                Assert.Equal(Colors.Green, loadedThird.FillColor);
+                Assert.Equal(25, loadedThird.FillOpacity);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static void AssertLoaded(DocumentSession session, string path)
     {
         using var renderer = new PdfPageRenderer();
@@ -1240,6 +1407,64 @@ public sealed class SurfaceTests
     private static void SetThickness(SurfaceToolDefaults defaults, double thickness)
     {
         defaults.SetThicknessAsync(thickness).GetAwaiter().GetResult();
+    }
+
+    private static void AssertTextFits(TextContent content, Rect box, Point origin)
+    {
+        Assert.Equal(origin.X, box.X, 3);
+        Assert.Equal(origin.Y, box.Y, 3);
+        Assert.True(box.Right > 1000);
+        var natural = BareText(content.Text, content.FontSize);
+        var pad = TextContent.Padding;
+        var innerWidth = box.Width - (pad * 2);
+        var innerHeight = box.Height - (pad * 2);
+        Assert.True(innerWidth >= natural.WidthIncludingTrailingWhitespace, $"inner {innerWidth} < text {natural.WidthIncludingTrailingWhitespace}");
+        Assert.True(innerHeight >= natural.Height, $"inner {innerHeight} < text {natural.Height}");
+        Assert.Equal(natural.WidthIncludingTrailingWhitespace + (pad * 2), box.Width, 3);
+        Assert.Equal(natural.Height + (pad * 2), box.Height, 3);
+        var shown = new FormattedText(
+            content.Text,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily(content.FontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            content.FontSize,
+            Brushes.Black,
+            1)
+        {
+            MaxTextWidth = innerWidth
+        };
+        Assert.True(shown.Height <= innerHeight);
+        Assert.True(shown.WidthIncludingTrailingWhitespace <= innerWidth + 0.5);
+        Assert.Equal(natural.Height, shown.Height, 1);
+    }
+
+    private static void PlaceCallout(PageSurface surface, Point tip, Point origin)
+    {
+        surface.PointerDown(tip);
+        surface.PointerUp(tip);
+        surface.PointerDown(origin);
+        surface.PointerUp(origin);
+    }
+
+    private static bool HasFill(Drawing drawing, Color color, double opacity)
+    {
+        switch (drawing)
+        {
+            case GeometryDrawing geometry when geometry.Brush is SolidColorBrush brush:
+                return brush.Color == color && Math.Abs(brush.Opacity - (opacity / PdfMarkup.MaximumOpacity)) < 0.001;
+            case DrawingGroup group:
+                foreach (var child in group.Children)
+                {
+                    if (HasFill(child, color, opacity))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            default:
+                return false;
+        }
     }
 
     private static void Draw(PageSurface surface, Point start, Point end)

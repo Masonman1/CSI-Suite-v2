@@ -47,7 +47,17 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 
     public bool HitsHandle(Point point)
     {
-        return false;
+        return SurfaceHandle.TryCorner(_bounds, point, out _);
+    }
+
+    public void SetBox(Rect box)
+    {
+        _bounds = box;
+    }
+
+    public void FitToText(double pixelsPerDip = 1)
+    {
+        _bounds = _content.Fit(_bounds.Location, pixelsPerDip);
     }
 
     public void Translate(Vector offset)
@@ -66,7 +76,9 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
     {
         var group = new DrawingGroup();
         using var context = group.Open();
-        context.DrawRectangle(null, BorderPen(), _bounds);
+        var pen = BorderPen();
+        context.DrawRectangle(null, pen, _bounds);
+        SurfaceHandle.DrawCorners(context, pen, _bounds);
         return group;
     }
 

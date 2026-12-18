@@ -206,36 +206,68 @@ public sealed class SurfacePageView : FrameworkElement
 
         Focus();
         var point = ToPage(e.GetPosition(this));
-        if (!_page.TryPrepareCalloutMenu(point, out var deleteLeader, out var deleteEnabled))
+        if (_page.TryPrepareCalloutMenu(point, out var deleteLeader, out var deleteEnabled))
+        {
+            var menu = new ContextMenu
+            {
+                PlacementTarget = this,
+                Placement = PlacementMode.MousePoint
+            };
+            if (deleteLeader)
+            {
+                var delete = new MenuItem
+                {
+                    Header = "Delete leader",
+                    IsEnabled = deleteEnabled
+                };
+                delete.Click += (_, _) => _page.DeletePreparedLeader();
+                menu.Items.Add(delete);
+            }
+            else
+            {
+                var add = new MenuItem { Header = "Add leader" };
+                add.Click += (_, _) => _page.BeginAddLeader();
+                menu.Items.Add(add);
+                menu.Items.Add(FitItem());
+            }
+
+            OpenMenu(menu);
+            e.Handled = true;
+            return;
+        }
+
+        if (!_page.TryPrepareTextBoxMenu(point))
         {
             return;
         }
 
-        var menu = new ContextMenu
+        var textMenu = new ContextMenu
         {
             PlacementTarget = this,
             Placement = PlacementMode.MousePoint
         };
-        if (deleteLeader)
-        {
-            var delete = new MenuItem
-            {
-                Header = "Delete leader",
-                IsEnabled = deleteEnabled
-            };
-            delete.Click += (_, _) => _page.DeletePreparedLeader();
-            menu.Items.Add(delete);
-        }
-        else
-        {
-            var add = new MenuItem { Header = "Add leader" };
-            add.Click += (_, _) => _page.BeginAddLeader();
-            menu.Items.Add(add);
-        }
+        textMenu.Items.Add(FitItem());
+        OpenMenu(textMenu);
+        e.Handled = true;
+    }
 
+    private MenuItem FitItem()
+    {
+        var fit = new MenuItem { Header = "Fit box to text" };
+        fit.Click += (_, _) => _page?.FitPreparedBox(PixelsPerDip());
+        return fit;
+    }
+
+    private void OpenMenu(ContextMenu menu)
+    {
         ContextMenu = menu;
         menu.IsOpen = true;
-        e.Handled = true;
+    }
+
+    private double PixelsPerDip()
+    {
+        var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        return dip > 0 && double.IsFinite(dip) ? dip : 1;
     }
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)

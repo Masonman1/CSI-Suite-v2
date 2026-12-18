@@ -112,6 +112,9 @@ internal static class SurfaceMarkupFile
             case Surface.CalloutMarkup callout:
                 var calloutRecord = TextRecord(CalloutKind, page, callout.Box, callout.Text, callout.FontFamily, callout.FontSize, callout.Color);
                 calloutRecord.Tips = Tips(callout);
+                PaintBorder(calloutRecord, callout.BorderColor);
+                PaintFill(calloutRecord, callout.FillColor);
+                calloutRecord.FillOpacity = callout.FillOpacity;
                 return calloutRecord;
             default:
                 throw new InvalidOperationException("The markup cannot be saved.");
@@ -131,7 +134,12 @@ internal static class SurfaceMarkupFile
             LineKind => new LineMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
             TextBoxKind => TextBoxMarkup.Restore(Bounds(record), Text(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
-            CalloutKind => Surface.CalloutMarkup.Restore(Bounds(record), Tips(record), Text(record), record.Text ?? string.Empty),
+            CalloutKind => Surface.CalloutMarkup.Restore(
+                Bounds(record),
+                Tips(record),
+                Text(record),
+                new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
+                record.Text ?? string.Empty),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
@@ -251,12 +259,48 @@ internal static class SurfaceMarkupFile
         return Color.FromArgb(record.A, record.R, record.G, record.B);
     }
 
+    private static Color Border(ItemRecord record)
+    {
+        return Color.FromArgb(record.BorderA, record.BorderR, record.BorderG, record.BorderB);
+    }
+
+    private static Color Fill(ItemRecord record)
+    {
+        return Color.FromArgb(record.FillA, record.FillR, record.FillG, record.FillB);
+    }
+
+    private static double FillOpacity(ItemRecord record)
+    {
+        if (!PdfMarkup.IsOpacity(record.FillOpacity))
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return record.FillOpacity;
+    }
+
     private static void Paint(ItemRecord record, Color color)
     {
         record.A = color.A;
         record.R = color.R;
         record.G = color.G;
         record.B = color.B;
+    }
+
+    private static void PaintBorder(ItemRecord record, Color color)
+    {
+        record.BorderA = color.A;
+        record.BorderR = color.R;
+        record.BorderG = color.G;
+        record.BorderB = color.B;
+    }
+
+    private static void PaintFill(ItemRecord record, Color color)
+    {
+        record.FillA = color.A;
+        record.FillR = color.R;
+        record.FillG = color.G;
+        record.FillB = color.B;
     }
 
     private sealed class FileDocument
@@ -297,6 +341,24 @@ internal static class SurfaceMarkupFile
         public byte B { get; set; }
 
         public double Thickness { get; set; }
+
+        public double FillOpacity { get; set; }
+
+        public byte BorderA { get; set; }
+
+        public byte BorderR { get; set; }
+
+        public byte BorderG { get; set; }
+
+        public byte BorderB { get; set; }
+
+        public byte FillA { get; set; }
+
+        public byte FillR { get; set; }
+
+        public byte FillG { get; set; }
+
+        public byte FillB { get; set; }
 
         public List<PointRecord>? Tips { get; set; }
     }

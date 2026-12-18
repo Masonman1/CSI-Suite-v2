@@ -8,6 +8,7 @@ internal sealed class SurfaceToolDefaults
     private readonly UIPersistence _store;
     private SurfaceStroke? _stroke;
     private SurfaceText? _text;
+    private SurfaceCallout? _callout;
 
     private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceStroke stroke)
     {
@@ -16,11 +17,12 @@ internal sealed class SurfaceToolDefaults
         _stroke = stroke;
     }
 
-    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceText text)
+    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceText text, SurfaceCallout? callout)
     {
         _store = store;
         Kind = kind;
         _text = text;
+        _callout = callout;
     }
 
     public SurfaceToolKind Kind { get; }
@@ -29,6 +31,8 @@ internal sealed class SurfaceToolDefaults
 
     public bool ShowsText => _text is not null;
 
+    public bool ShowsCallout => _callout is not null;
+
     public Color Color => _text?.Color ?? Stroke.Color;
 
     public double Thickness => Stroke.Thickness;
@@ -36,6 +40,8 @@ internal sealed class SurfaceToolDefaults
     public SurfaceStroke Stroke => _stroke ?? throw new InvalidOperationException("The tool has no stroke.");
 
     public SurfaceText Text => _text ?? throw new InvalidOperationException("The tool has no text.");
+
+    public SurfaceCallout Callout => _callout ?? throw new InvalidOperationException("The tool has no callout.");
 
     public string FontFamily => Text.FontFamily;
 
@@ -50,7 +56,13 @@ internal sealed class SurfaceToolDefaults
         if (kind is SurfaceToolKind.TextBox or SurfaceToolKind.Typewriter or SurfaceToolKind.Callout)
         {
             var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
-            return new SurfaceToolDefaults(store, kind, text);
+            SurfaceCallout? callout = null;
+            if (kind == SurfaceToolKind.Callout)
+            {
+                callout = await SurfaceCalloutDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
+            }
+
+            return new SurfaceToolDefaults(store, kind, text, callout);
         }
 
         var stroke = await SurfaceDefaults.LoadAsync(store, kind, cancellationToken).ConfigureAwait(false);
@@ -87,6 +99,16 @@ internal sealed class SurfaceToolDefaults
         return SaveStrokeAsync(new SurfaceStroke(color, thickness), cancellationToken);
     }
 
+    public Task SetCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken = default)
+    {
+        if (_callout is null)
+        {
+            throw new InvalidOperationException("The tool has no callout.");
+        }
+
+        return SaveCalloutAsync(callout, cancellationToken);
+    }
+
     private async Task SaveStrokeAsync(SurfaceStroke stroke, CancellationToken cancellationToken)
     {
         await SurfaceDefaults.SaveAsync(_store, Kind, stroke, cancellationToken).ConfigureAwait(false);
@@ -97,5 +119,11 @@ internal sealed class SurfaceToolDefaults
     {
         await SurfaceTextDefaults.SaveAsync(_store, text, cancellationToken).ConfigureAwait(false);
         _text = text;
+    }
+
+    private async Task SaveCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken)
+    {
+        await SurfaceCalloutDefaults.SaveAsync(_store, callout, cancellationToken).ConfigureAwait(false);
+        _callout = callout;
     }
 }

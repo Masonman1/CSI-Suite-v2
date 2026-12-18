@@ -77,9 +77,15 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(12));
                     Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
-                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(12));
+                    Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("TextColorProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextColorProperties")).Visibility);
+                    Assert.Equal(InvariantNumber.Text(0), Assert.IsType<TextBox>(window.FindName("FillOpacityBox")).Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

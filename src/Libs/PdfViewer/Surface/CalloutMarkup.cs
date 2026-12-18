@@ -5,7 +5,6 @@ namespace PdfViewer.Surface;
 
 internal sealed class CalloutMarkup : IMarkup, ITextEdit
 {
-    private const double BorderThickness = 1;
     private const double BoxColumns = 12;
     private const double BoxRows = 4;
     private const double LeaderTolerance = 4;
@@ -14,8 +13,11 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
     private readonly TextContent _content;
     private readonly List<Point> _tips = [];
     private Rect _box;
+    private Color _border;
+    private Color _fill;
+    private double _fillOpacity;
 
-    private CalloutMarkup(Rect box, IReadOnlyList<Point> tips, SurfaceText style)
+    private CalloutMarkup(Rect box, IReadOnlyList<Point> tips, SurfaceText style, SurfaceCallout appearance)
     {
         if (tips.Count == 0)
         {
@@ -24,7 +26,10 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
         _box = box;
         _tips.AddRange(tips);
-        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+        _border = appearance.Border;
+        _fill = appearance.Fill;
+        _fillOpacity = appearance.FillOpacity;
+        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, appearance.Text);
     }
 
     public TextContent Content => _content;
@@ -36,6 +41,14 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
     public double FontSize => _content.FontSize;
 
     public Color Color => _content.Color;
+
+    public Color BorderColor => _border;
+
+    public Color FillColor => _fill;
+
+    public double FillOpacity => _fillOpacity;
+
+    public SurfaceCallout Appearance => new(_border, Color, _fill, _fillOpacity);
 
     public Rect Box => _box;
 
@@ -55,15 +68,15 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         }
     }
 
-    public static CalloutMarkup Create(Point boxOrigin, Point tip, SurfaceText style)
+    public static CalloutMarkup Create(Point boxOrigin, Point tip, SurfaceText style, SurfaceCallout appearance)
     {
         var box = new Rect(boxOrigin, new Size(style.FontSize * BoxColumns, style.FontSize * BoxRows));
-        return new CalloutMarkup(box, [tip], style);
+        return new CalloutMarkup(box, [tip], style, appearance);
     }
 
-    internal static CalloutMarkup Restore(Rect box, IReadOnlyList<Point> tips, SurfaceText style, string text)
+    internal static CalloutMarkup Restore(Rect box, IReadOnlyList<Point> tips, SurfaceText style, SurfaceCallout appearance, string text)
     {
-        var markup = new CalloutMarkup(box, tips, style);
+        var markup = new CalloutMarkup(box, tips, style, appearance);
         markup.Commit(text);
         return markup;
     }
@@ -141,10 +154,25 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
             return true;
         }
 
-        return SurfaceHandle.Contains(_box.TopLeft, point)
-            || SurfaceHandle.Contains(_box.TopRight, point)
-            || SurfaceHandle.Contains(_box.BottomLeft, point)
-            || SurfaceHandle.Contains(_box.BottomRight, point);
+        return SurfaceHandle.TryCorner(_box, point, out _);
+    }
+
+    public void SetBox(Rect box)
+    {
+        _box = box;
+    }
+
+    public void FitToText(double pixelsPerDip = 1)
+    {
+        _box = _content.Fit(_box.Location, pixelsPerDip);
+    }
+
+    public void ApplyAppearance(SurfaceCallout appearance)
+    {
+        _border = appearance.Border;
+        _fill = appearance.Fill;
+        _fillOpacity = appearance.FillOpacity;
+        _content.Apply(FontSize, appearance.Text);
     }
 
     public void Translate(Vector offset)
@@ -161,7 +189,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
             DrawLeader(context, pen, _tips[index], Attachment(index));
         }
 
-        context.DrawRectangle(null, pen, _box);
+        context.DrawRectangle(FillBrush(), pen, _box);
         _content.Draw(context, _box);
     }
 
@@ -171,10 +199,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         using var context = group.Open();
         var pen = BorderPen();
         context.DrawRectangle(null, pen, _box);
-        SurfaceHandle.Draw(context, pen, _box.TopLeft);
-        SurfaceHandle.Draw(context, pen, _box.TopRight);
-        SurfaceHandle.Draw(context, pen, _box.BottomLeft);
-        SurfaceHandle.Draw(context, pen, _box.BottomRight);
+        SurfaceHandle.DrawCorners(context, pen, _box);
         foreach (var tip in _tips)
         {
             SurfaceHandle.Draw(context, pen, tip);
@@ -215,7 +240,17 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
     private Pen BorderPen()
     {
-        return new SurfaceStroke(Color, BorderThickness).CreatePen();
+        return new SurfaceStroke(_border, SurfaceStroke.FallbackThickness).CreatePen();
+    }
+
+    private Brush? FillBrush()
+    {
+        if (_fill.A == 0 || _fillOpacity <= 0)
+        {
+            return null;
+        }
+
+        return MarkupInk.Brush(_fill, _fillOpacity);
     }
 
     private static void DrawLeader(DrawingContext context, Pen pen, Point tip, Point end)

@@ -17,6 +17,10 @@ internal sealed class PageSurface
     private int _tipIndex = -1;
     private Surface.CalloutMarkup? _menuCallout;
     private int _menuLeader = -1;
+    private TextBoxMarkup? _menuText;
+    private TextBoxMarkup? _resizeText;
+    private Surface.CalloutMarkup? _resizeCallout;
+    private SurfaceCorner _corner;
     private Surface.CalloutMarkup? _leaderCallout;
     private bool _addingLeader;
     private double _zoom = 1;
@@ -101,6 +105,9 @@ internal sealed class PageSurface
             _tipIndex = -1;
             _layer.Rebuild();
         }
+
+        _resizeText = null;
+        _resizeCallout = null;
 
         _addingLeader = false;
         _leaderCallout = null;
@@ -215,12 +222,42 @@ internal sealed class PageSurface
         return true;
     }
 
+    public bool TryDisplayedCallout(SurfaceToolDefaults defaults, out double fontSize, out SurfaceCallout callout)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        if (!defaults.ShowsCallout)
+        {
+            fontSize = 0;
+            callout = default;
+            return false;
+        }
+
+        if (Selected is Surface.CalloutMarkup markup)
+        {
+            fontSize = markup.FontSize;
+            callout = markup.Appearance;
+            return true;
+        }
+
+        fontSize = defaults.FontSize;
+        callout = defaults.Callout;
+        return true;
+    }
+
+    public void UpdateCallout(Surface.CalloutMarkup markup, SurfaceCallout appearance)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyAppearance(appearance);
+        RefreshMarkup();
+    }
+
     public bool TryPrepareCalloutMenu(Point point, out bool deleteLeader, out bool deleteEnabled)
     {
         deleteLeader = false;
         deleteEnabled = false;
         _menuCallout = null;
         _menuLeader = -1;
+        _menuText = null;
         _addingLeader = false;
         if (_layer.HitTest(point) is not Surface.CalloutMarkup callout)
         {
@@ -238,6 +275,42 @@ internal sealed class PageSurface
         }
 
         return true;
+    }
+
+    public bool TryPrepareTextBoxMenu(Point point)
+    {
+        _menuCallout = null;
+        _menuLeader = -1;
+        _menuText = null;
+        _addingLeader = false;
+        if (_layer.HitTest(point) is not TextBoxMarkup box)
+        {
+            return false;
+        }
+
+        _selection.Select(box, Adorners);
+        NotifySelection();
+        _menuText = box;
+        return true;
+    }
+
+    public bool FitPreparedBox(double pixelsPerDip = 1)
+    {
+        if (_menuCallout is not null && _menuLeader < 0)
+        {
+            _menuCallout.FitToText(pixelsPerDip);
+            RefreshMarkup();
+            return true;
+        }
+
+        if (_menuText is not null)
+        {
+            _menuText.FitToText(pixelsPerDip);
+            RefreshMarkup();
+            return true;
+        }
+
+        return false;
     }
 
     public void BeginAddLeader()
@@ -280,6 +353,8 @@ internal sealed class PageSurface
             EndTip();
         }
 
+        _resizeText = null;
+        _resizeCallout = null;
         if (_addingLeader && _leaderCallout is Surface.CalloutMarkup callout)
         {
             callout.AddLeader(point);
@@ -300,6 +375,11 @@ internal sealed class PageSurface
             {
                 _tipCallout = target;
                 _tipIndex = index;
+                return;
+            }
+
+            if (BeginBoxResize(hit, point))
+            {
                 return;
             }
 
@@ -326,6 +406,12 @@ internal sealed class PageSurface
             return;
         }
 
+        if (_resizeText is not null || _resizeCallout is not null)
+        {
+            ResizeTo(point);
+            return;
+        }
+
         if (_move.Active)
         {
             _move.Move(point);
@@ -342,6 +428,14 @@ internal sealed class PageSurface
         {
             _tipCallout.MoveTip(_tipIndex, point);
             EndTip();
+            return;
+        }
+
+        if (_resizeText is not null || _resizeCallout is not null)
+        {
+            ResizeTo(point);
+            _resizeText = null;
+            _resizeCallout = null;
             return;
         }
 
@@ -424,6 +518,48 @@ internal sealed class PageSurface
 
         using var context = Overlay.Open();
         _tipCallout.Draw(context);
+    }
+
+    private bool BeginBoxResize(IMarkup hit, Point point)
+    {
+        if (hit is TextBoxMarkup text && SurfaceHandle.TryCorner(text.Bounds, point, out _corner))
+        {
+            _resizeText = text;
+            _resizeCallout = null;
+            return true;
+        }
+
+        if (hit is Surface.CalloutMarkup callout && SurfaceHandle.TryCorner(callout.Box, point, out _corner))
+        {
+            _resizeCallout = callout;
+            _resizeText = null;
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ResizeTo(Point point)
+    {
+        if (_resizeText is TextBoxMarkup text)
+        {
+            text.SetBox(SurfaceHandle.Drag(text.Bounds, _corner, point));
+        }
+        else if (_resizeCallout is Surface.CalloutMarkup callout)
+        {
+            callout.SetBox(SurfaceHandle.Drag(callout.Box, _corner, point));
+        }
+
+        RefreshMarkup();
+    }
+
+    private void RefreshMarkup()
+    {
+        _layer.Rebuild();
+        if (!IsEditing)
+        {
+            _selection.Show(Adorners);
+        }
     }
 
     private static bool LeaderAt(Surface.CalloutMarkup callout, Point point, out int index)

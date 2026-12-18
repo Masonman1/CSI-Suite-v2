@@ -19,6 +19,7 @@ public partial class SurfaceHostWindow : Window
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
+    private Task _switching = Task.CompletedTask;
     private int _pageNumber;
     private bool _refreshing;
 
@@ -205,6 +206,75 @@ public partial class SurfaceHostWindow : Window
         await CommitTextAsync(fontSize, MarkupColorDialog.Read(dialog));
     }
 
+    private async void OnBorderColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewCallout(out _, out var callout))
+        {
+            return;
+        }
+
+        using var dialog = MarkupColorDialog.Create(callout.Border);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        await CommitCalloutAsync(callout.WithBorder(MarkupColorDialog.Read(dialog)));
+    }
+
+    private async void OnCalloutTextColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewCallout(out _, out var callout))
+        {
+            return;
+        }
+
+        using var dialog = MarkupColorDialog.Create(callout.Text);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        await CommitCalloutAsync(callout.WithText(MarkupColorDialog.Read(dialog)));
+    }
+
+    private async void OnFillColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewCallout(out _, out var callout))
+        {
+            return;
+        }
+
+        using var dialog = MarkupColorDialog.Create(callout.Fill);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        await CommitCalloutAsync(callout.WithFill(MarkupColorDialog.Read(dialog), callout.FillOpacity));
+    }
+
+    private async void OnFillOpacity(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewCallout(out _, out var callout))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(FillOpacityBox.Text, out var entered) || !PdfMarkup.IsOpacity(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == callout.FillOpacity)
+        {
+            return;
+        }
+
+        await CommitCalloutAsync(callout.WithFill(callout.Fill, entered));
+    }
+
     private async void OnFontSize(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !TryViewText(out var fontSize, out var color))
@@ -247,8 +317,16 @@ public partial class SurfaceHostWindow : Window
         await CommitStrokeAsync(color, entered);
     }
 
-    private async Task<bool> SwitchToolAsync(SurfaceToolKind kind)
+    private Task<bool> SwitchToolAsync(SurfaceToolKind kind)
     {
+        var run = SwitchAfterAsync(_switching, kind);
+        _switching = run;
+        return run;
+    }
+
+    private async Task<bool> SwitchAfterAsync(Task previous, SurfaceToolKind kind)
+    {
+        await previous;
         try
         {
             _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
@@ -311,6 +389,29 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
+    private async Task CommitCalloutAsync(SurfaceCallout appearance)
+    {
+        try
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is PdfViewer.Surface.CalloutMarkup markup)
+            {
+                page.UpdateCallout(markup, appearance);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetCalloutAsync(appearance);
+            }
+
+            ShowProperties();
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+            ShowProperties();
+        }
+    }
+
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
         ShowProperties();
@@ -353,6 +454,24 @@ public partial class SurfaceHostWindow : Window
 
     private void ShowProperties()
     {
+        if (TryViewCallout(out var calloutSize, out var callout))
+        {
+            _refreshing = true;
+            StrokeProperties.Visibility = Visibility.Collapsed;
+            TextProperties.Visibility = Visibility.Visible;
+            TextColorProperties.Visibility = Visibility.Collapsed;
+            CalloutProperties.Visibility = Visibility.Visible;
+            FontSizeBox.Text = InvariantNumber.Text(calloutSize);
+            BorderColorButton.Background = new SolidColorBrush(callout.Border);
+            CalloutTextButton.Background = new SolidColorBrush(callout.Text);
+            FillColorButton.Background = new SolidColorBrush(callout.Fill);
+            FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
+            _refreshing = false;
+            return;
+        }
+
+        CalloutProperties.Visibility = Visibility.Collapsed;
+        TextColorProperties.Visibility = Visibility.Visible;
         if (TryViewText(out var fontSize, out var textColor))
         {
             _refreshing = true;
@@ -399,6 +518,25 @@ public partial class SurfaceHostWindow : Window
 
         fontSize = defaults.FontSize;
         color = defaults.Color;
+        return true;
+    }
+
+    private bool TryViewCallout(out double fontSize, out SurfaceCallout callout)
+    {
+        fontSize = 0;
+        callout = default;
+        if (_active is not SurfaceToolDefaults defaults || !defaults.ShowsCallout)
+        {
+            return false;
+        }
+
+        if (CurrentPage() is PageSurface page)
+        {
+            return page.TryDisplayedCallout(defaults, out fontSize, out callout);
+        }
+
+        fontSize = defaults.FontSize;
+        callout = defaults.Callout;
         return true;
     }
 

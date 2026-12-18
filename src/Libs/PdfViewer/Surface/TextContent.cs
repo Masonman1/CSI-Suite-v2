@@ -54,6 +54,51 @@ internal sealed class TextContent
         return Format(sample, pixelsPerDip, null).Baseline;
     }
 
+    public Rect Fit(Point origin, double pixelsPerDip = 1)
+    {
+        var natural = Format(_text, pixelsPerDip, null);
+        var textWidth = natural.WidthIncludingTrailingWhitespace;
+        var textHeight = natural.Height;
+        var width = textWidth + (Padding * 2);
+        var height = textHeight + (Padding * 2);
+        if (_text.Length == 0)
+        {
+            return new Rect(origin, new Size(width, height));
+        }
+
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var box = new Rect(origin, new Size(width, height));
+            var inner = Inset(box);
+            if (inner.Width <= 0 || inner.Height <= 0)
+            {
+                break;
+            }
+
+            var laid = Format(_text, pixelsPerDip, inner.Width);
+            var wraps = laid.Height > textHeight;
+            var wide = laid.WidthIncludingTrailingWhitespace > inner.Width;
+            var tall = laid.Height > inner.Height;
+            if (!wraps && !wide && !tall)
+            {
+                return box;
+            }
+
+            if (wraps || wide)
+            {
+                var extra = wide ? laid.WidthIncludingTrailingWhitespace - inner.Width : 0;
+                width += extra > 0 ? extra : 1;
+            }
+
+            if (tall)
+            {
+                height += laid.Height - inner.Height;
+            }
+        }
+
+        return new Rect(origin, new Size(width, height));
+    }
+
     public void Draw(DrawingContext context, Rect frame, double pixelsPerDip = 1)
     {
         ArgumentNullException.ThrowIfNull(context);
