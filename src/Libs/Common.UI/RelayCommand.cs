@@ -19,14 +19,21 @@ public sealed class RelayCommand : ICommand
 
     public bool CanExecute(object? parameter) => _canExecute();
 
-    public async void Execute(object? parameter)
+    public void Execute(object? parameter)
     {
         if (!CanExecute(parameter))
         {
             return;
         }
 
-        await _execute();
+        var task = _execute();
+        if (!task.IsCompleted)
+        {
+            task.GetAwaiter().OnCompleted(() => task.GetAwaiter().GetResult());
+            return;
+        }
+
+        task.GetAwaiter().GetResult();
     }
 
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);

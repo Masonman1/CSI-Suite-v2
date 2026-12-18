@@ -8,9 +8,14 @@ namespace PdfViewer.App;
 
 public partial class App : Application
 {
-    protected override async void OnStartup(StartupEventArgs e)
+    public App()
     {
-        base.OnStartup(e);
+        Startup += OnStarted;
+    }
+
+    private async void OnStarted(object sender, StartupEventArgs e)
+    {
+        Startup -= OnStarted;
         ThemeManager.Apply(Resources);
         var persistencePath = UiJsonPath.Build("PdfViewer");
         var persistence = new UIPersistence(persistencePath);

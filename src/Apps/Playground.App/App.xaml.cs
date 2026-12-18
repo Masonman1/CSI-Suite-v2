@@ -6,9 +6,14 @@ namespace Playground.App;
 
 public partial class App : Application
 {
-    protected override async void OnStartup(StartupEventArgs e)
+    public App()
     {
-        base.OnStartup(e);
+        Startup += OnStarted;
+    }
+
+    private async void OnStarted(object sender, StartupEventArgs e)
+    {
+        Startup -= OnStarted;
         ThemeManager.Apply(Resources);
         var persistence = new UIPersistence(UiJsonPath.Build("Playground"));
         var viewModel = new MainWindowViewModel(persistence);

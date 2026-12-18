@@ -1,7 +1,7 @@
-Success: Small mechanical fixes
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer/CalloutMarkup.cs, src/Libs/PdfViewer/CursorFile.cs, src/Libs/PdfViewer/MarkupHandles.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, src/Libs/PdfViewer/PagePlate.cs, src/Libs/PdfViewer/PdfCrossReference.cs, src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/StampMarkup.cs
+Success: Window placement owner and async fixes
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/PdfViewer.App/MainWindow.xaml.cs, src/Apps/Playground.App/App.xaml.cs, src/Apps/Playground.App/MainWindow.xaml.cs, src/Libs/Common.UI/RelayCommand.cs, src/Libs/Common.UI/WindowPlacementSave.cs
 Deviation: none
 Notes for next session:
-- CursorFile.Write disposes its BinaryWriter with leaveOpen: true. Callers still own the stream.
-- Pane tab underline is App.PaneTabBorder. Navigation separators use App.SeparatorWidth. The page plate fill is Overlay.PageFill.
-- Box handles are MarkupHandles.IsBoxHandle. StampMarkup has no HasHandle method.
+- Close-save lives in Common.UI.WindowPlacementSave.SaveAsync. Each Closed handler awaits that task and supplies its own report callback.
+- App startup work runs in the Startup handler OnStarted. There is no OnStartup override.
+- RelayCommand.Execute is void. A faulted or canceled task is surfaced with GetResult when the task completes.

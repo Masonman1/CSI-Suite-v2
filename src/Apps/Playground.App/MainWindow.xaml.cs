@@ -58,28 +58,15 @@ public partial class MainWindow : Window
         Viewer.PersistenceFault -= OnPersistenceFault;
         var bounds = WindowBounds.Read(this);
         Viewer.Dispose();
-        var done = new TaskCompletionSource();
-        _placementSaved = done.Task;
-        try
-        {
-            await _placement.LoadAsync(_persistence);
-            var finite = WindowBounds.Finite(bounds.Left, bounds.Top, bounds.Width, bounds.Height, _placement);
-            await _placement.SaveAsync(_persistence, finite.Left, finite.Top, finite.Width, finite.Height, bounds.State);
-            done.TrySetResult();
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            if (DataContext is MainWindowViewModel viewModel)
-            {
-                viewModel.Report(ex.Message);
-            }
+        _placementSaved = WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, ReportPlacement);
+        await _placementSaved;
+    }
 
-            done.TrySetResult();
-        }
-        catch (Exception ex)
+    private void ReportPlacement(string message)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
         {
-            done.TrySetException(ex);
-            throw;
+            viewModel.Report(message);
         }
     }
 }

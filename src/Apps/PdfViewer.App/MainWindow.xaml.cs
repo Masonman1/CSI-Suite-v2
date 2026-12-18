@@ -136,25 +136,8 @@ public partial class MainWindow : Window, IPdfHostShell
         Viewer.PersistenceFault -= OnPersistenceFault;
         var bounds = WindowBounds.Read(this);
         Viewer.Dispose();
-        var done = new TaskCompletionSource();
-        _placementSaved = done.Task;
-        try
-        {
-            await _placement.LoadAsync(_persistence);
-            var finite = WindowBounds.Finite(bounds.Left, bounds.Top, bounds.Width, bounds.Height, _placement);
-            await _placement.SaveAsync(_persistence, finite.Left, finite.Top, finite.Width, finite.Height, bounds.State);
-            done.TrySetResult();
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            _viewModel.Report(ex.Message);
-            done.TrySetResult();
-        }
-        catch (Exception ex)
-        {
-            done.TrySetException(ex);
-            throw;
-        }
+        _placementSaved = WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, Report);
+        await _placementSaved;
     }
 
     private string? ChoosePdfTarget(string? currentPath, string title, string fileName)
