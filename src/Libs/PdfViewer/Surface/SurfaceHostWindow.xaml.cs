@@ -40,7 +40,6 @@ public partial class SurfaceHostWindow : Window
         InitializeComponent();
         WindowBounds.Apply(this, placement);
         PageView.SelectionChanged += OnSelectionChanged;
-        PageView.TransformChanged += OnTransformChanged;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -1015,12 +1014,6 @@ public partial class SurfaceHostWindow : Window
         button.Background = (Brush)FindResource(_kind == kind ? "App.ActiveTool" : "App.ToolBackground");
     }
 
-    private void OnTransformChanged(object? sender, EventArgs e)
-    {
-        var percent = (int)Math.Round(PageView.Zoom() * 100d, MidpointRounding.AwayFromZero);
-        ZoomLabel.Text = percent.ToString(CultureInfo.InvariantCulture) + "%";
-    }
-
     private void ApplyPageField()
     {
         if (_refreshing || _session is not DocumentSession session || _pageNumber < FirstPage)
@@ -1188,7 +1181,6 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         PageView.SelectionChanged -= OnSelectionChanged;
-        PageView.TransformChanged -= OnTransformChanged;
         var bounds = WindowBounds.Read(this);
         _session?.Dispose();
         _session = null;

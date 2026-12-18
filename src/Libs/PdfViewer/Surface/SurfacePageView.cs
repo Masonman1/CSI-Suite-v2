@@ -35,8 +35,6 @@ public sealed class SurfacePageView : FrameworkElement
 
     public event EventHandler? SelectionChanged;
 
-    internal event EventHandler? TransformChanged;
-
     public SurfacePageView()
     {
         Unloaded += OnUnloaded;
@@ -508,8 +506,6 @@ public sealed class SurfacePageView : FrameworkElement
         {
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
         }
-
-        TransformChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SyncEditor()

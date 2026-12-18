@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
@@ -197,6 +198,80 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Surface_host_bottom_bar_uses_navigation_icons()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                try
+                {
+                    var size = Assert.IsType<double>(window.FindResource("App.IconSize"));
+                    var margin = Assert.IsType<Thickness>(window.FindResource("App.ItemMargin"));
+                    var layout = Assert.IsType<StackPanel>(window.FindName("LayoutGroup"));
+                    var navigation = Assert.IsType<StackPanel>(window.FindName("NavigationGroup"));
+                    var bar = Assert.IsType<Border>(window.FindName("NavigationBar"));
+                    Assert.Equal(Orientation.Horizontal, layout.Orientation);
+                    Assert.Equal(Orientation.Horizontal, navigation.Orientation);
+                    Assert.Equal(HorizontalAlignment.Left, layout.HorizontalAlignment);
+                    Assert.Equal(HorizontalAlignment.Center, navigation.HorizontalAlignment);
+                    var grid = Assert.IsType<Grid>(layout.Parent);
+                    Assert.Same(grid, navigation.Parent);
+                    Assert.Same(grid, bar.Child);
+                    Assert.Equal(2, grid.Children.Count);
+                    Assert.Equal(3, grid.ColumnDefinitions.Count);
+                    Assert.Equal(0, Grid.GetColumn(layout));
+                    Assert.Equal(1, Grid.GetColumn(navigation));
+                    Assert.Equal(new GridLength(1, GridUnitType.Star), grid.ColumnDefinitions[0].Width);
+                    Assert.Equal(GridLength.Auto, grid.ColumnDefinitions[1].Width);
+                    Assert.Equal(new GridLength(1, GridUnitType.Star), grid.ColumnDefinitions[2].Width);
+                    AssertNoRectangles(bar);
+                    Assert.Equal(5, layout.Children.Count);
+                    AssertIcons(
+                        layout.Children,
+                        size,
+                        margin,
+                        ("UnsplitButton", "unsplit.png", false),
+                        ("SplitVerticalButton", "split-vertical.png", false),
+                        ("SplitHorizontalButton", "split-horizontal.png", false),
+                        ("OneFullPageButton", "one-full-page.png", false),
+                        ("ScrollingPagesButton", "scrolling-pages.png", false));
+                    Assert.Equal(12, navigation.Children.Count);
+                    AssertIcons(
+                        navigation.Children,
+                        size,
+                        margin,
+                        ("PanButton", "pan.png", true),
+                        ("NavSelectButton", "select.png", true),
+                        ("SelectTextButton", "select-text.png", false),
+                        ("ZoomToolButton", "zoom.png", false),
+                        ("FirstPageButton", "first-page.png", false),
+                        ("PreviousPageButton", "previous-page.png", false));
+                    var field = Assert.IsType<TextBox>(navigation.Children[6]);
+                    Assert.Equal("PageField", field.Name);
+                    Assert.False(field.IsReadOnly);
+                    Assert.Equal("PageLabel", Assert.IsType<TextBlock>(navigation.Children[7]).Name);
+                    AssertIcon(navigation.Children[8], "NextPageButton", "next-page.png", false, size, margin);
+                    AssertIcon(navigation.Children[9], "LastPageButton", "last-page.png", false, size, margin);
+                    AssertIcon(navigation.Children[10], "PreviousViewButton", "previous-view.png", false, size, margin);
+                    AssertIcon(navigation.Children[11], "NextViewButton", "next-view.png", false, size, margin);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Surface_host_moves_between_pages_and_saves()
     {
         var settings = TempFiles.NewPath();
@@ -217,8 +292,8 @@ public sealed class SurfaceHostTests
                     var save = Assert.IsType<MenuItem>(window.FindName("SaveButton"));
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
-                    Assert.Equal("Previous", previous.Content);
-                    Assert.Equal("Next", next.Content);
+                    Assert.IsType<Image>(previous.Content);
+                    Assert.IsType<Image>(next.Content);
                     Assert.Equal("Save", save.Header);
                     Assert.False(previous.IsEnabled);
                     Assert.False(next.IsEnabled);
@@ -389,6 +464,51 @@ public sealed class SurfaceHostTests
             if (File.Exists(path))
             {
                 File.Delete(path);
+            }
+        }
+    }
+
+    private static void AssertIcons(
+        UIElementCollection children,
+        double size,
+        Thickness margin,
+        params (string Name, string File, bool Enabled)[] expected)
+    {
+        Assert.True(children.Count >= expected.Length);
+        for (var index = 0; index < expected.Length; index++)
+        {
+            var icon = expected[index];
+            AssertIcon(children[index], icon.Name, icon.File, icon.Enabled, size, margin);
+        }
+    }
+
+    private static void AssertIcon(
+        object? element,
+        string name,
+        string file,
+        bool enabled,
+        double size,
+        Thickness margin)
+    {
+        var button = Assert.IsType<Button>(element);
+        Assert.Equal(name, button.Name);
+        Assert.Equal(enabled, button.IsEnabled);
+        Assert.Equal(margin, button.Margin);
+        var image = Assert.IsType<Image>(button.Content);
+        Assert.Equal(size, image.Width);
+        Assert.Equal(size, image.Height);
+        var bitmap = Assert.IsType<BitmapImage>(image.Source);
+        Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertNoRectangles(DependencyObject node)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(node))
+        {
+            Assert.IsNotType<System.Windows.Shapes.Rectangle>(child);
+            if (child is DependencyObject next)
+            {
+                AssertNoRectangles(next);
             }
         }
     }

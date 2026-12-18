@@ -25,6 +25,25 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\Navigation\first-page.png" />
+    <Resource Include="Assets\Navigation\last-page.png" />
+    <Resource Include="Assets\Navigation\next-page.png" />
+    <Resource Include="Assets\Navigation\next-view.png" />
+    <Resource Include="Assets\Navigation\one-full-page.png" />
+    <Resource Include="Assets\Navigation\pan.png" />
+    <Resource Include="Assets\Navigation\previous-page.png" />
+    <Resource Include="Assets\Navigation\previous-view.png" />
+    <Resource Include="Assets\Navigation\scrolling-pages.png" />
+    <Resource Include="Assets\Navigation\select-text.png" />
+    <Resource Include="Assets\Navigation\select.png" />
+    <Resource Include="Assets\Navigation\split-horizontal.png" />
+    <Resource Include="Assets\Navigation\split-vertical.png" />
+    <Resource Include="Assets\Navigation\unsplit.png" />
+    <Resource Include="Assets\Navigation\zoom.png" />
+    <None Remove="Assets\Navigation\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Lxman.PdfLibrary" Version="2.6.9" />
     <PackageReference Include="Lxman.PdfLibrary.Rendering.Wpf" Version="2.6.9" />
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />

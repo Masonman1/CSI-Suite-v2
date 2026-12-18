@@ -19,6 +19,14 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ToolButton}" />
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource NavButton}">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="NavIcon" TargetType="Image">
+            <Setter Property="Width" Value="{StaticResource App.IconSize}" />
+            <Setter Property="Height" Value="{StaticResource App.IconSize}" />
+            <Setter Property="Stretch" Value="Uniform" />
+        </Style>
         <Style x:Key="ThumbPlate" TargetType="Rectangle">
             <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
             <Setter Property="Height" Value="{StaticResource App.ThumbHeight}" />
@@ -244,63 +252,182 @@
                    TextWrapping="Wrap"
                    Margin="{StaticResource App.BarPadding}"
                    FontSize="{StaticResource App.ChromeFontSize}" />
-        <Border DockPanel.Dock="Bottom"
+        <Border x:Name="NavigationBar"
+                DockPanel.Dock="Bottom"
                 Background="{StaticResource App.ChromeBackground}"
                 BorderBrush="{StaticResource App.Border}"
                 BorderThickness="{StaticResource App.TopRule}"
                 Padding="{StaticResource App.BarPadding}"
                 TextElement.FontSize="{StaticResource App.ChromeFontSize}">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="FirstPageButton"
-                        Content="First"
-                        Style="{StaticResource NavButton}"
-                        IsEnabled="False"
-                        Click="OnFirstPage" />
-                <Button x:Name="PreviousPageButton"
-                        Content="Previous"
-                        Style="{StaticResource NavButton}"
-                        IsEnabled="False"
-                        Click="OnPreviousPage" />
-                <TextBox x:Name="PageField"
-                         Width="{StaticResource App.NumberWidth}"
-                         Margin="{StaticResource App.ItemMargin}"
-                         VerticalAlignment="Center"
-                         TextAlignment="Center"
-                         IsEnabled="False"
-                         LostFocus="OnPageField"
-                         KeyDown="OnPageFieldKey" />
-                <TextBlock x:Name="PageLabel"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}" />
-                <Button x:Name="NextPageButton"
-                        Content="Next"
-                        Style="{StaticResource NavButton}"
-                        IsEnabled="False"
-                        Click="OnNextPage" />
-                <Button x:Name="LastPageButton"
-                        Content="Last"
-                        Style="{StaticResource NavButton}"
-                        IsEnabled="False"
-                        Click="OnLastPage" />
-                <Button x:Name="ZoomOutButton"
-                        Content="Zoom out"
-                        Style="{StaticResource NavButton}"
-                        Click="OnZoomOut" />
-                <TextBlock x:Name="ZoomLabel"
-                           Text="100%"
-                           MinWidth="{StaticResource App.NumberWidth}"
-                           VerticalAlignment="Center"
-                           Margin="{StaticResource App.ItemMargin}"
-                           TextAlignment="Center" />
-                <Button x:Name="ZoomInButton"
-                        Content="Zoom in"
-                        Style="{StaticResource NavButton}"
-                        Click="OnZoomIn" />
-                <Button x:Name="FitWidthButton"
-                        Content="Fit width"
-                        Style="{StaticResource NavButton}"
-                        Click="OnFitWidth" />
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="LayoutGroup"
+                            Grid.Column="0"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center">
+                    <Button x:Name="UnsplitButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/unsplit.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="SplitVerticalButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/split-vertical.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="SplitHorizontalButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/split-horizontal.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="OneFullPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/one-full-page.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="ScrollingPagesButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/scrolling-pages.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                </StackPanel>
+                <StackPanel x:Name="NavigationGroup"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Button x:Name="PanButton"
+                            Style="{StaticResource IconButton}"
+                            Click="OnHand">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/pan.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="NavSelectButton"
+                            Style="{StaticResource IconButton}"
+                            Click="OnSelect">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/select.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="SelectTextButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/select-text.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="ZoomToolButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/zoom.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="FirstPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False"
+                            Click="OnFirstPage">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/first-page.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="PreviousPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False"
+                            Click="OnPreviousPage">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/previous-page.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <TextBox x:Name="PageField"
+                             Width="{StaticResource App.NumberWidth}"
+                             Margin="{StaticResource App.ItemMargin}"
+                             VerticalAlignment="Center"
+                             TextAlignment="Center"
+                             IsEnabled="False"
+                             LostFocus="OnPageField"
+                             KeyDown="OnPageFieldKey" />
+                    <TextBlock x:Name="PageLabel"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource App.ItemMargin}" />
+                    <Button x:Name="NextPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False"
+                            Click="OnNextPage">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/next-page.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="LastPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False"
+                            Click="OnLastPage">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/last-page.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="PreviousViewButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/previous-view.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="NextViewButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/next-view.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
         <Grid>
             <Grid.ColumnDefinitions>
