@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
@@ -583,6 +586,217 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Text_box_measures_padding_draws_and_round_trips_edit()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var style = new SurfaceText(SurfaceText.FallbackFamily, SurfaceText.FallbackSize, SurfaceText.FallbackColor);
+            var content = new TextContent("Hello\nWorld", style.FontFamily, style.FontSize, style.Color);
+            var measured = content.Measure();
+            var bare = BareText("Hello\nWorld", style.FontSize);
+            var oneLine = BareText("Hello", style.FontSize);
+            Assert.Equal(bare.WidthIncludingTrailingWhitespace + (TextContent.Padding * 2), measured.Width, 3);
+            Assert.Equal(bare.Height + (TextContent.Padding * 2), measured.Height, 3);
+            Assert.True(measured.Width > bare.WidthIncludingTrailingWhitespace);
+            Assert.True(measured.Height > bare.Height);
+            Assert.True(measured.Height > oneLine.Height + (TextContent.Padding * 2));
+
+            var markup = new TextBoxMarkup(new Point(24, 36), new Point(240, 150), style);
+            markup.Commit("Hello\nWorld");
+            var drawn = new DrawingGroup();
+            using (var context = drawn.Open())
+            {
+                markup.Draw(context);
+            }
+
+            Assert.True(ContainsGlyph(drawn));
+            Assert.False(drawn.Bounds.IsEmpty);
+            Assert.Equal("Hello\nWorld", markup.Text);
+
+            var canvas = new Canvas();
+            var window = new Window
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = 40,
+                Top = 40,
+                Width = 520,
+                Height = 360,
+                ShowInTaskbar = false,
+                Content = canvas
+            };
+            window.Show();
+            try
+            {
+                var cancelled = 0;
+                string? committed = null;
+                var placement = content.Placement(new Rect(12, 16, 220, 90));
+                var editor = new SurfaceTextEditor(
+                    canvas,
+                    placement,
+                    text =>
+                    {
+                        committed = text;
+                        content.Commit(text);
+                    },
+                    () =>
+                    {
+                        cancelled++;
+                        content.Cancel();
+                    });
+                editor.Draft = "ab";
+                editor.Caret = 1;
+                editor.HandleKey(Key.Enter, ModifierKeys.Shift);
+                Assert.Equal("a\nb", Lines(editor.Draft));
+                Assert.Null(committed);
+                Assert.Equal(0, cancelled);
+                editor.HandleKey(Key.Escape, ModifierKeys.None);
+                Assert.Equal(1, cancelled);
+                Assert.Null(committed);
+                Assert.Equal("Hello\nWorld", content.Text);
+                Assert.False(editor.IsOpen);
+
+                editor = new SurfaceTextEditor(
+                    canvas,
+                    content.Placement(new Rect(12, 16, 220, 90)),
+                    text =>
+                    {
+                        committed = text;
+                        content.Commit(text);
+                    },
+                    () =>
+                    {
+                        cancelled++;
+                        content.Cancel();
+                    });
+                editor.Draft = "One\nTwo";
+                editor.HandleKey(Key.Enter, ModifierKeys.None);
+                Assert.Equal("One\nTwo", committed);
+                Assert.Equal("One\nTwo", content.Text);
+                Assert.False(editor.IsOpen);
+
+                var lost = new TextContent("Keep", style.FontFamily, style.FontSize, style.Color);
+                lost.BeginEdit();
+                var other = new Button { Content = "Other" };
+                Canvas.SetLeft(other, 320);
+                Canvas.SetTop(other, 24);
+                canvas.Children.Add(other);
+                var loss = new SurfaceTextEditor(
+                    canvas,
+                    lost.Placement(new Rect(12, 120, 180, 70)),
+                    text => lost.Commit(text),
+                    lost.Cancel);
+                loss.Draft = "Typed";
+                window.Activate();
+                Assert.True(loss.Focus());
+                Assert.True(other.Focus());
+                ViewerTestHost.Until(() => lost.Text == "Typed");
+                Assert.False(loss.IsOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void Text_box_tool_stamps_defaults_and_hides_adorners_while_editing()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var store = new UIPersistence(storePath);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            Assert.False(defaults.ShowsStroke);
+            Assert.True(defaults.ShowsText);
+            Assert.Equal(SurfaceText.FallbackFamily, defaults.FontFamily);
+            Assert.Equal(SurfaceText.FallbackSize, defaults.FontSize);
+            Assert.Equal(SurfaceText.FallbackColor, defaults.Color);
+            Assert.Equal(SurfaceText.FallbackFamily, Read(store, SurfaceTextDefaults.FontFamilyKey));
+            Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), Read(store, SurfaceTextDefaults.FontSizeKey));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(store, SurfaceTextDefaults.ColorKey));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Rectangle)));
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                var content = surface.Content;
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, defaults));
+                var start = new Point(40, 50);
+                var end = new Point(240, 160);
+                Draw(surface, start, end);
+                var first = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(new Rect(start, end), first.Bounds);
+                Assert.Equal(SurfaceText.FallbackFamily, first.FontFamily);
+                Assert.Equal(SurfaceText.FallbackSize, first.FontSize);
+                Assert.Equal(SurfaceText.FallbackColor, first.Color);
+                Assert.True(surface.IsEditing);
+                Assert.Empty(surface.Adorners.Children);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Same(first, surface.Selected);
+                Assert.True(first.HitTest(new Point(80, 90)));
+                Assert.False(first.HitTest(new Point(8, 8)));
+
+                surface.CommitEdit("Hello\nWorld");
+                Assert.False(surface.IsEditing);
+                Assert.Equal("Hello\nWorld", first.Text);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.True(ContainsGlyph(layer.Drawing));
+                var measured = first.Content.Measure();
+                var bare = BareText("Hello\nWorld", first.FontSize);
+                Assert.Equal(bare.WidthIncludingTrailingWhitespace + (TextContent.Padding * 2), measured.Width, 3);
+                Assert.Equal(bare.Height + (TextContent.Padding * 2), measured.Height, 3);
+
+                Assert.True(surface.TryBeginEdit(new Point(80, 90)));
+                Assert.True(surface.IsEditing);
+                Assert.Empty(surface.Adorners.Children);
+                surface.CancelEdit();
+                Assert.False(surface.IsEditing);
+                Assert.Equal("Hello\nWorld", first.Text);
+                Assert.NotEmpty(surface.Adorners.Children);
+
+                SetFontSize(defaults, 18);
+                SetColor(defaults, Colors.Blue);
+                var secondStart = new Point(260, 48);
+                var secondEnd = new Point(420, 170);
+                Draw(surface, secondStart, secondEnd);
+                var second = Assert.IsType<TextBoxMarkup>(layer.Items[1]);
+                Assert.Equal(SurfaceText.FallbackSize, first.FontSize);
+                Assert.Equal(SurfaceText.FallbackColor, first.Color);
+                Assert.Equal(18, second.FontSize);
+                Assert.Equal(Colors.Blue, second.Color);
+                Assert.Equal(SurfaceText.FallbackFamily, second.FontFamily);
+                surface.CommitEdit(string.Empty);
+                surface.PointerDown(new Point(300, 90));
+                Assert.Same(second, surface.Selected);
+                surface.UpdateText(second, 20, Colors.Green);
+                surface.PointerUp(new Point(300, 90));
+                Assert.Equal(20, second.FontSize);
+                Assert.Equal(Colors.Green, second.Color);
+                Assert.Equal(SurfaceText.FallbackSize, first.FontSize);
+                Assert.Equal(SurfaceText.FallbackColor, first.Color);
+                Assert.Equal(18, defaults.FontSize);
+                Assert.Equal(Colors.Blue, defaults.Color);
+                Assert.Same(content, surface.Content);
+                Assert.NotEmpty(surface.Content.Children);
+            });
+
+            var reloaded = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            Assert.Equal(18, reloaded.FontSize);
+            Assert.Equal(Colors.Blue, reloaded.Color);
+            Assert.Equal(SurfaceText.FallbackFamily, reloaded.FontFamily);
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static void AssertLoaded(DocumentSession session, string path)
     {
         using var renderer = new PdfPageRenderer();
@@ -653,6 +867,49 @@ public sealed class SurfaceTests
     private static void SetColor(SurfaceToolDefaults defaults, Color color)
     {
         defaults.SetColorAsync(color).GetAwaiter().GetResult();
+    }
+
+    private static void SetFontSize(SurfaceToolDefaults defaults, double fontSize)
+    {
+        defaults.SetFontSizeAsync(fontSize).GetAwaiter().GetResult();
+    }
+
+    private static FormattedText BareText(string text, double fontSize)
+    {
+        return new FormattedText(
+            text,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily(SurfaceText.FallbackFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            fontSize,
+            Brushes.Black,
+            1);
+    }
+
+    private static bool ContainsGlyph(Drawing drawing)
+    {
+        switch (drawing)
+        {
+            case GlyphRunDrawing:
+                return true;
+            case DrawingGroup group:
+                foreach (var child in group.Children)
+                {
+                    if (ContainsGlyph(child))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private static string Lines(string text)
+    {
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal);
     }
 
     private static void SetThickness(SurfaceToolDefaults defaults, double thickness)

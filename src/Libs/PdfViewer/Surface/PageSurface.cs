@@ -12,6 +12,7 @@ internal sealed class PageSurface
     private readonly SurfaceSelection _selection = new();
     private readonly MarkupMove _move;
     private SurfaceTool? _tool;
+    private TextBoxMarkup? _editing;
     private double _zoom = 1;
     private double _panX;
     private double _panY;
@@ -41,7 +42,11 @@ internal sealed class PageSurface
 
     public event EventHandler? SelectionChanged;
 
+    public event EventHandler? EditChanged;
+
     public IMarkup? Selected => _selection.Selected;
+
+    public bool IsEditing => _editing is not null;
 
     public Transform Transform
     {
@@ -82,6 +87,7 @@ internal sealed class PageSurface
             _move.End();
         }
 
+        EndEdit(commit: false, text: null, showAdorners: false);
         _tool = tool;
         _selection.Clear(Adorners);
         using (Overlay.Open())
@@ -89,6 +95,77 @@ internal sealed class PageSurface
         }
 
         NotifySelection();
+    }
+
+    public void UpdateText(TextBoxMarkup markup, double fontSize, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.Apply(fontSize, color);
+        _layer.Rebuild();
+        if (!IsEditing)
+        {
+            _selection.Show(Adorners);
+        }
+    }
+
+    public bool TryDisplayedText(SurfaceToolDefaults defaults, out double fontSize, out Color color)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        if (!defaults.ShowsText)
+        {
+            fontSize = 0;
+            color = default;
+            return false;
+        }
+
+        if (Selected is TextBoxMarkup markup)
+        {
+            fontSize = markup.FontSize;
+            color = markup.Color;
+            return true;
+        }
+
+        fontSize = defaults.FontSize;
+        color = defaults.Color;
+        return true;
+    }
+
+    public bool TryEditPlacement(out TextPlacement placement)
+    {
+        if (_editing is not TextBoxMarkup markup)
+        {
+            placement = default;
+            return false;
+        }
+
+        placement = markup.Placement();
+        return true;
+    }
+
+    public bool TryBeginEdit(Point point)
+    {
+        if (_editing is not null)
+        {
+            return false;
+        }
+
+        if (Selected is TextBoxMarkup markup && markup.HitTest(point))
+        {
+            BeginEdit(markup);
+            return true;
+        }
+
+        return false;
+    }
+
+    public void CommitEdit(string text)
+    {
+        EndEdit(commit: true, text, showAdorners: true);
+    }
+
+    public void CancelEdit()
+    {
+        EndEdit(commit: false, text: null, showAdorners: true);
     }
 
     public void UpdateStroke(StrokeMarkup markup, Color color, double thickness)
@@ -123,6 +200,11 @@ internal sealed class PageSurface
 
     public void PointerDown(Point point)
     {
+        if (IsEditing)
+        {
+            CancelEdit();
+        }
+
         if (_move.Active)
         {
             _move.End();
@@ -168,7 +250,51 @@ internal sealed class PageSurface
             return;
         }
 
+        var count = _layer.Items.Count;
         _tool?.PointerUp(point);
+        if (_layer.Items.Count == count + 1 && _layer.Items[^1] is TextBoxMarkup created)
+        {
+            BeginEdit(created);
+        }
+    }
+
+    private void BeginEdit(TextBoxMarkup markup)
+    {
+        _selection.Select(markup, Adorners);
+        _editing = markup;
+        markup.BeginEdit();
+        using (Adorners.Open())
+        {
+        }
+
+        EditChanged?.Invoke(this, EventArgs.Empty);
+        NotifySelection();
+    }
+
+    private void EndEdit(bool commit, string? text, bool showAdorners)
+    {
+        if (_editing is not TextBoxMarkup markup)
+        {
+            return;
+        }
+
+        if (commit)
+        {
+            markup.Commit(text ?? string.Empty);
+        }
+        else
+        {
+            markup.Cancel();
+        }
+
+        _editing = null;
+        _layer.Rebuild();
+        if (showAdorners)
+        {
+            _selection.Show(Adorners);
+        }
+
+        EditChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void NotifySelection()

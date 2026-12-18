@@ -6,7 +6,8 @@ namespace PdfViewer;
 internal sealed class SurfaceToolDefaults
 {
     private readonly UIPersistence _store;
-    private SurfaceStroke _stroke;
+    private SurfaceStroke? _stroke;
+    private SurfaceText? _text;
 
     private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceStroke stroke)
     {
@@ -15,15 +16,30 @@ internal sealed class SurfaceToolDefaults
         _stroke = stroke;
     }
 
+    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceText text)
+    {
+        _store = store;
+        Kind = kind;
+        _text = text;
+    }
+
     public SurfaceToolKind Kind { get; }
 
-    public bool ShowsStroke => Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Line;
+    public bool ShowsStroke => _stroke is not null;
 
-    public Color Color => _stroke.Color;
+    public bool ShowsText => _text is not null;
 
-    public double Thickness => _stroke.Thickness;
+    public Color Color => _text?.Color ?? Stroke.Color;
 
-    public SurfaceStroke Stroke => _stroke;
+    public double Thickness => Stroke.Thickness;
+
+    public SurfaceStroke Stroke => _stroke ?? throw new InvalidOperationException("The tool has no stroke.");
+
+    public SurfaceText Text => _text ?? throw new InvalidOperationException("The tool has no text.");
+
+    public string FontFamily => Text.FontFamily;
+
+    public double FontSize => Text.FontSize;
 
     public static async Task<SurfaceToolDefaults> OpenAsync(
         UIPersistence store,
@@ -31,28 +47,55 @@ internal sealed class SurfaceToolDefaults
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        if (kind == SurfaceToolKind.TextBox)
+        {
+            var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
+            return new SurfaceToolDefaults(store, kind, text);
+        }
+
         var stroke = await SurfaceDefaults.LoadAsync(store, kind, cancellationToken).ConfigureAwait(false);
         return new SurfaceToolDefaults(store, kind, stroke);
     }
 
     public Task SetColorAsync(Color color, CancellationToken cancellationToken = default)
     {
-        return SetStrokeAsync(color, _stroke.Thickness, cancellationToken);
+        if (_text is SurfaceText text)
+        {
+            return SetTextAsync(text.FontSize, color, cancellationToken);
+        }
+
+        return SetStrokeAsync(color, Stroke.Thickness, cancellationToken);
     }
 
     public Task SetThicknessAsync(double thickness, CancellationToken cancellationToken = default)
     {
-        return SetStrokeAsync(_stroke.Color, thickness, cancellationToken);
+        return SetStrokeAsync(Color, thickness, cancellationToken);
+    }
+
+    public Task SetFontSizeAsync(double fontSize, CancellationToken cancellationToken = default)
+    {
+        return SetTextAsync(fontSize, Text.Color, cancellationToken);
+    }
+
+    public Task SetTextAsync(double fontSize, Color color, CancellationToken cancellationToken = default)
+    {
+        return SaveTextAsync(new SurfaceText(Text.FontFamily, fontSize, color), cancellationToken);
     }
 
     public Task SetStrokeAsync(Color color, double thickness, CancellationToken cancellationToken = default)
     {
-        return SaveAsync(new SurfaceStroke(color, thickness), cancellationToken);
+        return SaveStrokeAsync(new SurfaceStroke(color, thickness), cancellationToken);
     }
 
-    private async Task SaveAsync(SurfaceStroke stroke, CancellationToken cancellationToken)
+    private async Task SaveStrokeAsync(SurfaceStroke stroke, CancellationToken cancellationToken)
     {
         await SurfaceDefaults.SaveAsync(_store, Kind, stroke, cancellationToken).ConfigureAwait(false);
         _stroke = stroke;
+    }
+
+    private async Task SaveTextAsync(SurfaceText text, CancellationToken cancellationToken)
+    {
+        await SurfaceTextDefaults.SaveAsync(_store, text, cancellationToken).ConfigureAwait(false);
+        _text = text;
     }
 }

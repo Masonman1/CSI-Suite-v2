@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using PdfViewer;
 
 namespace Playground.App;
@@ -25,6 +27,8 @@ public sealed class SurfacePageView : FrameworkElement
     private bool _panning;
     private bool _drawing;
     private bool _space;
+    private bool _suppressDraw;
+    private TextEditAdorner? _adorner;
 
     public event EventHandler? SelectionChanged;
 
@@ -48,17 +52,16 @@ public sealed class SurfacePageView : FrameworkElement
         LostMouseCapture += OnLostMouseCapture;
     }
 
+    internal bool IsEditing => _page?.IsEditing == true;
+
     internal void Show(PageSurface page)
     {
         ArgumentNullException.ThrowIfNull(page);
         EndInput();
-        if (_page is not null)
-        {
-            _page.SelectionChanged -= OnPageSelectionChanged;
-        }
-
+        DetachPage();
         _page = page;
         _page.SelectionChanged += OnPageSelectionChanged;
+        _page.EditChanged += OnEditChanged;
         Draw(_content, page.Content);
         Draw(_markup, page.Markup);
         Draw(_overlay, page.Overlay);
@@ -99,10 +102,28 @@ public sealed class SurfacePageView : FrameworkElement
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Unloaded -= OnUnloaded;
-        if (_page is not null)
+        DetachPage();
+    }
+
+    private void DetachPage()
+    {
+        if (_page is null)
         {
-            _page.SelectionChanged -= OnPageSelectionChanged;
+            return;
         }
+
+        _page.SelectionChanged -= OnPageSelectionChanged;
+        _page.EditChanged -= OnEditChanged;
+        CloseEditor();
+        if (_page.IsEditing)
+        {
+            _page.CancelEdit();
+        }
+    }
+
+    private void OnEditChanged(object? sender, EventArgs e)
+    {
+        SyncEditor();
     }
 
     private void OnPageSelectionChanged(object? sender, EventArgs e)
@@ -117,8 +138,27 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
+        if (_adorner is not null)
+        {
+            _adorner.Commit();
+        }
+
+        if (_suppressDraw)
+        {
+            _suppressDraw = false;
+            Focus();
+            e.Handled = true;
+            return;
+        }
+
         Focus();
         var point = e.GetPosition(this);
+        if (e.ClickCount > 1 && _page.TryBeginEdit(ToPage(point)))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_space)
         {
             BeginPan(point, MouseButton.Left);
@@ -321,6 +361,77 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         _root.Transform = (Transform)_page.Transform.Clone();
+        if (_adorner is not null && _page.TryEditPlacement(out var placement))
+        {
+            _adorner.Move(ViewBounds(placement.Bounds), Zoom());
+        }
+    }
+
+    private void SyncEditor()
+    {
+        if (_page is null || !_page.TryEditPlacement(out var placement))
+        {
+            CloseEditor();
+            return;
+        }
+
+        var layer = AdornerLayer.GetAdornerLayer(this);
+        if (layer is null)
+        {
+            return;
+        }
+
+        if (_adorner is null)
+        {
+            _adorner = new TextEditAdorner(this, placement, CommitEditor, CancelEditor);
+            layer.Add(_adorner);
+            _adorner.Move(ViewBounds(placement.Bounds), Zoom());
+            _adorner.FocusEditor();
+            return;
+        }
+
+        _adorner.Move(ViewBounds(placement.Bounds), Zoom());
+    }
+
+    private void CloseEditor()
+    {
+        if (_adorner is null)
+        {
+            return;
+        }
+
+        var adorner = _adorner;
+        _adorner = null;
+        adorner.Close();
+        AdornerLayer.GetAdornerLayer(this)?.Remove(adorner);
+    }
+
+    private void CommitEditor(string text)
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed)
+        {
+            _suppressDraw = true;
+            Dispatcher.BeginInvoke(() => _suppressDraw = false, DispatcherPriority.Input);
+        }
+
+        _page?.CommitEdit(text);
+    }
+
+    private void CancelEditor()
+    {
+        _page?.CancelEdit();
+    }
+
+    private Rect ViewBounds(Rect pageBounds)
+    {
+        var transform = _page?.Transform ?? Transform.Identity;
+        return new Rect(transform.Transform(pageBounds.TopLeft), transform.Transform(pageBounds.BottomRight));
+    }
+
+    private double Zoom()
+    {
+        var scale = _page?.Transform.Value.M11 ?? 1;
+        return scale > 0 && double.IsFinite(scale) ? scale : 1;
     }
 
     private void UpdateCursor()

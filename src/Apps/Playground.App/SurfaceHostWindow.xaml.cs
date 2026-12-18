@@ -16,7 +16,7 @@ public partial class SurfaceHostWindow : Window
     private readonly UIPersistence _persistence;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
-    private bool _useLine;
+    private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private bool _refreshing;
 
     public SurfaceHostWindow(UIPersistence persistence)
@@ -34,7 +34,7 @@ public partial class SurfaceHostWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
-        await SwitchToolAsync(line: false);
+        await SwitchToolAsync(SurfaceToolKind.Rectangle);
     }
 
     private async void OnOpen(object sender, RoutedEventArgs e)
@@ -62,7 +62,7 @@ public partial class SurfaceHostWindow : Window
 
     private async Task OpenDocumentAsync(string path)
     {
-        if (_active is null && !await SwitchToolAsync(_useLine))
+        if (_active is null && !await SwitchToolAsync(_kind))
         {
             return;
         }
@@ -98,12 +98,17 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnRectangle(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(line: false);
+        await SwitchToolAsync(SurfaceToolKind.Rectangle);
     }
 
     private async void OnLine(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(line: true);
+        await SwitchToolAsync(SurfaceToolKind.Line);
+    }
+
+    private async void OnTextBox(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.TextBox);
     }
 
     private async void OnColor(object sender, RoutedEventArgs e)
@@ -128,6 +133,43 @@ public partial class SurfaceHostWindow : Window
         await CommitStrokeAsync(chosen, thickness);
     }
 
+    private async void OnTextColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewText(out var fontSize, out var color))
+        {
+            return;
+        }
+
+        using var dialog = MarkupColorDialog.Create(color);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        await CommitTextAsync(fontSize, MarkupColorDialog.Read(dialog));
+    }
+
+    private async void OnFontSize(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewText(out var fontSize, out var color))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(FontSizeBox.Text, out var entered) || !SurfaceText.IsFontSize(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == fontSize)
+        {
+            return;
+        }
+
+        await CommitTextAsync(entered, color);
+    }
+
     private async void OnThickness(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !TryViewStroke(out var color, out var thickness))
@@ -149,13 +191,12 @@ public partial class SurfaceHostWindow : Window
         await CommitStrokeAsync(color, entered);
     }
 
-    private async Task<bool> SwitchToolAsync(bool line)
+    private async Task<bool> SwitchToolAsync(SurfaceToolKind kind)
     {
         try
         {
-            var kind = line ? SurfaceToolKind.Line : SurfaceToolKind.Rectangle;
             _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
-            _useLine = line;
+            _kind = kind;
             AttachTool();
             ShowProperties();
             Fault.Text = string.Empty;
@@ -191,6 +232,29 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
+    private async Task CommitTextAsync(double fontSize, Color color)
+    {
+        try
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is TextBoxMarkup markup)
+            {
+                page.UpdateText(markup, fontSize, color);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetTextAsync(fontSize, color);
+            }
+
+            ShowProperties();
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+            ShowProperties();
+        }
+    }
+
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
         ShowProperties();
@@ -213,11 +277,28 @@ public partial class SurfaceHostWindow : Window
             return new LineTool(layer, overlay, defaults);
         }
 
+        if (defaults.Kind == SurfaceToolKind.TextBox)
+        {
+            return new TextBoxTool(layer, overlay, defaults);
+        }
+
         return new RectangleTool(layer, overlay, defaults);
     }
 
     private void ShowProperties()
     {
+        if (TryViewText(out var fontSize, out var textColor))
+        {
+            _refreshing = true;
+            StrokeProperties.Visibility = Visibility.Collapsed;
+            TextProperties.Visibility = Visibility.Visible;
+            TextColorButton.Background = new SolidColorBrush(textColor);
+            FontSizeBox.Text = InvariantNumber.Text(fontSize);
+            _refreshing = false;
+            return;
+        }
+
+        TextProperties.Visibility = Visibility.Collapsed;
         if (!TryViewStroke(out var color, out var thickness))
         {
             StrokeProperties.Visibility = Visibility.Collapsed;
@@ -229,6 +310,30 @@ public partial class SurfaceHostWindow : Window
         ColorButton.Background = new SolidColorBrush(color);
         ThicknessBox.Text = InvariantNumber.Text(thickness);
         _refreshing = false;
+    }
+
+    private bool TryViewText(out double fontSize, out Color color)
+    {
+        fontSize = 0;
+        color = default;
+        if (_active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (CurrentPage() is PageSurface page)
+        {
+            return page.TryDisplayedText(defaults, out fontSize, out color);
+        }
+
+        if (!defaults.ShowsText)
+        {
+            return false;
+        }
+
+        fontSize = defaults.FontSize;
+        color = defaults.Color;
+        return true;
     }
 
     private bool TryViewStroke(out Color color, out double thickness)
@@ -267,7 +372,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Space)
+        if (e.Key != Key.Space || PageView.IsEditing)
         {
             return;
         }

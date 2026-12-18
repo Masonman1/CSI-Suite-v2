@@ -1,0 +1,151 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+internal readonly record struct TextPlacement(string Text, string FontFamily, double FontSize, Color Color, Rect Bounds);
+
+internal sealed class TextContent
+{
+    public const double Padding = 6;
+
+    private string _text;
+    private string? _previous;
+
+    public TextContent(string text, string fontFamily, double fontSize, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (string.IsNullOrWhiteSpace(fontFamily))
+        {
+            throw new ArgumentException("Font family is required.", nameof(fontFamily));
+        }
+
+        if (!SurfaceText.IsFontSize(fontSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fontSize));
+        }
+
+        _text = Normalize(text);
+        FontFamily = fontFamily;
+        FontSize = fontSize;
+        Color = color;
+    }
+
+    public string Text => _text;
+
+    public string FontFamily { get; private set; }
+
+    public double FontSize { get; private set; }
+
+    public Color Color { get; private set; }
+
+    public Size Measure(double pixelsPerDip = 1)
+    {
+        var formatted = Format(_text, pixelsPerDip, null);
+        return new Size(
+            formatted.WidthIncludingTrailingWhitespace + (Padding * 2),
+            formatted.Height + (Padding * 2));
+    }
+
+    public void Draw(DrawingContext context, Rect frame, double pixelsPerDip = 1)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var inner = Inset(frame);
+        if (inner.IsEmpty || inner.Width <= 0 || inner.Height <= 0 || _text.Length == 0)
+        {
+            return;
+        }
+
+        var formatted = Format(_text, pixelsPerDip, inner.Width);
+        context.PushClip(new RectangleGeometry(inner));
+        context.DrawText(formatted, inner.TopLeft);
+        context.Pop();
+    }
+
+    public TextPlacement Placement(Rect frame)
+    {
+        return new TextPlacement(_text, FontFamily, FontSize, Color, Inset(frame));
+    }
+
+    public void Apply(double fontSize, Color color)
+    {
+        if (!SurfaceText.IsFontSize(fontSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fontSize));
+        }
+
+        FontSize = fontSize;
+        Color = color;
+    }
+
+    public void BeginEdit()
+    {
+        _previous ??= _text;
+    }
+
+    public void Commit(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _text = Normalize(text);
+        _previous = null;
+    }
+
+    public void Cancel()
+    {
+        if (_previous is null)
+        {
+            return;
+        }
+
+        _text = _previous;
+        _previous = null;
+    }
+
+    private Rect Inset(Rect frame)
+    {
+        if (frame.IsEmpty)
+        {
+            return Rect.Empty;
+        }
+
+        var width = Math.Max(0, frame.Width - (Padding * 2));
+        var height = Math.Max(0, frame.Height - (Padding * 2));
+        return new Rect(frame.X + Padding, frame.Y + Padding, width, height);
+    }
+
+    private FormattedText Format(string text, double pixelsPerDip, double? maxWidth)
+    {
+        var formatted = new FormattedText(
+            text,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily(FontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            FontSize,
+            Brush(),
+            Dip(pixelsPerDip));
+        if (maxWidth is double width && width > 0 && !double.IsPositiveInfinity(width))
+        {
+            formatted.MaxTextWidth = width;
+        }
+
+        return formatted;
+    }
+
+    private SolidColorBrush Brush()
+    {
+        var brush = new SolidColorBrush(Color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static double Dip(double pixelsPerDip)
+    {
+        return pixelsPerDip > 0 && double.IsFinite(pixelsPerDip) ? pixelsPerDip : 1;
+    }
+
+    private static string Normalize(string text)
+    {
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal);
+    }
+}

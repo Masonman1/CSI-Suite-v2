@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows.Media;
 using Common.Core;
 
@@ -22,7 +21,7 @@ internal static class SurfaceDefaults
         var colorMissing = string.IsNullOrWhiteSpace(colorText);
         var thicknessMissing = string.IsNullOrWhiteSpace(thicknessText);
         var color = SurfaceStroke.FallbackColor;
-        if (!colorMissing && !TryReadColor(colorText, out color))
+        if (!colorMissing && !SurfaceColor.TryRead(colorText, out color))
         {
             color = SurfaceStroke.FallbackColor;
         }
@@ -72,28 +71,6 @@ internal static class SurfaceDefaults
     private static string Key(SurfaceToolKind kind, string name)
     {
         return "Surface." + kind.ToString() + "." + name;
-    }
-
-    private static bool TryReadColor(string stored, out Color color)
-    {
-        color = default;
-        if (stored.Length != 9)
-        {
-            return false;
-        }
-
-        if (stored[0] != '#')
-        {
-            return false;
-        }
-
-        if (!uint.TryParse(stored.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var packed))
-        {
-            return false;
-        }
-
-        color = Color.FromArgb((byte)(packed >> 24), (byte)(packed >> 16), (byte)(packed >> 8), (byte)packed);
-        return true;
     }
 
     private static bool TryReadThickness(string stored, out double thickness)

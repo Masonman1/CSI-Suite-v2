@@ -22,6 +22,8 @@ internal abstract class SurfaceTool
 
     protected SurfaceStroke Stroke => _defaults.Stroke;
 
+    protected SurfaceText Text => _defaults.Text;
+
     public void PointerDown(Point point)
     {
         _origin = point;
