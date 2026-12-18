@@ -299,18 +299,11 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private static bool IsHostFailure(Exception ex)
     {
-        if (ex is ObjectDisposedException or ArgumentNullException)
-        {
-            return false;
-        }
-
         return ex is IOException
             or UnauthorizedAccessException
             or InvalidDataException
-            or InvalidOperationException
             or NotSupportedException
-            or FormatException
-            or ArgumentException;
+            or FormatException;
     }
 
     private void SetDocument(bool value)

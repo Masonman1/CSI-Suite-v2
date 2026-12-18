@@ -219,20 +219,35 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public void Tool_failure_sets_the_status_and_leaves_the_document_open()
+    public void Programming_exceptions_are_not_swallowed_by_the_host_failure_path()
     {
-        var shell = new FakeShell
+        var invalid = new FakeShell
         {
             OpenPath = "a.pdf",
             CropError = new InvalidOperationException("No document is open.")
         };
-        var viewModel = Create(shell);
-        viewModel.OpenCommand.Execute(null);
-        viewModel.CropCommand.Execute(null);
+        var invalidView = Create(invalid);
+        invalidView.OpenCommand.Execute(null);
+        var invalidThrown = Assert.Throws<InvalidOperationException>(() => invalidView.CropCommand.Execute(null));
+        Assert.Equal(typeof(InvalidOperationException), invalidThrown.GetType());
+        Assert.Equal("No document is open.", invalidThrown.Message);
+        Assert.Equal("Opened", invalidView.Status);
+        Assert.True(invalidView.HasDocument);
+        Assert.Equal(1, invalid.CropCalls);
 
-        Assert.Equal("No document is open.", viewModel.Status);
-        Assert.True(viewModel.HasDocument);
-        Assert.Equal(1, shell.CropCalls);
+        var argument = new FakeShell
+        {
+            OpenPath = "a.pdf",
+            CropError = new ArgumentException("Crop bounds are invalid.")
+        };
+        var argumentView = Create(argument);
+        argumentView.OpenCommand.Execute(null);
+        var argumentThrown = Assert.Throws<ArgumentException>(() => argumentView.CropCommand.Execute(null));
+        Assert.Equal(typeof(ArgumentException), argumentThrown.GetType());
+        Assert.Equal("Crop bounds are invalid.", argumentThrown.Message);
+        Assert.Equal("Opened", argumentView.Status);
+        Assert.True(argumentView.HasDocument);
+        Assert.Equal(1, argument.CropCalls);
     }
 
     [Fact]
