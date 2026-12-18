@@ -24,6 +24,28 @@
                         Content="Line"
                         Click="OnLine" />
             </StackPanel>
+            <StackPanel x:Name="StrokeProperties"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Left">
+                <TextBlock Text="Color"
+                           VerticalAlignment="Center" />
+                <Button x:Name="ColorButton"
+                        Width="{StaticResource App.SwatchSize}"
+                        Height="{StaticResource App.SwatchSize}"
+                        Margin="{StaticResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        BorderBrush="{StaticResource App.Foreground}"
+                        BorderThickness="{StaticResource App.SwatchBorder}"
+                        Click="OnColor" />
+                <TextBlock Text="Thickness"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource App.ItemMargin}" />
+                <TextBox x:Name="ThicknessBox"
+                         Width="{StaticResource App.NumberWidth}"
+                         Margin="{StaticResource App.ItemMargin}"
+                         VerticalAlignment="Center"
+                         LostFocus="OnThickness" />
+            </StackPanel>
             <TextBlock x:Name="Fault"
                        TextWrapping="Wrap" />
         </StackPanel>

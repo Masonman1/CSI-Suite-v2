@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
 using Xunit;
@@ -81,6 +82,7 @@ public sealed class SurfaceTests
     public void Rectangle_tool_adds_one_markup_and_hit_tests_inside_its_bounds()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
         try
         {
             PdfDocumentBuilder.Create()
@@ -95,7 +97,8 @@ public sealed class SurfaceTests
                 var layer = session.Markup;
                 var start = new Point(40, 50);
                 var end = new Point(140, 180);
-                surface.Attach(new RectangleTool(layer, surface.Overlay));
+                var defaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+                surface.Attach(new RectangleTool(layer, surface.Overlay, defaults));
                 surface.PointerDown(start);
                 surface.PointerMove(new Point(90, 100));
                 Assert.Empty(layer.Items);
@@ -120,6 +123,8 @@ public sealed class SurfaceTests
             {
                 File.Delete(path);
             }
+
+            DeleteStore(storePath);
         }
     }
 
@@ -127,6 +132,7 @@ public sealed class SurfaceTests
     public void Selected_rectangle_translates_on_drag_and_clears_on_empty_space()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
         try
         {
             PdfDocumentBuilder.Create()
@@ -139,7 +145,7 @@ public sealed class SurfaceTests
                 var surface = session.Pages[1];
                 var content = surface.Content;
                 var layer = session.Markup;
-                surface.Attach(new RectangleTool(layer, surface.Overlay));
+                surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
 
                 var firstStart = new Point(40, 50);
                 var firstEnd = new Point(140, 180);
@@ -215,6 +221,8 @@ public sealed class SurfaceTests
             {
                 File.Delete(path);
             }
+
+            DeleteStore(storePath);
         }
     }
 
@@ -222,6 +230,7 @@ public sealed class SurfaceTests
     public void Line_tool_adds_a_segment_that_selects_translates_and_leaves_rectangles_working()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
         try
         {
             PdfDocumentBuilder.Create()
@@ -236,7 +245,8 @@ public sealed class SurfaceTests
                 var layer = session.Markup;
                 var start = new Point(40, 40);
                 var end = new Point(160, 140);
-                surface.Attach(new LineTool(layer, surface.Overlay));
+                var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
+                surface.Attach(new LineTool(layer, surface.Overlay, lineDefaults));
                 surface.PointerDown(start);
                 surface.PointerMove(new Point(90, 80));
                 Assert.Empty(layer.Items);
@@ -246,8 +256,8 @@ public sealed class SurfaceTests
                 var line = Assert.IsType<LineMarkup>(Assert.Single(layer.Items));
                 Assert.Equal(start, line.Start);
                 Assert.Equal(end, line.End);
-                Assert.Equal(1, line.Thickness);
-                Assert.Equal(Colors.Black, line.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, line.Thickness);
+                Assert.Equal(SurfaceStroke.FallbackColor, line.Color);
                 var onSegment = new Point(100, 90);
                 var offSegment = new Point(40, 140);
                 Assert.True(line.Bounds.Contains(offSegment));
@@ -287,7 +297,7 @@ public sealed class SurfaceTests
                 Assert.Equal(start + delta, line.Start);
                 Assert.Equal(end + delta, line.End);
 
-                surface.Attach(new RectangleTool(layer, surface.Overlay));
+                surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
                 var rectStart = new Point(220, 40);
                 var rectEnd = new Point(340, 160);
                 surface.PointerDown(rectStart);
@@ -317,6 +327,8 @@ public sealed class SurfaceTests
             {
                 File.Delete(path);
             }
+
+            DeleteStore(storePath);
         }
     }
 
@@ -348,6 +360,226 @@ public sealed class SurfaceTests
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public void Rectangle_and_line_receive_their_tool_defaults()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var store = new UIPersistence(storePath);
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Rectangle)));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Rectangle)));
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            Assert.Equal(SurfaceStroke.FallbackColor, rectangleDefaults.Color);
+            Assert.Equal(SurfaceStroke.FallbackThickness, rectangleDefaults.Thickness);
+            Assert.Equal(SurfaceStroke.FallbackColor.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Rectangle)));
+            Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackThickness), Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Rectangle)));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Line)));
+            var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
+            Assert.Equal(SurfaceStroke.FallbackColor.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Line)));
+            Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackThickness), Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Line)));
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                var rectStart = new Point(30, 40);
+                var rectEnd = new Point(90, 120);
+                surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
+                Draw(surface, rectStart, rectEnd);
+                var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(SurfaceStroke.FallbackColor, rectangle.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, rectangle.Thickness);
+                AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+
+                surface.Attach(new LineTool(layer, surface.Overlay, lineDefaults));
+                Assert.Null(surface.Selected);
+                var lineStart = new Point(140, 40);
+                var lineEnd = new Point(220, 110);
+                Draw(surface, lineStart, lineEnd);
+                var line = Assert.IsType<LineMarkup>(layer.Items[1]);
+                Assert.Equal(SurfaceStroke.FallbackColor, line.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, line.Thickness);
+                AssertStroke(layer, 1, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+                Assert.Equal(new Rect(rectStart, rectEnd), rectangle.Bounds);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void New_rectangle_uses_the_updated_tool_default_and_leaves_the_old_one()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
+                Draw(surface, new Point(20, 30), new Point(80, 90));
+                var first = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(SurfaceStroke.FallbackColor, first.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, first.Thickness);
+
+                SetColor(rectangleDefaults, Colors.Blue);
+                SetThickness(rectangleDefaults, 6);
+                Draw(surface, new Point(100, 30), new Point(160, 90));
+                var second = Assert.IsType<RectangleMarkup>(layer.Items[1]);
+                Assert.Equal(SurfaceStroke.FallbackColor, first.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, first.Thickness);
+                Assert.Equal(Colors.Blue, second.Color);
+                Assert.Equal(6, second.Thickness);
+                AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+                AssertStroke(layer, 1, Colors.Blue, 6);
+
+                surface.Attach(new LineTool(layer, surface.Overlay, lineDefaults));
+                Draw(surface, new Point(180, 40), new Point(240, 100));
+                var line = Assert.IsType<LineMarkup>(layer.Items[2]);
+                Assert.Equal(SurfaceStroke.FallbackColor, line.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, line.Thickness);
+                Assert.Equal(Colors.Blue, second.Color);
+                Assert.Equal(6, second.Thickness);
+            });
+
+            var reloaded = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            Assert.Equal(Colors.Blue, reloaded.Color);
+            Assert.Equal(6, reloaded.Thickness);
+            var lineReloaded = LoadDefaults(storePath, SurfaceToolKind.Line);
+            Assert.Equal(SurfaceStroke.FallbackColor, lineReloaded.Color);
+            Assert.Equal(SurfaceStroke.FallbackThickness, lineReloaded.Thickness);
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Selected_markup_color_edit_leaves_the_tool_default()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
+                Draw(surface, new Point(20, 30), new Point(80, 90));
+                Draw(surface, new Point(100, 30), new Point(170, 100));
+                var first = Assert.IsType<RectangleMarkup>(layer.Items[0]);
+                var second = Assert.IsType<RectangleMarkup>(layer.Items[1]);
+                var onFirst = new Point(40, 50);
+                surface.PointerDown(onFirst);
+                Assert.Same(first, surface.Selected);
+                Assert.True(surface.TryDisplayedStroke(rectangleDefaults, out var selectedColor, out var selectedThickness));
+                Assert.Equal(first.Color, selectedColor);
+                Assert.Equal(first.Thickness, selectedThickness);
+
+                surface.UpdateStroke(first, Colors.Green, first.Thickness);
+                Assert.Equal(Colors.Green, first.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, first.Thickness);
+                Assert.Equal(SurfaceStroke.FallbackColor, second.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, second.Thickness);
+                Assert.Equal(SurfaceStroke.FallbackColor, rectangleDefaults.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, rectangleDefaults.Thickness);
+                AssertStroke(layer, 0, Colors.Green, SurfaceStroke.FallbackThickness);
+                AssertStroke(layer, 1, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+                Assert.True(surface.TryDisplayedStroke(rectangleDefaults, out var editedColor, out _));
+                Assert.Equal(Colors.Green, editedColor);
+
+                surface.PointerDown(new Point(8, 8));
+                Assert.Null(surface.Selected);
+                Assert.True(surface.TryDisplayedStroke(rectangleDefaults, out var toolColor, out var toolThickness));
+                Assert.Equal(rectangleDefaults.Color, toolColor);
+                Assert.Equal(rectangleDefaults.Thickness, toolThickness);
+                Assert.Equal(Colors.Green, first.Color);
+
+                surface.Attach(new LineTool(layer, surface.Overlay, lineDefaults));
+                Assert.Null(surface.Selected);
+                Assert.True(surface.TryDisplayedStroke(lineDefaults, out var lineColor, out var lineThickness));
+                Assert.Equal(lineDefaults.Color, lineColor);
+                Assert.Equal(lineDefaults.Thickness, lineThickness);
+                Assert.Equal(Colors.Green, first.Color);
+                Assert.Equal(SurfaceStroke.FallbackColor, second.Color);
+            });
+
+            var reloaded = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            Assert.Equal(SurfaceStroke.FallbackColor, reloaded.Color);
+            Assert.Equal(SurfaceStroke.FallbackThickness, reloaded.Thickness);
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Tool_defaults_survive_a_new_document_session()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            SetColor(rectangleDefaults, Colors.Blue);
+            SetThickness(rectangleDefaults, 4);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                surface.Attach(new RectangleTool(session.Markup, surface.Overlay, rectangleDefaults));
+                Draw(surface, new Point(16, 18), new Point(70, 80));
+                var created = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                Assert.Equal(Colors.Blue, created.Color);
+                Assert.Equal(4, created.Thickness);
+            });
+
+            var reloaded = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            Assert.Equal(Colors.Blue, reloaded.Color);
+            Assert.Equal(4, reloaded.Thickness);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                surface.Attach(new RectangleTool(session.Markup, surface.Overlay, reloaded));
+                Draw(surface, new Point(24, 28), new Point(90, 96));
+                var created = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                Assert.Equal(Colors.Blue, created.Color);
+                Assert.Equal(4, created.Thickness);
+                AssertStroke(session.Markup, 0, Colors.Blue, 4);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
         }
     }
 
@@ -392,5 +624,72 @@ public sealed class SurfaceTests
         var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
         var geometry = Assert.IsType<RectangleGeometry>(drawing.Geometry);
         return geometry.Rect;
+    }
+
+    private static string CreatePdf()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        PdfDocumentBuilder.Create()
+            .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+            .Save(path);
+        return path;
+    }
+
+    private static string NewStorePath()
+    {
+        return Path.Combine(Path.GetTempPath(), "csi-surface-" + Guid.NewGuid().ToString("N"), "ui.json");
+    }
+
+    private static SurfaceToolDefaults LoadDefaults(string path, SurfaceToolKind kind)
+    {
+        return SurfaceToolDefaults.OpenAsync(new UIPersistence(path), kind).GetAwaiter().GetResult();
+    }
+
+    private static string Read(UIPersistence store, string key)
+    {
+        return store.LoadAsync(key).GetAwaiter().GetResult();
+    }
+
+    private static void SetColor(SurfaceToolDefaults defaults, Color color)
+    {
+        defaults.SetColorAsync(color).GetAwaiter().GetResult();
+    }
+
+    private static void SetThickness(SurfaceToolDefaults defaults, double thickness)
+    {
+        defaults.SetThicknessAsync(thickness).GetAwaiter().GetResult();
+    }
+
+    private static void Draw(PageSurface surface, Point start, Point end)
+    {
+        surface.PointerDown(start);
+        surface.PointerMove(new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2));
+        surface.PointerUp(end);
+    }
+
+    private static void AssertStroke(MarkupLayer layer, int index, Color color, double thickness)
+    {
+        var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+        Assert.NotNull(drawing.Pen);
+        var brush = Assert.IsType<SolidColorBrush>(drawing.Pen.Brush);
+        Assert.Equal(color, brush.Color);
+        Assert.Equal(thickness, drawing.Pen.Thickness);
+    }
+
+    private static void DeleteFile(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static void DeleteStore(string path)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (directory is not null && Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

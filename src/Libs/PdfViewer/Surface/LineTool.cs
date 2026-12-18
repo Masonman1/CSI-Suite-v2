@@ -5,19 +5,19 @@ namespace PdfViewer;
 
 internal sealed class LineTool : SurfaceTool
 {
-    public LineTool(MarkupLayer layer, DrawingGroup preview)
-        : base(layer, preview)
+    public LineTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
+        : base(layer, preview, defaults)
     {
     }
 
     protected override void ShowPreview(DrawingGroup preview, Point origin, Point point)
     {
         using var context = preview.Open();
-        new LineMarkup(origin, point).Draw(context);
+        new LineMarkup(origin, point, Stroke).Draw(context);
     }
 
     protected override IMarkup Create(Point origin, Point point)
     {
-        return new LineMarkup(origin, point);
+        return new LineMarkup(origin, point, Stroke);
     }
 }

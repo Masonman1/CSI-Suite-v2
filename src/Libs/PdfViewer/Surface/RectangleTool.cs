@@ -5,19 +5,19 @@ namespace PdfViewer;
 
 internal sealed class RectangleTool : SurfaceTool
 {
-    public RectangleTool(MarkupLayer layer, DrawingGroup preview)
-        : base(layer, preview)
+    public RectangleTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
+        : base(layer, preview, defaults)
     {
     }
 
     protected override void ShowPreview(DrawingGroup preview, Point origin, Point point)
     {
         using var context = preview.Open();
-        new RectangleMarkup(origin, point).Draw(context);
+        new RectangleMarkup(origin, point, Stroke).Draw(context);
     }
 
     protected override IMarkup Create(Point origin, Point point)
     {
-        return new RectangleMarkup(origin, point);
+        return new RectangleMarkup(origin, point, Stroke);
     }
 }

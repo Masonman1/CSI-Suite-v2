@@ -7,15 +7,20 @@ internal abstract class SurfaceTool
 {
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;
+    private readonly SurfaceToolDefaults _defaults;
     private Point? _origin;
 
-    protected SurfaceTool(MarkupLayer layer, DrawingGroup preview)
+    protected SurfaceTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
     {
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(preview);
+        ArgumentNullException.ThrowIfNull(defaults);
         _layer = layer;
         _preview = preview;
+        _defaults = defaults;
     }
+
+    protected SurfaceStroke Stroke => _defaults.Stroke;
 
     public void PointerDown(Point point)
     {

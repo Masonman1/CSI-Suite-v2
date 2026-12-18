@@ -26,8 +26,11 @@ public sealed class SurfacePageView : FrameworkElement
     private bool _drawing;
     private bool _space;
 
+    public event EventHandler? SelectionChanged;
+
     public SurfacePageView()
     {
+        Unloaded += OnUnloaded;
         _children = new VisualCollection(this);
         _root.Children.Add(_content);
         _root.Children.Add(_markup);
@@ -49,7 +52,13 @@ public sealed class SurfacePageView : FrameworkElement
     {
         ArgumentNullException.ThrowIfNull(page);
         EndInput();
+        if (_page is not null)
+        {
+            _page.SelectionChanged -= OnPageSelectionChanged;
+        }
+
         _page = page;
+        _page.SelectionChanged += OnPageSelectionChanged;
         Draw(_content, page.Content);
         Draw(_markup, page.Markup);
         Draw(_overlay, page.Overlay);
@@ -85,6 +94,20 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         return base.HitTestCore(hitTestParameters);
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Unloaded -= OnUnloaded;
+        if (_page is not null)
+        {
+            _page.SelectionChanged -= OnPageSelectionChanged;
+        }
+    }
+
+    private void OnPageSelectionChanged(object? sender, EventArgs e)
+    {
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -52,7 +52,7 @@ public partial class MainWindow : Window
     {
         if (_surfaceHost is null)
         {
-            _surfaceHost = new SurfaceHostWindow();
+            _surfaceHost = new SurfaceHostWindow(_persistence);
             _surfaceHost.Closed += OnSurfaceClosed;
         }
 

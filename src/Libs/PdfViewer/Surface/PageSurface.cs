@@ -39,6 +39,8 @@ internal sealed class PageSurface
 
     public DrawingGroup Adorners { get; }
 
+    public event EventHandler? SelectionChanged;
+
     public IMarkup? Selected => _selection.Selected;
 
     public Transform Transform
@@ -75,15 +77,48 @@ internal sealed class PageSurface
     public void Attach(SurfaceTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        _tool = tool;
         if (_move.Active)
         {
-            return;
+            _move.End();
         }
 
+        _tool = tool;
+        _selection.Clear(Adorners);
         using (Overlay.Open())
         {
         }
+
+        NotifySelection();
+    }
+
+    public void UpdateStroke(StrokeMarkup markup, Color color, double thickness)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyStroke(color, thickness);
+        _layer.Rebuild();
+        _selection.Show(Adorners);
+    }
+
+    public bool TryDisplayedStroke(SurfaceToolDefaults defaults, out Color color, out double thickness)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        if (!defaults.ShowsStroke)
+        {
+            color = default;
+            thickness = 0;
+            return false;
+        }
+
+        if (Selected is StrokeMarkup markup)
+        {
+            color = markup.Color;
+            thickness = markup.Thickness;
+            return true;
+        }
+
+        color = defaults.Color;
+        thickness = defaults.Thickness;
+        return true;
     }
 
     public void PointerDown(Point point)
@@ -97,6 +132,7 @@ internal sealed class PageSurface
         if (hit is not null)
         {
             _selection.Select(hit, Adorners);
+            NotifySelection();
             if (!hit.HitsHandle(point))
             {
                 _move.Begin(hit, point);
@@ -106,6 +142,7 @@ internal sealed class PageSurface
         }
 
         _selection.Clear(Adorners);
+        NotifySelection();
         _tool?.PointerDown(point);
     }
 
@@ -132,6 +169,11 @@ internal sealed class PageSurface
         }
 
         _tool?.PointerUp(point);
+    }
+
+    private void NotifySelection()
+    {
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ApplyTransform()

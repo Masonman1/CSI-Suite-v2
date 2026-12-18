@@ -3,28 +3,22 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class LineMarkup : IMarkup
+internal sealed class LineMarkup : StrokeMarkup
 {
-    private const double DefaultThickness = 1;
     private const double HitTolerance = 4;
 
-    public LineMarkup(Point start, Point end)
+    public LineMarkup(Point start, Point end, SurfaceStroke stroke)
+        : base(stroke)
     {
         Start = start;
         End = end;
-        Thickness = DefaultThickness;
-        Color = Colors.Black;
     }
 
     public Point Start { get; private set; }
 
     public Point End { get; private set; }
 
-    public double Thickness { get; }
-
-    public Color Color { get; }
-
-    public Rect Bounds
+    public override Rect Bounds
     {
         get
         {
@@ -34,7 +28,7 @@ internal sealed class LineMarkup : IMarkup
         }
     }
 
-    public bool HitTest(Point point)
+    public override bool HitTest(Point point)
     {
         var segment = End - Start;
         var closest = Start;
@@ -47,40 +41,31 @@ internal sealed class LineMarkup : IMarkup
         return (point - closest).Length <= HitTolerance;
     }
 
-    public bool HitsHandle(Point point)
+    public override bool HitsHandle(Point point)
     {
         return SurfaceHandle.Contains(Start, point) || SurfaceHandle.Contains(End, point);
     }
 
-    public void Translate(Vector offset)
+    public override void Translate(Vector offset)
     {
         Start += offset;
         End += offset;
     }
 
-    public void Draw(DrawingContext context)
+    public override void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawLine(CreatePen(), Start, End);
+        context.DrawLine(StrokePen(), Start, End);
     }
 
-    public DrawingGroup Adorners()
+    public override DrawingGroup Adorners()
     {
         var group = new DrawingGroup();
         using var context = group.Open();
-        var pen = CreatePen();
+        var pen = StrokePen();
         context.DrawLine(pen, Start, End);
         SurfaceHandle.Draw(context, pen, Start);
         SurfaceHandle.Draw(context, pen, End);
         return group;
-    }
-
-    private Pen CreatePen()
-    {
-        var brush = new SolidColorBrush(Color);
-        brush.Freeze();
-        var pen = new Pen(brush, Thickness);
-        pen.Freeze();
-        return pen;
     }
 }

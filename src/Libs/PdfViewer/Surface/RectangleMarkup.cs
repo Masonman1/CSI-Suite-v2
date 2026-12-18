@@ -3,23 +3,24 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class RectangleMarkup : IMarkup
+internal sealed class RectangleMarkup : StrokeMarkup
 {
-    internal static Pen Stroke { get; } = CreateStroke();
+    private Rect _bounds;
 
-    public RectangleMarkup(Point start, Point end)
+    public RectangleMarkup(Point start, Point end, SurfaceStroke stroke)
+        : base(stroke)
     {
-        Bounds = new Rect(start, end);
+        _bounds = new Rect(start, end);
     }
 
-    public Rect Bounds { get; private set; }
+    public override Rect Bounds => _bounds;
 
-    public bool HitTest(Point point)
+    public override bool HitTest(Point point)
     {
         return Bounds.Contains(point);
     }
 
-    public bool HitsHandle(Point point)
+    public override bool HitsHandle(Point point)
     {
         return SurfaceHandle.Contains(Bounds.TopLeft, point)
             || SurfaceHandle.Contains(Bounds.TopRight, point)
@@ -27,33 +28,27 @@ internal sealed class RectangleMarkup : IMarkup
             || SurfaceHandle.Contains(Bounds.BottomRight, point);
     }
 
-    public void Translate(Vector offset)
+    public override void Translate(Vector offset)
     {
-        Bounds = Rect.Offset(Bounds, offset);
+        _bounds = Rect.Offset(_bounds, offset);
     }
 
-    public void Draw(DrawingContext context)
+    public override void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawRectangle(null, Stroke, Bounds);
+        context.DrawRectangle(null, StrokePen(), Bounds);
     }
 
-    public DrawingGroup Adorners()
+    public override DrawingGroup Adorners()
     {
         var group = new DrawingGroup();
         using var context = group.Open();
-        context.DrawRectangle(null, Stroke, Bounds);
-        SurfaceHandle.Draw(context, Stroke, Bounds.TopLeft);
-        SurfaceHandle.Draw(context, Stroke, Bounds.TopRight);
-        SurfaceHandle.Draw(context, Stroke, Bounds.BottomLeft);
-        SurfaceHandle.Draw(context, Stroke, Bounds.BottomRight);
+        var pen = StrokePen();
+        context.DrawRectangle(null, pen, Bounds);
+        SurfaceHandle.Draw(context, pen, Bounds.TopLeft);
+        SurfaceHandle.Draw(context, pen, Bounds.TopRight);
+        SurfaceHandle.Draw(context, pen, Bounds.BottomLeft);
+        SurfaceHandle.Draw(context, pen, Bounds.BottomRight);
         return group;
-    }
-
-    private static Pen CreateStroke()
-    {
-        var pen = new Pen(Brushes.Black, 1);
-        pen.Freeze();
-        return pen;
     }
 }

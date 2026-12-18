@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Common.Core;
 using Microsoft.Win32;
 using PdfViewer;
 
@@ -12,18 +13,31 @@ public partial class SurfaceHostWindow : Window
     private const int FirstPage = 1;
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
 
+    private readonly UIPersistence _persistence;
     private DocumentSession? _session;
+    private SurfaceToolDefaults? _active;
     private bool _useLine;
+    private bool _refreshing;
 
-    public SurfaceHostWindow()
+    public SurfaceHostWindow(UIPersistence persistence)
     {
+        ArgumentNullException.ThrowIfNull(persistence);
+        _persistence = persistence;
         InitializeComponent();
+        PageView.SelectionChanged += OnSelectionChanged;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
+        Loaded += OnLoaded;
         Closed += OnClosed;
     }
 
-    private void OnOpen(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        await SwitchToolAsync(line: false);
+    }
+
+    private async void OnOpen(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
@@ -36,11 +50,23 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        OpenDocument(dialog.FileName);
+        try
+        {
+            await OpenDocumentAsync(dialog.FileName);
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+        }
     }
 
-    private void OpenDocument(string path)
+    private async Task OpenDocumentAsync(string path)
     {
+        if (_active is null && !await SwitchToolAsync(_useLine))
+        {
+            return;
+        }
+
         DocumentSession? session = new DocumentSession();
         try
         {
@@ -56,6 +82,7 @@ public partial class SurfaceHostWindow : Window
             session = _session;
             _session = opened;
             AttachTool();
+            ShowProperties();
             Fault.Text = string.Empty;
             PageView.Focus();
         }
@@ -69,36 +96,173 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private void OnRectangle(object sender, RoutedEventArgs e)
+    private async void OnRectangle(object sender, RoutedEventArgs e)
     {
-        _useLine = false;
-        AttachTool();
+        await SwitchToolAsync(line: false);
     }
 
-    private void OnLine(object sender, RoutedEventArgs e)
+    private async void OnLine(object sender, RoutedEventArgs e)
     {
-        _useLine = true;
-        AttachTool();
+        await SwitchToolAsync(line: true);
     }
 
-    private void AttachTool()
+    private async void OnColor(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session || !session.Pages.TryGetValue(FirstPage, out var page))
+        if (_refreshing || !TryViewStroke(out var color, out _))
         {
             return;
         }
 
-        page.Attach(CreateTool(session.Markup, page.Overlay));
-    }
-
-    private SurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay)
-    {
-        if (_useLine)
+        using var dialog = MarkupColorDialog.Create(color);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
         {
-            return new LineTool(layer, overlay);
+            return;
         }
 
-        return new RectangleTool(layer, overlay);
+        var chosen = MarkupColorDialog.Read(dialog);
+        if (!TryViewStroke(out _, out var thickness))
+        {
+            return;
+        }
+
+        await CommitStrokeAsync(chosen, thickness);
+    }
+
+    private async void OnThickness(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewStroke(out var color, out var thickness))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(ThicknessBox.Text, out var entered) || !SurfaceStroke.IsThickness(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == thickness)
+        {
+            return;
+        }
+
+        await CommitStrokeAsync(color, entered);
+    }
+
+    private async Task<bool> SwitchToolAsync(bool line)
+    {
+        try
+        {
+            var kind = line ? SurfaceToolKind.Line : SurfaceToolKind.Rectangle;
+            _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
+            _useLine = line;
+            AttachTool();
+            ShowProperties();
+            Fault.Text = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+            return false;
+        }
+    }
+
+    private async Task CommitStrokeAsync(Color color, double thickness)
+    {
+        try
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is StrokeMarkup markup)
+            {
+                page.UpdateStroke(markup, color, thickness);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetStrokeAsync(color, thickness);
+            }
+
+            ShowProperties();
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+            ShowProperties();
+        }
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        ShowProperties();
+    }
+
+    private void AttachTool()
+    {
+        if (_active is not SurfaceToolDefaults defaults || CurrentPage() is not PageSurface page || _session is not DocumentSession session)
+        {
+            return;
+        }
+
+        page.Attach(CreateTool(session.Markup, page.Overlay, defaults));
+    }
+
+    private static SurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
+    {
+        if (defaults.Kind == SurfaceToolKind.Line)
+        {
+            return new LineTool(layer, overlay, defaults);
+        }
+
+        return new RectangleTool(layer, overlay, defaults);
+    }
+
+    private void ShowProperties()
+    {
+        if (!TryViewStroke(out var color, out var thickness))
+        {
+            StrokeProperties.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _refreshing = true;
+        StrokeProperties.Visibility = Visibility.Visible;
+        ColorButton.Background = new SolidColorBrush(color);
+        ThicknessBox.Text = InvariantNumber.Text(thickness);
+        _refreshing = false;
+    }
+
+    private bool TryViewStroke(out Color color, out double thickness)
+    {
+        color = default;
+        thickness = 0;
+        if (_active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (CurrentPage() is PageSurface page)
+        {
+            return page.TryDisplayedStroke(defaults, out color, out thickness);
+        }
+
+        if (!defaults.ShowsStroke)
+        {
+            return false;
+        }
+
+        color = defaults.Color;
+        thickness = defaults.Thickness;
+        return true;
+    }
+
+    private PageSurface? CurrentPage()
+    {
+        if (_session is DocumentSession session && session.Pages.TryGetValue(FirstPage, out var page))
+        {
+            return page;
+        }
+
+        return null;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -126,6 +290,7 @@ public partial class SurfaceHostWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        PageView.SelectionChanged -= OnSelectionChanged;
         _session?.Dispose();
         _session = null;
     }
