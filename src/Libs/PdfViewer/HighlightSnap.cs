@@ -49,6 +49,26 @@ internal static class HighlightSnap
         return true;
     }
 
+    internal static IReadOnlyList<Rect> Bands(IReadOnlyList<Rect> glyphs)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        var matched = new List<Rect>(glyphs.Count);
+        foreach (var glyph in glyphs)
+        {
+            if (!glyph.IsEmpty)
+            {
+                matched.Add(glyph);
+            }
+        }
+
+        if (matched.Count == 0)
+        {
+            return Array.Empty<Rect>();
+        }
+
+        return LineBands(matched);
+    }
+
     internal static bool Near(IReadOnlyList<Rect> glyphs, Point point)
     {
         ArgumentNullException.ThrowIfNull(glyphs);

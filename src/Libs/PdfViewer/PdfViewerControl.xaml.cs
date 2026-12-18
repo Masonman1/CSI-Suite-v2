@@ -135,8 +135,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             WheelZoom,
             ControlDown,
             () => _editor.IsOpen,
-            () => _renderer.CopyDocument(),
-            () => PageCount);
+            page => _vector.Fragments(page));
         _zoom = new ZoomTool(WheelFactor, ZoomAt, ControlDown, _scroll, active, WheelZoom);
         _currentTool = _pan;
         _pointer = new PointerGate(

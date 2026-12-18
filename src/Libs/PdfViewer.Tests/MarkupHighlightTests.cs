@@ -407,7 +407,7 @@ public sealed class MarkupHighlightTests
             Assert.Equal(line.Right, band.Right);
             Assert.Equal(line.Height, band.Height);
             Assert.Equal(line.Top + (line.Height / 4), band.Top);
-            var gap = Gap(glyphs, band);
+            var gap = new Point(line.Left + (line.Width / 2), line.Bottom + ((band.Bottom - line.Bottom) / 2));
             Assert.True(band.Contains(gap), $"band {band} missed {gap}");
             Assert.False(ContainsGlyph(glyphs, gap), $"gap {gap} is inside a glyph");
             AssertTranslucent(control, gap);
@@ -482,7 +482,7 @@ public sealed class MarkupHighlightTests
                 "highlight layer is in front of the page");
 
             var ink = Find(control, glyphs, mark: true);
-            var paper = Find(control, glyphs, mark: false);
+            var paper = Find(control, new[] { Interior(glyphs[0]) }, mark: false);
             var page = new Rect(new Size(control.PageImage.Source.Width, control.PageImage.Source.Height));
             Assert.True(page.Contains(ink), $"page {page} missed ink {ink}");
             Assert.True(page.Contains(paper), $"page {page} missed paper {paper}");
@@ -508,7 +508,7 @@ public sealed class MarkupHighlightTests
             control.Zoom = 2;
             control.UpdateLayout();
             var ink = Find(control, glyphs, mark: true);
-            var paper = Find(control, glyphs, mark: false);
+            var paper = Find(control, new[] { Interior(glyphs[0]) }, mark: false);
             var inkBefore = Sample(control, ink);
             control.BeginHighlight();
             control.MarkupColor = Colors.Red;
@@ -822,38 +822,30 @@ public sealed class MarkupHighlightTests
 
     private static Rect[] Glyphs(string path)
     {
-        var chars = PageText.Chars(File.ReadAllBytes(path), 1, 1);
-        var glyphs = new Rect[chars.Count];
-        for (var index = 0; index < chars.Count; index++)
+        using var page = new VectorPage();
+        page.Open(path);
+        var fragments = page.Fragments(1);
+        var glyphs = new Rect[fragments.Count];
+        for (var index = 0; index < fragments.Count; index++)
         {
-            glyphs[index] = chars[index].Bounds;
+            glyphs[index] = fragments[index].Bounds;
         }
 
         return glyphs;
     }
 
+    private static Rect Interior(Rect word)
+    {
+        return new Rect(
+            word.Left + (word.Width / 8),
+            word.Top + (word.Height / 2),
+            word.Width / 2,
+            word.Height / 4);
+    }
+
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
-    }
-
-    private static Point Gap(Rect[] glyphs, Rect band)
-    {
-        for (var index = 1; index < glyphs.Length; index++)
-        {
-            if (glyphs[index].Left <= glyphs[index - 1].Right)
-            {
-                continue;
-            }
-
-            var gap = new Point((glyphs[index - 1].Right + glyphs[index].Left) / 2, band.Top + (band.Height / 2));
-            if (!ContainsGlyph(glyphs, gap))
-            {
-                return gap;
-            }
-        }
-
-        throw new InvalidOperationException("The text line has no gap between glyph boxes.");
     }
 
     private static bool ContainsGlyph(Rect[] glyphs, Point point)

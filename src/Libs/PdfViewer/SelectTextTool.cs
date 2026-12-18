@@ -10,9 +10,8 @@ internal sealed class SelectTextTool : PointerTool
     private readonly DragCapture _drag = new();
     private readonly Func<bool> _controlDown;
     private readonly Func<bool> _editorOpen;
-    private readonly Func<byte[]> _copyDocument;
-    private readonly Func<int> _pageCount;
-    private readonly List<PageText.PageChar> _chars = [];
+    private readonly Func<int, IReadOnlyList<PageFragment>> _readFragments;
+    private readonly List<PageFragment> _fragments = [];
 
     private string _selectedText = string.Empty;
     private Point _textOrigin;
@@ -24,20 +23,17 @@ internal sealed class SelectTextTool : PointerTool
         Action<PagePane, MouseWheelEventArgs> wheelZoom,
         Func<bool> controlDown,
         Func<bool> editorOpen,
-        Func<byte[]> copyDocument,
-        Func<int> pageCount)
+        Func<int, IReadOnlyList<PageFragment>> readFragments)
         : base(scroll, isActive, wheelZoom)
     {
         ArgumentNullException.ThrowIfNull(secondary);
         ArgumentNullException.ThrowIfNull(controlDown);
         ArgumentNullException.ThrowIfNull(editorOpen);
-        ArgumentNullException.ThrowIfNull(copyDocument);
-        ArgumentNullException.ThrowIfNull(pageCount);
+        ArgumentNullException.ThrowIfNull(readFragments);
         _overlays = new PanePair<TextHighlightOverlay>(secondary, new TextHighlightOverlay(), new TextHighlightOverlay());
         _controlDown = controlDown;
         _editorOpen = editorOpen;
-        _copyDocument = copyDocument;
-        _pageCount = pageCount;
+        _readFragments = readFragments;
     }
 
     public TextHighlightOverlay PrimaryOverlay => _overlays.Primary;
@@ -114,7 +110,7 @@ internal sealed class SelectTextTool : PointerTool
     {
         ClearTextHighlight();
         _textOrigin = origin;
-        _chars.AddRange(PageText.Chars(_copyDocument(), pane.Page, _pageCount()));
+        _fragments.AddRange(_readFragments(pane.Page));
         SelectText(pane, origin);
         _drag.Begin(pane);
     }
@@ -124,25 +120,25 @@ internal sealed class SelectTextTool : PointerTool
         var drag = new Rect(_textOrigin, point);
         var hits = new List<Rect>();
         var text = new StringBuilder();
-        foreach (var character in _chars)
+        foreach (var fragment in _fragments)
         {
-            if (!character.Bounds.IntersectsWith(drag))
+            if (!fragment.Bounds.IntersectsWith(drag))
             {
                 continue;
             }
 
-            hits.Add(character.Bounds);
-            text.Append(character.Value);
+            hits.Add(fragment.Bounds);
+            text.Append(fragment.Text);
         }
 
         _selectedText = text.ToString();
-        _overlays.For(pane).Show(hits, pane.Zoom);
+        _overlays.For(pane).Show(HighlightSnap.Bands(hits), pane.Zoom);
     }
 
     private void ClearTextHighlight()
     {
         _selectedText = string.Empty;
-        _chars.Clear();
+        _fragments.Clear();
         PrimaryOverlay.Clear();
         SecondaryOverlay.Clear();
         _drag.Cancel();
