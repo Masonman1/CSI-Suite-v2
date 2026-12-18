@@ -25,6 +25,12 @@ internal sealed class SurfaceToolDefaults
         _callout = callout;
     }
 
+    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind)
+    {
+        _store = store;
+        Kind = kind;
+    }
+
     public SurfaceToolKind Kind { get; }
 
     public bool ShowsStroke => _stroke is not null;
@@ -53,6 +59,11 @@ internal sealed class SurfaceToolDefaults
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        if (kind == SurfaceToolKind.Stamp)
+        {
+            return new SurfaceToolDefaults(store, kind);
+        }
+
         if (kind is SurfaceToolKind.TextBox or SurfaceToolKind.Typewriter or SurfaceToolKind.Callout)
         {
             var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);

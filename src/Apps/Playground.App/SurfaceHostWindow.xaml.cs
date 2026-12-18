@@ -14,10 +14,13 @@ public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
+    private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
 
     private readonly UIPersistence _persistence;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
+    private StampLibrary? _stamps;
+    private StampSource? _stamp;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
     private int _pageNumber;
@@ -166,6 +169,43 @@ public partial class SurfaceHostWindow : Window
     private async void OnCallout(object sender, RoutedEventArgs e)
     {
         await SwitchToolAsync(SurfaceToolKind.Callout);
+    }
+
+    private async void OnStamp(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Stamp);
+    }
+
+    private async void OnImportStamp(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import stamp",
+            Filter = StampFilter,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
+            var name = Path.GetFileNameWithoutExtension(dialog.FileName);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = "Stamp";
+            }
+
+            _stamp = StampSource.Import(Library(), name, bytes);
+            await SwitchToolAsync(SurfaceToolKind.Stamp);
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (IsOpenFailure(ex))
+        {
+            Fault.Text = ex.Message;
+        }
     }
 
     private async void OnColor(object sender, RoutedEventArgs e)
@@ -427,8 +467,13 @@ public partial class SurfaceHostWindow : Window
         page.Attach(CreateTool(page.Layer, page.Overlay, defaults));
     }
 
-    private static ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
+    private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
     {
+        if (defaults.Kind == SurfaceToolKind.Stamp)
+        {
+            return new StampTool(layer, _stamp);
+        }
+
         if (defaults.Kind == SurfaceToolKind.Line)
         {
             return new LineTool(layer, overlay, defaults);
@@ -562,6 +607,17 @@ public partial class SurfaceHostWindow : Window
         color = defaults.Color;
         thickness = defaults.Thickness;
         return true;
+    }
+
+    private StampLibrary Library()
+    {
+        if (_stamps is null)
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "csi-surface-stamps-" + Guid.NewGuid().ToString("N"));
+            _stamps = new StampLibrary(directory);
+        }
+
+        return _stamps;
     }
 
     private PageSurface? CurrentPage()

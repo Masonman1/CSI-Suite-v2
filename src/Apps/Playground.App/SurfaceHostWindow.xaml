@@ -52,6 +52,14 @@
                 <Button x:Name="CalloutButton"
                         Content="Callout"
                         Click="OnCallout" />
+                <Button x:Name="StampButton"
+                        Content="Stamp"
+                        Margin="{StaticResource App.ItemMargin}"
+                        Click="OnStamp" />
+                <Button x:Name="ImportStampButton"
+                        Content="Import stamp"
+                        Margin="{StaticResource App.ItemMargin}"
+                        Click="OnImportStamp" />
             </StackPanel>
             <StackPanel x:Name="StrokeProperties"
                         Orientation="Horizontal"

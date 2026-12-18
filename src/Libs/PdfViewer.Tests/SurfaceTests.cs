@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
@@ -1276,6 +1278,117 @@ public sealed class SurfaceTests
             DeleteFile(path);
             DeleteStore(storePath);
         }
+    }
+
+    [Fact]
+    public void Imported_png_places_a_stamp_that_hits_and_moves()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        var directory = Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Stamp);
+            Assert.False(defaults.ShowsStroke);
+            Assert.False(defaults.ShowsText);
+            Assert.False(defaults.ShowsCallout);
+            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Stamp)));
+            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ThicknessKey(SurfaceToolKind.Stamp)));
+
+            ViewerTestHost.RunSta(() =>
+            {
+                var library = new StampLibrary(directory);
+                var source = StampSource.Import(library, "Mark", PaddedPng());
+                var stored = Assert.Single(library.Load());
+                Assert.Equal("Mark", stored.Name);
+                Assert.StartsWith("%PDF", Encoding.ASCII.GetString(stored.Pdf.AsSpan(0, 4)), StringComparison.Ordinal);
+
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                surface.Attach(new StampTool(layer, source));
+                var click = new Point(160, 140);
+                var secondClick = new Point(420, 300);
+                surface.PointerDown(click);
+                surface.PointerUp(click);
+                var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
+                Assert.True(stamp.Bounds.Width < 70, $"width {stamp.Bounds.Width}");
+                Assert.True(stamp.Bounds.Height < 70, $"height {stamp.Bounds.Height}");
+                Assert.True(stamp.Bounds.Width > 16 && stamp.Bounds.Height > 16, $"{stamp.Bounds.Width}x{stamp.Bounds.Height}");
+                var center = new Point(stamp.Bounds.Left + (stamp.Bounds.Width / 2), stamp.Bounds.Top + (stamp.Bounds.Height / 2));
+                Assert.Equal(click.X, center.X, 3);
+                Assert.Equal(click.Y, center.Y, 3);
+                Assert.Same(stamp, layer.HitTest(click));
+                Assert.Null(layer.HitTest(new Point(8, 8)));
+                Assert.IsType<ImageDrawing>(Assert.Single(layer.Drawing.Children));
+                Assert.False(stamp.HitsHandle(click));
+
+                surface.PointerDown(secondClick);
+                surface.PointerUp(secondClick);
+                Assert.Equal(2, layer.Items.Count);
+                var second = Assert.IsType<Surface.StampMarkup>(layer.Items[1]);
+                Assert.Same(second, layer.HitTest(secondClick));
+                Assert.Same(stamp, layer.HitTest(click));
+
+                surface.PointerDown(click);
+                Assert.Same(stamp, surface.Selected);
+                var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
+                Assert.Equal(stamp.Bounds, Assert.IsType<RectangleGeometry>(adorners.Geometry).Rect);
+                var before = stamp.Bounds;
+                var delta = new Vector(24, 16);
+                surface.PointerMove(click + delta);
+                surface.PointerUp(click + delta);
+                Assert.Equal(Rect.Offset(before, delta), stamp.Bounds);
+                Assert.True(stamp.HitTest(click + delta));
+                Assert.False(stamp.HitTest(click));
+                Assert.Same(second, layer.HitTest(secondClick));
+
+                session.Save();
+                using var loaded = new DocumentSession();
+                loaded.Load(path);
+                var loadedFirst = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedSecond = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[1]);
+                Assert.Equal(stamp.Bounds, loadedFirst.Bounds);
+                Assert.Equal(second.Bounds, loadedSecond.Bounds);
+                Assert.True(loadedFirst.HitTest(click + delta));
+                Assert.True(loadedSecond.HitTest(secondClick));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    private static byte[] PaddedPng()
+    {
+        const int size = 80;
+        const int ink = 4;
+        var pixels = new byte[size * size * 4];
+        var origin = (size - ink) / 2;
+        for (var y = origin; y < origin + ink; y++)
+        {
+            for (var x = origin; x < origin + ink; x++)
+            {
+                var pixel = ((y * size) + x) * 4;
+                pixels[pixel + 2] = 255;
+                pixels[pixel + 3] = 255;
+            }
+        }
+
+        var bitmap = BitmapSource.Create(size, size, PdfUnits.DipPerInch, PdfUnits.DipPerInch, PixelFormats.Bgra32, null, pixels, size * 4);
+        bitmap.Freeze();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     private static void AssertLoaded(DocumentSession session, string path)

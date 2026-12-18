@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -16,6 +17,7 @@ internal static class SurfaceMarkupFile
     private const string TextBoxKind = "TextBox";
     private const string TypewriterKind = "Typewriter";
     private const string CalloutKind = "Callout";
+    private const string StampKind = "Stamp";
 
     public static byte[] Write(byte[] pdf, IReadOnlyList<PlacedSurfaceMarkup> markups)
     {
@@ -116,6 +118,17 @@ internal static class SurfaceMarkupFile
                 PaintFill(calloutRecord, callout.FillColor);
                 calloutRecord.FillOpacity = callout.FillOpacity;
                 return calloutRecord;
+            case Surface.StampMarkup stamp:
+                return new ItemRecord
+                {
+                    Kind = StampKind,
+                    Page = page,
+                    X = stamp.Bounds.X,
+                    Y = stamp.Bounds.Y,
+                    Width = stamp.Bounds.Width,
+                    Height = stamp.Bounds.Height,
+                    Pdf = stamp.Pdf
+                };
             default:
                 throw new InvalidOperationException("The markup cannot be saved.");
         }
@@ -140,6 +153,7 @@ internal static class SurfaceMarkupFile
                 Text(record),
                 new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
                 record.Text ?? string.Empty),
+            StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
@@ -206,6 +220,16 @@ internal static class SurfaceMarkupFile
         }
 
         return tips;
+    }
+
+    private static byte[] RequiredPdf(ItemRecord record)
+    {
+        if (record.Pdf is not { Length: > 0 } pdf)
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return pdf;
     }
 
     private static SurfaceStroke Stroke(ItemRecord record)
@@ -361,6 +385,9 @@ internal static class SurfaceMarkupFile
         public byte FillB { get; set; }
 
         public List<PointRecord>? Tips { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public byte[]? Pdf { get; set; }
     }
 
     private sealed class PointRecord

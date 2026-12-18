@@ -30,6 +30,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
                     Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
+                    Assert.Equal("Stamp", Assert.IsType<Button>(window.FindName("StampButton")).Content);
+                    Assert.Equal("Import stamp", Assert.IsType<Button>(window.FindName("ImportStampButton")).Content);
                     var color = Assert.IsType<Button>(window.FindName("ColorButton"));
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
                     var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
@@ -86,6 +88,45 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextColorProperties")).Visibility);
                     Assert.Equal(InvariantNumber.Text(0), Assert.IsType<TextBox>(window.FindName("FillOpacityBox")).Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_hides_the_property_surface_for_the_stamp_tool()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
+                        && text.Visibility == Visibility.Collapsed
+                        && callout.Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, stroke.Visibility);
+                    Assert.Equal(Visibility.Collapsed, text.Visibility);
+                    Assert.Equal(Visibility.Collapsed, callout.Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
