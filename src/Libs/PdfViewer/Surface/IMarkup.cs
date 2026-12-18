@@ -9,6 +9,10 @@ internal interface IMarkup
 
     bool HitTest(Point point);
 
+    bool HitsHandle(Point point);
+
+    void Translate(Vector offset);
+
     void Draw(DrawingContext context);
 
     DrawingGroup Adorners();

@@ -9,6 +9,8 @@ internal sealed class PageSurface
 {
     private readonly ContainerVisual _visual = new();
     private readonly MarkupLayer _layer;
+    private readonly SurfaceSelection _selection = new();
+    private readonly MarkupMove _move;
     private RectangleTool? _tool;
     private double _zoom = 1;
     private double _panX;
@@ -20,9 +22,12 @@ internal sealed class PageSurface
         Content = new DrawingGroup();
         Markup = _layer.Drawing;
         Overlay = new DrawingGroup();
+        Adorners = new DrawingGroup();
+        _move = new MarkupMove(_layer, Overlay);
         _visual.Children.Add(Host(Content));
         _visual.Children.Add(Host(Markup));
         _visual.Children.Add(Host(Overlay));
+        _visual.Children.Add(Host(Adorners));
         _visual.Transform = Transform.Identity;
     }
 
@@ -31,6 +36,10 @@ internal sealed class PageSurface
     public DrawingGroup Markup { get; }
 
     public DrawingGroup Overlay { get; }
+
+    public DrawingGroup Adorners { get; }
+
+    public IMarkup? Selected => _selection.Selected;
 
     public Transform Transform
     {
@@ -71,16 +80,49 @@ internal sealed class PageSurface
 
     public void PointerDown(Point point)
     {
+        if (_move.Active)
+        {
+            _move.End();
+        }
+
+        var hit = _layer.HitTest(point);
+        if (hit is not null)
+        {
+            _selection.Select(hit, Adorners);
+            if (!hit.HitsHandle(point))
+            {
+                _move.Begin(hit, point);
+            }
+
+            return;
+        }
+
+        _selection.Clear(Adorners);
         _tool?.PointerDown(point);
     }
 
     public void PointerMove(Point point)
     {
+        if (_move.Active)
+        {
+            _move.Move(point);
+            _selection.Show(Adorners);
+            return;
+        }
+
         _tool?.PointerMove(point);
     }
 
     public void PointerUp(Point point)
     {
+        if (_move.Active)
+        {
+            _move.Move(point);
+            _move.End();
+            _selection.Show(Adorners);
+            return;
+        }
+
         _tool?.PointerUp(point);
     }
 
