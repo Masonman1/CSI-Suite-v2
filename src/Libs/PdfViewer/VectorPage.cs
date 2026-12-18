@@ -8,7 +8,7 @@ namespace PdfViewer;
 
 internal sealed class VectorPage : IDisposable
 {
-    private const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;
+    internal const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;
 
     private readonly Dictionary<int, (DrawingImage Image, Size Size)> _pages = new();
     private PdfDocument? _document;
