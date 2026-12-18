@@ -43,6 +43,9 @@
                 <Button x:Name="LineButton"
                         Content="Line"
                         Click="OnLine" />
+                <Button x:Name="HighlightButton"
+                        Content="Highlight"
+                        Click="OnHighlight" />
                 <Button x:Name="TextButton"
                         Content="Text box"
                         Click="OnTextBox" />
@@ -82,6 +85,21 @@
                          Margin="{StaticResource App.ItemMargin}"
                          VerticalAlignment="Center"
                          LostFocus="OnThickness" />
+            </StackPanel>
+            <StackPanel x:Name="HighlightProperties"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Left"
+                        Visibility="Collapsed">
+                <TextBlock Text="Color"
+                           VerticalAlignment="Center" />
+                <Button x:Name="HighlightColorButton"
+                        Width="{StaticResource App.SwatchSize}"
+                        Height="{StaticResource App.SwatchSize}"
+                        Margin="{StaticResource App.ItemMargin}"
+                        VerticalAlignment="Center"
+                        BorderBrush="{StaticResource App.Foreground}"
+                        BorderThickness="{StaticResource App.SwatchBorder}"
+                        Click="OnHighlightColor" />
             </StackPanel>
             <StackPanel x:Name="TextProperties"
                         Orientation="Horizontal"

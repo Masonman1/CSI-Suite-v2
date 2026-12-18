@@ -27,6 +27,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
+                    Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
                     Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
@@ -119,14 +120,63 @@ public sealed class SurfaceHostTests
                     var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
                     var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
                     var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
                         && text.Visibility == Visibility.Collapsed
-                        && callout.Visibility == Visibility.Collapsed);
+                        && callout.Visibility == Visibility.Collapsed
+                        && highlight.Visibility == Visibility.Collapsed);
                     Assert.Equal(Visibility.Collapsed, stroke.Visibility);
                     Assert.Equal(Visibility.Collapsed, text.Visibility);
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_highlight_tool_shows_only_color()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => highlight.Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Collapsed, stroke.Visibility);
+                    Assert.Equal(Visibility.Collapsed, text.Visibility);
+                    Assert.Equal(Visibility.Collapsed, callout.Visibility);
+                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("HighlightColorButton")).Background);
+                    Assert.Equal(Colors.Yellow, swatch.Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

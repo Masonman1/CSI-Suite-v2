@@ -18,6 +18,18 @@ internal sealed class MarkupLayer
         _items.Add(item);
     }
 
+    public bool Remove(IMarkup item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!_items.Remove(item))
+        {
+            return false;
+        }
+
+        Rebuild();
+        return true;
+    }
+
     public void Clear()
     {
         _items.Clear();

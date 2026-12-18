@@ -192,6 +192,58 @@ internal sealed class PageSurface
         EndEdit(commit: false, text: null, showAdorners: true);
     }
 
+    public void UpdateHighlight(HighlightMarkup markup, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyColor(color);
+        _layer.Rebuild();
+        if (!IsEditing)
+        {
+            _selection.Show(Adorners);
+        }
+    }
+
+    public bool TryDisplayedHighlight(SurfaceToolDefaults defaults, out Color color)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        if (!defaults.ShowsHighlight)
+        {
+            color = default;
+            return false;
+        }
+
+        if (Selected is HighlightMarkup markup)
+        {
+            color = markup.Color;
+            return true;
+        }
+
+        color = defaults.Color;
+        return true;
+    }
+
+    public bool DeleteSelected()
+    {
+        if (_editing is not null || Selected is not IMarkup selected)
+        {
+            return false;
+        }
+
+        if (_move.Active)
+        {
+            _move.End();
+        }
+
+        if (!_layer.Remove(selected))
+        {
+            return false;
+        }
+
+        _selection.Clear(Adorners);
+        NotifySelection();
+        return true;
+    }
+
     public void UpdateStroke(StrokeMarkup markup, Color color, double thickness)
     {
         ArgumentNullException.ThrowIfNull(markup);
@@ -383,7 +435,7 @@ internal sealed class PageSurface
                 return;
             }
 
-            if (!hit.HitsHandle(point))
+            if (hit is not HighlightMarkup && !hit.HitsHandle(point))
             {
                 _move.Begin(hit, point);
             }

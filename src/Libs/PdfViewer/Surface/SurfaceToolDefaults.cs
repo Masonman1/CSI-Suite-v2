@@ -9,6 +9,7 @@ internal sealed class SurfaceToolDefaults
     private SurfaceStroke? _stroke;
     private SurfaceText? _text;
     private SurfaceCallout? _callout;
+    private Color? _highlight;
 
     private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceStroke stroke)
     {
@@ -31,6 +32,13 @@ internal sealed class SurfaceToolDefaults
         Kind = kind;
     }
 
+    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, Color highlight)
+    {
+        _store = store;
+        Kind = kind;
+        _highlight = highlight;
+    }
+
     public SurfaceToolKind Kind { get; }
 
     public bool ShowsStroke => _stroke is not null;
@@ -39,7 +47,20 @@ internal sealed class SurfaceToolDefaults
 
     public bool ShowsCallout => _callout is not null;
 
-    public Color Color => _text?.Color ?? Stroke.Color;
+    public bool ShowsHighlight => _highlight is not null;
+
+    public Color Color
+    {
+        get
+        {
+            if (_highlight is Color highlight)
+            {
+                return highlight;
+            }
+
+            return _text?.Color ?? Stroke.Color;
+        }
+    }
 
     public double Thickness => Stroke.Thickness;
 
@@ -64,6 +85,12 @@ internal sealed class SurfaceToolDefaults
             return new SurfaceToolDefaults(store, kind);
         }
 
+        if (kind == SurfaceToolKind.Highlight)
+        {
+            var highlight = await SurfaceHighlightDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
+            return new SurfaceToolDefaults(store, kind, highlight);
+        }
+
         if (kind is SurfaceToolKind.TextBox or SurfaceToolKind.Typewriter or SurfaceToolKind.Callout)
         {
             var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
@@ -82,6 +109,11 @@ internal sealed class SurfaceToolDefaults
 
     public Task SetColorAsync(Color color, CancellationToken cancellationToken = default)
     {
+        if (_highlight is not null)
+        {
+            return SaveHighlightAsync(color, cancellationToken);
+        }
+
         if (_text is SurfaceText text)
         {
             return SetTextAsync(text.FontSize, color, cancellationToken);
@@ -130,6 +162,12 @@ internal sealed class SurfaceToolDefaults
     {
         await SurfaceTextDefaults.SaveAsync(_store, text, cancellationToken).ConfigureAwait(false);
         _text = text;
+    }
+
+    private async Task SaveHighlightAsync(Color color, CancellationToken cancellationToken)
+    {
+        await SurfaceHighlightDefaults.SaveAsync(_store, color, cancellationToken).ConfigureAwait(false);
+        _highlight = color;
     }
 
     private async Task SaveCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken)

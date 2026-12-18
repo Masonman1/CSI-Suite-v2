@@ -20,6 +20,17 @@ internal sealed class DocumentSession : IDisposable
 
     public MarkupLayer Markup => _markup;
 
+    public IReadOnlyList<PageFragment> Fragments(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_path is null || page < 1 || page > _pages.Count)
+        {
+            return [];
+        }
+
+        return _vector.Fragments(page);
+    }
+
     public PageSurface Page(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

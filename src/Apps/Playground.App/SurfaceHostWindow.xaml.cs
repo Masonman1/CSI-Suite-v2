@@ -176,6 +176,11 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Stamp);
     }
 
+    private async void OnHighlight(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Highlight);
+    }
+
     private async void OnImportStamp(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -206,6 +211,22 @@ public partial class SurfaceHostWindow : Window
         {
             Fault.Text = ex.Message;
         }
+    }
+
+    private async void OnHighlightColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewHighlight(out var color))
+        {
+            return;
+        }
+
+        using var dialog = MarkupColorDialog.Create(color);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        await CommitHighlightAsync(MarkupColorDialog.Read(dialog));
     }
 
     private async void OnColor(object sender, RoutedEventArgs e)
@@ -383,6 +404,29 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
+    private async Task CommitHighlightAsync(Color color)
+    {
+        try
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is HighlightMarkup markup)
+            {
+                page.UpdateHighlight(markup, color);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetColorAsync(color);
+            }
+
+            ShowProperties();
+            Fault.Text = string.Empty;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+            ShowProperties();
+        }
+    }
+
     private async Task CommitStrokeAsync(Color color, double thickness)
     {
         try
@@ -494,11 +538,39 @@ public partial class SurfaceHostWindow : Window
             return new CalloutTool(layer, overlay, defaults);
         }
 
+        if (defaults.Kind == SurfaceToolKind.Highlight)
+        {
+            return new HighlightTool(layer, overlay, defaults, CurrentFragments());
+        }
+
         return new RectangleTool(layer, overlay, defaults);
+    }
+
+    private IReadOnlyList<PageFragment> CurrentFragments()
+    {
+        if (_session is DocumentSession session && _pageNumber >= FirstPage && _pageNumber <= session.PageCount)
+        {
+            return session.Fragments(_pageNumber);
+        }
+
+        return [];
     }
 
     private void ShowProperties()
     {
+        if (TryViewHighlight(out var highlightColor))
+        {
+            _refreshing = true;
+            StrokeProperties.Visibility = Visibility.Collapsed;
+            TextProperties.Visibility = Visibility.Collapsed;
+            CalloutProperties.Visibility = Visibility.Collapsed;
+            HighlightProperties.Visibility = Visibility.Visible;
+            HighlightColorButton.Background = new SolidColorBrush(highlightColor);
+            _refreshing = false;
+            return;
+        }
+
+        HighlightProperties.Visibility = Visibility.Collapsed;
         if (TryViewCallout(out var calloutSize, out var callout))
         {
             _refreshing = true;
@@ -540,6 +612,23 @@ public partial class SurfaceHostWindow : Window
         ColorButton.Background = new SolidColorBrush(color);
         ThicknessBox.Text = InvariantNumber.Text(thickness);
         _refreshing = false;
+    }
+
+    private bool TryViewHighlight(out Color color)
+    {
+        color = default;
+        if (_active is not SurfaceToolDefaults defaults || !defaults.ShowsHighlight)
+        {
+            return false;
+        }
+
+        if (CurrentPage() is PageSurface page)
+        {
+            return page.TryDisplayedHighlight(defaults, out color);
+        }
+
+        color = defaults.Color;
+        return true;
     }
 
     private bool TryViewText(out double fontSize, out Color color)
@@ -646,6 +735,16 @@ public partial class SurfaceHostWindow : Window
 
         if (PageView.IsEditing || e.OriginalSource is TextBox)
         {
+            return;
+        }
+
+        if (e.Key == Key.Delete)
+        {
+            if (CurrentPage() is PageSurface page && page.DeleteSelected())
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 

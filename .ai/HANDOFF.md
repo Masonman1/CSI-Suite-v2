@@ -1,7 +1,7 @@
-Success: Stamps work on the new surface the same way they do on the old path: PNG or PDF import, crop to content plus padding, place centered on the click, select and move.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/SurfaceHostWindow.xaml, src/Apps/Playground.App/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/StampMarkup.cs, src/Libs/PdfViewer/Surface/StampSource.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
+Success: Highlight works on the new surface using the single text-geometry source (PageFragments). Word-level bands sit under the text. No second character-box path.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/SurfaceHostWindow.xaml, src/Apps/Playground.App/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/HighlightMarkup.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/MarkupLayer.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
 Deviation: none
 Notes for next session:
 - The rewrite lives only on rewrite/viewer-surface. PdfViewerControl and MarkupMode are unchanged.
-- Stamp import accepts a PNG or PDF, converts PNG to PDF, crops to the ink plus padding, and keeps that result for repeated clicks centered on the pointer.
-- The stamp tool hides the property surface. A selected stamp shows a box and moves on the existing selection path.
+- Highlight drag selects PageFragment bounds and draws those bands in the markup layer at Overlay.HighlightOpacity.
+- Highlight color persists as Surface.Highlight.Color and falls back to yellow. Delete removes the selection. Move is not started.

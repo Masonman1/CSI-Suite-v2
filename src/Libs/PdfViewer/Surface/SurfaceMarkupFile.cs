@@ -18,6 +18,7 @@ internal static class SurfaceMarkupFile
     private const string TypewriterKind = "Typewriter";
     private const string CalloutKind = "Callout";
     private const string StampKind = "Stamp";
+    private const string HighlightKind = "Highlight";
 
     public static byte[] Write(byte[] pdf, IReadOnlyList<PlacedSurfaceMarkup> markups)
     {
@@ -129,6 +130,15 @@ internal static class SurfaceMarkupFile
                     Height = stamp.Bounds.Height,
                     Pdf = stamp.Pdf
                 };
+            case HighlightMarkup highlight:
+                var highlightRecord = new ItemRecord
+                {
+                    Kind = HighlightKind,
+                    Page = page,
+                    Bands = WrittenBands(highlight)
+                };
+                Paint(highlightRecord, highlight.Color);
+                return highlightRecord;
             default:
                 throw new InvalidOperationException("The markup cannot be saved.");
         }
@@ -154,6 +164,7 @@ internal static class SurfaceMarkupFile
                 new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
                 record.Text ?? string.Empty),
             StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record)),
+            HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
@@ -220,6 +231,56 @@ internal static class SurfaceMarkupFile
         }
 
         return tips;
+    }
+
+    private static List<BandRecord> WrittenBands(HighlightMarkup highlight)
+    {
+        var bands = new List<BandRecord>(highlight.Bands.Count);
+        foreach (var band in highlight.Bands)
+        {
+            bands.Add(new BandRecord
+            {
+                X = band.X,
+                Y = band.Y,
+                Width = band.Width,
+                Height = band.Height
+            });
+        }
+
+        return bands;
+    }
+
+    private static Rect[] ReadBands(ItemRecord record)
+    {
+        if (record.Bands is not { Count: > 0 } bands)
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        var result = new Rect[bands.Count];
+        for (var index = 0; index < bands.Count; index++)
+        {
+            result[index] = BandRect(bands[index]);
+        }
+
+        return result;
+    }
+
+    private static Rect BandRect(BandRecord band)
+    {
+        var rect = Bounds(new ItemRecord
+        {
+            X = band.X,
+            Y = band.Y,
+            Width = band.Width,
+            Height = band.Height
+        });
+        if (rect.Width <= 0 || rect.Height <= 0)
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return rect;
     }
 
     private static byte[] RequiredPdf(ItemRecord record)
@@ -388,6 +449,20 @@ internal static class SurfaceMarkupFile
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public byte[]? Pdf { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BandRecord>? Bands { get; set; }
+    }
+
+    private sealed class BandRecord
+    {
+        public double X { get; set; }
+
+        public double Y { get; set; }
+
+        public double Width { get; set; }
+
+        public double Height { get; set; }
     }
 
     private sealed class PointRecord

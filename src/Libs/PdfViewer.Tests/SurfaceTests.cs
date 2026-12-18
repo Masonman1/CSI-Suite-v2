@@ -1366,6 +1366,174 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Highlight_drag_uses_word_bands_from_page_fragments()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Hello", 72, 520, "Helvetica", 12);
+                    page.AddText("World", 160, 520, "Helvetica", 12);
+                    page.AddText("Next", 72, 400, "Helvetica", 12);
+                })
+                .Save(path);
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var markupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
+            Assert.Contains("PageFragment", toolSource, StringComparison.Ordinal);
+            AssertNoCharacterBoxApi(toolSource);
+            AssertNoCharacterBoxApi(markupSource);
+
+            var store = new UIPersistence(storePath);
+            Assert.Equal(string.Empty, Read(store, SurfaceHighlightDefaults.ColorKey));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Highlight)));
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            Assert.True(defaults.ShowsHighlight);
+            Assert.False(defaults.ShowsStroke);
+            Assert.False(defaults.ShowsText);
+            Assert.False(defaults.ShowsCallout);
+            Assert.Equal(Colors.Yellow, defaults.Color);
+            Assert.Equal(Colors.Yellow.ToString(), Read(store, SurfaceHighlightDefaults.ColorKey));
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Highlight)));
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var fragments = session.Fragments(1);
+                Assert.Equal(3, fragments.Count);
+                var hello = fragments[0];
+                var world = fragments[1];
+                var next = fragments[2];
+                Assert.Equal("Hello", hello.Text);
+                Assert.Equal("World", world.Text);
+                Assert.Equal("Next", next.Text);
+                Assert.Equal(hello.LineBox, world.LineBox);
+                Assert.NotEqual(hello.Bounds, hello.LineBox);
+                Assert.NotEqual(hello.LineBox, next.LineBox);
+
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments));
+                Draw(surface, Center(hello.Bounds), Center(world.Bounds));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(Colors.Yellow, highlight.Color);
+                Assert.Equal(2, highlight.Bands.Count);
+                Assert.Equal(hello.Bounds, highlight.Bands[0]);
+                Assert.Equal(world.Bounds, highlight.Bands[1]);
+                Assert.NotEqual(hello.LineBox, highlight.Bands[0]);
+                Assert.Equal(Rect.Union(hello.Bounds, world.Bounds), highlight.Bounds);
+                Assert.Empty(surface.Overlay.Children);
+                AssertFilledBands(layer, highlight);
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.True(highlight.HitTest(Center(hello.Bounds)));
+                Assert.True(highlight.HitTest(Center(world.Bounds)));
+                Assert.False(highlight.HitTest(Center(next.Bounds)));
+                Assert.False(highlight.HitsHandle(Center(hello.Bounds)));
+                var gap = new Point((hello.Bounds.Right + world.Bounds.Left) / 2, Center(hello.Bounds).Y);
+                if (highlight.Bounds.Contains(gap) && !hello.Bounds.Contains(gap) && !world.Bounds.Contains(gap))
+                {
+                    Assert.False(highlight.HitTest(gap));
+                }
+
+                surface.PointerDown(Center(hello.Bounds));
+                Assert.Same(highlight, surface.Selected);
+                var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
+                Assert.Equal(highlight.Bounds, Assert.IsType<RectangleGeometry>(adorners.Geometry).Rect);
+                var shifted = Center(hello.Bounds) + new Vector(36, 24);
+                surface.PointerMove(shifted);
+                surface.PointerUp(shifted);
+                Assert.Equal(hello.Bounds, highlight.Bands[0]);
+                Assert.Equal(world.Bounds, highlight.Bands[1]);
+                Assert.Single(layer.Items);
+
+                surface.UpdateHighlight(highlight, Colors.Blue);
+                Assert.Equal(Colors.Blue, highlight.Color);
+                Assert.Equal(Colors.Yellow, defaults.Color);
+                AssertFilledBands(layer, highlight);
+
+                SetColor(defaults, Colors.Orange);
+                Draw(surface, Center(next.Bounds), Center(next.Bounds));
+                var second = Assert.IsType<HighlightMarkup>(layer.Items[1]);
+                Assert.Equal(Colors.Orange, second.Color);
+                Assert.Equal(next.Bounds, Assert.Single(second.Bands));
+                Assert.Equal(Colors.Blue, highlight.Color);
+                Assert.False(second.HitTest(Center(hello.Bounds)));
+
+                session.Save();
+                using var loaded = new DocumentSession();
+                loaded.Load(path);
+                var loadedFirst = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedSecond = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[1]);
+                Assert.Equal<Rect>(highlight.Bands, loadedFirst.Bands);
+                Assert.Equal(Colors.Blue, loadedFirst.Color);
+                Assert.Equal<Rect>(second.Bands, loadedSecond.Bands);
+                Assert.Equal(Colors.Orange, loadedSecond.Color);
+                loaded.Page(1).PointerDown(Center(loadedFirst.Bands[0]));
+                Assert.Same(loadedFirst, loaded.Page(1).Selected);
+                Assert.True(loaded.Page(1).DeleteSelected());
+                Assert.Null(loaded.Page(1).Selected);
+                var remaining = Assert.IsType<HighlightMarkup>(Assert.Single(loaded.Page(1).Layer.Items));
+                Assert.Equal<Rect>(loadedSecond.Bands, remaining.Bands);
+                Assert.Empty(loaded.Page(1).Adorners.Children);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    private static Point Center(Rect bounds)
+    {
+        return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+    }
+
+    private static void AssertFilledBands(MarkupLayer layer, HighlightMarkup highlight)
+    {
+        Assert.Equal(highlight.Bands.Count, layer.Drawing.Children.Count);
+        var opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
+        for (var index = 0; index < highlight.Bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+            Assert.Equal(highlight.Bands[index], Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
+            var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
+            Assert.Equal(highlight.Color, brush.Color);
+            Assert.Equal(opacity, brush.Opacity);
+            Assert.Null(drawing.Pen);
+        }
+    }
+
+    private static string RepoFile(string relative)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, relative.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(candidate))
+            {
+                return File.ReadAllText(candidate);
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException("Missing " + relative);
+    }
+
+    private static void AssertNoCharacterBoxApi(string source)
+    {
+        Assert.DoesNotContain("FPDFTextGetCharBox", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("FPDFText_GetCharBox", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("FPDFTextGetLooseCharBox", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("fpdf_text", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("PDFiumCore", source, StringComparison.Ordinal);
+    }
+
     private static byte[] PaddedPng()
     {
         const int size = 80;
