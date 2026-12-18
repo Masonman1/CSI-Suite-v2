@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using Xunit;
 
@@ -14,7 +15,9 @@ public sealed class PageFragmentsTests
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
-            File.WriteAllBytes(path, PdfViewerControlTests.HelloPdf());
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(72, 72), page => page.AddText("Hello", 8, 52, "Helvetica", 12))
+                .Save(path);
             using var page = new VectorPage();
             page.Open(path);
             var fragments = page.Fragments(1);

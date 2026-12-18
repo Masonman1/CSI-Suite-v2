@@ -48,7 +48,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -96,7 +96,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -140,7 +140,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -186,7 +186,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -253,7 +253,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -297,7 +297,7 @@ public sealed class SurfaceHostTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }

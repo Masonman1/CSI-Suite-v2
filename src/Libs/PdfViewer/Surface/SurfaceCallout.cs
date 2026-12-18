@@ -12,9 +12,13 @@ internal readonly struct SurfaceCallout
 
     public const double FallbackFillOpacity = 0;
 
+    public const double MinimumOpacity = 0;
+
+    public const double MaximumOpacity = 100;
+
     public SurfaceCallout(Color border, Color text, Color fill, double fillOpacity)
     {
-        if (!PdfMarkup.IsOpacity(fillOpacity))
+        if (!IsOpacity(fillOpacity))
         {
             throw new ArgumentOutOfRangeException(nameof(fillOpacity));
         }
@@ -32,6 +36,11 @@ internal readonly struct SurfaceCallout
     public Color Fill { get; }
 
     public double FillOpacity { get; }
+
+    public static bool IsOpacity(double opacity)
+    {
+        return double.IsFinite(opacity) && opacity >= MinimumOpacity && opacity <= MaximumOpacity;
+    }
 
     public static SurfaceCallout Fallback { get; } = new(FallbackBorder, FallbackText, FallbackFill, FallbackFillOpacity);
 

@@ -30,29 +30,4 @@
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Resource Include="Assets\Navigation\first-page.png" />
-    <Resource Include="Assets\Navigation\last-page.png" />
-    <Resource Include="Assets\Navigation\next-page.png" />
-    <Resource Include="Assets\Navigation\next-view.png" />
-    <Resource Include="Assets\Navigation\one-full-page.png" />
-    <Resource Include="Assets\Navigation\pan.png" />
-    <Resource Include="Assets\Navigation\previous-page.png" />
-    <Resource Include="Assets\Navigation\previous-view.png" />
-    <Resource Include="Assets\Navigation\scrolling-pages.png" />
-    <Resource Include="Assets\Navigation\select-text.png" />
-    <Resource Include="Assets\Navigation\select.png" />
-    <Resource Include="Assets\Navigation\split-horizontal.png" />
-    <Resource Include="Assets\Navigation\split-vertical.png" />
-    <Resource Include="Assets\Navigation\unsplit.png" />
-    <Resource Include="Assets\Navigation\zoom.png" />
-    <Resource Include="Assets\stop.png" />
-    <Resource Include="Assets\highlighter-cursor.png" />
-    <Resource Include="Assets\typewriter-cursor.png" />
-    <None Remove="Assets\Navigation\*.png" />
-    <None Remove="Assets\stop.png" />
-    <None Remove="Assets\highlighter-cursor.png" />
-    <None Remove="Assets\typewriter-cursor.png" />
-  </ItemGroup>
-
 </Project>

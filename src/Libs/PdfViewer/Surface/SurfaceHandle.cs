@@ -13,6 +13,8 @@ internal enum SurfaceCorner
 
 internal static class SurfaceHandle
 {
+    internal const double MinimumSize = 1;
+
     private const double Size = 8;
 
     internal static bool Contains(Point center, Point point)
@@ -56,7 +58,7 @@ internal static class SurfaceHandle
         var right = box.Right;
         var top = box.Top;
         var bottom = box.Bottom;
-        var minimum = MarkupSession.MinimumSize;
+        var minimum = MinimumSize;
         switch (corner)
         {
             case SurfaceCorner.NorthWest:

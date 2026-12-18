@@ -1732,7 +1732,7 @@ public sealed class SurfaceTests
         switch (drawing)
         {
             case GeometryDrawing geometry when geometry.Brush is SolidColorBrush brush:
-                return brush.Color == color && Math.Abs(brush.Opacity - (opacity / PdfMarkup.MaximumOpacity)) < 0.001;
+                return brush.Color == color && Math.Abs(brush.Opacity - (opacity / SurfaceCallout.MaximumOpacity)) < 0.001;
             case DrawingGroup group:
                 foreach (var child in group.Children)
                 {

@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PdfLibrary.Builder;
@@ -94,98 +93,6 @@ public sealed class StampLibraryTests
             {
                 Directory.Delete(directory, true);
             }
-        });
-    }
-
-    [Fact]
-    public void Placing_a_stamp_creates_a_markup_that_moves_resizes_and_deletes()
-    {
-        ViewerTestHost.RunShown(control =>
-        {
-            var window = Window.GetWindow(control)!;
-            var pdf = Page();
-            control.BeginPdfStamp(pdf);
-            var click = new Point(48, 48);
-            ViewerTestHost.Drag(window, control.PageImage, click, click);
-
-            var placed = Assert.Single(control.StampsOn(1));
-            Assert.Null(placed.Kind);
-            Assert.Null(placed.Image);
-            Assert.Equal(pdf, placed.Pdf);
-            Assert.NotNull(placed.Drawing);
-            Assert.Equal(StampMarkup.DefaultScale, placed.Scale);
-            Assert.Empty(control.MarkupsOn(1));
-
-            var bounds = StampMarkupLayout.Bounds(placed);
-            var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
-            MarkupEditTests.AssertNear(center, click);
-            ViewerTestHost.RaiseKey(control, Key.Escape);
-            ViewerTestHost.Drag(window, control.PageImage, center, center);
-            Assert.Single(control.SelectedStamps);
-
-            ViewerTestHost.Drag(window, control.PageImage, center, new Point(center.X + 12, center.Y + 8));
-            var moved = Assert.Single(control.StampsOn(1));
-            MarkupEditTests.AssertNear(moved.Position, new Point(placed.Position.X + 12, placed.Position.Y + 8));
-            Assert.Equal(pdf, moved.Pdf);
-
-            var before = StampMarkupLayout.Bounds(moved);
-            ViewerTestHost.Drag(window, control.PageImage, before.BottomRight, new Point(before.Right + 10, before.Bottom + 6));
-            var resized = Assert.Single(control.StampsOn(1));
-            var after = StampMarkupLayout.Bounds(resized);
-            Assert.True(Math.Abs(after.Width - (before.Width + 10)) < 2, $"width {before.Width} -> {after.Width}");
-            Assert.True(Math.Abs(after.Height - (before.Height + 6)) < 2, $"height {before.Height} -> {after.Height}");
-            MarkupEditTests.AssertNear(after.TopLeft, before.TopLeft);
-
-            ViewerTestHost.RaiseKey(control, Key.Delete);
-            Assert.Empty(control.StampsOn(1));
-            Assert.Empty(control.SelectedStamps);
-        });
-    }
-
-    [Fact]
-    public void A_letter_signature_hugs_the_ink_and_centers_under_the_click()
-    {
-        ViewerTestHost.RunShown(control =>
-        {
-            var window = Window.GetWindow(control)!;
-            const double inkWidth = 36;
-            const double inkHeight = 12;
-            var pdf = PdfDocumentBuilder.Create()
-                .AddPage(new PdfSize(612, 792), page => page.AddRectangle(288, 390, inkWidth, inkHeight, PdfColor.FromRgb(1, 0, 0), null, 0))
-                .ToByteArray();
-            control.BeginPdfStamp(pdf);
-            var click = new Point(48, 48);
-            ViewerTestHost.Drag(window, control.PageImage, click, click);
-
-            var placed = Assert.Single(control.StampsOn(1));
-            var bounds = StampMarkupLayout.Bounds(placed);
-            var fraction = OverlayResources.Get<double>(OverlayResources.StampPadFractionKey);
-            var inches = OverlayResources.Get<double>(OverlayResources.StampPadInchesKey) * PdfUnits.DipPerInch;
-            var padX = Math.Max(PdfUnits.ToDips(inkWidth) * fraction, inches);
-            var padY = Math.Max(PdfUnits.ToDips(inkHeight) * fraction, inches);
-            var expectedWidth = PdfUnits.ToDips(inkWidth) + (padX * 2);
-            var expectedHeight = PdfUnits.ToDips(inkHeight) + (padY * 2);
-            Assert.True(Math.Abs(bounds.Width - expectedWidth) < 6, $"width {bounds.Width} expected {expectedWidth}");
-            Assert.True(Math.Abs(bounds.Height - expectedHeight) < 6, $"height {bounds.Height} expected {expectedHeight}");
-            Assert.True(bounds.Width < PdfUnits.ToDips(612) / 2, $"width {bounds.Width} is the page");
-            Assert.InRange(placed.Drawing!.Width, bounds.Width - 1, bounds.Width + 1);
-
-            var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
-            MarkupEditTests.AssertNear(center, click);
-            Assert.True(StampMarkupLayout.Hits(placed, center));
-            Assert.False(StampMarkupLayout.Hits(placed, new Point(bounds.Left - 2, center.Y)));
-
-            var source = Assert.IsAssignableFrom<DrawingImage>(control.PageImage.Source);
-            var page = new Rect(new Size(source.Width, source.Height));
-            var grip = OverlayResources.Get<double>(OverlayResources.HandleSizeKey);
-            MarkupSession.VisitHandles(StampMarkupLayout.BoundsMarkup(placed), (_, point) =>
-            {
-                var left = point.X - (grip / 2);
-                var top = point.Y - (grip / 2);
-                Assert.True(
-                    left >= page.Left && top >= page.Top && left + grip <= page.Right && top + grip <= page.Bottom,
-                    $"grip at {point} leaves {page.Width}x{page.Height}");
-            });
         });
     }
 

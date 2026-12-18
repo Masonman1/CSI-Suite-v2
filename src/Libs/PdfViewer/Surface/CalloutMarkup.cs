@@ -235,7 +235,39 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
     private Point Attachment(int index)
     {
-        return CalloutLayout.Attachment(_box, _tips[index]);
+        var box = _box;
+        var tip = _tips[index];
+        var centerX = box.Left + (box.Width / 2);
+        var centerY = box.Top + (box.Height / 2);
+        var dx = tip.X - centerX;
+        var dy = tip.Y - centerY;
+        if (dx == 0 && dy == 0)
+        {
+            return new Point(centerX, centerY);
+        }
+
+        var scale = double.PositiveInfinity;
+        if (dx != 0)
+        {
+            var edge = dx > 0 ? box.Right : box.Left;
+            var tx = (edge - centerX) / dx;
+            if (tx > 0)
+            {
+                scale = Math.Min(scale, tx);
+            }
+        }
+
+        if (dy != 0)
+        {
+            var edge = dy > 0 ? box.Bottom : box.Top;
+            var ty = (edge - centerY) / dy;
+            if (ty > 0)
+            {
+                scale = Math.Min(scale, ty);
+            }
+        }
+
+        return new Point(centerX + (dx * scale), centerY + (dy * scale));
     }
 
     private Pen BorderPen()
@@ -250,7 +282,9 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
             return null;
         }
 
-        return MarkupInk.Brush(_fill, _fillOpacity);
+        var brush = new SolidColorBrush(_fill) { Opacity = _fillOpacity / SurfaceCallout.MaximumOpacity };
+        brush.Freeze();
+        return brush;
     }
 
     private static void DrawLeader(DrawingContext context, Pen pen, Point tip, Point end)

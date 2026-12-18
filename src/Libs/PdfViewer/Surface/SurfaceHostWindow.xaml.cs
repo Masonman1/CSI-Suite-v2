@@ -415,7 +415,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (!InvariantNumber.TryRead(FillOpacityBox.Text, out var entered) || !PdfMarkup.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(FillOpacityBox.Text, out var entered) || !SurfaceCallout.IsOpacity(entered))
         {
             ShowProperties();
             return;

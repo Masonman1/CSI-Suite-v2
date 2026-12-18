@@ -356,7 +356,7 @@ internal static class SurfaceMarkupFile
 
     private static double FillOpacity(ItemRecord record)
     {
-        if (!PdfMarkup.IsOpacity(record.FillOpacity))
+        if (!SurfaceCallout.IsOpacity(record.FillOpacity))
         {
             throw new InvalidDataException("The saved markup is invalid.");
         }

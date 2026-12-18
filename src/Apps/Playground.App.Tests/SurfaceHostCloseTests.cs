@@ -23,7 +23,7 @@ public sealed class SurfaceHostCloseTests
                 var window = new SurfaceHostWindow(store, new WindowPlacement());
                 window.WindowState = WindowState.Maximized;
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 var saved = new ViewerTestHost.StateWait();
                 ViewerTestHost.Until(() => saved.Is(store, "Maximized"));
             });
@@ -61,7 +61,7 @@ public sealed class SurfaceHostCloseTests
                     Height = 600
                 };
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 var saved = new ViewerTestHost.StateWait();
                 ViewerTestHost.Until(() => saved.Is(store, "Normal"));
             });
@@ -88,7 +88,7 @@ public sealed class SurfaceHostCloseTests
                 finally
                 {
                     restored.Close();
-                    MarkupPropertyTests.Await(restored.PlacementSaved);
+                    ViewerTestHost.Await(restored.PlacementSaved);
                 }
             });
         }
@@ -118,7 +118,7 @@ public sealed class SurfaceHostCloseTests
                     Height = 600
                 };
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 Assert.Equal(expected, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
             });
         }

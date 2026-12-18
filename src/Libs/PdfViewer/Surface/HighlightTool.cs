@@ -103,7 +103,7 @@ internal sealed class HighlightTool : ISurfaceTool
         var top = Math.Min(origin.Y, point.Y);
         var right = Math.Max(origin.X, point.X);
         var bottom = Math.Max(origin.Y, point.Y);
-        var pad = MarkupSession.MinimumSize;
+        var pad = SurfaceHandle.MinimumSize;
         if (right - left < pad)
         {
             var mid = (left + right) / 2;

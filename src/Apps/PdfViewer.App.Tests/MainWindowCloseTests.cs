@@ -22,7 +22,7 @@ public sealed class MainWindowCloseTests
                 var window = App.CreateMainWindow(store, new WindowPlacement());
                 window.WindowState = WindowState.Maximized;
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 var saved = new ViewerTestHost.StateWait();
                 ViewerTestHost.Until(() => saved.Is(store, "Maximized"));
             });
@@ -58,7 +58,7 @@ public sealed class MainWindowCloseTests
                 window.Width = 800;
                 window.Height = 600;
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 var saved = new ViewerTestHost.StateWait();
                 ViewerTestHost.Until(() => saved.Is(store, "Normal"));
             });
@@ -96,7 +96,7 @@ public sealed class MainWindowCloseTests
                 window.Width = 800;
                 window.Height = 600;
                 window.Close();
-                MarkupPropertyTests.Await(window.PlacementSaved);
+                ViewerTestHost.Await(window.PlacementSaved);
                 Assert.Equal(expected, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
             });
         }

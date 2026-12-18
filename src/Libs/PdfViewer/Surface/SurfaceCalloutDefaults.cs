@@ -92,6 +92,6 @@ internal static class SurfaceCalloutDefaults
             return false;
         }
 
-        return PdfMarkup.IsOpacity(fillOpacity);
+        return SurfaceCallout.IsOpacity(fillOpacity);
     }
 }

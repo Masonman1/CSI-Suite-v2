@@ -9,16 +9,13 @@ internal sealed class PdfMemDocument : IDisposable
     private GCHandle _pin;
     private FpdfDocumentT? _document;
 
-    private PdfMemDocument(FpdfDocumentT document, GCHandle pin, byte[] bytes)
+    private PdfMemDocument(FpdfDocumentT document, GCHandle pin)
     {
         _document = document;
         _pin = pin;
-        Bytes = bytes;
     }
 
     public FpdfDocumentT Handle => _document ?? throw new ObjectDisposedException(nameof(PdfMemDocument));
-
-    public byte[] Bytes { get; }
 
     public static PdfMemDocument Open(byte[] pdf)
     {
@@ -35,7 +32,7 @@ internal sealed class PdfMemDocument : IDisposable
                     $"The file is not a readable PDF (PDFium error {fpdfview.FPDF_GetLastError()}).");
             }
 
-            var opened = new PdfMemDocument(document, pin, pdf);
+            var opened = new PdfMemDocument(document, pin);
             transferred = true;
             return opened;
         }

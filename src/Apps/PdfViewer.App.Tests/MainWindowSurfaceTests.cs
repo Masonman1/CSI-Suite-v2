@@ -26,8 +26,6 @@ public sealed class MainWindowSurfaceTests
                     Assert.Equal("PDF Viewer", window.Title);
                     Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.Null(window.FindName("Viewer"));
-                    Assert.False(Contains(window, typeof(PdfViewerControl)));
-                    Assert.False(Contains(window, typeof(MarkupPropertyBar)));
                     Assert.Equal("Save", Assert.IsType<Button>(window.FindName("SaveButton")).Content);
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
@@ -49,7 +47,7 @@ public sealed class MainWindowSurfaceTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -112,7 +110,7 @@ public sealed class MainWindowSurfaceTests
                 finally
                 {
                     window.Close();
-                    MarkupPropertyTests.Await(window.PlacementSaved);
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }
@@ -121,23 +119,5 @@ public sealed class MainWindowSurfaceTests
             TempFiles.Delete(settings);
             TempFiles.Delete(path);
         }
-    }
-
-    private static bool Contains(DependencyObject node, Type type)
-    {
-        if (type.IsInstanceOfType(node))
-        {
-            return true;
-        }
-
-        foreach (var child in LogicalTreeHelper.GetChildren(node))
-        {
-            if (child is DependencyObject dependency && Contains(dependency, type))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

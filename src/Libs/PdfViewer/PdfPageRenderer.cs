@@ -58,15 +58,4 @@ internal sealed class PdfPageRenderer : IDisposable
         PageCount = 0;
         Bookmarks = Array.Empty<PdfBookmark>();
     }
-
-    internal byte[] CopyDocument()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_document is null)
-        {
-            throw new InvalidOperationException(NoDocument);
-        }
-
-        return _document.Bytes.ToArray();
-    }
 }
