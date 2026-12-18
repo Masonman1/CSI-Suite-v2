@@ -38,7 +38,7 @@ internal sealed class DocumentSession : IDisposable
         for (var number = 1; number <= document.PageCount; number++)
         {
             var page = document.GetPage(number - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-            var surface = new PageSurface();
+            var surface = new PageSurface(_markup);
             surface.Render(page);
             _pages.Add(number, surface);
         }

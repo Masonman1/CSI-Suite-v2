@@ -6,12 +6,22 @@ namespace PdfViewer;
 
 internal sealed class PageSurface
 {
-    public PageSurface()
+    private readonly ContainerVisual _visual = new();
+    private readonly MarkupLayer _layer;
+    private double _zoom = 1;
+    private double _panX;
+    private double _panY;
+
+    public PageSurface(MarkupLayer? layer = null)
     {
+        _layer = layer ?? new MarkupLayer();
         Content = new DrawingGroup();
-        Markup = new DrawingGroup();
+        Markup = _layer.Drawing;
         Overlay = new DrawingGroup();
-        Transform = Transform.Identity;
+        _visual.Children.Add(Host(Content));
+        _visual.Children.Add(Host(Markup));
+        _visual.Children.Add(Host(Overlay));
+        _visual.Transform = Transform.Identity;
     }
 
     public DrawingGroup Content { get; }
@@ -20,7 +30,28 @@ internal sealed class PageSurface
 
     public DrawingGroup Overlay { get; }
 
-    public Transform Transform { get; set; }
+    public Transform Transform
+    {
+        get => _visual.Transform;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _visual.Transform = value;
+        }
+    }
+
+    public void SetZoom(double zoom)
+    {
+        _zoom = zoom;
+        ApplyTransform();
+    }
+
+    public void Pan(double x, double y)
+    {
+        _panX = x;
+        _panY = y;
+        ApplyTransform();
+    }
 
     public void Render(PdfPage page)
     {
@@ -28,5 +59,27 @@ internal sealed class PageSurface
         var drawing = page.RenderToDrawing(VectorPage.DipScale);
         using var context = Content.Open();
         context.DrawDrawing(drawing);
+    }
+
+    private void ApplyTransform()
+    {
+        if (_zoom == 1d && _panX == 0d && _panY == 0d)
+        {
+            Transform = Transform.Identity;
+            return;
+        }
+
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(_zoom, _zoom));
+        group.Children.Add(new TranslateTransform(_panX, _panY));
+        Transform = group;
+    }
+
+    private static DrawingVisual Host(DrawingGroup group)
+    {
+        var visual = new DrawingVisual();
+        using var context = visual.RenderOpen();
+        context.DrawDrawing(group);
+        return visual;
     }
 }

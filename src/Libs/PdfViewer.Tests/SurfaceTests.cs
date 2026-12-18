@@ -15,15 +15,15 @@ public sealed class SurfaceTests
         ViewerTestHost.RunSta(() =>
         {
             using var session = new DocumentSession();
-            var page = new PageSurface();
             var layer = new MarkupLayer();
+            var page = new PageSurface(layer);
             Assert.Null(session.Path);
             Assert.Empty(session.Pages);
             Assert.Empty(session.Bookmarks);
             Assert.Empty(session.Markup.Items);
             Assert.NotNull(page.Content);
             Assert.Empty(page.Content.Children);
-            Assert.NotNull(page.Markup);
+            Assert.Same(layer.Drawing, page.Markup);
             Assert.Empty(page.Markup.Children);
             Assert.NotNull(page.Overlay);
             Assert.Empty(page.Overlay.Children);
@@ -31,6 +31,45 @@ public sealed class SurfaceTests
             Assert.Null(layer.HitTest(new Point(0, 0)));
             session.Save();
         });
+    }
+
+    [Fact]
+    public void Zoom_and_pan_update_transform_without_rebuilding_content()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.Same(session.Markup.Drawing, surface.Markup);
+                var content = surface.Content;
+                surface.SetZoom(2);
+                surface.Pan(12, 24);
+                var matrix = surface.Transform.Value;
+                Assert.Equal(2, matrix.M11);
+                Assert.Equal(2, matrix.M22);
+                Assert.Equal(12, matrix.OffsetX);
+                Assert.Equal(24, matrix.OffsetY);
+                Assert.Same(content, surface.Content);
+                Assert.Same(session.Markup.Drawing, surface.Markup);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Null(session.Markup.HitTest(new Point(1, 1)));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]
@@ -83,6 +122,7 @@ public sealed class SurfaceTests
             var surface = session.Pages[number];
             Assert.NotEmpty(surface.Content.Children);
             Assert.False(surface.Content.Bounds.IsEmpty);
+            Assert.Same(session.Markup.Drawing, surface.Markup);
             Assert.Empty(surface.Markup.Children);
             Assert.Empty(surface.Overlay.Children);
             Assert.Equal(Transform.Identity, surface.Transform);
