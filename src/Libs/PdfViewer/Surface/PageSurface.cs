@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using PdfLibrary.Document;
 using PdfLibrary.Rendering.Wpf;
@@ -8,6 +9,7 @@ internal sealed class PageSurface
 {
     private readonly ContainerVisual _visual = new();
     private readonly MarkupLayer _layer;
+    private RectangleTool? _tool;
     private double _zoom = 1;
     private double _panX;
     private double _panY;
@@ -59,6 +61,27 @@ internal sealed class PageSurface
         var drawing = page.RenderToDrawing(VectorPage.DipScale);
         using var context = Content.Open();
         context.DrawDrawing(drawing);
+    }
+
+    public void Attach(RectangleTool tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        _tool = tool;
+    }
+
+    public void PointerDown(Point point)
+    {
+        _tool?.PointerDown(point);
+    }
+
+    public void PointerMove(Point point)
+    {
+        _tool?.PointerMove(point);
+    }
+
+    public void PointerUp(Point point)
+    {
+        _tool?.PointerUp(point);
     }
 
     private void ApplyTransform()

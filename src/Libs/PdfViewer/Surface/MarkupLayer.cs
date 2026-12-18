@@ -12,12 +12,32 @@ internal sealed class MarkupLayer
 
     public DrawingGroup Drawing => _drawing;
 
+    public void Add(IMarkup item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        _items.Add(item);
+    }
+
     public IMarkup? HitTest(Point point)
     {
+        for (var index = _items.Count - 1; index >= 0; index--)
+        {
+            var item = _items[index];
+            if (item.HitTest(point))
+            {
+                return item;
+            }
+        }
+
         return null;
     }
 
     public void Rebuild()
     {
+        using var context = _drawing.Open();
+        foreach (var item in _items)
+        {
+            item.Draw(context);
+        }
     }
 }

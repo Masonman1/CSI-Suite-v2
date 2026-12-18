@@ -1,7 +1,7 @@
-Success: PageSurface now owns the relationship to MarkupLayer. The Markup DrawingGroup is the layer’s group. Zoom and pan are applied only by setting PageSurface.Transform. No changes to PdfViewerControl or MarkupMode. No real markups yet.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs
+Success: Add the first real markup on the new path: a rectangle that implements IMarkup, a MarkupLayer that draws it, and a minimal tool state machine that creates one on pointer down/up.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/MarkupLayer.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/RectangleMarkup.cs, src/Libs/PdfViewer/Surface/RectangleTool.cs
 Deviation: none
 Notes for next session:
 - The rewrite lives only on rewrite/viewer-surface.
 - PdfViewerControl and MarkupMode are unchanged.
-- DocumentSession passes its document-level MarkupLayer into every PageSurface. SetZoom and Pan update the container Transform and do not replace Content.
+- RectangleTool previews into the page Overlay and, on pointer up, adds one RectangleMarkup to the shared MarkupLayer and calls Rebuild. It does not own persistence or the DrawingGroup.

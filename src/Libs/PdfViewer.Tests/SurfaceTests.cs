@@ -73,6 +73,52 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Rectangle_tool_adds_one_markup_and_hit_tests_inside_its_bounds()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var content = surface.Content;
+                var layer = session.Markup;
+                var start = new Point(40, 50);
+                var end = new Point(140, 180);
+                surface.Attach(new RectangleTool(layer, surface.Overlay));
+                surface.PointerDown(start);
+                surface.PointerMove(new Point(90, 100));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(end);
+
+                var markup = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(new Rect(start, end), markup.Bounds);
+                Assert.NotEmpty(layer.Drawing.Children);
+                Assert.Same(layer.Drawing, surface.Markup);
+                Assert.Same(markup, layer.HitTest(new Point(90, 110)));
+                Assert.Null(layer.HitTest(new Point(10, 10)));
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Same(content, surface.Content);
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.Equal(Transform.Identity, surface.Transform);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Load_creates_one_rendered_surface_per_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
