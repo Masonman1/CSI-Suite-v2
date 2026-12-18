@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -45,6 +47,7 @@ public sealed class SurfacePageView : FrameworkElement
         ClipToBounds = true;
         MouseLeftButtonDown += OnLeftButtonDown;
         MouseLeftButtonUp += OnLeftButtonUp;
+        MouseRightButtonDown += OnRightButtonDown;
         MouseDown += OnMouseDown;
         MouseUp += OnMouseUp;
         MouseMove += OnMouseMove;
@@ -186,6 +189,52 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         EndDraw(e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_page is null || _drawing || _panning)
+        {
+            return;
+        }
+
+        if (_adorner is not null)
+        {
+            _adorner.Commit();
+        }
+
+        Focus();
+        var point = ToPage(e.GetPosition(this));
+        if (!_page.TryPrepareCalloutMenu(point, out var deleteLeader, out var deleteEnabled))
+        {
+            return;
+        }
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = this,
+            Placement = PlacementMode.MousePoint
+        };
+        if (deleteLeader)
+        {
+            var delete = new MenuItem
+            {
+                Header = "Delete leader",
+                IsEnabled = deleteEnabled
+            };
+            delete.Click += (_, _) => _page.DeletePreparedLeader();
+            menu.Items.Add(delete);
+        }
+        else
+        {
+            var add = new MenuItem { Header = "Add leader" };
+            add.Click += (_, _) => _page.BeginAddLeader();
+            menu.Items.Add(add);
+        }
+
+        ContextMenu = menu;
+        menu.IsOpen = true;
         e.Handled = true;
     }
 

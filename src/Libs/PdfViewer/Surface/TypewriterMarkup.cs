@@ -1,0 +1,108 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+internal sealed class TypewriterMarkup : IMarkup, ITextEdit
+{
+    private const int MinimumColumns = 8;
+    private const double BorderThickness = 1;
+
+    private readonly TextContent _content;
+
+    public TypewriterMarkup(Point insertion, SurfaceText style)
+    {
+        Insertion = insertion;
+        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+    }
+
+    public Point Insertion { get; private set; }
+
+    public TextContent Content => _content;
+
+    public string Text => _content.Text;
+
+    public string FontFamily => _content.FontFamily;
+
+    public double FontSize => _content.FontSize;
+
+    public Color Color => _content.Color;
+
+    public Rect Bounds
+    {
+        get
+        {
+            var measured = _content.Measure();
+            var width = measured.Width;
+            if (_content.Text.Length == 0)
+            {
+                width = Math.Max(width, _content.FontSize * MinimumColumns);
+            }
+
+            return new Rect(
+                Insertion.X - TextContent.Padding,
+                Insertion.Y - _content.Baseline() - TextContent.Padding,
+                width,
+                measured.Height);
+        }
+    }
+
+    public bool HitTest(Point point)
+    {
+        return Bounds.Contains(point);
+    }
+
+    public bool HitsHandle(Point point)
+    {
+        return false;
+    }
+
+    public void Translate(Vector offset)
+    {
+        Insertion += offset;
+    }
+
+    public void Draw(DrawingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _content.Draw(context, Bounds);
+    }
+
+    public DrawingGroup Adorners()
+    {
+        var group = new DrawingGroup();
+        using var context = group.Open();
+        context.DrawRectangle(null, Hairline(), Bounds);
+        return group;
+    }
+
+    public TextPlacement Placement()
+    {
+        return _content.Placement(Bounds);
+    }
+
+    public void Apply(double fontSize, Color color)
+    {
+        _content.Apply(fontSize, color);
+    }
+
+    public void BeginEdit()
+    {
+        _content.BeginEdit();
+    }
+
+    public void Commit(string text)
+    {
+        _content.Commit(text);
+    }
+
+    public void Cancel()
+    {
+        _content.Cancel();
+    }
+
+    private Pen Hairline()
+    {
+        return new SurfaceStroke(Color, BorderThickness).CreatePen();
+    }
+}

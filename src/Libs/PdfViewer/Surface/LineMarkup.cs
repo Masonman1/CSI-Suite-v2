@@ -30,15 +30,7 @@ internal sealed class LineMarkup : StrokeMarkup
 
     public override bool HitTest(Point point)
     {
-        var segment = End - Start;
-        var closest = Start;
-        if (segment.LengthSquared > 0)
-        {
-            var t = Math.Clamp(Vector.Multiply(point - Start, segment) / segment.LengthSquared, 0, 1);
-            closest = Start + (segment * t);
-        }
-
-        return (point - closest).Length <= HitTolerance;
+        return SurfaceSegment.Hits(Start, End, point, HitTolerance);
     }
 
     public override bool HitsHandle(Point point)

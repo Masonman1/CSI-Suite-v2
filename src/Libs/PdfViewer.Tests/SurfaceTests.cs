@@ -797,6 +797,152 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Typewriter_commits_text_at_the_insertion_point()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var textDefaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            SetFontSize(textDefaults, 16);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
+            Assert.False(defaults.ShowsStroke);
+            Assert.True(defaults.ShowsText);
+            Assert.Equal(16, defaults.FontSize);
+            Assert.Equal(SurfaceText.FallbackFamily, defaults.FontFamily);
+            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new TypewriterTool(layer, surface.Overlay, defaults));
+                var insertion = new Point(90, 140);
+                Draw(surface, insertion, new Point(130, 180));
+                var markup = Assert.IsType<TypewriterMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(insertion, markup.Insertion);
+                Assert.Equal(16, markup.FontSize);
+                Assert.Equal(SurfaceText.FallbackFamily, markup.FontFamily);
+                Assert.True(surface.IsEditing);
+                Assert.Empty(surface.Adorners.Children);
+                Assert.Same(markup, surface.Selected);
+
+                surface.CommitEdit("Hello\nThere");
+                Assert.False(surface.IsEditing);
+                Assert.Equal("Hello\nThere", markup.Text);
+                Assert.Equal(insertion, markup.Insertion);
+                Assert.True(markup.Bounds.Top < insertion.Y);
+                Assert.True(markup.Bounds.Bottom > insertion.Y);
+                Assert.True(markup.Bounds.Left < insertion.X);
+                Assert.True(markup.Bounds.Right > insertion.X);
+                Assert.True(markup.HitTest(new Point(markup.Bounds.Left + (markup.Bounds.Width / 2), markup.Bounds.Top + (markup.Bounds.Height / 2))));
+                Assert.False(markup.HitTest(new Point(8, 8)));
+                Assert.True(ContainsGlyph(layer.Drawing));
+                Assert.NotEmpty(surface.Adorners.Children);
+
+                Assert.True(surface.TryBeginEdit(new Point(insertion.X + 2, insertion.Y)));
+                surface.CancelEdit();
+                Assert.Equal("Hello\nThere", markup.Text);
+                Assert.Equal(insertion, markup.Insertion);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Callout_keeps_one_leader_and_rubber_bands_the_box()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Callout);
+            Assert.False(defaults.ShowsStroke);
+            Assert.True(defaults.ShowsText);
+            Assert.Equal(SurfaceText.FallbackSize, defaults.FontSize);
+            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
+                var tip = new Point(40, 200);
+                var boxOrigin = new Point(180, 60);
+                surface.PointerDown(tip);
+                surface.PointerUp(tip);
+                Assert.Empty(layer.Items);
+                surface.PointerMove(boxOrigin);
+                Assert.NotEmpty(surface.Overlay.Children);
+
+                surface.PointerDown(boxOrigin);
+                surface.PointerUp(boxOrigin);
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(1, callout.LeaderCount);
+                Assert.Equal(tip, callout.LeaderTip(0));
+                Assert.Equal(boxOrigin, callout.Box.TopLeft);
+                Assert.Equal(SurfaceText.FallbackFamily, callout.FontFamily);
+                Assert.Equal(SurfaceText.FallbackSize, callout.FontSize);
+                Assert.True(surface.IsEditing);
+                Assert.Empty(surface.Adorners.Children);
+                Assert.Empty(surface.Overlay.Children);
+
+                surface.CommitEdit("Note");
+                Assert.False(surface.IsEditing);
+                Assert.Equal("Note", callout.Text);
+                Assert.True(ContainsGlyph(layer.Drawing));
+                Assert.NotEmpty(surface.Adorners.Children);
+
+                var added = new Point(30, 40);
+                surface.BeginAddLeader();
+                surface.PointerDown(added);
+                surface.PointerUp(added);
+                Assert.Equal(2, callout.LeaderCount);
+                Assert.Equal(tip, callout.LeaderTip(0));
+                Assert.Equal(added, callout.LeaderTip(1));
+
+                Assert.True(surface.TryPrepareCalloutMenu(added, out var deleteLeader, out var deleteEnabled));
+                Assert.True(deleteLeader);
+                Assert.True(deleteEnabled);
+                Assert.True(surface.DeletePreparedLeader());
+                Assert.Equal(1, callout.LeaderCount);
+                Assert.Equal(tip, callout.LeaderTip(0));
+
+                Assert.True(surface.TryPrepareCalloutMenu(tip, out deleteLeader, out deleteEnabled));
+                Assert.True(deleteLeader);
+                Assert.False(deleteEnabled);
+                Assert.False(callout.DeleteLeader(0));
+                Assert.False(surface.DeletePreparedLeader());
+                Assert.Equal(1, callout.LeaderCount);
+
+                var beforeEnd = callout.LeaderEnd(0);
+                var beforeBox = callout.Box;
+                var center = new Point(beforeBox.Left + (beforeBox.Width / 2), beforeBox.Top + (beforeBox.Height / 2));
+                var delta = new Vector(30, 12);
+                surface.PointerDown(center);
+                surface.PointerMove(center + delta);
+                surface.PointerUp(center + delta);
+                Assert.Equal(tip, callout.LeaderTip(0));
+                Assert.Equal(Rect.Offset(beforeBox, delta), callout.Box);
+                Assert.NotEqual(beforeEnd, callout.LeaderEnd(0));
+                Assert.True(callout.HitTest(center + delta));
+                Assert.True(callout.HitTest(tip));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static void AssertLoaded(DocumentSession session, string path)
     {
         using var renderer = new PdfPageRenderer();

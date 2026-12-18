@@ -111,6 +111,16 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.TextBox);
     }
 
+    private async void OnTypewriter(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Typewriter);
+    }
+
+    private async void OnCallout(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Callout);
+    }
+
     private async void OnColor(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !TryViewStroke(out var color, out _))
@@ -236,7 +246,7 @@ public partial class SurfaceHostWindow : Window
     {
         try
         {
-            if (CurrentPage() is PageSurface page && page.Selected is TextBoxMarkup markup)
+            if (CurrentPage() is PageSurface page && page.Selected is ITextEdit markup)
             {
                 page.UpdateText(markup, fontSize, color);
             }
@@ -270,7 +280,7 @@ public partial class SurfaceHostWindow : Window
         page.Attach(CreateTool(session.Markup, page.Overlay, defaults));
     }
 
-    private static SurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
+    private static ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
     {
         if (defaults.Kind == SurfaceToolKind.Line)
         {
@@ -280,6 +290,16 @@ public partial class SurfaceHostWindow : Window
         if (defaults.Kind == SurfaceToolKind.TextBox)
         {
             return new TextBoxTool(layer, overlay, defaults);
+        }
+
+        if (defaults.Kind == SurfaceToolKind.Typewriter)
+        {
+            return new TypewriterTool(layer, overlay, defaults);
+        }
+
+        if (defaults.Kind == SurfaceToolKind.Callout)
+        {
+            return new CalloutTool(layer, overlay, defaults);
         }
 
         return new RectangleTool(layer, overlay, defaults);

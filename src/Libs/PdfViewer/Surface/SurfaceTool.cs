@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal abstract class SurfaceTool
+internal abstract class SurfaceTool : ISurfaceTool
 {
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;

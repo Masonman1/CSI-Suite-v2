@@ -4,5 +4,7 @@ internal enum SurfaceToolKind
 {
     Rectangle,
     Line,
-    TextBox
+    TextBox,
+    Typewriter,
+    Callout
 }

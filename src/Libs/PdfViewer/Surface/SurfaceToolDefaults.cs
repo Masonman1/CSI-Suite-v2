@@ -47,7 +47,7 @@ internal sealed class SurfaceToolDefaults
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        if (kind == SurfaceToolKind.TextBox)
+        if (kind is SurfaceToolKind.TextBox or SurfaceToolKind.Typewriter or SurfaceToolKind.Callout)
         {
             var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
             return new SurfaceToolDefaults(store, kind, text);

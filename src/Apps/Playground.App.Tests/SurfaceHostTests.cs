@@ -25,6 +25,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
+                    Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
+                    Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
                     var color = Assert.IsType<Button>(window.FindName("ColorButton"));
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
                     var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
@@ -69,6 +71,12 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
                     var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("TextColorButton")).Background);
                     Assert.Equal(Colors.Black, swatch.Color);
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(12));
+                    Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(12));
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class TextBoxMarkup : IMarkup
+internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 {
     private const double BorderThickness = 1;
     private const int MinimumColumns = 8;
@@ -86,11 +86,7 @@ internal sealed class TextBoxMarkup : IMarkup
 
     private Pen BorderPen()
     {
-        var brush = new SolidColorBrush(Color);
-        brush.Freeze();
-        var pen = new Pen(brush, BorderThickness);
-        pen.Freeze();
-        return pen;
+        return new SurfaceStroke(Color, BorderThickness).CreatePen();
     }
 
     private static Rect Frame(Point start, Point end, TextContent content)

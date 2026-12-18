@@ -11,8 +11,14 @@ internal sealed class PageSurface
     private readonly MarkupLayer _layer;
     private readonly SurfaceSelection _selection = new();
     private readonly MarkupMove _move;
-    private SurfaceTool? _tool;
-    private TextBoxMarkup? _editing;
+    private ISurfaceTool? _tool;
+    private ITextEdit? _editing;
+    private Surface.CalloutMarkup? _tipCallout;
+    private int _tipIndex = -1;
+    private Surface.CalloutMarkup? _menuCallout;
+    private int _menuLeader = -1;
+    private Surface.CalloutMarkup? _leaderCallout;
+    private bool _addingLeader;
     private double _zoom = 1;
     private double _panX;
     private double _panY;
@@ -79,7 +85,7 @@ internal sealed class PageSurface
         context.DrawDrawing(drawing);
     }
 
-    public void Attach(SurfaceTool tool)
+    public void Attach(ISurfaceTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
         if (_move.Active)
@@ -87,6 +93,15 @@ internal sealed class PageSurface
             _move.End();
         }
 
+        if (_tipCallout is not null)
+        {
+            _tipCallout = null;
+            _tipIndex = -1;
+            _layer.Rebuild();
+        }
+
+        _addingLeader = false;
+        _leaderCallout = null;
         EndEdit(commit: false, text: null, showAdorners: false);
         _tool = tool;
         _selection.Clear(Adorners);
@@ -97,7 +112,7 @@ internal sealed class PageSurface
         NotifySelection();
     }
 
-    public void UpdateText(TextBoxMarkup markup, double fontSize, Color color)
+    public void UpdateText(ITextEdit markup, double fontSize, Color color)
     {
         ArgumentNullException.ThrowIfNull(markup);
         markup.Apply(fontSize, color);
@@ -118,7 +133,7 @@ internal sealed class PageSurface
             return false;
         }
 
-        if (Selected is TextBoxMarkup markup)
+        if (Selected is ITextEdit markup)
         {
             fontSize = markup.FontSize;
             color = markup.Color;
@@ -132,7 +147,7 @@ internal sealed class PageSurface
 
     public bool TryEditPlacement(out TextPlacement placement)
     {
-        if (_editing is not TextBoxMarkup markup)
+        if (_editing is not ITextEdit markup)
         {
             placement = default;
             return false;
@@ -149,7 +164,7 @@ internal sealed class PageSurface
             return false;
         }
 
-        if (Selected is TextBoxMarkup markup && markup.HitTest(point))
+        if (Selected is ITextEdit markup && markup.HitTest(point))
         {
             BeginEdit(markup);
             return true;
@@ -198,6 +213,54 @@ internal sealed class PageSurface
         return true;
     }
 
+    public bool TryPrepareCalloutMenu(Point point, out bool deleteLeader, out bool deleteEnabled)
+    {
+        deleteLeader = false;
+        deleteEnabled = false;
+        _menuCallout = null;
+        _menuLeader = -1;
+        _addingLeader = false;
+        if (_layer.HitTest(point) is not Surface.CalloutMarkup callout)
+        {
+            return false;
+        }
+
+        _selection.Select(callout, Adorners);
+        NotifySelection();
+        _menuCallout = callout;
+        if (!callout.Box.Contains(point) && LeaderAt(callout, point, out var index))
+        {
+            _menuLeader = index;
+            deleteLeader = true;
+            deleteEnabled = callout.LeaderCount > 1;
+        }
+
+        return true;
+    }
+
+    public void BeginAddLeader()
+    {
+        if ((_menuCallout ?? Selected) is not Surface.CalloutMarkup callout)
+        {
+            return;
+        }
+
+        _leaderCallout = callout;
+        _addingLeader = true;
+    }
+
+    public bool DeletePreparedLeader()
+    {
+        if (_menuCallout is null || !_menuCallout.DeleteLeader(_menuLeader))
+        {
+            return false;
+        }
+
+        _layer.Rebuild();
+        _selection.Show(Adorners);
+        return true;
+    }
+
     public void PointerDown(Point point)
     {
         if (IsEditing)
@@ -210,11 +273,34 @@ internal sealed class PageSurface
             _move.End();
         }
 
+        if (_tipCallout is not null)
+        {
+            EndTip();
+        }
+
+        if (_addingLeader && _leaderCallout is Surface.CalloutMarkup callout)
+        {
+            callout.AddLeader(point);
+            _addingLeader = false;
+            _leaderCallout = null;
+            _layer.Rebuild();
+            _selection.Select(callout, Adorners);
+            NotifySelection();
+            return;
+        }
+
         var hit = _layer.HitTest(point);
         if (hit is not null)
         {
             _selection.Select(hit, Adorners);
             NotifySelection();
+            if (hit is Surface.CalloutMarkup target && target.TryTipHandle(point, out var index))
+            {
+                _tipCallout = target;
+                _tipIndex = index;
+                return;
+            }
+
             if (!hit.HitsHandle(point))
             {
                 _move.Begin(hit, point);
@@ -230,6 +316,14 @@ internal sealed class PageSurface
 
     public void PointerMove(Point point)
     {
+        if (_tipCallout is not null)
+        {
+            _tipCallout.MoveTip(_tipIndex, point);
+            ShowTip();
+            _selection.Show(Adorners);
+            return;
+        }
+
         if (_move.Active)
         {
             _move.Move(point);
@@ -242,6 +336,13 @@ internal sealed class PageSurface
 
     public void PointerUp(Point point)
     {
+        if (_tipCallout is not null)
+        {
+            _tipCallout.MoveTip(_tipIndex, point);
+            EndTip();
+            return;
+        }
+
         if (_move.Active)
         {
             _move.Move(point);
@@ -252,13 +353,13 @@ internal sealed class PageSurface
 
         var count = _layer.Items.Count;
         _tool?.PointerUp(point);
-        if (_layer.Items.Count == count + 1 && _layer.Items[^1] is TextBoxMarkup created)
+        if (_layer.Items.Count == count + 1 && _layer.Items[^1] is ITextEdit created)
         {
             BeginEdit(created);
         }
     }
 
-    private void BeginEdit(TextBoxMarkup markup)
+    private void BeginEdit(ITextEdit markup)
     {
         _selection.Select(markup, Adorners);
         _editing = markup;
@@ -273,7 +374,7 @@ internal sealed class PageSurface
 
     private void EndEdit(bool commit, string? text, bool showAdorners)
     {
-        if (_editing is not TextBoxMarkup markup)
+        if (_editing is not ITextEdit markup)
         {
             return;
         }
@@ -295,6 +396,42 @@ internal sealed class PageSurface
         }
 
         EditChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void EndTip()
+    {
+        _tipCallout = null;
+        _tipIndex = -1;
+        using (Overlay.Open())
+        {
+        }
+
+        _layer.Rebuild();
+        if (!IsEditing)
+        {
+            _selection.Show(Adorners);
+        }
+    }
+
+    private void ShowTip()
+    {
+        if (_tipCallout is null)
+        {
+            return;
+        }
+
+        using var context = Overlay.Open();
+        _tipCallout.Draw(context);
+    }
+
+    private static bool LeaderAt(Surface.CalloutMarkup callout, Point point, out int index)
+    {
+        if (callout.TryTipHandle(point, out index))
+        {
+            return true;
+        }
+
+        return callout.HitsLeader(point, out index);
     }
 
     private void NotifySelection()

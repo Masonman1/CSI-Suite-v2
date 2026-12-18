@@ -1,0 +1,77 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+internal sealed class CalloutTool : ISurfaceTool
+{
+    private readonly MarkupLayer _layer;
+    private readonly DrawingGroup _preview;
+    private readonly SurfaceToolDefaults _defaults;
+    private Point _press;
+    private Point _tip;
+    private bool _pressed;
+    private bool _armed;
+
+    public CalloutTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentNullException.ThrowIfNull(preview);
+        ArgumentNullException.ThrowIfNull(defaults);
+        _layer = layer;
+        _preview = preview;
+        _defaults = defaults;
+    }
+
+    public void PointerDown(Point point)
+    {
+        _pressed = true;
+        _press = point;
+    }
+
+    public void PointerMove(Point point)
+    {
+        if (!_armed)
+        {
+            return;
+        }
+
+        Show(_tip, point);
+    }
+
+    public void PointerUp(Point point)
+    {
+        if (!_pressed)
+        {
+            return;
+        }
+
+        _pressed = false;
+        if (!_armed)
+        {
+            _tip = _press;
+            _armed = true;
+            Show(_tip, point);
+            return;
+        }
+
+        var markup = Surface.CalloutMarkup.Create(point, _tip, _defaults.Text);
+        _armed = false;
+        Clear();
+        _layer.Add(markup);
+        _layer.Rebuild();
+    }
+
+    private void Show(Point tip, Point boxOrigin)
+    {
+        using var context = _preview.Open();
+        Surface.CalloutMarkup.Create(boxOrigin, tip, _defaults.Text).Draw(context);
+    }
+
+    private void Clear()
+    {
+        using (_preview.Open())
+        {
+        }
+    }
+}

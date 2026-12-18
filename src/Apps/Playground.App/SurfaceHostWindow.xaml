@@ -26,6 +26,12 @@
                 <Button x:Name="TextButton"
                         Content="Text box"
                         Click="OnTextBox" />
+                <Button x:Name="TypewriterButton"
+                        Content="Typewriter"
+                        Click="OnTypewriter" />
+                <Button x:Name="CalloutButton"
+                        Content="Callout"
+                        Click="OnCallout" />
             </StackPanel>
             <StackPanel x:Name="StrokeProperties"
                         Orientation="Horizontal"

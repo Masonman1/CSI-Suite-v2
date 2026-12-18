@@ -48,6 +48,12 @@ internal sealed class TextContent
             formatted.Height + (Padding * 2));
     }
 
+    public double Baseline(double pixelsPerDip = 1)
+    {
+        var sample = _text.Length == 0 ? "x" : _text;
+        return Format(sample, pixelsPerDip, null).Baseline;
+    }
+
     public void Draw(DrawingContext context, Rect frame, double pixelsPerDip = 1)
     {
         ArgumentNullException.ThrowIfNull(context);
