@@ -21,4 +21,5 @@
     <sys:Double x:Key="Overlay.CalloutWidth">48</sys:Double>
     <sys:Double x:Key="Overlay.CalloutHeight">24</sys:Double>
     <sys:Double x:Key="Overlay.CalloutPad">6</sys:Double>
+    <SolidColorBrush x:Key="Overlay.PageFill" Color="#FFFFFFFF" />
 </ResourceDictionary>

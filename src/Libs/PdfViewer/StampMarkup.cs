@@ -111,18 +111,6 @@ internal sealed class StampMarkup
         return new StampMarkup(Kind, Image, Pdf, Drawing, PageSize, Page, bounds.TopLeft, Scale, bounds.Size);
     }
 
-    internal bool HasHandle(MarkupHandle handle)
-    {
-        return handle is MarkupHandle.North
-            or MarkupHandle.East
-            or MarkupHandle.South
-            or MarkupHandle.West
-            or MarkupHandle.NorthEast
-            or MarkupHandle.NorthWest
-            or MarkupHandle.SouthEast
-            or MarkupHandle.SouthWest;
-    }
-
     internal static BitmapSource Freeze(BitmapSource image)
     {
         ArgumentNullException.ThrowIfNull(image);

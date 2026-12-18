@@ -85,7 +85,7 @@
                         <Border Grid.ColumnSpan="2"
                                 Background="{DynamicResource App.Background}"
                                 BorderBrush="{DynamicResource App.Foreground}"
-                                BorderThickness="0,0,0,1" />
+                                BorderThickness="{StaticResource App.PaneTabBorder}" />
                         <Button x:Name="PrimaryTab"
                                 Grid.Column="0"
                                 Style="{StaticResource PaneTab}"
@@ -131,7 +131,7 @@
                         <Border Grid.ColumnSpan="2"
                                 Background="{DynamicResource App.Background}"
                                 BorderBrush="{DynamicResource App.Foreground}"
-                                BorderThickness="0,0,0,1" />
+                                BorderThickness="{StaticResource App.PaneTabBorder}" />
                         <Button x:Name="SecondaryTab"
                                 Grid.Column="0"
                                 Style="{StaticResource PaneTab}"
@@ -197,7 +197,7 @@
                             Command="{Binding Commands.ZoomToolCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/zoom.png" Stretch="Uniform" />
                     </Button>
-                    <Rectangle Width="1"
+                    <Rectangle Width="{StaticResource App.SeparatorWidth}"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
                                Fill="{DynamicResource App.Foreground}"
@@ -228,7 +228,7 @@
                             Command="{Binding Commands.LastPageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/last-page.png" Stretch="Uniform" />
                     </Button>
-                    <Rectangle Width="1"
+                    <Rectangle Width="{StaticResource App.SeparatorWidth}"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
                                Fill="{DynamicResource App.Foreground}"
@@ -272,7 +272,7 @@
                             Command="{Binding Commands.ScrollingPagesCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PdfViewerControl}}}">
                         <Image Source="Assets/Navigation/scrolling-pages.png" Stretch="Uniform" />
                     </Button>
-                    <Rectangle Width="1"
+                    <Rectangle Width="{StaticResource App.SeparatorWidth}"
                                Height="{x:Static local:PdfViewerControl.NavigationIconSize}"
                                Margin="{x:Static local:PdfViewerControl.NavigationGroupMargin}"
                                Fill="{DynamicResource App.Foreground}"

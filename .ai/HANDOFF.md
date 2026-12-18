@@ -1,7 +1,7 @@
-Success: Lock direct Chat → Jim → Build workflow
-Files: .ai/HANDOFF.md, .ai/STATUS.md, CHAT.md
+Success: Small mechanical fixes
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer/CalloutMarkup.cs, src/Libs/PdfViewer/CursorFile.cs, src/Libs/PdfViewer/MarkupHandles.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, src/Libs/PdfViewer/PagePlate.cs, src/Libs/PdfViewer/PdfCrossReference.cs, src/Libs/PdfViewer/PdfViewerControl.xaml, src/Libs/PdfViewer/StampMarkup.cs
 Deviation: none
 Notes for next session:
-- Chat writes the packet and shows it to Jim. Jim copies the packet to Build (Plan Mode or direct).
-- After Build pushes, Jim tells Chat. Chat may then confirm origin HEAD and the four STATUS lines.
-- Chat does not launch agents, run cleanup loops, or authorize commits. After a plan is approved, Chat says only “Click the Build button.”
+- CursorFile.Write disposes its BinaryWriter with leaveOpen: true. Callers still own the stream.
+- Pane tab underline is App.PaneTabBorder. Navigation separators use App.SeparatorWidth. The page plate fill is Overlay.PageFill.
+- Box handles are MarkupHandles.IsBoxHandle. StampMarkup has no HasHandle method.

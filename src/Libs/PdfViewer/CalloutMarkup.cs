@@ -214,7 +214,7 @@ internal sealed class CalloutMarkup
             return Copy(leaders: leaders);
         }
 
-        if (!HasBoxHandle(grip.Handle))
+        if (!MarkupHandles.IsBoxHandle(grip.Handle))
         {
             return this;
         }
@@ -255,7 +255,7 @@ internal sealed class CalloutMarkup
             return grip.Leader >= 0 && grip.Leader < Leaders.Count;
         }
 
-        return HasBoxHandle(grip.Handle);
+        return MarkupHandles.IsBoxHandle(grip.Handle);
     }
 
     private CalloutMarkup Copy(
@@ -290,17 +290,5 @@ internal sealed class CalloutMarkup
             headSize ?? HeadSize,
             style ?? Style,
             leaders ?? Leaders);
-    }
-
-    private static bool HasBoxHandle(MarkupHandle handle)
-    {
-        return handle is MarkupHandle.North
-            or MarkupHandle.East
-            or MarkupHandle.South
-            or MarkupHandle.West
-            or MarkupHandle.NorthEast
-            or MarkupHandle.NorthWest
-            or MarkupHandle.SouthEast
-            or MarkupHandle.SouthWest;
     }
 }

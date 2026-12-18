@@ -9,7 +9,7 @@ internal static class PagePlate
     {
         return new Rectangle
         {
-            Fill = Brushes.White,
+            Fill = OverlayResources.Get<SolidColorBrush>(OverlayResources.PageFillKey),
             IsHitTestVisible = false,
         };
     }

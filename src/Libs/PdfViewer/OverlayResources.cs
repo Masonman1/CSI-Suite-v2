@@ -25,6 +25,7 @@ internal static class OverlayResources
     internal const string CalloutWidthKey = "Overlay.CalloutWidth";
     internal const string CalloutHeightKey = "Overlay.CalloutHeight";
     internal const string CalloutPadKey = "Overlay.CalloutPad";
+    internal const string PageFillKey = "Overlay.PageFill";
 
     private const string PackUri = "/PdfViewer;component/OverlayResources.xaml";
 

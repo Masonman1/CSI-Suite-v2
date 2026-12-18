@@ -80,7 +80,7 @@ internal sealed class PdfCrossReference
 
     public byte[] Append(IReadOnlyList<PdfObject> objects)
     {
-        var output = new MemoryStream();
+        using var output = new MemoryStream();
         output.Write(_data);
         if (_data.Length == 0 || _data[^1] != (byte)'\n')
         {

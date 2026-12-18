@@ -2228,7 +2228,7 @@ internal sealed class MarkupMode
                 _handle = handle;
                 return true;
             },
-            markup => markup.HasHandle(_handle),
+            _ => MarkupHandles.IsBoxHandle(_handle),
             (markup, point) => StampMarkupLayout.Hits(markup, point),
             markup => markup.Page,
             VisitStampPoints,

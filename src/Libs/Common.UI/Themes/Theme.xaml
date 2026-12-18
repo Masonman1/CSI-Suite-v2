@@ -14,4 +14,6 @@
     <Thickness x:Key="App.BarPadding">8,4,8,4</Thickness>
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>
     <Thickness x:Key="App.SwatchBorder">1</Thickness>
+    <Thickness x:Key="App.PaneTabBorder">0,0,0,1</Thickness>
+    <sys:Double x:Key="App.SeparatorWidth">1</sys:Double>
 </ResourceDictionary>
