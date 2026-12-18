@@ -1,7 +1,7 @@
-Success: Add a small, separate host window (or page) that displays a DocumentSession / PageSurface, lets the user open a PDF, create rectangles, select them, and move them. This is only so the new path can be exercised visually.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/MainWindow.xaml, src/Apps/Playground.App/MainWindow.xaml.cs, src/Apps/Playground.App/SurfaceHostWindow.xaml, src/Apps/Playground.App/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App/SurfacePageView.cs, src/Libs/PdfViewer/PdfViewer.csproj
+Success: Add a line markup and tool on the existing surface path. Create, select, and move work the same way they do for rectangles. The host can switch between rectangle and line.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/SurfaceHostWindow.xaml, src/Apps/Playground.App/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/LineMarkup.cs, src/Libs/PdfViewer/Surface/LineTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/RectangleMarkup.cs, src/Libs/PdfViewer/Surface/RectangleTool.cs, src/Libs/PdfViewer/Surface/SurfaceHandle.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs
 Deviation: none
 Notes for next session:
 - The rewrite lives only on rewrite/viewer-surface.
-- PdfViewerControl and MarkupMode are unchanged. Playground still starts on the existing viewer; Surface opens a separate window.
-- The host draws Content, Markup, Overlay, and Adorners from PageSurface.Transform. Pointer, wheel, and pan call PageSurface only.
+- PdfViewerControl and MarkupMode are unchanged. The host defaults to rectangle and can switch to line.
+- Dragging a line translates both endpoints. Endpoint handles select and do not reshape.

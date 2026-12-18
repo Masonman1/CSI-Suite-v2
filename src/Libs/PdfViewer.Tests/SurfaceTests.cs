@@ -219,6 +219,108 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Line_tool_adds_a_segment_that_selects_translates_and_leaves_rectangles_working()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var content = surface.Content;
+                var layer = session.Markup;
+                var start = new Point(40, 40);
+                var end = new Point(160, 140);
+                surface.Attach(new LineTool(layer, surface.Overlay));
+                surface.PointerDown(start);
+                surface.PointerMove(new Point(90, 80));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(end);
+
+                var line = Assert.IsType<LineMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(start, line.Start);
+                Assert.Equal(end, line.End);
+                Assert.Equal(1, line.Thickness);
+                Assert.Equal(Colors.Black, line.Color);
+                var onSegment = new Point(100, 90);
+                var offSegment = new Point(40, 140);
+                Assert.True(line.Bounds.Contains(offSegment));
+                Assert.False(line.HitTest(offSegment));
+                Assert.True(line.HitTest(onSegment));
+                Assert.Same(line, layer.HitTest(onSegment));
+                Assert.Null(layer.HitTest(new Point(8, 8)));
+                Assert.Empty(surface.Overlay.Children);
+                var drawn = DrawnLine(layer, 0);
+                Assert.Equal(start, drawn.StartPoint);
+                Assert.Equal(end, drawn.EndPoint);
+
+                surface.PointerDown(onSegment);
+                Assert.Same(line, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.True(line.HitsHandle(start));
+                var delta = new Vector(30, -10);
+                var target = onSegment + delta;
+                surface.PointerMove(target);
+                Assert.Equal(start + delta, line.Start);
+                Assert.Equal(end + delta, line.End);
+                Assert.Equal(start, DrawnLine(layer, 0).StartPoint);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(target);
+                Assert.Equal(start + delta, line.Start);
+                Assert.Equal(end + delta, line.End);
+                Assert.Equal(start + delta, DrawnLine(layer, 0).StartPoint);
+                Assert.Equal(end + delta, DrawnLine(layer, 0).EndPoint);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Same(line, surface.Selected);
+
+                var handle = line.Start;
+                Assert.True(line.HitsHandle(handle));
+                surface.PointerDown(handle);
+                surface.PointerMove(handle + new Vector(24, 16));
+                surface.PointerUp(handle + new Vector(24, 16));
+                Assert.Equal(start + delta, line.Start);
+                Assert.Equal(end + delta, line.End);
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay));
+                var rectStart = new Point(220, 40);
+                var rectEnd = new Point(340, 160);
+                surface.PointerDown(rectStart);
+                surface.PointerMove(new Point(280, 100));
+                surface.PointerUp(rectEnd);
+                var rectangle = Assert.IsType<RectangleMarkup>(layer.Items[1]);
+                Assert.Equal(new Rect(rectStart, rectEnd), rectangle.Bounds);
+                Assert.Same(line, layer.Items[0]);
+                var onRectangle = new Point(280, 100);
+                surface.PointerDown(onRectangle);
+                Assert.Same(rectangle, surface.Selected);
+                var moved = new Point(310, 130);
+                surface.PointerMove(moved);
+                surface.PointerUp(moved);
+                var rectDelta = moved - onRectangle;
+                Assert.Equal(Rect.Offset(new Rect(rectStart, rectEnd), rectDelta), rectangle.Bounds);
+                Assert.Equal(start + delta, line.Start);
+                Assert.Equal(end + delta, line.End);
+                Assert.Same(content, surface.Content);
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.Equal(Transform.Identity, surface.Transform);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Load_creates_one_rendered_surface_per_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -277,6 +379,12 @@ public sealed class SurfaceTests
         }
 
         Assert.Empty(session.Markup.Items);
+    }
+
+    private static LineGeometry DrawnLine(MarkupLayer layer, int index)
+    {
+        var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+        return Assert.IsType<LineGeometry>(drawing.Geometry);
     }
 
     private static Rect DrawnRect(MarkupLayer layer, int index)

@@ -11,7 +11,7 @@ internal sealed class PageSurface
     private readonly MarkupLayer _layer;
     private readonly SurfaceSelection _selection = new();
     private readonly MarkupMove _move;
-    private RectangleTool? _tool;
+    private SurfaceTool? _tool;
     private double _zoom = 1;
     private double _panX;
     private double _panY;
@@ -72,10 +72,18 @@ internal sealed class PageSurface
         context.DrawDrawing(drawing);
     }
 
-    public void Attach(RectangleTool tool)
+    public void Attach(SurfaceTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
         _tool = tool;
+        if (_move.Active)
+        {
+            return;
+        }
+
+        using (Overlay.Open())
+        {
+        }
     }
 
     public void PointerDown(Point point)

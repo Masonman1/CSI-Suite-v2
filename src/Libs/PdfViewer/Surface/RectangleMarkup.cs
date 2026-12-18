@@ -5,8 +5,6 @@ namespace PdfViewer;
 
 internal sealed class RectangleMarkup : IMarkup
 {
-    private const double HandleSize = 8;
-
     internal static Pen Stroke { get; } = CreateStroke();
 
     public RectangleMarkup(Point start, Point end)
@@ -23,10 +21,10 @@ internal sealed class RectangleMarkup : IMarkup
 
     public bool HitsHandle(Point point)
     {
-        return HandleRect(Bounds.TopLeft).Contains(point)
-            || HandleRect(Bounds.TopRight).Contains(point)
-            || HandleRect(Bounds.BottomLeft).Contains(point)
-            || HandleRect(Bounds.BottomRight).Contains(point);
+        return SurfaceHandle.Contains(Bounds.TopLeft, point)
+            || SurfaceHandle.Contains(Bounds.TopRight, point)
+            || SurfaceHandle.Contains(Bounds.BottomLeft, point)
+            || SurfaceHandle.Contains(Bounds.BottomRight, point);
     }
 
     public void Translate(Vector offset)
@@ -45,21 +43,11 @@ internal sealed class RectangleMarkup : IMarkup
         var group = new DrawingGroup();
         using var context = group.Open();
         context.DrawRectangle(null, Stroke, Bounds);
-        DrawHandle(context, Bounds.TopLeft);
-        DrawHandle(context, Bounds.TopRight);
-        DrawHandle(context, Bounds.BottomLeft);
-        DrawHandle(context, Bounds.BottomRight);
+        SurfaceHandle.Draw(context, Stroke, Bounds.TopLeft);
+        SurfaceHandle.Draw(context, Stroke, Bounds.TopRight);
+        SurfaceHandle.Draw(context, Stroke, Bounds.BottomLeft);
+        SurfaceHandle.Draw(context, Stroke, Bounds.BottomRight);
         return group;
-    }
-
-    private static void DrawHandle(DrawingContext context, Point corner)
-    {
-        context.DrawRectangle(Brushes.White, Stroke, HandleRect(corner));
-    }
-
-    private static Rect HandleRect(Point corner)
-    {
-        return new Rect(corner.X - (HandleSize / 2), corner.Y - (HandleSize / 2), HandleSize, HandleSize);
     }
 
     private static Pen CreateStroke()

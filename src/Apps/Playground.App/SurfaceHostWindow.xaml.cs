@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using PdfViewer;
 
@@ -12,6 +13,7 @@ public partial class SurfaceHostWindow : Window
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
 
     private DocumentSession? _session;
+    private bool _useLine;
 
     public SurfaceHostWindow()
     {
@@ -49,11 +51,11 @@ public partial class SurfaceHostWindow : Window
                 return;
             }
 
-            page.Attach(new RectangleTool(session.Markup, page.Overlay));
             PageView.Show(page);
             var opened = session;
             session = _session;
             _session = opened;
+            AttachTool();
             Fault.Text = string.Empty;
             PageView.Focus();
         }
@@ -65,6 +67,38 @@ public partial class SurfaceHostWindow : Window
         {
             session?.Dispose();
         }
+    }
+
+    private void OnRectangle(object sender, RoutedEventArgs e)
+    {
+        _useLine = false;
+        AttachTool();
+    }
+
+    private void OnLine(object sender, RoutedEventArgs e)
+    {
+        _useLine = true;
+        AttachTool();
+    }
+
+    private void AttachTool()
+    {
+        if (_session is not DocumentSession session || !session.Pages.TryGetValue(FirstPage, out var page))
+        {
+            return;
+        }
+
+        page.Attach(CreateTool(session.Markup, page.Overlay));
+    }
+
+    private SurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay)
+    {
+        if (_useLine)
+        {
+            return new LineTool(layer, overlay);
+        }
+
+        return new RectangleTool(layer, overlay);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

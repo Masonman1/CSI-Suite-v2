@@ -15,6 +15,15 @@
             <Button Content="Open"
                     HorizontalAlignment="Left"
                     Click="OnOpen" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Left">
+                <Button x:Name="RectangleButton"
+                        Content="Rectangle"
+                        Click="OnRectangle" />
+                <Button x:Name="LineButton"
+                        Content="Line"
+                        Click="OnLine" />
+            </StackPanel>
             <TextBlock x:Name="Fault"
                        TextWrapping="Wrap" />
         </StackPanel>

@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using Playground.App;
 using PdfViewer.Tests;
 using Xunit;
@@ -16,6 +17,8 @@ public sealed class SurfaceHostTests
             {
                 Assert.Equal("Surface", window.Title);
                 Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
+                Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
             }
             finally
             {
