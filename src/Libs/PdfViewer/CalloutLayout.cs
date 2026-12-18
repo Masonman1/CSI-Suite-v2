@@ -53,30 +53,17 @@ internal static class CalloutLayout
         return new Rect(box.X + pad, box.Y + pad, Math.Max(0, box.Width - (pad * 2)), Math.Max(0, box.Height - (pad * 2)));
     }
 
-    internal static Rect Fit(CalloutMarkup markup, double pixelsPerDip, Size pageSize)
+    internal static Rect Fit(CalloutMarkup markup, double pixelsPerDip)
     {
         ArgumentNullException.ThrowIfNull(markup);
         var pad = Pad;
         var dip = pixelsPerDip > 0 ? pixelsPerDip : 1;
-        var availableWidth = pageSize.Width > markup.Start.X ? pageSize.Width - markup.Start.X : pad * 2;
-        var availableHeight = pageSize.Height > markup.Start.Y ? pageSize.Height - markup.Start.Y : pad * 2;
-        var innerLimit = Math.Max(0, availableWidth - (pad * 2));
-        var natural = Measure(markup, dip, null);
-        double? maxWidth = natural.Width + (pad * 2) > availableWidth && innerLimit > 0 ? innerLimit : null;
-        var measured = maxWidth is null ? natural : Measure(markup, dip, maxWidth);
-        var width = Math.Max(MarkupSession.MinimumSize, measured.Width + (pad * 2));
-        var height = Math.Max(MarkupSession.MinimumSize, measured.Height + (pad * 2));
-        if (pageSize.Width > 0)
-        {
-            width = Math.Min(width, Math.Max(MarkupSession.MinimumSize, availableWidth));
-        }
-
-        if (pageSize.Height > 0)
-        {
-            height = Math.Min(height, Math.Max(MarkupSession.MinimumSize, availableHeight));
-        }
-
-        return new Rect(markup.Start.X, markup.Start.Y, width, height);
+        var measured = Measure(markup, dip);
+        return new Rect(
+            markup.Start.X,
+            markup.Start.Y,
+            StoredSpan(markup.Start.X, measured.Width, pad),
+            StoredSpan(markup.Start.Y, measured.Height, pad));
     }
 
     internal static Point Attachment(Rect box, Point tip)
@@ -244,17 +231,40 @@ internal static class CalloutLayout
         }
     }
 
-    private static Size Measure(CalloutMarkup markup, double pixelsPerDip, double? maxWidth)
+    private static Size Measure(CalloutMarkup markup, double pixelsPerDip)
     {
         var formatted = TextMarkupLayout.Create(
             markup.Text,
             markup.FontSize,
             Brushes.Black,
             pixelsPerDip,
-            maxWidth,
+            null,
             null,
             markup.Style);
         return new Size(Math.Max(0, formatted.Width), Math.Max(0, formatted.Height));
+    }
+
+    private static double StoredSpan(double origin, double text, double pad)
+    {
+        // Stored as two points, the box can come back one ulp short and clip the line.
+        var size = Math.Max(0, text) + (pad * 2);
+        while (true)
+        {
+            var draft = new Rect(origin, 0, size, 0);
+            var stored = new Rect(draft.TopLeft, draft.BottomRight);
+            if (stored.Width - (pad * 2) >= text)
+            {
+                return stored.Width;
+            }
+
+            var bumped = Math.BitIncrement(draft.Right) - origin;
+            if (!(bumped > size))
+            {
+                return stored.Width;
+            }
+
+            size = bumped;
+        }
     }
 
     private static bool HitsHandle(CalloutMarkup markup, Point handle, Point pagePoint, double handleSize)

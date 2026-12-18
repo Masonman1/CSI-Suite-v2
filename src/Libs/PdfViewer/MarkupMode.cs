@@ -1934,10 +1934,10 @@ internal sealed class MarkupMode
         ReplaceCallout(markup, updated);
     }
 
-    internal void FitCallout(CalloutMarkup markup, double pixelsPerDip, Size pageSize)
+    internal void FitCallout(CalloutMarkup markup, double pixelsPerDip)
     {
         ArgumentNullException.ThrowIfNull(markup);
-        ReplaceCallout(markup, markup.WithBox(CalloutLayout.Fit(markup, pixelsPerDip, pageSize)));
+        ReplaceCallout(markup, markup.WithBox(CalloutLayout.Fit(markup, pixelsPerDip)));
     }
 
     internal bool TryCalloutMenu(Point pagePoint, int page, out CalloutMarkup markup, out int leader)

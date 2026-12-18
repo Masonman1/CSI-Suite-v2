@@ -840,7 +840,7 @@ public sealed partial class PdfViewerControl : UserControl, IDisposable
             }
 
             var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            _markup.FitCallout(markup, dip, _primary.Scale.PageSize);
+            _markup.FitCallout(markup, dip);
             ApplyMarkup();
         };
         menu.Items.Add(add);

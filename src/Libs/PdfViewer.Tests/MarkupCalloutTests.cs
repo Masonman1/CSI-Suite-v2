@@ -430,6 +430,59 @@ public sealed class MarkupCalloutTests
     }
 
     [Fact]
+    public void Fit_box_holds_the_text_plus_padding()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var pad = CalloutLayout.Pad;
+            var styled = TextStyle.Default;
+            var italic = new TextStyle(styled.FontFamily, true, true, false, styled.Alignment);
+            AssertHolds("Hi" + Environment.NewLine + "Yo", TextMarkup.DefaultFontSize, styled, new Point(12, 10), pad);
+            AssertHolds("gyqy", 18, italic, new Point(12, 10), pad);
+            AssertHolds("Hello world this is a sentence", TextMarkup.DefaultFontSize, styled, new Point(12, 10), pad);
+            AssertHolds("Typography", 18, italic, new Point(400, 250), pad);
+        });
+    }
+
+    private static void AssertHolds(string text, double fontSize, TextStyle style, Point origin, double pad)
+    {
+        var tip = new Point(80, 80);
+        var callout = new CalloutMarkup(
+            1,
+            origin,
+            origin,
+            text,
+            fontSize,
+            Colors.Red,
+            Colors.Black,
+            Colors.Transparent,
+            0,
+            MarkupMode.DefaultThickness,
+            ArrowEnds.End,
+            ArrowHead.Filled,
+            ArrowEnd.DefaultSize,
+            style,
+            new[] { tip });
+        var fitted = callout.WithBox(CalloutLayout.Fit(callout, 1));
+        Assert.Equal(tip, Assert.Single(fitted.Leaders));
+        Assert.Equal(text, fitted.Text);
+        var box = new Rect(fitted.Start, fitted.End);
+        var inner = CalloutLayout.TextBounds(box);
+        var natural = TextMarkupLayout.Create(text, fontSize, Brushes.Black, 1, null, null, style);
+        Assert.True(inner.Width >= natural.Width, $"{text} width {inner.Width} < {natural.Width}");
+        Assert.True(inner.Height >= natural.Height, $"{text} height {inner.Height} < {natural.Height}");
+        var shown = TextMarkupLayout.Create(text, fontSize, Brushes.Black, 1, inner.Width, inner.Height, style);
+        Assert.False(shown.BuildGeometry(new Point(0, 0)).Bounds.IsEmpty, text);
+        Assert.Equal(natural.Width, shown.Width, 5);
+        Assert.Equal(natural.Height, shown.Height, 5);
+        var grown = pad * 2;
+        Assert.Equal(natural.Width + grown, box.Width, 3);
+        Assert.Equal(natural.Height + grown, box.Height, 3);
+        Assert.Equal(origin.X, box.X, 5);
+        Assert.Equal(origin.Y, box.Y, 5);
+    }
+
+    [Fact]
     public void Fit_box_uses_padding_and_still_resizes()
     {
         ViewerTestHost.RunShown(control =>
@@ -453,7 +506,7 @@ public sealed class MarkupCalloutTests
             ViewerTestHost.RightClick(window, control.PageImage, new Point(callout.Start.X + 16, callout.Start.Y + 10));
             ClickMenu(control, "Fit box to text");
             var fitted = Assert.Single(control.CalloutsOn(1));
-            var expected = CalloutLayout.Fit(callout, VisualTreeHelper.GetDpi(control).PixelsPerDip, new Size(10000, 10000));
+            var expected = CalloutLayout.Fit(callout, VisualTreeHelper.GetDpi(control).PixelsPerDip);
             MarkupEditTests.AssertNear(fitted.Start, expected.TopLeft);
             MarkupEditTests.AssertNear(fitted.End, expected.BottomRight);
             Assert.Equal("Hi" + Environment.NewLine + "Yo", fitted.Text);

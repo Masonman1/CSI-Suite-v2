@@ -1,4 +1,4 @@
-Last completed: Callout interaction, padding, auto-fit, and colors
+Last completed: Fix callout Fit box to text clipping
 Next allowed: Move selection text onto PageFragment boxes and retire PDFium character boxes from that path. Keep highlight bands on the dragged words and VectorPage.RenderToDrawing as the only page display.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupCalloutTests.cs, src/Libs/PdfViewer.Tests/MarkupTextStyleTests.cs, src/Libs/PdfViewer/CalloutLayout.cs, src/Libs/PdfViewer/CalloutMarkup.cs, src/Libs/PdfViewer/MarkupDefaults.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/MarkupOverlay.cs, src/Libs/PdfViewer/MarkupPropertyBar.xaml, src/Libs/PdfViewer/MarkupPropertyBar.xaml.cs, src/Libs/PdfViewer/MarkupPropertySurface.cs, src/Libs/PdfViewer/OverlayResources.cs, src/Libs/PdfViewer/OverlayResources.xaml, src/Libs/PdfViewer/PdfViewerControl.xaml.cs, src/Libs/PdfViewer/PointerGate.cs, src/Libs/PdfViewer/TextMarkupEditor.cs
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/MarkupCalloutTests.cs, src/Libs/PdfViewer/CalloutLayout.cs, src/Libs/PdfViewer/MarkupMode.cs, src/Libs/PdfViewer/PdfViewerControl.xaml.cs
 Deviation: none
