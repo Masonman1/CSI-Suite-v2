@@ -1,0 +1,26 @@
+<Window x:Class="Playground.App.SurfaceHostWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Playground.App"
+        xmlns:core="clr-namespace:Common.Core;assembly=Common.Core"
+        Title="Surface"
+        Width="{x:Static core:WindowSize.Width}"
+        Height="{x:Static core:WindowSize.Height}"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource App.Background}"
+        Foreground="{StaticResource App.Foreground}"
+        FontSize="{StaticResource App.FontSize}">
+    <DockPanel Margin="{StaticResource App.Padding}">
+        <StackPanel DockPanel.Dock="Top">
+            <Button Content="Open"
+                    HorizontalAlignment="Left"
+                    Click="OnOpen" />
+            <TextBlock x:Name="Fault"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <Border ClipToBounds="True"
+                Background="{StaticResource App.Background}">
+            <local:SurfacePageView x:Name="PageView" />
+        </Border>
+    </DockPanel>
+</Window>

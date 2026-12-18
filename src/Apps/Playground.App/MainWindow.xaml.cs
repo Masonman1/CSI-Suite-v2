@@ -8,6 +8,7 @@ public partial class MainWindow : Window
 {
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
+    private SurfaceHostWindow? _surfaceHost;
     private Task _placementSaved = Task.CompletedTask;
 
     internal Task PlacementSaved => _placementSaved;
@@ -45,6 +46,34 @@ public partial class MainWindow : Window
         {
             viewModel.LoadSample(Viewer.Load);
         }
+    }
+
+    private void OnSurface(object sender, RoutedEventArgs e)
+    {
+        if (_surfaceHost is null)
+        {
+            _surfaceHost = new SurfaceHostWindow();
+            _surfaceHost.Closed += OnSurfaceClosed;
+        }
+
+        if (_surfaceHost.WindowState == WindowState.Minimized)
+        {
+            _surfaceHost.WindowState = WindowState.Normal;
+        }
+
+        _surfaceHost.Show();
+        _surfaceHost.Activate();
+    }
+
+    private void OnSurfaceClosed(object? sender, EventArgs e)
+    {
+        if (_surfaceHost is null)
+        {
+            return;
+        }
+
+        _surfaceHost.Closed -= OnSurfaceClosed;
+        _surfaceHost = null;
     }
 
     private void OnPersistenceFault(object? sender, PersistenceFault fault)

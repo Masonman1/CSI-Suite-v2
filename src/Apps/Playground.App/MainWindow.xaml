@@ -22,6 +22,8 @@
                     Command="{Binding SaveCommand}" />
             <Button Content="Load"
                     Command="{Binding LoadCommand}" />
+            <Button Content="Surface"
+                    Click="OnSurface" />
         </StackPanel>
         <pdf:MarkupPropertyBar Grid.Row="1"
                                Surface="{Binding MarkupProperties, ElementName=Viewer}"
