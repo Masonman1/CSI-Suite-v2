@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,12 +23,17 @@ public partial class SurfaceHostWindow : Window
     private SurfaceToolDefaults? _active;
     private StampLibrary? _stamps;
     private StampSource? _stamp;
+    private DocumentPane? _primary;
+    private DocumentPane? _second;
+    private DocumentPane? _focus;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
     private int _pageNumber;
     private bool _refreshing;
+    private bool _textMode;
+    private bool _zoomMode;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -39,7 +45,12 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         InitializeComponent();
         WindowBounds.Apply(this, placement);
-        PageView.SelectionChanged += OnSelectionChanged;
+        _primary = new DocumentPane(PrimaryPane, PageView, PrimaryScroll, PrimaryPages, (Thickness)FindResource("App.BarPadding"));
+        _primary.Attach = AttachShown;
+        _primary.Activated += OnPaneActivated;
+        _primary.PageChanged += OnPaneChanged;
+        _primary.SelectionChanged += OnSelectionChanged;
+        _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -116,9 +127,13 @@ public partial class SurfaceHostWindow : Window
             var opened = session;
             session = _session;
             _session = opened;
+            CloseSplit();
+            _focus = _primary;
+            _primary?.Reset();
             _pageNumber = 0;
             FillNavigation();
             ShowPage(FirstPage);
+            EnableNavigation();
             Fault.Text = string.Empty;
         }
         catch (IOException ex)
@@ -247,17 +262,94 @@ public partial class SurfaceHostWindow : Window
 
     private void OnZoomIn(object sender, RoutedEventArgs e)
     {
-        PageView.ZoomIn();
+        _focus?.ZoomIn();
     }
 
     private void OnZoomOut(object sender, RoutedEventArgs e)
     {
-        PageView.ZoomOut();
+        _focus?.ZoomOut();
     }
 
     private void OnFitWidth(object sender, RoutedEventArgs e)
     {
-        PageView.FitWidth();
+        if (_session is DocumentSession session)
+        {
+            _focus?.FitWidth(session);
+        }
+    }
+
+    private void OnUnsplit(object sender, RoutedEventArgs e)
+    {
+        CloseSplit();
+        _focus?.FocusPage();
+    }
+
+    private void OnSplitVertical(object sender, RoutedEventArgs e)
+    {
+        Split(vertical: true);
+    }
+
+    private void OnSplitHorizontal(object sender, RoutedEventArgs e)
+    {
+        Split(vertical: false);
+    }
+
+    private void OnOneFullPage(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        _focus?.ShowFitted(session);
+        _focus?.FocusPage();
+    }
+
+    private void OnScrollingPages(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        _focus?.EnterScroll(session);
+        _focus?.FocusPage();
+    }
+
+    private void OnSelectText(object sender, RoutedEventArgs e)
+    {
+        _textMode = true;
+        _zoomMode = false;
+        ApplyInteraction();
+    }
+
+    private void OnZoomTool(object sender, RoutedEventArgs e)
+    {
+        _zoomMode = true;
+        _textMode = false;
+        ApplyInteraction();
+    }
+
+    private void OnPreviousView(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session || _focus is not DocumentPane pane || !pane.History.TryPrevious(out var state))
+        {
+            return;
+        }
+
+        pane.Restore(session, state);
+        _focus.FocusPage();
+    }
+
+    private void OnNextView(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session || _focus is not DocumentPane pane || !pane.History.TryNext(out var state))
+        {
+            return;
+        }
+
+        pane.Restore(session, state);
+        _focus.FocusPage();
     }
 
     private void OnTogglePane(object sender, RoutedEventArgs e)
@@ -294,11 +386,47 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        session.EnsureRendered(page);
-        _pageNumber = page;
-        PageView.Show(session.Page(page));
-        AttachTool();
+        if (_focus is not DocumentPane pane)
+        {
+            return;
+        }
+
+        pane.Show(session, page, record: true);
         ShowProperties();
+        EnableNavigation();
+        pane.FocusPage();
+    }
+
+    private void OnPaneActivated(object? sender, EventArgs e)
+    {
+        if (sender is not DocumentPane pane || pane == _focus)
+        {
+            return;
+        }
+
+        _focus = pane;
+        SyncChrome();
+        ShowProperties();
+        pane.FocusPage();
+    }
+
+    private void OnPaneChanged(object? sender, EventArgs e)
+    {
+        if (sender == _focus)
+        {
+            SyncChrome();
+        }
+    }
+
+    private void SyncChrome()
+    {
+        if (_session is not DocumentSession session || _focus is not DocumentPane pane || pane.Number < FirstPage)
+        {
+            return;
+        }
+
+        var page = pane.Number;
+        _pageNumber = page;
         _refreshing = true;
         PageField.Text = page.ToString(CultureInfo.InvariantCulture);
         PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
@@ -316,7 +444,124 @@ public partial class SurfaceHostWindow : Window
         PageField.IsEnabled = true;
         SaveButton.IsEnabled = true;
         _refreshing = false;
-        PageView.Focus();
+    }
+
+    private void EnableNavigation()
+    {
+        SelectTextButton.IsEnabled = true;
+        ZoomToolButton.IsEnabled = true;
+        OneFullPageButton.IsEnabled = true;
+        ScrollingPagesButton.IsEnabled = true;
+        SplitVerticalButton.IsEnabled = true;
+        SplitHorizontalButton.IsEnabled = true;
+        UnsplitButton.IsEnabled = true;
+        PreviousViewButton.IsEnabled = true;
+        NextViewButton.IsEnabled = true;
+    }
+
+    private void Split(bool vertical)
+    {
+        if (_session is not DocumentSession session || _focus is null || _primary is null)
+        {
+            return;
+        }
+
+        var created = _second is null;
+        if (_second is null)
+        {
+            _second = CreatePane();
+            DocumentGrid.Children.Add(_second.Root);
+            _second.Seed(_focus.Read());
+            _second.Show(session, _focus.Number, record: true);
+            _focus = _second;
+            SyncChrome();
+        }
+
+        LayoutSplit(vertical);
+        ApplyInteraction();
+        if (created)
+        {
+            _second.FocusPage();
+            return;
+        }
+
+        _focus?.FocusPage();
+    }
+
+    private DocumentPane CreatePane()
+    {
+        var page = new SurfacePageView();
+        var pages = new StackPanel();
+        var scroll = new ScrollViewer
+        {
+            Visibility = Visibility.Collapsed,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = (Brush)FindResource("App.DocumentBackground"),
+            Content = pages
+        };
+        var root = new Grid();
+        root.Children.Add(page);
+        root.Children.Add(scroll);
+        var pane = new DocumentPane(root, page, scroll, pages, (Thickness)FindResource("App.BarPadding"));
+        pane.Attach = AttachShown;
+        pane.Activated += OnPaneActivated;
+        pane.PageChanged += OnPaneChanged;
+        pane.SelectionChanged += OnSelectionChanged;
+        return pane;
+    }
+
+    private void LayoutSplit(bool vertical)
+    {
+        if (_primary is null || _second is null)
+        {
+            return;
+        }
+
+        DocumentGrid.RowDefinitions.Clear();
+        DocumentGrid.ColumnDefinitions.Clear();
+        if (vertical)
+        {
+            DocumentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            DocumentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(_primary.Root, 0);
+            Grid.SetColumn(_second.Root, 1);
+            Grid.SetRow(_primary.Root, 0);
+            Grid.SetRow(_second.Root, 0);
+            return;
+        }
+
+        DocumentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        DocumentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(_primary.Root, 0);
+        Grid.SetRow(_second.Root, 1);
+        Grid.SetColumn(_primary.Root, 0);
+        Grid.SetColumn(_second.Root, 0);
+    }
+
+    private void CloseSplit()
+    {
+        if (_second is null || _primary is null)
+        {
+            return;
+        }
+
+        _second.Activated -= OnPaneActivated;
+        _second.PageChanged -= OnPaneChanged;
+        _second.SelectionChanged -= OnSelectionChanged;
+        _second.Reset();
+        DocumentGrid.Children.Remove(_second.Root);
+        DocumentGrid.RowDefinitions.Clear();
+        DocumentGrid.ColumnDefinitions.Clear();
+        Grid.SetRow(_primary.Root, 0);
+        Grid.SetColumn(_primary.Root, 0);
+        _second = null;
+        if (_focus != _primary)
+        {
+            _focus = _primary;
+            SyncChrome();
+            ShowProperties();
+        }
     }
 
     private async void OnSelect(object sender, RoutedEventArgs e)
@@ -595,6 +840,8 @@ public partial class SurfaceHostWindow : Window
         {
             _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
+            _textMode = false;
+            _zoomMode = false;
             ApplyInteraction();
             AttachTool();
             ShowProperties();
@@ -707,15 +954,21 @@ public partial class SurfaceHostWindow : Window
 
     private void AttachTool()
     {
-        if (_active is not SurfaceToolDefaults defaults || CurrentPage() is not PageSurface page)
+        _primary?.AttachShown();
+        _second?.AttachShown();
+    }
+
+    private void AttachShown(int page, PageSurface surface)
+    {
+        if (_active is not SurfaceToolDefaults defaults || _session is not DocumentSession session)
         {
             return;
         }
 
-        page.Attach(CreateTool(page.Layer, page.Overlay, defaults));
+        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, session.Fragments(page)));
     }
 
-    private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults)
+    private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
     {
         if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand)
         {
@@ -749,20 +1002,10 @@ public partial class SurfaceHostWindow : Window
 
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            return new HighlightTool(layer, overlay, defaults, CurrentFragments());
+            return new HighlightTool(layer, overlay, defaults, fragments);
         }
 
         return new RectangleTool(layer, overlay, defaults);
-    }
-
-    private IReadOnlyList<PageFragment> CurrentFragments()
-    {
-        if (_session is DocumentSession session && _pageNumber >= FirstPage && _pageNumber <= session.PageCount)
-        {
-            return session.Fragments(_pageNumber);
-        }
-
-        return [];
     }
 
     private void ShowProperties()
@@ -996,8 +1239,10 @@ public partial class SurfaceHostWindow : Window
 
     private void ApplyInteraction()
     {
-        PageView.SetHand(_kind == SurfaceToolKind.Hand);
-        PageView.SetSelect(_kind == SurfaceToolKind.Select);
+        var hand = !_textMode && !_zoomMode && _kind == SurfaceToolKind.Hand;
+        var select = !_textMode && !_zoomMode && _kind == SurfaceToolKind.Select;
+        _primary?.ApplyTools(hand, select, _textMode, _zoomMode);
+        _second?.ApplyTools(hand, select, _textMode, _zoomMode);
         Mark(SelectButton, SurfaceToolKind.Select);
         Mark(HandButton, SurfaceToolKind.Hand);
         Mark(HighlightButton, SurfaceToolKind.Highlight);
@@ -1007,11 +1252,20 @@ public partial class SurfaceHostWindow : Window
         Mark(RectangleButton, SurfaceToolKind.Rectangle);
         Mark(LineButton, SurfaceToolKind.Line);
         Mark(StampButton, SurfaceToolKind.Stamp);
+        MarkActive(PanButton, hand);
+        MarkActive(NavSelectButton, select);
+        MarkActive(SelectTextButton, _textMode);
+        MarkActive(ZoomToolButton, _zoomMode);
     }
 
     private void Mark(Button button, SurfaceToolKind kind)
     {
         button.Background = (Brush)FindResource(_kind == kind ? "App.ActiveTool" : "App.ToolBackground");
+    }
+
+    private void MarkActive(Button button, bool active)
+    {
+        button.Background = (Brush)FindResource(active ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void ApplyPageField()
@@ -1125,19 +1379,41 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (e.Key == Key.Space)
+        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control)
         {
-            if (PageView.IsEditing)
+            var text = _focus?.SelectedText() ?? string.Empty;
+            if (text.Length == 0)
             {
                 return;
             }
 
-            PageView.SetSpace(true);
+            try
+            {
+                Clipboard.SetText(text);
+                e.Handled = true;
+            }
+            catch (ExternalException ex)
+            {
+                Fault.Text = ex.Message;
+            }
+
+            return;
+        }
+
+        if (e.Key == Key.Space)
+        {
+            if (_focus?.IsEditing == true)
+            {
+                return;
+            }
+
+            _primary?.SetSpace(true);
+            _second?.SetSpace(true);
             e.Handled = true;
             return;
         }
 
-        if (PageView.IsEditing)
+        if (_focus?.IsEditing == true)
         {
             return;
         }
@@ -1173,14 +1449,22 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        PageView.SetSpace(false);
+        _primary?.SetSpace(false);
+        _second?.SetSpace(false);
         e.Handled = true;
     }
 
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
-        PageView.SelectionChanged -= OnSelectionChanged;
+        if (_primary is not null)
+        {
+            _primary.Activated -= OnPaneActivated;
+            _primary.PageChanged -= OnPaneChanged;
+            _primary.SelectionChanged -= OnSelectionChanged;
+        }
+
+        CloseSplit();
         var bounds = WindowBounds.Read(this);
         _session?.Dispose();
         _session = null;

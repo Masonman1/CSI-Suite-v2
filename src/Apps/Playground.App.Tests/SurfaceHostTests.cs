@@ -468,6 +468,236 @@ public sealed class SurfaceHostTests
         }
     }
 
+    [Fact]
+    public void One_full_page_fits_the_page_in_the_view()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var fit = Assert.IsType<Button>(window.FindName("OneFullPageButton"));
+                    Assert.True(fit.IsEnabled);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0);
+                    fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    using var vector = new VectorPage();
+                    vector.Open(path);
+                    Assert.True(vector.TryPage(1, out _, out var size));
+                    var zoom = view.Zoom();
+                    var fittedWidth = zoom * size.Width;
+                    var fittedHeight = zoom * size.Height;
+                    Assert.True(fittedWidth <= view.RenderSize.Width + 1);
+                    Assert.True(fittedHeight <= view.RenderSize.Height + 1);
+                    Assert.True(Math.Abs(fittedWidth - view.RenderSize.Width) < 1.5
+                        || Math.Abs(fittedHeight - view.RenderSize.Height) < 1.5);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Previous_and_next_view_restore_page_zoom_and_pan()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var previous = Assert.IsType<Button>(window.FindName("PreviousViewButton"));
+                    var next = Assert.IsType<Button>(window.FindName("NextViewButton"));
+                    Assert.True(previous.IsEnabled);
+                    Assert.True(next.IsEnabled);
+                    view.ZoomIn();
+                    view.SetHand(true);
+                    view.Press(new Point(8, 6), 1);
+                    view.Move(new Point(28, 26));
+                    view.Release(new Point(28, 26));
+                    var camera = view.Camera();
+                    Assert.NotEqual(1, camera.Zoom);
+                    Assert.NotEqual(0, camera.PanX);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", field.Text);
+                    previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    var restored = view.Camera();
+                    Assert.Equal(camera.Zoom, restored.Zoom);
+                    Assert.Equal(camera.PanX, restored.PanX);
+                    Assert.Equal(camera.PanY, restored.PanY);
+                    next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", field.Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Split_opens_a_second_pane_and_unsplit_removes_it()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var vertical = Assert.IsType<Button>(window.FindName("SplitVerticalButton"));
+                    var horizontal = Assert.IsType<Button>(window.FindName("SplitHorizontalButton"));
+                    var unsplit = Assert.IsType<Button>(window.FindName("UnsplitButton"));
+                    Assert.True(vertical.IsEnabled);
+                    Assert.True(horizontal.IsEnabled);
+                    Assert.True(unsplit.IsEnabled);
+                    Assert.Single(grid.Children);
+                    vertical.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(2, grid.Children.Count);
+                    Assert.Equal(2, grid.ColumnDefinitions.Count);
+                    var second = Assert.IsType<Grid>(grid.Children[1]);
+                    Assert.IsType<SurfacePageView>(second.Children[0]);
+                    horizontal.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(2, grid.RowDefinitions.Count);
+                    Assert.Empty(grid.ColumnDefinitions);
+                    unsplit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Single(grid.Children);
+                    Assert.Empty(grid.RowDefinitions);
+                    Assert.Empty(grid.ColumnDefinitions);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Scrolling_pages_changes_page_and_one_full_page_returns_to_one_page()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var scroll = Assert.IsType<ScrollViewer>(window.FindName("PrimaryScroll"));
+                    Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(Visibility.Visible, scroll.Visibility);
+                    Assert.Equal(Visibility.Collapsed, view.Visibility);
+                    ViewerTestHost.Until(() => scroll.ScrollableHeight > 0);
+                    scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
+                    ViewerTestHost.Until(() => field.Text == "2");
+                    Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(Visibility.Visible, view.Visibility);
+                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
+                    Assert.Equal("2", field.Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static void AssertIcons(
         UIElementCollection children,
         double size,

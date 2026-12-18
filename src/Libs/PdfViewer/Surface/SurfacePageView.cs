@@ -20,20 +20,40 @@ public sealed class SurfacePageView : FrameworkElement
     private readonly DrawingVisual _markup = new();
     private readonly DrawingVisual _overlay = new();
     private readonly DrawingVisual _adorners = new();
+    private readonly DrawingVisual _selection = new();
+    private readonly DrawingVisual _chrome = new();
     private PageSurface? _page;
     private Point _panStart;
+    private Point _textOrigin;
+    private Point _zoomOrigin;
+    private Point _scrollLast;
+    private double _zoom = 1;
     private double _panX;
     private double _panY;
+    private double _originX;
+    private double _originY;
     private MouseButton _panButton;
     private bool _panning;
+    private bool _panMoved;
     private bool _drawing;
     private bool _space;
     private bool _hand;
     private bool _select;
+    private bool _textSelect;
+    private bool _zoomTool;
+    private bool _wheel = true;
+    private bool _draggingText;
+    private bool _zoomDragging;
+    private bool _scrollPanning;
     private bool _suppressDraw;
+    private Action<double, double>? _panTarget;
+    private IReadOnlyList<PageFragment> _fragments = [];
+    private string _selectedText = string.Empty;
     private TextEditAdorner? _adorner;
 
     public event EventHandler? SelectionChanged;
+
+    internal event EventHandler? ViewChanged;
 
     public SurfacePageView()
     {
@@ -43,7 +63,9 @@ public sealed class SurfacePageView : FrameworkElement
         _root.Children.Add(_markup);
         _root.Children.Add(_overlay);
         _root.Children.Add(_adorners);
+        _root.Children.Add(_selection);
         _children.Add(_root);
+        _children.Add(_chrome);
         Focusable = true;
         ClipToBounds = true;
         MouseLeftButtonDown += OnLeftButtonDown;
@@ -70,8 +92,44 @@ public sealed class SurfacePageView : FrameworkElement
         Draw(_markup, page.Markup);
         Draw(_overlay, page.Overlay);
         Draw(_adorners, page.Adorners);
+        ClearSelection();
+        ClearBand();
+        Capture();
         ApplyTransform();
         UpdateCursor();
+    }
+
+    internal string SelectedText => _selectedText;
+
+    internal (double Zoom, double PanX, double PanY) Camera()
+    {
+        return (_zoom, _panX, _panY);
+    }
+
+    internal void SetFragments(IReadOnlyList<PageFragment> fragments)
+    {
+        ArgumentNullException.ThrowIfNull(fragments);
+        _fragments = fragments;
+    }
+
+    internal void SetPanTarget(Action<double, double>? target)
+    {
+        _panTarget = target;
+    }
+
+    internal void SetWheelEnabled(bool enabled)
+    {
+        _wheel = enabled;
+    }
+
+    internal static double ClampZoom(double zoom)
+    {
+        return Math.Clamp(zoom, MinZoom, MaxZoom);
+    }
+
+    internal static double WheelZoom(int delta)
+    {
+        return delta > 0 ? WheelFactor : 1d / WheelFactor;
     }
 
     internal void SetSpace(bool down)
@@ -89,6 +147,28 @@ public sealed class SurfacePageView : FrameworkElement
     internal void SetSelect(bool select)
     {
         _select = select;
+        UpdateCursor();
+    }
+
+    internal void SetTextSelect(bool select)
+    {
+        _textSelect = select;
+        if (!select)
+        {
+            ClearSelection();
+        }
+
+        UpdateCursor();
+    }
+
+    internal void SetZoomTool(bool zoom)
+    {
+        _zoomTool = zoom;
+        if (!zoom)
+        {
+            ClearBand();
+        }
+
         UpdateCursor();
     }
 
@@ -116,9 +196,161 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        _page.SetZoom(Math.Clamp(view / width, MinZoom, MaxZoom));
-        _page.Pan(0, 0);
+        Place(ClampZoom(view / width), 0, 0);
+    }
+
+    internal void Fit(Size pageSize, Size view)
+    {
+        if (_page is null || pageSize.Width <= 0 || pageSize.Height <= 0)
+        {
+            return;
+        }
+
+        if (view.Width <= 0 || view.Height <= 0)
+        {
+            view = RenderSize;
+        }
+
+        if (view.Width <= 0 || view.Height <= 0 || !double.IsFinite(view.Width) || !double.IsFinite(view.Height))
+        {
+            return;
+        }
+
+        var zoom = ClampZoom(Math.Min(view.Width / pageSize.Width, view.Height / pageSize.Height));
+        Place(zoom, (view.Width - (pageSize.Width * zoom)) / 2, (view.Height - (pageSize.Height * zoom)) / 2);
+    }
+
+    internal void ApplyCamera(double zoom, double panX, double panY, bool notify)
+    {
+        _zoom = zoom;
+        _panX = panX;
+        _panY = panY;
         ApplyTransform();
+        if (notify)
+        {
+            Notify();
+        }
+    }
+
+    internal void Press(Point viewPoint, int clicks)
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        if (_adorner is not null)
+        {
+            _adorner.Commit();
+        }
+
+        if (_suppressDraw)
+        {
+            _suppressDraw = false;
+            Focus();
+            return;
+        }
+
+        Focus();
+        if (clicks > 1 && _page.TryBeginEdit(ToPage(viewPoint)))
+        {
+            return;
+        }
+
+        if (_space || (_hand && !_textSelect && !_zoomTool))
+        {
+            if (_panTarget is not null)
+            {
+                BeginScrollPan(viewPoint);
+            }
+            else
+            {
+                BeginPan(viewPoint, MouseButton.Left);
+            }
+        }
+        else if (_textSelect)
+        {
+            BeginText(viewPoint);
+        }
+        else if (_zoomTool)
+        {
+            BeginZoom(viewPoint);
+        }
+        else
+        {
+            BeginDraw(viewPoint);
+        }
+    }
+
+    internal void Move(Point viewPoint)
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        if (_scrollPanning)
+        {
+            ContinueScrollPan(viewPoint);
+            return;
+        }
+
+        if (_panning)
+        {
+            ContinuePan(viewPoint);
+            return;
+        }
+
+        if (_draggingText)
+        {
+            ContinueText(viewPoint);
+            return;
+        }
+
+        if (_zoomDragging)
+        {
+            ContinueZoom(viewPoint);
+            return;
+        }
+
+        if (_drawing)
+        {
+            _page.PointerMove(ToPage(viewPoint));
+        }
+    }
+
+    internal void Release(Point viewPoint)
+    {
+        if (_scrollPanning)
+        {
+            EndScrollPan();
+            return;
+        }
+
+        if (_panning && _panButton == MouseButton.Left)
+        {
+            EndPan();
+            return;
+        }
+
+        if (_draggingText)
+        {
+            EndText(viewPoint);
+            return;
+        }
+
+        if (_zoomDragging)
+        {
+            EndZoom(viewPoint);
+            return;
+        }
+
+        if (!_drawing)
+        {
+            return;
+        }
+
+        EndDraw(viewPoint);
     }
 
     protected override int VisualChildrenCount => _children.Count;
@@ -183,60 +415,22 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        if (_adorner is not null)
-        {
-            _adorner.Commit();
-        }
-
-        if (_suppressDraw)
-        {
-            _suppressDraw = false;
-            Focus();
-            e.Handled = true;
-            return;
-        }
-
-        Focus();
-        var point = e.GetPosition(this);
-        if (e.ClickCount > 1 && _page.TryBeginEdit(ToPage(point)))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (_space || _hand)
-        {
-            BeginPan(point, MouseButton.Left);
-        }
-        else
-        {
-            BeginDraw(point);
-        }
-
+        Press(e.GetPosition(this), e.ClickCount);
         e.Handled = true;
     }
 
     private void OnLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_panning && _panButton == MouseButton.Left)
+        if (_scrollPanning || _draggingText || _zoomDragging || _drawing || (_panning && _panButton == MouseButton.Left))
         {
-            EndPan();
+            Release(e.GetPosition(this));
             e.Handled = true;
-            return;
         }
-
-        if (!_drawing)
-        {
-            return;
-        }
-
-        EndDraw(e.GetPosition(this));
-        e.Handled = true;
     }
 
     private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_page is null || _drawing || _panning)
+        if (_page is null || _drawing || _panning || _draggingText || _zoomDragging || _scrollPanning)
         {
             return;
         }
@@ -337,60 +531,36 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_page is null)
-        {
-            return;
-        }
-
-        var point = e.GetPosition(this);
-        if (_panning)
-        {
-            ContinuePan(point);
-            return;
-        }
-
-        if (_drawing)
-        {
-            _page.PointerMove(ToPage(point));
-        }
+        Move(e.GetPosition(this));
     }
 
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_page is null || e.Delta == 0)
+        if (!_wheel || _page is null || e.Delta == 0)
         {
             return;
         }
 
         e.Handled = true;
-        ZoomAt(e.GetPosition(this), e.Delta > 0 ? WheelFactor : 1d / WheelFactor);
+        ZoomAt(e.GetPosition(this), WheelZoom(e.Delta));
     }
 
     private void ZoomAt(Point cursor, double factor)
     {
-        if (_page is null || factor <= 0 || !double.IsFinite(factor))
+        if (_page is null || factor <= 0 || !double.IsFinite(factor) || _zoom <= 0 || !double.IsFinite(_zoom))
         {
             return;
         }
 
-        var matrix = _page.Transform.Value;
-        var zoom = matrix.M11;
-        if (zoom <= 0 || !double.IsFinite(zoom))
+        var next = ClampZoom(_zoom * factor);
+        if (next == _zoom)
         {
             return;
         }
 
-        var next = Math.Clamp(zoom * factor, MinZoom, MaxZoom);
-        if (next == zoom)
-        {
-            return;
-        }
-
-        var pageX = (cursor.X - matrix.OffsetX) / zoom;
-        var pageY = (cursor.Y - matrix.OffsetY) / zoom;
-        _page.SetZoom(next);
-        _page.Pan(cursor.X - (pageX * next), cursor.Y - (pageY * next));
-        ApplyTransform();
+        var pageX = (cursor.X - _panX) / _zoom;
+        var pageY = (cursor.Y - _panY) / _zoom;
+        Place(next, cursor.X - (pageX * next), cursor.Y - (pageY * next));
     }
 
     private Point ViewCenter()
@@ -401,16 +571,24 @@ public sealed class SurfacePageView : FrameworkElement
     private void OnLostMouseCapture(object sender, MouseEventArgs e)
     {
         var drawing = _drawing;
+        var moved = _panMoved;
         _panning = false;
+        _panMoved = false;
+        _scrollPanning = false;
+        _draggingText = false;
+        _zoomDragging = false;
         _drawing = false;
-        if (!drawing || _page is null)
+        ClearBand();
+        if (drawing && _page is not null)
         {
-            UpdateCursor();
-            return;
+            _page.PointerUp(ToPage(e.GetPosition(this)));
         }
 
-        _page.PointerUp(ToPage(e.GetPosition(this)));
         UpdateCursor();
+        if (moved)
+        {
+            Notify();
+        }
     }
 
     private void BeginPan(Point viewPoint, MouseButton button)
@@ -420,12 +598,12 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        var matrix = _page.Transform.Value;
         _panning = true;
+        _panMoved = false;
         _panButton = button;
         _panStart = viewPoint;
-        _panX = matrix.OffsetX;
-        _panY = matrix.OffsetY;
+        _originX = _panX;
+        _originY = _panY;
         UpdateCursor();
         CaptureMouse();
     }
@@ -438,15 +616,89 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         var delta = viewPoint - _panStart;
-        _page.Pan(_panX + delta.X, _panY + delta.Y);
+        _panX = _originX + delta.X;
+        _panY = _originY + delta.Y;
+        _panMoved = delta.X != 0 || delta.Y != 0;
         ApplyTransform();
     }
 
     private void EndPan()
     {
+        var moved = _panMoved;
         _panning = false;
+        _panMoved = false;
         UpdateCursor();
         ReleaseCapture();
+        if (moved)
+        {
+            Notify();
+        }
+    }
+
+    private void BeginScrollPan(Point viewPoint)
+    {
+        _scrollPanning = true;
+        _scrollLast = viewPoint;
+        UpdateCursor();
+        CaptureMouse();
+    }
+
+    private void ContinueScrollPan(Point viewPoint)
+    {
+        var delta = viewPoint - _scrollLast;
+        _scrollLast = viewPoint;
+        _panTarget?.Invoke(delta.X, delta.Y);
+    }
+
+    private void EndScrollPan()
+    {
+        _scrollPanning = false;
+        UpdateCursor();
+        ReleaseCapture();
+    }
+
+    private void BeginText(Point viewPoint)
+    {
+        _draggingText = true;
+        _textOrigin = viewPoint;
+        CaptureMouse();
+        ContinueText(viewPoint);
+    }
+
+    private void ContinueText(Point viewPoint)
+    {
+        var hit = TextSelection.Hit(_fragments, PageRect(_textOrigin, viewPoint));
+        _selectedText = hit.Text;
+        DrawBands(hit.Bands);
+    }
+
+    private void EndText(Point viewPoint)
+    {
+        ContinueText(viewPoint);
+        _draggingText = false;
+        ReleaseCapture();
+    }
+
+    private void BeginZoom(Point viewPoint)
+    {
+        _zoomDragging = true;
+        _zoomOrigin = viewPoint;
+        CaptureMouse();
+        ContinueZoom(viewPoint);
+    }
+
+    private void ContinueZoom(Point viewPoint)
+    {
+        DrawBand(new Rect(_zoomOrigin, viewPoint));
+    }
+
+    private void EndZoom(Point viewPoint)
+    {
+        var band = new Rect(_zoomOrigin, viewPoint);
+        _zoomDragging = false;
+        ClearBand();
+        ReleaseCapture();
+        ZoomTo(band);
     }
 
     private void BeginDraw(Point viewPoint)
@@ -475,7 +727,12 @@ public sealed class SurfacePageView : FrameworkElement
     private void EndInput()
     {
         _panning = false;
+        _panMoved = false;
+        _scrollPanning = false;
+        _draggingText = false;
+        _zoomDragging = false;
         _drawing = false;
+        ClearBand();
         ReleaseCapture();
         UpdateCursor();
     }
@@ -490,8 +747,34 @@ public sealed class SurfacePageView : FrameworkElement
 
     private Point ToPage(Point viewPoint)
     {
-        var inverse = _page?.Transform.Inverse;
-        return inverse is null ? viewPoint : inverse.Transform(viewPoint);
+        if (_zoom <= 0 || !double.IsFinite(_zoom))
+        {
+            return viewPoint;
+        }
+
+        return new Point((viewPoint.X - _panX) / _zoom, (viewPoint.Y - _panY) / _zoom);
+    }
+
+    private Rect PageRect(Point start, Point end)
+    {
+        return new Rect(ToPage(start), ToPage(end));
+    }
+
+    private void Capture()
+    {
+        var matrix = _page?.Transform.Value ?? Matrix.Identity;
+        _zoom = matrix.M11 > 0 && double.IsFinite(matrix.M11) ? matrix.M11 : 1;
+        _panX = double.IsFinite(matrix.OffsetX) ? matrix.OffsetX : 0;
+        _panY = double.IsFinite(matrix.OffsetY) ? matrix.OffsetY : 0;
+    }
+
+    private void Place(double zoom, double panX, double panY)
+    {
+        _zoom = zoom;
+        _panX = panX;
+        _panY = panY;
+        ApplyTransform();
+        Notify();
     }
 
     private void ApplyTransform()
@@ -501,11 +784,90 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
+        _page.SetZoom(_zoom);
+        _page.Pan(_panX, _panY);
         _root.Transform = (Transform)_page.Transform.Clone();
         if (_adorner is not null && _page.TryEditPlacement(out var placement))
         {
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
         }
+    }
+
+    private void ZoomTo(Rect band)
+    {
+        if (_page is null || band.Width <= 0 || band.Height <= 0)
+        {
+            return;
+        }
+
+        var view = RenderSize;
+        if (view.Width <= 0 || view.Height <= 0)
+        {
+            return;
+        }
+
+        var page = PageRect(band.TopLeft, band.BottomRight);
+        if (page.Width <= 0 || page.Height <= 0 || !double.IsFinite(page.Width) || !double.IsFinite(page.Height))
+        {
+            return;
+        }
+
+        var zoom = ClampZoom(Math.Min(view.Width / page.Width, view.Height / page.Height));
+        Place(zoom, ((view.Width - (page.Width * zoom)) / 2) - (page.X * zoom), ((view.Height - (page.Height * zoom)) / 2) - (page.Y * zoom));
+    }
+
+    private void DrawBands(IReadOnlyList<Rect> bands)
+    {
+        using var context = _selection.RenderOpen();
+        if (bands.Count == 0)
+        {
+            return;
+        }
+
+        var brush = OverlayResources.Get<SolidColorBrush>(OverlayResources.SelectionKey).Clone();
+        brush.Opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
+        brush.Freeze();
+        foreach (var band in bands)
+        {
+            context.DrawRectangle(brush, null, band);
+        }
+    }
+
+    private void DrawBand(Rect band)
+    {
+        using var context = _chrome.RenderOpen();
+        if (band.Width <= 0 || band.Height <= 0)
+        {
+            return;
+        }
+
+        var ink = OverlayResources.Get<SolidColorBrush>(OverlayResources.CropBrushKey);
+        var fill = ink.Clone();
+        fill.Opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
+        fill.Freeze();
+        var pen = new Pen(ink, OverlayResources.Get<double>(OverlayResources.PenWidthKey));
+        pen.Freeze();
+        context.DrawRectangle(fill, pen, band);
+    }
+
+    private void ClearSelection()
+    {
+        _selectedText = string.Empty;
+        using (_selection.RenderOpen())
+        {
+        }
+    }
+
+    private void ClearBand()
+    {
+        using (_chrome.RenderOpen())
+        {
+        }
+    }
+
+    private void Notify()
+    {
+        ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SyncEditor()
@@ -565,14 +927,14 @@ public sealed class SurfacePageView : FrameworkElement
 
     private Rect ViewBounds(Rect pageBounds)
     {
-        var transform = _page?.Transform ?? Transform.Identity;
-        return new Rect(transform.Transform(pageBounds.TopLeft), transform.Transform(pageBounds.BottomRight));
+        return new Rect(
+            new Point((pageBounds.Left * _zoom) + _panX, (pageBounds.Top * _zoom) + _panY),
+            new Point((pageBounds.Right * _zoom) + _panX, (pageBounds.Bottom * _zoom) + _panY));
     }
 
     internal double Zoom()
     {
-        var scale = _page?.Transform.Value.M11 ?? 1;
-        return scale > 0 && double.IsFinite(scale) ? scale : 1;
+        return _zoom > 0 && double.IsFinite(_zoom) ? _zoom : 1;
     }
 
     private void UpdateCursor()
@@ -583,9 +945,15 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        if (_space || _hand || _panning)
+        if (_space || _hand || _panning || _scrollPanning)
         {
             Cursor = Cursors.Hand;
+            return;
+        }
+
+        if (_textSelect)
+        {
+            Cursor = Cursors.IBeam;
             return;
         }
 

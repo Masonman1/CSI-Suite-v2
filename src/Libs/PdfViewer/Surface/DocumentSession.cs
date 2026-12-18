@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 
 namespace PdfViewer;
 
@@ -29,6 +30,14 @@ internal sealed class DocumentSession : IDisposable
         }
 
         return _vector.Fragments(page);
+    }
+
+    public Size PageSize(int page)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+        return new Size(geometry.PixelWidth, geometry.PixelHeight);
     }
 
     public PageSurface Page(int page)

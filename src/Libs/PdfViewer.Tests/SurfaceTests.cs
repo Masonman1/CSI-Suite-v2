@@ -84,6 +84,84 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Hand_drag_pans_the_transform_without_rebuilding_content()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                var surface = session.Pages[1];
+                var drawing = surface.Content.Children[0];
+                var count = surface.Content.Children.Count;
+                var view = new SurfacePageView();
+                view.SetHand(true);
+                view.Show(surface);
+                view.Press(new Point(10, 12), 1);
+                view.Move(new Point(40, 57));
+                view.Release(new Point(40, 57));
+                var matrix = surface.Transform.Value;
+                Assert.Equal(30, matrix.OffsetX);
+                Assert.Equal(45, matrix.OffsetY);
+                Assert.Equal(1, matrix.M11);
+                Assert.Equal(count, surface.Content.Children.Count);
+                Assert.Same(drawing, surface.Content.Children[0]);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Text_drag_selects_fragments_and_zoom_drag_fits_the_rect()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var fragments = new[]
+            {
+                new PageFragment("Hello", new Rect(10, 10, 40, 12), new Rect(10, 10, 90, 12), "Helvetica", 12),
+                new PageFragment("World", new Rect(60, 10, 40, 12), new Rect(10, 10, 90, 12), "Helvetica", 12)
+            };
+            var selected = TextSelection.Hit(fragments, new Rect(0, 0, 55, 30));
+            Assert.Equal("Hello", selected.Text);
+            Assert.Equal(fragments[0].Bounds, Assert.Single(selected.Bands));
+
+            var surface = new PageSurface();
+            var view = new SurfacePageView();
+            view.SetFragments(fragments);
+            view.SetTextSelect(true);
+            view.Show(surface);
+            view.Press(new Point(0, 0), 1);
+            view.Move(new Point(100, 30));
+            view.Release(new Point(100, 30));
+            Assert.Equal("Hello World", view.SelectedText);
+
+            view.SetTextSelect(false);
+            view.SetZoomTool(true);
+            view.Measure(new Size(200, 100));
+            view.Arrange(new Rect(0, 0, 200, 100));
+            view.Press(new Point(20, 10), 1);
+            view.Move(new Point(120, 60));
+            view.Release(new Point(120, 60));
+            var camera = view.Camera();
+            Assert.Equal(2, camera.Zoom);
+            Assert.Equal(-40, camera.PanX);
+            Assert.Equal(-20, camera.PanY);
+            Assert.Empty(surface.Content.Children);
+        });
+    }
+
+    [Fact]
     public void Rectangle_tool_adds_one_markup_and_hit_tests_inside_its_bounds()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
