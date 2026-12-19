@@ -35,7 +35,6 @@ public partial class SurfaceHostWindow : Window
     private bool _refreshing;
     private bool _textMode;
     private bool _zoomMode;
-    private bool _thumbQueued;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -49,7 +48,7 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         InitializeComponent();
         WindowBounds.Apply(this, placement);
-        _primary = new DocumentPane(PrimaryPane, PageView, PrimaryScroll, PrimaryPages, (Thickness)FindResource("App.BarPadding"));
+        _primary = new DocumentPane(PrimaryPane, PageView);
         _primary.Attach = AttachShown;
         _primary.Activated += OnPaneActivated;
         _primary.PageChanged += OnPaneChanged;
@@ -57,9 +56,6 @@ public partial class SurfaceHostWindow : Window
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
-        PageList.ItemContainerGenerator.StatusChanged += OnPageContainers;
-        PageList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
-        PageList.LayoutUpdated += OnPageListLayout;
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -319,13 +315,6 @@ public partial class SurfaceHostWindow : Window
 
     private void OnScrollingPages(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session)
-        {
-            return;
-        }
-
-        _focus?.EnterScroll(session);
-        _focus?.FocusPage();
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)
@@ -503,19 +492,9 @@ public partial class SurfaceHostWindow : Window
     private DocumentPane CreatePane()
     {
         var page = new SurfacePageView();
-        var pages = new StackPanel();
-        var scroll = new ScrollViewer
-        {
-            Visibility = Visibility.Collapsed,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = (Brush)FindResource("App.DocumentBackground"),
-            Content = pages
-        };
         var root = new Grid();
         root.Children.Add(page);
-        root.Children.Add(scroll);
-        var pane = new DocumentPane(root, page, scroll, pages, (Thickness)FindResource("App.BarPadding"));
+        var pane = new DocumentPane(root, page);
         pane.Attach = AttachShown;
         pane.Activated += OnPaneActivated;
         pane.PageChanged += OnPaneChanged;
@@ -1357,214 +1336,6 @@ public partial class SurfaceHostWindow : Window
         }
 
         _refreshing = false;
-        QueueThumbs();
-    }
-
-    private void OnPageContainers(object? sender, EventArgs e)
-    {
-        QueueThumbs();
-    }
-
-    private void OnPageListScroll(object sender, ScrollChangedEventArgs e)
-    {
-        QueueThumbs();
-    }
-
-    private void OnPageListLayout(object? sender, EventArgs e)
-    {
-        QueueThumbs();
-    }
-
-    private void QueueThumbs()
-    {
-        if (_thumbQueued || _session is null)
-        {
-            return;
-        }
-
-        _thumbQueued = true;
-        Dispatcher.BeginInvoke(() => { _ = DrawNextThumbAsync(); }, DispatcherPriority.Background);
-    }
-
-    private async Task DrawNextThumbAsync()
-    {
-        _thumbQueued = false;
-        if (_session is not DocumentSession session)
-        {
-            return;
-        }
-
-        var item = NextVisibleThumb();
-        if (item is null)
-        {
-            return;
-        }
-
-        var page = PageList.ItemContainerGenerator.IndexFromContainer(item) + FirstPage;
-        if (page < FirstPage)
-        {
-            QueueThumbs();
-            return;
-        }
-
-        var width = (double)FindResource("App.ThumbWidth");
-        var height = (double)FindResource("App.ThumbHeight");
-        var thumbnail = await session.ThumbnailAsync(page, width, height);
-        await Dispatcher.InvokeAsync(() =>
-        {
-            if (_session != session || thumbnail is null)
-            {
-                QueueThumbs();
-                return;
-            }
-
-            item.Tag = page;
-            item.Content = CreateThumb(page, thumbnail);
-            QueueThumbs();
-        }).Task.ConfigureAwait(true);
-    }
-
-    private ListBoxItem? NextVisibleThumb()
-    {
-        if (ItemsPanel(PageList) is not Panel panel)
-        {
-            return null;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(panel);
-        for (var index = 0; index < count; index++)
-        {
-            if (VisualTreeHelper.GetChild(panel, index) is not ListBoxItem item)
-            {
-                continue;
-            }
-
-            if (!RowOnScreen(item))
-            {
-                continue;
-            }
-
-            var page = PageList.ItemContainerGenerator.IndexFromContainer(item) + FirstPage;
-            if (page < FirstPage)
-            {
-                continue;
-            }
-
-            if (item.Tag is int tagged && tagged == page && item.Content is StackPanel)
-            {
-                continue;
-            }
-
-            return item;
-        }
-
-        return null;
-    }
-
-    private bool RowOnScreen(ListBoxItem item)
-    {
-        if (!item.IsVisible || item.RenderSize.Width <= 0 || item.RenderSize.Height <= 0)
-        {
-            return false;
-        }
-
-        if (FindViewer(PageList) is not ScrollViewer viewer || viewer.ActualHeight <= 0)
-        {
-            return false;
-        }
-
-        if (!Under(item, viewer))
-        {
-            return false;
-        }
-
-        var bounds = item.TransformToAncestor(viewer).TransformBounds(new Rect(item.RenderSize));
-        var viewport = new Rect(0, 0, viewer.ActualWidth, viewer.ActualHeight);
-        return bounds.IntersectsWith(viewport);
-    }
-
-    private static Panel? ItemsPanel(DependencyObject root)
-    {
-        if (root is VirtualizingPanel panel)
-        {
-            return panel;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var found = ItemsPanel(VisualTreeHelper.GetChild(root, index));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static ScrollViewer? FindViewer(DependencyObject root)
-    {
-        if (root is ScrollViewer viewer)
-        {
-            return viewer;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var found = FindViewer(VisualTreeHelper.GetChild(root, index));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool Under(DependencyObject node, DependencyObject ancestor)
-    {
-        for (var current = node; current is not null; current = VisualTreeHelper.GetParent(current))
-        {
-            if (current == ancestor)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private StackPanel CreateThumb(int page, ImageSource thumbnail)
-    {
-        var plate = new System.Windows.Shapes.Rectangle
-        {
-            Fill = new ImageBrush(thumbnail)
-            {
-                Stretch = Stretch.Uniform
-            },
-            Style = (Style)FindResource("ThumbPlate")
-        };
-        var caption = new TextBlock
-        {
-            Text = page.ToString(CultureInfo.InvariantCulture),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = (Thickness)FindResource("App.ThumbCaptionMargin")
-        };
-        var frame = new Border
-        {
-            Child = plate,
-            Background = (Brush)FindResource("App.ChromeBackground"),
-            BorderBrush = (Brush)FindResource("App.Border"),
-            BorderThickness = (Thickness)FindResource("App.SwatchBorder"),
-            Margin = (Thickness)FindResource("App.BarPadding"),
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        var stack = new StackPanel();
-        stack.Children.Add(frame);
-        stack.Children.Add(caption);
-        return stack;
     }
 
     private TreeViewItem CreateBookmark(PdfBookmark bookmark)
@@ -1668,9 +1439,6 @@ public partial class SurfaceHostWindow : Window
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
-        PageList.ItemContainerGenerator.StatusChanged -= OnPageContainers;
-        PageList.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
-        PageList.LayoutUpdated -= OnPageListLayout;
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

@@ -27,10 +27,6 @@
             <Setter Property="Height" Value="{StaticResource App.IconSize}" />
             <Setter Property="Stretch" Value="Uniform" />
         </Style>
-        <Style x:Key="ThumbPlate" TargetType="Rectangle">
-            <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
-            <Setter Property="Height" Value="{StaticResource App.ThumbHeight}" />
-        </Style>
     </Window.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Top"

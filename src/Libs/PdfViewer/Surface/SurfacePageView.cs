@@ -26,7 +26,6 @@ public sealed class SurfacePageView : FrameworkElement
     private Point _panStart;
     private Point _textOrigin;
     private Point _zoomOrigin;
-    private Point _scrollLast;
     private double _zoom = 1;
     private double _panX;
     private double _panY;
@@ -41,12 +40,9 @@ public sealed class SurfacePageView : FrameworkElement
     private bool _select;
     private bool _textSelect;
     private bool _zoomTool;
-    private bool _wheel = true;
     private bool _draggingText;
     private bool _zoomDragging;
-    private bool _scrollPanning;
     private bool _suppressDraw;
-    private Action<double, double>? _panTarget;
     private IReadOnlyList<PageFragment> _fragments = [];
     private string _selectedText = string.Empty;
     private TextEditAdorner? _adorner;
@@ -113,16 +109,6 @@ public sealed class SurfacePageView : FrameworkElement
     {
         ArgumentNullException.ThrowIfNull(fragments);
         _fragments = fragments;
-    }
-
-    internal void SetPanTarget(Action<double, double>? target)
-    {
-        _panTarget = target;
-    }
-
-    internal void SetWheelEnabled(bool enabled)
-    {
-        _wheel = enabled;
     }
 
     internal static double ClampZoom(double zoom)
@@ -262,14 +248,7 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_space || (_hand && !_textSelect && !_zoomTool))
         {
-            if (_panTarget is not null)
-            {
-                BeginScrollPan(viewPoint);
-            }
-            else
-            {
-                BeginPan(viewPoint, MouseButton.Left);
-            }
+            BeginPan(viewPoint, MouseButton.Left);
         }
         else if (_textSelect)
         {
@@ -289,12 +268,6 @@ public sealed class SurfacePageView : FrameworkElement
     {
         if (_page is null)
         {
-            return;
-        }
-
-        if (_scrollPanning)
-        {
-            ContinueScrollPan(viewPoint);
             return;
         }
 
@@ -324,12 +297,6 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal void Release(Point viewPoint)
     {
-        if (_scrollPanning)
-        {
-            EndScrollPan();
-            return;
-        }
-
         if (_panning && _panButton == MouseButton.Left)
         {
             EndPan();
@@ -444,7 +411,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void OnLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_scrollPanning || _draggingText || _zoomDragging || _drawing || (_panning && _panButton == MouseButton.Left))
+        if (_draggingText || _zoomDragging || _drawing || (_panning && _panButton == MouseButton.Left))
         {
             Release(e.GetPosition(this));
             e.Handled = true;
@@ -453,7 +420,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_page is null || _drawing || _panning || _draggingText || _zoomDragging || _scrollPanning)
+        if (_page is null || _drawing || _panning || _draggingText || _zoomDragging)
         {
             return;
         }
@@ -559,7 +526,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (!_wheel || _page is null || e.Delta == 0)
+        if (_page is null || e.Delta == 0)
         {
             return;
         }
@@ -597,7 +564,6 @@ public sealed class SurfacePageView : FrameworkElement
         var moved = _panMoved;
         _panning = false;
         _panMoved = false;
-        _scrollPanning = false;
         _draggingText = false;
         _zoomDragging = false;
         _drawing = false;
@@ -656,28 +622,6 @@ public sealed class SurfacePageView : FrameworkElement
         {
             Notify();
         }
-    }
-
-    private void BeginScrollPan(Point viewPoint)
-    {
-        _scrollPanning = true;
-        _scrollLast = viewPoint;
-        UpdateCursor();
-        CaptureMouse();
-    }
-
-    private void ContinueScrollPan(Point viewPoint)
-    {
-        var delta = viewPoint - _scrollLast;
-        _scrollLast = viewPoint;
-        _panTarget?.Invoke(delta.X, delta.Y);
-    }
-
-    private void EndScrollPan()
-    {
-        _scrollPanning = false;
-        UpdateCursor();
-        ReleaseCapture();
     }
 
     private void BeginText(Point viewPoint)
@@ -751,7 +695,6 @@ public sealed class SurfacePageView : FrameworkElement
     {
         _panning = false;
         _panMoved = false;
-        _scrollPanning = false;
         _draggingText = false;
         _zoomDragging = false;
         _drawing = false;
@@ -985,7 +928,7 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        if (_space || _hand || _panning || _scrollPanning)
+        if (_space || _hand || _panning)
         {
             Cursor = Cursors.Hand;
             return;

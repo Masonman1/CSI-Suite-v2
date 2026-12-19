@@ -558,7 +558,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Requesting_a_thumbnail_for_page_two_does_not_create_a_page_surface()
+    public void Load_prepares_page_one_size_only()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -566,24 +566,26 @@ public sealed class SurfaceTests
             PdfDocumentBuilder.Create()
                 .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
                 .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Again", 72, 520, "Helvetica", 12))
                 .Save(path);
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
+                var first = session.PageSize(1);
+                Assert.True(first.Width > 0);
+                Assert.True(first.Height > 0);
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(2));
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(3));
                 Assert.Single(session.Pages);
-                Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
-                var thumbnail = ViewerTestHost.Await(session.ThumbnailAsync(2, 96, 128));
-                Assert.NotNull(thumbnail);
-                Assert.IsAssignableFrom<BitmapSource>(thumbnail);
-                Assert.IsNotType<DrawingImage>(thumbnail);
-                Assert.True(thumbnail.Width > 0);
-                Assert.True(thumbnail.Height > 0);
-                Assert.Same(thumbnail, ViewerTestHost.Await(session.ThumbnailAsync(2, 96, 128)));
-                Assert.Single(session.Pages);
-                Assert.True(session.Pages.ContainsKey(1));
-                Assert.False(session.Pages.ContainsKey(2));
+                ViewerTestHost.Await(session.EnsureRenderedAsync(2));
+                var second = session.PageSize(2);
+                Assert.True(second.Width > 0);
+                Assert.True(second.Height > 0);
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(3));
+                Assert.True(session.Pages.ContainsKey(2));
+                Assert.False(session.Pages.ContainsKey(3));
             });
         }
         finally
@@ -1990,7 +1992,7 @@ public sealed class SurfaceTests
 
     private static DocumentPane Pane()
     {
-        return new DocumentPane(new Grid(), new SurfacePageView(), new ScrollViewer(), new StackPanel(), new Thickness());
+        return new DocumentPane(new Grid(), new SurfacePageView());
     }
 
     private static string CreatePdf()

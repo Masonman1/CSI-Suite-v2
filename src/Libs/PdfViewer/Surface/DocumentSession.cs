@@ -10,7 +10,6 @@ internal sealed class DocumentSession : IDisposable
     private const int KeepSurfaces = 8;
 
     private readonly Dictionary<int, PageSurface> _pages = [];
-    private readonly Dictionary<int, ImageSource> _thumbs = [];
     private readonly Dictionary<int, List<IMarkup>> _pending = [];
     private readonly Dictionary<int, Size> _sizes = [];
     private readonly Dictionary<int, int> _holds = [];
@@ -62,75 +61,6 @@ internal sealed class DocumentSession : IDisposable
         return size;
     }
 
-    public async Task<ImageSource?> ThumbnailAsync(int page, double width, double height, CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_path is null || page < 1 || page > _pageCount || width <= 0 || height <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(page));
-        }
-
-        if (_thumbs.TryGetValue(page, out var cached))
-        {
-            return cached;
-        }
-
-        Drawing? rendered = null;
-        if (_pages.TryGetValue(page, out var surface) && surface.IsRendered)
-        {
-            rendered = surface.Content;
-        }
-
-        var thumb = await OnSta(
-            () =>
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return null;
-                }
-
-                Drawing drawing;
-                if (rendered is not null)
-                {
-                    drawing = rendered;
-                }
-                else
-                {
-                    var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                    var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-                    var scale = Math.Min(width / geometry.PixelWidth, height / geometry.PixelHeight);
-                    drawing = PageSurface.RenderDrawing(pdfPage, VectorPage.DipScale * scale);
-                }
-
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return null;
-                }
-
-                return PageThumb.FromDrawing(drawing, width, height);
-            }).ConfigureAwait(true);
-
-        ImageSource? stored = null;
-        await OnUi(() =>
-        {
-            if (thumb is null || cancellationToken.IsCancellationRequested)
-            {
-                stored = _thumbs.TryGetValue(page, out cached) ? cached : null;
-                return;
-            }
-
-            if (_thumbs.TryGetValue(page, out cached))
-            {
-                stored = cached;
-                return;
-            }
-
-            _thumbs.Add(page, thumb);
-            stored = thumb;
-        }).ConfigureAwait(true);
-        return stored;
-    }
-
     public PageSurface Page(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -156,7 +86,6 @@ internal sealed class DocumentSession : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         CancelRenders();
         _pages.Clear();
-        _thumbs.Clear();
         _pending.Clear();
         _sizes.Clear();
         _holds.Clear();
@@ -174,15 +103,15 @@ internal sealed class DocumentSession : IDisposable
             var count = _vector.Document.PageCount;
             var bookmarks = PdfOutline.Read(_vector.Document);
             var markups = SurfaceMarkupFile.Read(pdf);
-            var sizes = new Dictionary<int, Size>();
-            for (var page = 1; page <= count; page++)
+            Size first = default;
+            if (count > 0)
             {
-                var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                 var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-                sizes[page] = new Size(geometry.PixelWidth, geometry.PixelHeight);
+                first = new Size(geometry.PixelWidth, geometry.PixelHeight);
             }
 
-            return (count, bookmarks, markups, sizes);
+            return (count, bookmarks, markups, first);
         }).ConfigureAwait(true);
 
         await OnUi(() =>
@@ -190,9 +119,9 @@ internal sealed class DocumentSession : IDisposable
             _path = path;
             _pageCount = opened.count;
             Bookmarks = opened.bookmarks;
-            foreach (var pair in opened.sizes)
+            if (opened.count > 0)
             {
-                _sizes[pair.Key] = pair.Value;
+                _sizes[1] = opened.first;
             }
 
             Place(opened.markups);
@@ -323,7 +252,6 @@ internal sealed class DocumentSession : IDisposable
         _disposed = true;
         CancelRenders();
         _pages.Clear();
-        _thumbs.Clear();
         _pending.Clear();
         _sizes.Clear();
         _holds.Clear();
@@ -344,19 +272,20 @@ internal sealed class DocumentSession : IDisposable
     {
         try
         {
-            var drawing = await OnSta(
+            var rendered = await OnSta(
                 () =>
                 {
                     if (cancellationToken.IsCancellationRequested)
                     {
-                        return null;
+                        return ((Drawing?)null, default(Size));
                     }
 
                     var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                    return surface.RenderDrawing(pdfPage);
+                    var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+                    return (surface.RenderDrawing(pdfPage), new Size(geometry.PixelWidth, geometry.PixelHeight));
                 }).ConfigureAwait(true);
 
-            if (drawing is null)
+            if (rendered.Item1 is null)
             {
                 return;
             }
@@ -373,7 +302,8 @@ internal sealed class DocumentSession : IDisposable
                     return;
                 }
 
-                surface.Apply(drawing);
+                _sizes[page] = rendered.Item2;
+                surface.Apply(rendered.Item1);
                 Touch(page);
                 Trim();
             }).ConfigureAwait(true);

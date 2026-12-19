@@ -519,7 +519,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Opening_a_large_pdf_shows_page_one_without_realizing_every_thumbnail()
+    public void Opening_a_large_pdf_shows_page_one_without_thumbnail_work()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -550,24 +550,15 @@ public sealed class SurfaceHostTests
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 300", label.Text);
                     Assert.Equal(300, list.Items.Count);
+                    Assert.Equal(1, list.Items[0]);
+                    Assert.Equal(300, list.Items[299]);
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     Assert.Single(session.Pages);
                     Assert.True(session.Pages.ContainsKey(1));
                     Assert.False(session.Pages.ContainsKey(2));
                     Assert.False(session.Pages.ContainsKey(300));
                     Assert.Equal(0, session.FragmentReads);
-                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && RealizedThumbs(list) > 0, 10000);
-                    var realized = 0;
-                    ViewerTestHost.Until(() =>
-                    {
-                        var next = RealizedThumbs(list);
-                        var settled = next > 0 && next == realized;
-                        realized = next;
-                        return settled;
-                    }, 10000);
-                    Assert.True(realized > 0);
-                    Assert.True(realized < list.Items.Count);
-                    Assert.True(realized < 20);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem, 10000);
                     Assert.Null(list.ItemContainerGenerator.ContainerFromIndex(299));
                     Assert.Single(session.Pages);
                     Assert.False(session.Pages.ContainsKey(2));
@@ -575,12 +566,14 @@ public sealed class SurfaceHostTests
                     var firstRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
                     Assert.Equal(rowHeight, firstRow.Height);
                     Assert.Equal(rowHeight, firstRow.ActualHeight);
-                    Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(ThumbImage(firstRow));
+                    Assert.Equal(1, firstRow.Content);
+                    Assert.IsNotType<StackPanel>(firstRow.Content);
                     list.ScrollIntoView(list.Items[299]);
                     list.UpdateLayout();
-                    ViewerTestHost.Until(() => ShownThumb(list, 299), 10000);
-                    Assert.True(RealizedThumbs(list) < list.Items.Count);
-                    Assert.True(RealizedThumbs(list) < 20);
+                    ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(299) is ListBoxItem, 10000);
+                    var lastRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(299));
+                    Assert.Equal(300, lastRow.Content);
+                    Assert.IsNotType<StackPanel>(lastRow.Content);
                     Assert.Equal("1", field.Text);
                     Assert.Single(session.Pages);
                     Assert.True(session.Pages.ContainsKey(1));
@@ -603,10 +596,14 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("SelectTextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.FragmentReads > 0);
                     Assert.True(session.FragmentReads > 0);
-                    Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var scroll = Assert.IsType<ScrollViewer>(window.FindName("PrimaryScroll"));
                     var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));
-                    Assert.True(column.Children.Count <= 5);
-                    Assert.True(column.Children.Count < session.PageCount);
+                    Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(Visibility.Visible, view.Visibility);
+                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
+                    Assert.Empty(column.Children);
+                    Assert.Equal("2", field.Text);
+                    Assert.False(session.Pages.ContainsKey(3));
                     Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
@@ -805,7 +802,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Scrolling_pages_changes_page_and_one_full_page_returns_to_one_page()
+    public void Scrolling_pages_control_leaves_single_page_presentation()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -829,16 +826,19 @@ public sealed class SurfaceHostTests
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var scroll = Assert.IsType<ScrollViewer>(window.FindName("PrimaryScroll"));
+                    var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
                     Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Visible, scroll.Visibility);
-                    Assert.Equal(Visibility.Collapsed, view.Visibility);
-                    ViewerTestHost.Until(() => scroll.ScrollableHeight > 0);
-                    scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
-                    ViewerTestHost.Until(() => field.Text == "2");
+                    Assert.Equal(Visibility.Visible, view.Visibility);
+                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
+                    Assert.Empty(column.Children);
+                    Assert.Equal("1", field.Text);
+                    Assert.True(session.Pages.ContainsKey(1));
+                    Assert.False(session.Pages.ContainsKey(2));
                     Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Visible, view.Visibility);
                     Assert.Equal(Visibility.Collapsed, scroll.Visibility);
-                    Assert.Equal("2", field.Text);
+                    Assert.Equal("1", field.Text);
                 }
                 finally
                 {
@@ -888,72 +888,6 @@ public sealed class SurfaceHostTests
         Assert.Equal(size, image.Height);
         var bitmap = Assert.IsType<BitmapImage>(image.Source);
         Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static int RealizedThumbs(ListBox list)
-    {
-        var count = 0;
-        foreach (var item in RealizedRows(list))
-        {
-            if (item.Content is StackPanel)
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
-    private static bool ShownThumb(ListBox list, int index)
-    {
-        return list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item
-            && item.Content is StackPanel;
-    }
-
-    private static IEnumerable<ListBoxItem> RealizedRows(ListBox list)
-    {
-        if (ItemsPanel(list) is not Panel panel)
-        {
-            yield break;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(panel);
-        for (var index = 0; index < count; index++)
-        {
-            if (VisualTreeHelper.GetChild(panel, index) is ListBoxItem item)
-            {
-                yield return item;
-            }
-        }
-    }
-
-    private static Panel? ItemsPanel(DependencyObject root)
-    {
-        if (root is VirtualizingPanel panel)
-        {
-            return panel;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var found = ItemsPanel(VisualTreeHelper.GetChild(root, index));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static System.Windows.Media.ImageSource ThumbImage(ListBoxItem item)
-    {
-        var stack = Assert.IsType<StackPanel>(item.Content);
-        var frame = Assert.IsType<Border>(stack.Children[0]);
-        var plate = Assert.IsType<System.Windows.Shapes.Rectangle>(frame.Child);
-        var brush = Assert.IsType<System.Windows.Media.ImageBrush>(plate.Fill);
-        return brush.ImageSource;
     }
 
     private static void AssertNoRectangles(DependencyObject node)
