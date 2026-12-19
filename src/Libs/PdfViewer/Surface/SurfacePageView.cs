@@ -80,6 +80,11 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal bool IsEditing => _page?.IsEditing == true;
 
+    internal CacheMode? ContentCache()
+    {
+        return _content.CacheMode;
+    }
+
     internal void Show(PageSurface page)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -88,10 +93,8 @@ public sealed class SurfacePageView : FrameworkElement
         _page = page;
         _page.SelectionChanged += OnPageSelectionChanged;
         _page.EditChanged += OnEditChanged;
-        Draw(_content, page.Content);
-        Draw(_markup, page.Markup);
-        Draw(_overlay, page.Overlay);
-        Draw(_adorners, page.Adorners);
+        _page.Rendered += OnPageRendered;
+        DrawPage();
         ClearSelection();
         ClearBand();
         Capture();
@@ -391,6 +394,7 @@ public sealed class SurfacePageView : FrameworkElement
 
         _page.SelectionChanged -= OnPageSelectionChanged;
         _page.EditChanged -= OnEditChanged;
+        _page.Rendered -= OnPageRendered;
         CloseEditor();
         if (_page.IsEditing)
         {
@@ -406,6 +410,25 @@ public sealed class SurfacePageView : FrameworkElement
     private void OnPageSelectionChanged(object? sender, EventArgs e)
     {
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnPageRendered(object? sender, EventArgs e)
+    {
+        DrawPage();
+        ApplyCache();
+    }
+
+    private void DrawPage()
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        Draw(_content, _page.Content);
+        Draw(_markup, _page.Markup);
+        Draw(_overlay, _page.Overlay);
+        Draw(_adorners, _page.Adorners);
     }
 
     private void OnLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -787,10 +810,27 @@ public sealed class SurfacePageView : FrameworkElement
         _page.SetZoom(_zoom);
         _page.Pan(_panX, _panY);
         _root.Transform = (Transform)_page.Transform.Clone();
+        ApplyCache();
         if (_adorner is not null && _page.TryEditPlacement(out var placement))
         {
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
         }
+    }
+
+    private void ApplyCache()
+    {
+        var scale = Zoom();
+        if (_content.CacheMode is BitmapCache cache && cache.RenderAtScale == scale)
+        {
+            return;
+        }
+
+        _content.CacheMode = new BitmapCache
+        {
+            RenderAtScale = scale,
+            EnableClearType = true,
+            SnapsToDevicePixels = false
+        };
     }
 
     private void ZoomTo(Rect band)

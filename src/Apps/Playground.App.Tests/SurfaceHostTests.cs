@@ -469,6 +469,56 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Opening_a_large_pdf_leaves_the_dispatcher_responsive()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 300; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    var pulsed = false;
+                    window.Dispatcher.BeginInvoke(() => pulsed = true);
+                    ViewerTestHost.Until(() => pulsed, 10000);
+                    Assert.True(pulsed);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 20000);
+                    opening.GetAwaiter().GetResult();
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 300", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Opening_a_large_pdf_shows_page_one_without_realizing_every_thumbnail()
     {
         var settings = TempFiles.NewPath();
@@ -539,6 +589,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(0, session.FragmentReads);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => field.Text == "2");
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.True(session.Pages.ContainsKey(2));
                     Assert.True(session.Pages[2].IsRendered);
                     Assert.False(session.Pages.ContainsKey(3));
@@ -550,6 +601,7 @@ public sealed class SurfaceHostTests
                     Assert.Same(pageTwo, session.Pages[2].Content.Children[0]);
                     Assert.Equal(0, session.FragmentReads);
                     Assert.IsType<Button>(window.FindName("SelectTextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.FragmentReads > 0);
                     Assert.True(session.FragmentReads > 0);
                     Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));

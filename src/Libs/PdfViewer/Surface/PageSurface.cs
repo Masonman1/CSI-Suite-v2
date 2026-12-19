@@ -47,6 +47,8 @@ internal sealed class PageSurface
 
     public bool IsRendered => _rendered;
 
+    public event EventHandler? Rendered;
+
     public DrawingGroup Markup { get; }
 
     internal MarkupLayer Layer => _layer;
@@ -86,18 +88,43 @@ internal sealed class PageSurface
         ApplyTransform();
     }
 
-    public void Render(PdfPage page)
+    public Drawing RenderDrawing(PdfPage page)
+    {
+        return RenderDrawing(page, VectorPage.DipScale);
+    }
+
+    public static Drawing RenderDrawing(PdfPage page, double scale)
     {
         ArgumentNullException.ThrowIfNull(page);
+        var drawing = page.RenderToDrawing(scale);
+        if (drawing.CanFreeze)
+        {
+            drawing.Freeze();
+        }
+
+        return drawing;
+    }
+
+    public void Apply(Drawing drawing)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
         if (_rendered)
         {
             return;
         }
 
-        var drawing = page.RenderToDrawing(VectorPage.DipScale);
-        using var context = Content.Open();
-        context.DrawDrawing(drawing);
+        using (var context = Content.Open())
+        {
+            context.DrawDrawing(drawing);
+        }
+
+        if (Content.CanFreeze)
+        {
+            Content.Freeze();
+        }
+
         _rendered = true;
+        Rendered?.Invoke(this, EventArgs.Empty);
     }
 
     public void Attach(ISurfaceTool tool)

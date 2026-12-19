@@ -70,6 +70,13 @@ internal static class ViewerTestHost
         task.GetAwaiter().GetResult();
     }
 
+    internal static T Await<T>(Task<T> task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        Await((Task)task);
+        return task.GetAwaiter().GetResult();
+    }
+
     internal sealed class StateWait
     {
         private Task? _pending;
@@ -188,6 +195,12 @@ internal static class ViewerTestHost
         }
 
         return dispatcher!;
+    }
+
+    internal static void Open(DocumentSession session, string path)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        Await(session.LoadAsync(path));
     }
 
     internal static string SamplePath => Path.Combine(AppContext.BaseDirectory, "sample.pdf");

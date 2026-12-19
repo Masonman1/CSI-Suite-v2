@@ -10,6 +10,7 @@ internal sealed class DocumentPane
     private readonly Dictionary<int, Size> _known = [];
     private readonly Thickness _gap;
     private DocumentSession? _session;
+    private CancellationTokenSource? _render;
     private Action<double, double>? _scrollBy;
     private Border? _lead;
     private Border? _tail;
@@ -56,6 +57,8 @@ internal sealed class DocumentPane
 
     public int Number => _page;
 
+    public Task Ready { get; private set; } = Task.CompletedTask;
+
     public bool Scrolling { get; private set; }
 
     public bool IsEditing => Page.IsEditing || ColumnEditing();
@@ -71,6 +74,8 @@ internal sealed class DocumentPane
     public void Reset()
     {
         _quiet = true;
+        CancelRender();
+        DropHeld();
         _session = null;
         _page = 0;
         CollapseScroll();
@@ -313,6 +318,16 @@ internal sealed class DocumentPane
 
     private void PresentSingle(DocumentSession session, int page, bool record)
     {
+        if (_page != page)
+        {
+            if (_page > 0)
+            {
+                session.Drop(_page);
+                session.Abandon(_page);
+            }
+
+            session.Hold(page);
+        }
         var surface = session.Page(page);
         if (_memory.TryGetValue(page, out var state))
         {
@@ -320,14 +335,8 @@ internal sealed class DocumentPane
             surface.Pan(state.PanX, state.PanY);
         }
 
-        if (_text)
-        {
-            Page.SetFragments(session.Fragments(page));
-        }
-
         Page.Show(surface);
         _page = page;
-        Attach?.Invoke(page, surface);
         Remember();
         if (record)
         {
@@ -335,6 +344,40 @@ internal sealed class DocumentPane
         }
 
         PageChanged?.Invoke(this, EventArgs.Empty);
+        CancelRender();
+        _render = new CancellationTokenSource();
+        Ready = FinishShowAsync(session, page, surface, _render.Token);
+    }
+
+    private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken)
+    {
+        await session.EnsureRenderedAsync(page, cancellationToken);
+        if (cancellationToken.IsCancellationRequested || _page != page)
+        {
+            return;
+        }
+
+        IReadOnlyList<PageFragment>? fragments = null;
+        if (_text)
+        {
+            fragments = await session.FragmentsAsync(page);
+        }
+
+        await Page.Dispatcher.InvokeAsync(() =>
+        {
+            if (cancellationToken.IsCancellationRequested || _page != page)
+            {
+                return;
+            }
+
+            if (fragments is not null)
+            {
+                Page.SetFragments(fragments);
+            }
+
+            Attach?.Invoke(page, surface);
+            Ready = Task.CompletedTask;
+        }).Task.ConfigureAwait(true);
     }
 
     private void Remember()
@@ -483,6 +526,8 @@ internal sealed class DocumentPane
 
         foreach (var page in remove)
         {
+            _session?.Drop(page);
+            _session?.Abandon(page);
             var slot = _shown[page];
             if (slot.Child is SurfacePageView view)
             {
@@ -503,17 +548,13 @@ internal sealed class DocumentPane
             return;
         }
 
+        session.Hold(page);
         var surface = session.Page(page);
         var view = new SurfacePageView();
         view.SetWheelEnabled(false);
         view.ViewChanged += OnColumnViewChanged;
         view.SelectionChanged += OnSelectionChanged;
         view.PreviewMouseDown += OnPreviewMouseDown;
-        if (_text)
-        {
-            view.SetFragments(session.Fragments(page));
-        }
-
         view.Show(surface);
         ApplyTools(view);
         var slot = new Border
@@ -525,7 +566,32 @@ internal sealed class DocumentPane
         };
         _shown.Add(page, slot);
         Insert(slot, page);
-        Attach?.Invoke(page, surface);
+        _ = FinishEnsureAsync(session, page, surface, view);
+    }
+
+    private async Task FinishEnsureAsync(DocumentSession session, int page, PageSurface surface, SurfacePageView view)
+    {
+        await session.EnsureRenderedAsync(page);
+        IReadOnlyList<PageFragment>? fragments = null;
+        if (_text)
+        {
+            fragments = await session.FragmentsAsync(page);
+        }
+
+        await view.Dispatcher.InvokeAsync(() =>
+        {
+            if (!_shown.ContainsKey(page))
+            {
+                return;
+            }
+
+            if (fragments is not null)
+            {
+                view.SetFragments(fragments);
+            }
+
+            Attach?.Invoke(page, surface);
+        }).Task.ConfigureAwait(true);
     }
 
     private void Insert(Border slot, int page)
@@ -663,6 +729,7 @@ internal sealed class DocumentPane
             }
         }
 
+        DropHeld();
         Column.Children.Clear();
         _shown.Clear();
         _known.Clear();
@@ -694,9 +761,20 @@ internal sealed class DocumentPane
             return;
         }
 
+        _ = SupplyTextAsync();
+    }
+
+    private async Task SupplyTextAsync()
+    {
+        if (_session is null || _page < 1)
+        {
+            return;
+        }
+
         if (!Scrolling)
         {
-            Page.SetFragments(_session.Fragments(_page));
+            var pageFragments = await _session.FragmentsAsync(_page);
+            await Page.Dispatcher.InvokeAsync(() => Page.SetFragments(pageFragments)).Task.ConfigureAwait(true);
             return;
         }
 
@@ -704,8 +782,39 @@ internal sealed class DocumentPane
         {
             if (pair.Value.Child is SurfacePageView view)
             {
-                view.SetFragments(_session.Fragments(pair.Key));
+                var fragments = await _session.FragmentsAsync(pair.Key);
+                await view.Dispatcher.InvokeAsync(() => view.SetFragments(fragments)).Task.ConfigureAwait(true);
             }
+        }
+    }
+
+    private void CancelRender()
+    {
+        if (_render is null)
+        {
+            return;
+        }
+
+        _render.Cancel();
+        _render.Dispose();
+        _render = null;
+    }
+
+    private void DropHeld()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (!Scrolling && _page > 0)
+        {
+            _session.Drop(_page);
+        }
+
+        foreach (var page in _shown.Keys)
+        {
+            _session.Drop(page);
         }
     }
 

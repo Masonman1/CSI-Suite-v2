@@ -38,7 +38,7 @@ public sealed class SurfaceTests
             Assert.Null(page.Selected);
             Assert.Equal(Transform.Identity, page.Transform);
             Assert.Null(layer.HitTest(new Point(0, 0)));
-            session.Save();
+            ViewerTestHost.Await(session.SaveAsync());
         });
     }
 
@@ -54,7 +54,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 Assert.NotEmpty(surface.Content.Children);
                 Assert.Same(session.Markup.Drawing, surface.Markup);
@@ -95,7 +95,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var drawing = surface.Content.Children[0];
                 var count = surface.Content.Children.Count;
@@ -174,7 +174,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var content = surface.Content;
                 var layer = session.Markup;
@@ -224,7 +224,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var content = surface.Content;
                 var layer = session.Markup;
@@ -322,7 +322,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var content = surface.Content;
                 var layer = session.Markup;
@@ -429,12 +429,87 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 AssertLoaded(session, path);
-                session.Save();
+                ViewerTestHost.Await(session.SaveAsync());
 
-                session.Load(ViewerTestHost.SamplePath);
+                ViewerTestHost.Open(session, ViewerTestHost.SamplePath);
                 AssertLoaded(session, ViewerTestHost.SamplePath);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Shown_page_uses_a_bitmap_cache_that_follows_zoom()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var view = new SurfacePageView();
+                view.Show(session.Page(1));
+                var cached = Assert.IsType<BitmapCache>(view.ContentCache());
+                Assert.Equal(1, cached.RenderAtScale);
+                view.ZoomIn();
+                var zoomed = Assert.IsType<BitmapCache>(view.ContentCache());
+                Assert.Equal(view.Zoom(), zoomed.RenderAtScale);
+                Assert.True(zoomed.RenderAtScale > 1);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Visiting_many_pages_does_not_keep_every_rendered_surface()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 12; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(CultureInfo.InvariantCulture), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = Pane();
+                for (var page = 1; page <= 12; page++)
+                {
+                    pane.Show(session, page, record: false);
+                    ViewerTestHost.Await(pane.Ready);
+                    Assert.True(session.Pages[page].IsRendered);
+                }
+
+                Assert.True(session.Pages.Count <= 8);
+                Assert.True(session.Pages.ContainsKey(12));
+                Assert.True(session.Pages[12].IsRendered);
+                var kept = session.Pages[12].Content.Children[0];
+                pane.Show(session, 12, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Same(kept, session.Pages[12].Content.Children[0]);
             });
         }
         finally
@@ -463,7 +538,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Equal(300, session.PageCount);
                 Assert.Single(session.Pages);
                 Assert.True(session.Pages.ContainsKey(1));
@@ -495,17 +570,17 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Single(session.Pages);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
-                var thumbnail = session.Thumbnail(2, 96, 128);
+                var thumbnail = ViewerTestHost.Await(session.ThumbnailAsync(2, 96, 128));
                 Assert.NotNull(thumbnail);
                 Assert.IsAssignableFrom<BitmapSource>(thumbnail);
                 Assert.IsNotType<DrawingImage>(thumbnail);
                 Assert.True(thumbnail.Width > 0);
                 Assert.True(thumbnail.Height > 0);
-                Assert.Same(thumbnail, session.Thumbnail(2, 96, 128));
+                Assert.Same(thumbnail, ViewerTestHost.Await(session.ThumbnailAsync(2, 96, 128)));
                 Assert.Single(session.Pages);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
@@ -534,7 +609,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Equal(3, session.PageCount);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
@@ -544,12 +619,13 @@ public sealed class SurfaceTests
                 Assert.True(first.IsRendered);
 
                 var firstDrawing = first.Content.Children[0];
-                session.EnsureRendered(1);
+                ViewerTestHost.Await(session.EnsureRenderedAsync(1));
                 Assert.Same(firstDrawing, first.Content.Children[0]);
                 Assert.False(session.Pages.ContainsKey(2));
                 Assert.False(session.Pages.ContainsKey(3));
 
                 var second = session.Page(2);
+                ViewerTestHost.Await(session.EnsureRenderedAsync(2));
                 Assert.True(session.Pages.ContainsKey(2));
                 Assert.True(second.IsRendered);
                 Assert.NotEmpty(second.Content.Children);
@@ -558,7 +634,7 @@ public sealed class SurfaceTests
                 Assert.False(session.Pages.ContainsKey(3));
 
                 var secondDrawing = second.Content.Children[0];
-                session.EnsureRendered(2);
+                ViewerTestHost.Await(session.EnsureRenderedAsync(2));
                 Assert.Same(secondDrawing, second.Content.Children[0]);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
                 Assert.False(session.Pages.ContainsKey(3));
@@ -586,7 +662,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Single(session.Pages);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
@@ -598,12 +674,16 @@ public sealed class SurfaceTests
 
                 var pane = Pane();
                 pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 Assert.True(session.Pages.ContainsKey(2));
                 Assert.True(session.Pages[2].IsRendered);
                 var second = session.Pages[2].Content.Children[0];
                 pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 Assert.Same(drawing, session.Pages[1].Content.Children[0]);
                 Assert.Same(second, session.Pages[2].Content.Children[0]);
                 Assert.Equal(0, session.FragmentReads);
@@ -631,25 +711,29 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Equal(0, session.FragmentReads);
                 var pane = Pane();
                 pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(0, session.FragmentReads);
 
-                var first = session.Fragments(2);
+                var first = ViewerTestHost.Await(session.FragmentsAsync(2));
                 Assert.Equal(1, session.FragmentReads);
                 Assert.NotEmpty(first);
-                var again = session.Fragments(2);
+                var again = ViewerTestHost.Await(session.FragmentsAsync(2));
                 Assert.Same(first, again);
                 Assert.Equal(1, session.FragmentReads);
 
                 pane.ApplyTools(hand: false, select: false, text: true, zoom: false);
-                Assert.Equal(1, session.FragmentReads);
+                ViewerTestHost.Until(() => session.FragmentReads == 1);
                 pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(2, session.FragmentReads);
                 pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(2, session.FragmentReads);
             });
         }
@@ -685,7 +769,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 var rectStart = new Point(30, 40);
@@ -728,7 +812,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
@@ -783,7 +867,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
@@ -850,7 +934,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 surface.Attach(new RectangleTool(session.Markup, surface.Overlay, rectangleDefaults));
                 Draw(surface, new Point(16, 18), new Point(70, 80));
@@ -865,7 +949,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 surface.Attach(new RectangleTool(session.Markup, surface.Overlay, reloaded));
                 Draw(surface, new Point(24, 28), new Point(90, 96));
@@ -1017,7 +1101,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 var content = surface.Content;
@@ -1111,7 +1195,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 surface.Attach(new TypewriterTool(layer, surface.Overlay, defaults));
@@ -1166,7 +1250,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 var layer = session.Markup;
                 surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
@@ -1253,7 +1337,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 Assert.Equal(2, session.PageCount);
                 Assert.Same(session.Pages[1], session.Page(1));
                 Assert.False(session.Pages.ContainsKey(2));
@@ -1304,7 +1388,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
                 SetColor(rectangleDefaults, Colors.Blue);
                 SetThickness(rectangleDefaults, 4);
@@ -1356,10 +1440,10 @@ public sealed class SurfaceTests
                 var line = Assert.IsType<LineMarkup>(second.Layer.Items[0]);
                 var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[1]);
                 var bookmark = session.Bookmarks[0];
-                session.Save();
+                ViewerTestHost.Await(session.SaveAsync());
 
                 using var loaded = new DocumentSession();
-                loaded.Load(path);
+                ViewerTestHost.Open(loaded, path);
                 Assert.Equal(2, loaded.PageCount);
                 Assert.Equal(bookmark.Title, loaded.Bookmarks[0].Title);
                 Assert.Equal(bookmark.Page, loaded.Bookmarks[0].Page);
@@ -1417,7 +1501,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Page(1);
                 var style = new SurfaceText(SurfaceText.FallbackFamily, SurfaceText.FallbackSize, SurfaceText.FallbackColor);
                 var text = "Hello\nWorld";
@@ -1510,7 +1594,7 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Page(1);
                 var layer = surface.Layer;
                 surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
@@ -1552,9 +1636,9 @@ public sealed class SurfaceTests
                 Assert.Equal(Colors.Green, defaults.Callout.Fill);
                 Assert.Equal(25, defaults.Callout.FillOpacity);
 
-                session.Save();
+                ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
-                loaded.Load(path);
+                ViewerTestHost.Open(loaded, path);
                 var loadedFirst = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[0]);
                 var loadedSecond = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[1]);
                 var loadedThird = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[2]);
@@ -1599,7 +1683,7 @@ public sealed class SurfaceTests
                 Assert.StartsWith("%PDF", Encoding.ASCII.GetString(stored.Pdf.AsSpan(0, 4)), StringComparison.Ordinal);
 
                 using var session = new DocumentSession();
-                session.Load(path);
+                ViewerTestHost.Open(session, path);
                 var surface = session.Page(1);
                 var layer = surface.Layer;
                 surface.Attach(new StampTool(layer, source));
@@ -1639,9 +1723,9 @@ public sealed class SurfaceTests
                 Assert.False(stamp.HitTest(click));
                 Assert.Same(second, layer.HitTest(secondClick));
 
-                session.Save();
+                ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
-                loaded.Load(path);
+                ViewerTestHost.Open(loaded, path);
                 var loadedFirst = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[0]);
                 var loadedSecond = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[1]);
                 Assert.Equal(stamp.Bounds, loadedFirst.Bounds);
@@ -1697,8 +1781,8 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                session.Load(path);
-                var fragments = session.Fragments(1);
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 Assert.Equal(3, fragments.Count);
                 var hello = fragments[0];
                 var world = fragments[1];
@@ -1758,9 +1842,9 @@ public sealed class SurfaceTests
                 Assert.Equal(Colors.Blue, highlight.Color);
                 Assert.False(second.HitTest(Center(hello.Bounds)));
 
-                session.Save();
+                ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
-                loaded.Load(path);
+                ViewerTestHost.Open(loaded, path);
                 var loadedFirst = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[0]);
                 var loadedSecond = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[1]);
                 Assert.Equal<Rect>(highlight.Bands, loadedFirst.Bands);

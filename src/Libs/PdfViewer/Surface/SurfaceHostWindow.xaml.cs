@@ -124,7 +124,7 @@ public partial class SurfaceHostWindow : Window
         DocumentSession? session = new DocumentSession();
         try
         {
-            session.Load(path);
+            await session.LoadAsync(path);
             if (session.PageCount < FirstPage)
             {
                 Fault.Text = "The document has no pages.";
@@ -140,6 +140,11 @@ public partial class SurfaceHostWindow : Window
             _pageNumber = 0;
             FillNavigation();
             ShowPage(FirstPage);
+            if (_primary is not null)
+            {
+                await _primary.Ready;
+            }
+
             EnableNavigation();
             Fault.Text = string.Empty;
         }
@@ -173,7 +178,7 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private void OnSave(object sender, RoutedEventArgs e)
+    private async void OnSave(object sender, RoutedEventArgs e)
     {
         if (_session is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
         {
@@ -182,7 +187,7 @@ public partial class SurfaceHostWindow : Window
 
         try
         {
-            session.Save();
+            await session.SaveAsync();
             Fault.Text = string.Empty;
         }
         catch (IOException ex)
@@ -972,13 +977,32 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        IReadOnlyList<PageFragment> fragments = [];
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            fragments = session.Fragments(page);
+            _ = AttachHighlightAsync(page, surface, defaults);
+            return;
         }
 
-        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, fragments));
+        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, []));
+    }
+
+    private async Task AttachHighlightAsync(int page, PageSurface surface, SurfaceToolDefaults defaults)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        var fragments = await session.FragmentsAsync(page);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_session != session || _active is not SurfaceToolDefaults active || active.Kind != SurfaceToolKind.Highlight)
+            {
+                return;
+            }
+
+            surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, fragments));
+        }).Task.ConfigureAwait(true);
     }
 
     private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
@@ -1359,10 +1383,10 @@ public partial class SurfaceHostWindow : Window
         }
 
         _thumbQueued = true;
-        Dispatcher.BeginInvoke(DrawNextThumb, DispatcherPriority.Background);
+        Dispatcher.BeginInvoke(() => { _ = DrawNextThumbAsync(); }, DispatcherPriority.Background);
     }
 
-    private void DrawNextThumb()
+    private async Task DrawNextThumbAsync()
     {
         _thumbQueued = false;
         if (_session is not DocumentSession session)
@@ -1385,9 +1409,19 @@ public partial class SurfaceHostWindow : Window
 
         var width = (double)FindResource("App.ThumbWidth");
         var height = (double)FindResource("App.ThumbHeight");
-        item.Tag = page;
-        item.Content = CreateThumb(page, session.Thumbnail(page, width, height));
-        QueueThumbs();
+        var thumbnail = await session.ThumbnailAsync(page, width, height);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (_session != session || thumbnail is null)
+            {
+                QueueThumbs();
+                return;
+            }
+
+            item.Tag = page;
+            item.Content = CreateThumb(page, thumbnail);
+            QueueThumbs();
+        }).Task.ConfigureAwait(true);
     }
 
     private ListBoxItem? NextVisibleThumb()

@@ -1,7 +1,7 @@
-Success: Opening a large PDF shows page 1 without rendering other pages. Turning a page renders that page once. Thumbnails and text fragments do not run a second full parse on the UI thread.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/PageThumb.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/VectorPage.cs
+Success: Opening a PDF, turning pages, scrolling, and producing thumbnails keep the UI responsive. Page renders run off the UI thread and obsolete renders are abandoned.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StaScheduler.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none
 Notes for next session:
-- Load still renders only page 1. A later show reuses the cached surface. Page-list rows have a fixed height, and a thumbnail is a cached raster of a visible row only.
-- Fragments are read once per page and only when highlight or text-select needs them. A normal page turn does not extract text.
-- Continuous scroll measures the current page, realizes the visible page and at most its neighbors, and does not build a slot for every page. This work stays on rewrite/viewer-surface. Do not merge and do not open a pull request.
+- Document open, page RenderToDrawing, and thumbnail raster run on the session STA worker. The UI applies a frozen drawing only after that render is still wanted.
+- SurfacePageView caches the rendered page content and updates the cache scale on zoom. Pan does not rebuild the drawing.
+- DocumentSession keeps a bounded set of rendered surfaces and releases unused ones. Thumbnail cache and on-screen-only thumbnail rows stay as they were. This work stays on rewrite/viewer-surface. Do not merge and do not open a pull request.
