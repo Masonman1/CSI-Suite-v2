@@ -983,17 +983,27 @@ public sealed class SurfaceHostTests
                     Assert.NotEqual(ltrBrush.Color, cadBrush.Color);
                     ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Default);
                     Assert.NotSame(firstDrawing, session.Pages[1].Content.Children[0]);
-                    Assert.Equal(firstBounds.Width, session.Pages[1].Content.Bounds.Width, 1);
-                    Assert.Equal(firstBounds.Height, session.Pages[1].Content.Bounds.Height, 1);
+                    Assert.True(session.Pages[1].Content.Bounds.Width < firstBounds.Width);
+                    Assert.True(session.Pages[1].Content.Bounds.Height < firstBounds.Height);
+                    Assert.Equal(firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale), session.Pages[1].Content.Bounds.Width, 1);
+                    Assert.Equal(firstBounds.Height * (CadRenderScale.Default / VectorPage.DipScale), session.Pages[1].Content.Bounds.Height, 1);
+                    var cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
+                    Assert.Equal(CadRenderScale.Default, cadShown.Transform.Value.M11, 3);
+                    Assert.Equal(-CadRenderScale.Default, cadShown.Transform.Value.M22, 3);
                     Assert.False(session.Pages.ContainsKey(2));
                     Assert.Null(view.ContentCache());
                     Assert.Equal(0, session.FragmentReads);
 
                     var cadDrawing = session.Pages[1].Content.Children[0];
+                    var cadBounds = session.Pages[1].Content.Bounds;
                     Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("0.6", scaleBox.Text);
                     ViewerTestHost.Until(() => session.Pages[1].Scale == 0.6);
                     Assert.NotSame(cadDrawing, session.Pages[1].Content.Children[0]);
+                    Assert.True(session.Pages[1].Content.Bounds.Width > cadBounds.Width);
+                    cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
+                    Assert.Equal(0.6, cadShown.Transform.Value.M11, 3);
+                    Assert.Equal(-0.6, cadShown.Transform.Value.M22, 3);
                     Assert.False(session.Pages.ContainsKey(2));
 
                     for (var step = 0; step < 8; step++)
@@ -1014,6 +1024,11 @@ public sealed class SurfaceHostTests
 
                     Assert.Equal("0.1", scaleBox.Text);
                     ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Minimum);
+                    Assert.True(session.Pages[1].Content.Bounds.Width < firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale));
+                    Assert.Equal(firstBounds.Width * (CadRenderScale.Minimum / VectorPage.DipScale), session.Pages[1].Content.Bounds.Width, 1);
+                    cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
+                    Assert.Equal(CadRenderScale.Minimum, cadShown.Transform.Value.M11, 3);
+                    Assert.Equal(-CadRenderScale.Minimum, cadShown.Transform.Value.M22, 3);
                     Assert.IsType<Button>(bar.FindName("CadScaleDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("0.1", scaleBox.Text);
 
@@ -1029,6 +1044,10 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[2].Scale == VectorPage.DipScale);
                     Assert.Equal(pageOneScale, session.Pages[1].Scale);
                     Assert.Same(pageOne, session.Pages[1].Content.Children[0]);
+                    Assert.True(session.Pages[2].Content.Bounds.Width > session.Pages[1].Content.Bounds.Width);
+                    var ltrShown = Assert.IsType<DrawingGroup>(session.Pages[2].Content.Children[0]);
+                    Assert.Equal(VectorPage.DipScale, ltrShown.Transform.Value.M11, 3);
+                    Assert.Equal(-VectorPage.DipScale, ltrShown.Transform.Value.M22, 3);
                     Assert.Null(view.ContentCache());
 
                     var shown = session.Pages[2].Content.Children[0];

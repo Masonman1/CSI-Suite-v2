@@ -100,15 +100,6 @@ internal sealed class PageSurface
         }
 
         var drawing = page.RenderToDrawing(scale);
-        if (scale != VectorPage.DipScale)
-        {
-            var fitted = new DrawingGroup();
-            fitted.Children.Add(drawing);
-            var factor = VectorPage.DipScale / scale;
-            fitted.Transform = new ScaleTransform(factor, factor);
-            drawing = fitted;
-        }
-
         if (drawing.CanFreeze)
         {
             drawing.Freeze();

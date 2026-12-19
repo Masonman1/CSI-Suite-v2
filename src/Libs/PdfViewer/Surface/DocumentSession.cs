@@ -133,7 +133,7 @@ internal sealed class DocumentSession : IDisposable
             if (count > 0)
             {
                 var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+                var geometry = pdfPage.GetGeometry(_renderScale);
                 first = new Size(geometry.PixelWidth, geometry.PixelHeight);
             }
 
@@ -308,7 +308,7 @@ internal sealed class DocumentSession : IDisposable
                     }
 
                     var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                    var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+                    var geometry = pdfPage.GetGeometry(scale);
                     return (PageSurface.RenderDrawing(pdfPage, scale), new Size(geometry.PixelWidth, geometry.PixelHeight), scale);
                 }).ConfigureAwait(true);
 
