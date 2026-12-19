@@ -25,8 +25,6 @@ internal sealed class DocumentSession : IDisposable
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
-    private double _bitmapDpi = PdfViewer.BitmapDpi.Default;
-    private bool _forceBitmap;
     private bool _disposed;
 
     public string? Path => _path;
@@ -40,44 +38,6 @@ internal sealed class DocumentSession : IDisposable
     public MarkupLayer Markup => _markup;
 
     internal int FragmentReads => _vector.FragmentReads;
-
-    internal double FallbackDpi => _bitmapDpi;
-
-    internal bool ForceBitmap => _forceBitmap;
-
-    internal void ApplyDisplay(bool forceBitmap, double dpi)
-    {
-        _forceBitmap = forceBitmap;
-        ApplyBitmapDpi(dpi);
-    }
-
-    internal void ApplyBitmapDpi(double dpi)
-    {
-        _bitmapDpi = PdfViewer.BitmapDpi.Clamp(dpi);
-    }
-
-    internal async Task RefreshPageAsync(int page)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (page < 1 || page > _pageCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(page));
-        }
-
-        if (_cancel.TryGetValue(page, out var cancel))
-        {
-            cancel.Cancel();
-        }
-
-        await OnUi(() =>
-        {
-            if (_pages.TryGetValue(page, out var surface))
-            {
-                surface.Invalidate();
-            }
-        }).ConfigureAwait(true);
-        await EnsureRenderedAsync(page).ConfigureAwait(true);
-    }
 
     public async Task<IReadOnlyList<PageFragment>> FragmentsAsync(int page)
     {
@@ -315,25 +275,14 @@ internal sealed class DocumentSession : IDisposable
 
     private async Task RenderAsync(int page, PageSurface surface, CancellationTokenSource cancel)
     {
-        var force = _forceBitmap;
         try
         {
-            if (force)
-            {
-                await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
-                return;
-            }
-
             await RaceAsync(page, surface, cancel).ConfigureAwait(true);
         }
         finally
         {
             _rendering.Remove(page);
             _cancel.Remove(page);
-            if (force)
-            {
-                cancel.Dispose();
-            }
         }
     }
 
@@ -424,7 +373,7 @@ internal sealed class DocumentSession : IDisposable
             return;
         }
 
-        var dpi = _bitmapDpi;
+        var dpi = PdfViewer.BitmapDpi.Default;
         var rendered = await Task.Run(
             () =>
             {
@@ -444,7 +393,7 @@ internal sealed class DocumentSession : IDisposable
 
         await OnUi(() =>
         {
-            if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface) || rendered.Item3 != _bitmapDpi)
+            if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface))
             {
                 return;
             }
@@ -491,17 +440,7 @@ internal sealed class DocumentSession : IDisposable
 
     private bool IsCurrent(PageSurface surface)
     {
-        if (!surface.IsRendered)
-        {
-            return false;
-        }
-
-        if (_forceBitmap || surface.IsBitmap)
-        {
-            return surface.IsBitmap && surface.Dpi == _bitmapDpi;
-        }
-
-        return !surface.IsBitmap;
+        return surface.IsRendered;
     }
 
     private void Touch(int page)

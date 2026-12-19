@@ -28,7 +28,6 @@
             <Setter Property="Stretch" Value="Uniform" />
         </Style>
     </Window.Resources>
-    <Grid>
     <DockPanel>
         <Border DockPanel.Dock="Top"
                 Background="{StaticResource App.ChromeBackground}"
@@ -500,9 +499,4 @@
             </Border>
         </Grid>
     </DockPanel>
-    <local:RenderModeBar x:Name="RenderModeBar"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Bottom"
-                         Margin="{StaticResource App.Padding}" />
-    </Grid>
 </Window>

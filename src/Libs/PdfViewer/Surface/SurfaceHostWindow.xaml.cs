@@ -58,8 +58,6 @@ public partial class SurfaceHostWindow : Window
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
         Closed += OnClosed;
-        RenderModeBar.Changed += OnRenderModeChanged;
-        RenderModeBar.DpiChanged += OnBitmapDpiChanged;
     }
 
     internal void Report(string message)
@@ -122,7 +120,6 @@ public partial class SurfaceHostWindow : Window
         DocumentSession? session = new DocumentSession();
         try
         {
-            session.ApplyDisplay(RenderModeBar.Cad, RenderModeBar.Dpi);
             await session.LoadAsync(path);
             if (session.PageCount < FirstPage)
             {
@@ -144,7 +141,6 @@ public partial class SurfaceHostWindow : Window
                 await _primary.Ready;
             }
 
-            SyncSpinner();
             EnableNavigation();
             Fault.Text = string.Empty;
         }
@@ -223,107 +219,6 @@ public partial class SurfaceHostWindow : Window
     private void OnExit(object sender, RoutedEventArgs e)
     {
         Close();
-    }
-
-    private async void OnRenderModeChanged(object? sender, EventArgs e)
-    {
-        if (_session is not DocumentSession session)
-        {
-            return;
-        }
-
-        try
-        {
-            var page = CurrentNumber();
-            if (page < FirstPage)
-            {
-                return;
-            }
-
-            session.ApplyDisplay(RenderModeBar.Cad, RenderModeBar.Dpi);
-            RenderModeBar.SetSpinnerVisible(false);
-            await session.RefreshPageAsync(page);
-            SyncSpinner();
-            Fault.Text = string.Empty;
-        }
-        catch (IOException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidDataException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (NotSupportedException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (FormatException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            ShowFault(ex);
-        }
-    }
-
-    private async void OnBitmapDpiChanged(object? sender, EventArgs e)
-    {
-        if (_session is not DocumentSession session)
-        {
-            return;
-        }
-
-        try
-        {
-            var page = CurrentNumber();
-            if (page < FirstPage)
-            {
-                return;
-            }
-
-            session.ApplyBitmapDpi(RenderModeBar.Dpi);
-            await session.RefreshPageAsync(page);
-            SyncSpinner();
-            Fault.Text = string.Empty;
-        }
-        catch (IOException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidDataException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (NotSupportedException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (FormatException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            ShowFault(ex);
-        }
     }
 
     private void OnDelete(object sender, RoutedEventArgs e)
@@ -497,12 +392,10 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        RenderModeBar.SetSpinnerVisible(false);
         pane.Show(session, page, record: true);
         ShowProperties();
         EnableNavigation();
         pane.FocusPage();
-        _ = SyncSpinnerWhenReadyAsync(pane);
     }
 
     private void OnPaneActivated(object? sender, EventArgs e)
@@ -1355,31 +1248,6 @@ public partial class SurfaceHostWindow : Window
         return null;
     }
 
-    private int CurrentNumber()
-    {
-        if (_focus is DocumentPane pane && pane.Number >= FirstPage)
-        {
-            return pane.Number;
-        }
-
-        return _pageNumber;
-    }
-
-    private async Task SyncSpinnerWhenReadyAsync(DocumentPane pane)
-    {
-        await pane.Ready.ConfigureAwait(true);
-        if (_focus == pane)
-        {
-            SyncSpinner();
-        }
-    }
-
-    private void SyncSpinner()
-    {
-        var bitmap = CurrentPage() is PageSurface page && page.IsRendered && page.IsBitmap;
-        RenderModeBar.SetSpinnerVisible(bitmap);
-    }
-
     private IMarkup? SelectedMarkup()
     {
         return CurrentPage()?.Selected;
@@ -1571,8 +1439,6 @@ public partial class SurfaceHostWindow : Window
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
-        RenderModeBar.Changed -= OnRenderModeChanged;
-        RenderModeBar.DpiChanged -= OnBitmapDpiChanged;
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

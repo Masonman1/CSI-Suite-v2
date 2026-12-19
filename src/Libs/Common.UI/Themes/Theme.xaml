@@ -31,5 +31,4 @@
     <SolidColorBrush x:Key="App.Border" Color="#D0CBC0" />
     <SolidColorBrush x:Key="App.ActiveTool" Color="#D9D3C5" />
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="App.CadMode" Color="#2F6FED" />
 </ResourceDictionary>

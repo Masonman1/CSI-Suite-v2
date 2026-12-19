@@ -935,16 +935,17 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Render_mode_toggle_forces_a_bitmap_and_dpi_spinner_on_the_current_page()
+    public void Surface_host_has_no_render_mode_or_dpi_control()
     {
         var settings = TempFiles.NewPath();
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var letter = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var heavy = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
             PdfDocumentBuilder.Create()
                 .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
-                .Save(path);
+                .Save(letter);
+            SaveHeavy(heavy, 700000);
             ViewerTestHost.Run(() =>
             {
                 var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
@@ -953,101 +954,35 @@ public sealed class SurfaceHostTests
                     window.Show();
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
                     ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
-                    var bar = Assert.IsType<RenderModeBar>(window.FindName("RenderModeBar"));
-                    var mode = Assert.IsType<Button>(bar.FindName("RenderModeButton"));
-                    var spinner = Assert.IsType<DockPanel>(bar.FindName("BitmapDpiSpinner"));
-                    var dpiBox = Assert.IsType<TextBox>(bar.FindName("BitmapDpiBox"));
-                    Assert.Equal("LTR", mode.Content);
-                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
-                    Assert.Equal(HorizontalAlignment.Right, bar.HorizontalAlignment);
-                    Assert.Equal(VerticalAlignment.Bottom, bar.VerticalAlignment);
-                    Assert.Null(bar.FindName("CadScaleSpinner"));
-                    var ltrBrush = Assert.IsType<SolidColorBrush>(mode.Background);
-                    Assert.Equal(((SolidColorBrush)window.FindResource("App.ToolBackground")).Color, ltrBrush.Color);
+                    Assert.Null(window.FindName("RenderModeBar"));
+                    Assert.Null(window.FindName("RenderModeButton"));
+                    Assert.Null(window.FindName("BitmapDpiSpinner"));
+                    Assert.Null(window.FindName("BitmapDpiBox"));
+                    Assert.Null(window.FindName("CadScaleSpinner"));
 
-                    var opening = window.OpenDocumentAsync(path);
+                    var opening = window.OpenDocumentAsync(letter);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.False(session.Pages[1].IsBitmap);
                     Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
-                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
-                    var firstDrawing = session.Pages[1].Content.Children[0];
-                    var firstBounds = session.Pages[1].Content.Bounds;
-                    Assert.False(session.Pages.ContainsKey(2));
+                    var letterDrawing = session.Pages[1].Content.Children[0];
+                    Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.Same(letterDrawing, session.Pages[1].Content.Children[0]);
+                    Assert.Null(view.ContentCache());
 
-                    mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("CAD", mode.Content);
-                    var cadBrush = Assert.IsType<SolidColorBrush>(mode.Background);
-                    Assert.Equal(((SolidColorBrush)window.FindResource("App.CadMode")).Color, cadBrush.Color);
-                    Assert.NotEqual(ltrBrush.Color, cadBrush.Color);
-                    ViewerTestHost.Until(() => session.Pages[1].IsBitmap && spinner.Visibility == Visibility.Visible);
-                    Assert.Equal("150", dpiBox.Text);
-                    Assert.NotSame(firstDrawing, session.Pages[1].Content.Children[0]);
-                    Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]);
-                    Assert.Equal(session.PageSize(1).Width, session.Pages[1].Content.Bounds.Width, 1);
-                    Assert.Equal(session.PageSize(1).Height, session.Pages[1].Content.Bounds.Height, 1);
+                    var heavyOpen = window.OpenDocumentAsync(heavy);
+                    ViewerTestHost.Until(() => heavyOpen.IsCompleted, 20000);
+                    heavyOpen.GetAwaiter().GetResult();
+                    session = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.True(session.Pages[1].IsBitmap);
                     Assert.Equal(BitmapDpi.Default, session.Pages[1].Dpi);
-                    Assert.False(session.Pages.ContainsKey(2));
-                    Assert.Null(view.ContentCache());
-                    Assert.Equal(0, session.FragmentReads);
-
-                    var cadDrawing = session.Pages[1].Content.Children[0];
-                    var cadBitmap = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<ImageDrawing>(cadDrawing).ImageSource);
-                    Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("175", dpiBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Dpi == 175);
-                    Assert.NotSame(cadDrawing, session.Pages[1].Content.Children[0]);
-                    var raised = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]).ImageSource);
-                    Assert.True(raised.PixelWidth > cadBitmap.PixelWidth);
-                    Assert.Equal(session.PageSize(1).Width, session.Pages[1].Content.Bounds.Width, 1);
-                    Assert.False(session.Pages.ContainsKey(2));
-
-                    for (var step = 0; step < 8; step++)
-                    {
-                        Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }
-
-                    Assert.Equal("300", dpiBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Dpi == BitmapDpi.Maximum);
-                    Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("300", dpiBox.Text);
-                    Assert.Equal(BitmapDpi.Maximum, session.Pages[1].Dpi);
-
-                    for (var step = 0; step < 12; step++)
-                    {
-                        Assert.IsType<Button>(bar.FindName("BitmapDpiDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }
-
-                    Assert.Equal("100", dpiBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Dpi == BitmapDpi.Minimum);
-                    Assert.IsType<Button>(bar.FindName("BitmapDpiDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("100", dpiBox.Text);
-
-                    var shownBitmap = session.Pages[1].Content.Children[0];
+                    Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]);
+                    Assert.DoesNotContain(session.Pages[1].Content.Children, child => child is DrawingGroup);
+                    var shown = session.Pages[1].Content.Children[0];
                     Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    Assert.Same(shownBitmap, session.Pages[1].Content.Children[0]);
-                    Assert.Null(view.ContentCache());
-
-                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Pages[2].IsBitmap);
-                    Assert.Equal(BitmapDpi.Minimum, session.Pages[2].Dpi);
-                    Assert.IsType<ImageDrawing>(session.Pages[2].Content.Children[0]);
-                    var pageOne = session.Pages[1].Content.Children[0];
-                    var pageOneDpi = session.Pages[1].Dpi;
-
-                    mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("LTR", mode.Content);
-                    ViewerTestHost.Until(() => !session.Pages[2].IsBitmap && spinner.Visibility == Visibility.Collapsed);
-                    Assert.Equal(pageOneDpi, session.Pages[1].Dpi);
-                    Assert.Same(pageOne, session.Pages[1].Content.Children[0]);
-                    Assert.IsType<DrawingGroup>(session.Pages[2].Content.Children[0]);
-                    Assert.Null(view.ContentCache());
-
-                    var shown = session.Pages[2].Content.Children[0];
-                    Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    Assert.Same(shown, session.Pages[2].Content.Children[0]);
+                    Assert.Same(shown, session.Pages[1].Content.Children[0]);
                     Assert.Null(view.ContentCache());
                     Assert.Equal(0, session.FragmentReads);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
@@ -1062,11 +997,33 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(settings);
-            if (File.Exists(path))
+            if (File.Exists(letter))
             {
-                File.Delete(path);
+                File.Delete(letter);
+            }
+
+            if (File.Exists(heavy))
+            {
+                File.Delete(heavy);
             }
         }
+    }
+
+    private static void SaveHeavy(string path, int lines)
+    {
+        PdfDocumentBuilder.Create()
+            .AddPage(page =>
+            {
+                var pathBuilder = page.AddPath();
+                pathBuilder.MoveTo(36, 36);
+                for (var index = 0; index < lines; index++)
+                {
+                    pathBuilder.LineTo(36 + (index % 540), 36 + ((index * 3) % 720));
+                }
+
+                pathBuilder.Stroke(global::PdfLibrary.Builder.Page.PdfColor.Black, 0.4);
+            })
+            .Save(path);
     }
 
     private static void AssertIcons(

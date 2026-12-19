@@ -129,11 +129,6 @@ internal sealed class PageSurface
         Rendered?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void Invalidate()
-    {
-        _rendered = false;
-    }
-
     public void Attach(ISurfaceTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
