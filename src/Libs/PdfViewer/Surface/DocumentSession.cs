@@ -8,6 +8,7 @@ namespace PdfViewer;
 internal sealed class DocumentSession : IDisposable
 {
     private readonly Dictionary<int, PageSurface> _pages = [];
+    private readonly Dictionary<int, ImageSource> _thumbs = [];
     private readonly Dictionary<int, List<IMarkup>> _pending = [];
     private readonly MarkupLayer _markup = new();
     private readonly VectorPage _vector = new();
@@ -24,6 +25,8 @@ internal sealed class DocumentSession : IDisposable
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = [];
 
     public MarkupLayer Markup => _markup;
+
+    internal int FragmentReads => _vector.FragmentReads;
 
     public IReadOnlyList<PageFragment> Fragments(int page)
     {
@@ -52,12 +55,27 @@ internal sealed class DocumentSession : IDisposable
             throw new ArgumentOutOfRangeException(nameof(page));
         }
 
-        var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-        var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-        var scale = Math.Min(width / geometry.PixelWidth, height / geometry.PixelHeight);
-        var drawing = pdfPage.RenderToDrawing(VectorPage.DipScale * scale);
-        var thumb = pdfPage.GetGeometry(VectorPage.DipScale * scale);
-        return drawing.ToPageImage(thumb.PixelWidth, thumb.PixelHeight);
+        if (_thumbs.TryGetValue(page, out var cached))
+        {
+            return cached;
+        }
+
+        Drawing drawing;
+        if (_pages.TryGetValue(page, out var surface) && surface.IsRendered)
+        {
+            drawing = surface.Content;
+        }
+        else
+        {
+            var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+            var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+            var scale = Math.Min(width / geometry.PixelWidth, height / geometry.PixelHeight);
+            drawing = pdfPage.RenderToDrawing(VectorPage.DipScale * scale);
+        }
+
+        var thumb = PageThumb.FromDrawing(drawing, width, height);
+        _thumbs.Add(page, thumb);
+        return thumb;
     }
 
     public PageSurface Page(int page)
@@ -71,6 +89,7 @@ internal sealed class DocumentSession : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _pages.Clear();
+        _thumbs.Clear();
         _pending.Clear();
         _markup.Clear();
         Bookmarks = [];
@@ -134,6 +153,7 @@ internal sealed class DocumentSession : IDisposable
 
         _disposed = true;
         _pages.Clear();
+        _thumbs.Clear();
         _pending.Clear();
         Bookmarks = [];
         _path = null;

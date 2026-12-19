@@ -12,7 +12,10 @@ internal sealed class VectorPage : IDisposable
     internal const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;
 
     private readonly Dictionary<int, (DrawingImage Image, Size Size)> _pages = new();
+    private readonly Dictionary<int, IReadOnlyList<PageFragment>> _fragments = new();
     private PdfDocument? _document;
+
+    internal int FragmentReads { get; private set; }
 
     internal PdfDocument Document => _document ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
 
@@ -71,7 +74,15 @@ internal sealed class VectorPage : IDisposable
             return Array.Empty<PageFragment>();
         }
 
-        return PageFragments.Read(_document.GetPage(page - 1));
+        if (_fragments.TryGetValue(page, out var cached))
+        {
+            return cached;
+        }
+
+        FragmentReads++;
+        var read = PageFragments.Read(_document.GetPage(page - 1));
+        _fragments[page] = read;
+        return read;
     }
 
     public void Dispose()
@@ -82,6 +93,8 @@ internal sealed class VectorPage : IDisposable
     private void Close()
     {
         _pages.Clear();
+        _fragments.Clear();
+        FragmentReads = 0;
         _document?.Dispose();
         _document = null;
     }

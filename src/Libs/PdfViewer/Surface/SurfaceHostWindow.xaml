@@ -468,6 +468,9 @@
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Height" Value="{StaticResource App.PageRowHeight}" />
                                         </Style>
                                     </ListBox.ItemContainerStyle>
                                 </ListBox>

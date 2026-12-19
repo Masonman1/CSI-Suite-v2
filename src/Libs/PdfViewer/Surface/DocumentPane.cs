@@ -6,11 +6,14 @@ namespace PdfViewer;
 internal sealed class DocumentPane
 {
     private readonly Dictionary<int, PageViewState> _memory = [];
-    private readonly List<Border> _slots = [];
-    private readonly List<Size> _sizes = [];
+    private readonly Dictionary<int, Border> _shown = [];
+    private readonly Dictionary<int, Size> _known = [];
     private readonly Thickness _gap;
     private DocumentSession? _session;
     private Action<double, double>? _scrollBy;
+    private Border? _lead;
+    private Border? _tail;
+    private Size _estimate;
     private bool _quiet;
     private bool _suppressScroll;
     private bool _hand;
@@ -140,7 +143,7 @@ internal sealed class DocumentPane
         Scrolling = true;
         Page.Visibility = Visibility.Collapsed;
         Scroll.Visibility = Visibility.Visible;
-        Build(session);
+        OpenColumn(session);
         ScrollToPage(_page, record: false);
         _quiet = false;
         ApplyPanTarget();
@@ -200,14 +203,14 @@ internal sealed class DocumentPane
         ArgumentNullException.ThrowIfNull(session);
         if (Scrolling)
         {
-            var size = session.PageSize(_page);
+            var size = Known(session, _page);
             if (size.Width <= 0 || Scroll.ViewportWidth <= 0)
             {
                 return;
             }
 
             _scrollZoom = SurfacePageView.ClampZoom(Scroll.ViewportWidth / size.Width);
-            LayoutSlots();
+            LayoutShown();
             ScrollToPage(_page, record: true);
             return;
         }
@@ -223,6 +226,11 @@ internal sealed class DocumentPane
         _zoomTool = zoom;
         ApplyTools(Page);
         EachColumn(ApplyTools);
+        if (text)
+        {
+            SupplyText();
+        }
+
         ApplyPanTarget();
     }
 
@@ -241,21 +249,20 @@ internal sealed class DocumentPane
             return;
         }
 
-        Attach?.Invoke(_page, _session.Page(_page));
+        AttachPage(_page);
         if (!Scrolling)
         {
             return;
         }
 
-        for (var index = 0; index < _slots.Count; index++)
+        foreach (var pair in _shown)
         {
-            if (_slots[index].Child is not SurfacePageView)
+            if (pair.Key == _page)
             {
                 continue;
             }
 
-            var page = index + 1;
-            Attach?.Invoke(page, _session.Page(page));
+            AttachPage(pair.Key);
         }
     }
 
@@ -266,7 +273,7 @@ internal sealed class DocumentPane
             return Page.SelectedText;
         }
 
-        foreach (var slot in _slots)
+        foreach (var slot in _shown.Values)
         {
             if (slot.Child is SurfacePageView view && view.SelectedText.Length > 0)
             {
@@ -285,8 +292,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        var index = _page - 1;
-        if (index >= 0 && index < _slots.Count && _slots[index].Child is SurfacePageView view)
+        if (_shown.TryGetValue(_page, out var slot) && slot.Child is SurfacePageView view)
         {
             view.Focus();
             return;
@@ -295,9 +301,18 @@ internal sealed class DocumentPane
         Scroll.Focus();
     }
 
+    private void AttachPage(int page)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        Attach?.Invoke(page, _session.Page(page));
+    }
+
     private void PresentSingle(DocumentSession session, int page, bool record)
     {
-        session.EnsureRendered(page);
         var surface = session.Page(page);
         if (_memory.TryGetValue(page, out var state))
         {
@@ -305,7 +320,11 @@ internal sealed class DocumentPane
             surface.Pan(state.PanX, state.PanY);
         }
 
-        Page.SetFragments(session.Fragments(page));
+        if (_text)
+        {
+            Page.SetFragments(session.Fragments(page));
+        }
+
         Page.Show(surface);
         _page = page;
         Attach?.Invoke(page, surface);
@@ -368,7 +387,6 @@ internal sealed class DocumentPane
             return;
         }
 
-        LayoutSlots();
         Realize(_session);
         var page = PageAt(Scroll.VerticalOffset);
         if (page == _page)
@@ -409,36 +427,136 @@ internal sealed class DocumentPane
         PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Build(DocumentSession session)
+    private void OpenColumn(DocumentSession session)
     {
         ClearColumn();
-        for (var page = 1; page <= session.PageCount; page++)
-        {
-            var size = session.PageSize(page);
-            _sizes.Add(size);
-            var slot = new Border
-            {
-                Background = Scroll.Background,
-                Margin = _gap,
-                Tag = page
-            };
-            _slots.Add(slot);
-            Column.Children.Add(slot);
-        }
-
-        LayoutSlots();
+        _estimate = session.PageSize(_page);
+        _known[_page] = _estimate;
+        _lead = new Border();
+        _tail = new Border();
+        Column.Children.Add(_lead);
+        Column.Children.Add(_tail);
+        PlaceSpacers();
     }
 
-    private void LayoutSlots()
+    private void Realize(DocumentSession session)
     {
-        var viewWidth = Scroll.ViewportWidth;
-        for (var index = 0; index < _slots.Count; index++)
+        if (_lead is null || _tail is null || session.PageCount < 1)
         {
-            var size = _sizes[index];
+            return;
+        }
+
+        var top = Scroll.VerticalOffset;
+        var viewport = Scroll.ViewportHeight;
+        if (viewport <= 0)
+        {
+            viewport = SlotHeight(_page > 0 ? _page : 1);
+        }
+
+        var current = PageAt(top);
+        var first = Math.Max(1, current - 1);
+        var last = Math.Min(session.PageCount, current + 1);
+        var bottom = top + viewport;
+        ReleaseOutside(first, last, top, bottom);
+        for (var page = first; page <= last; page++)
+        {
+            if (Intersects(page, top, bottom))
+            {
+                Ensure(session, page);
+            }
+        }
+
+        PlaceSpacers();
+        LayoutShown();
+    }
+
+    private void ReleaseOutside(int first, int last, double top, double bottom)
+    {
+        var remove = new List<int>();
+        foreach (var pair in _shown)
+        {
+            if (pair.Key < first || pair.Key > last || !Intersects(pair.Key, top, bottom))
+            {
+                remove.Add(pair.Key);
+            }
+        }
+
+        foreach (var page in remove)
+        {
+            var slot = _shown[page];
+            if (slot.Child is SurfacePageView view)
+            {
+                view.ViewChanged -= OnColumnViewChanged;
+                view.SelectionChanged -= OnSelectionChanged;
+                view.PreviewMouseDown -= OnPreviewMouseDown;
+            }
+
+            Column.Children.Remove(slot);
+            _shown.Remove(page);
+        }
+    }
+
+    private void Ensure(DocumentSession session, int page)
+    {
+        if (_shown.ContainsKey(page))
+        {
+            return;
+        }
+
+        var surface = session.Page(page);
+        var view = new SurfacePageView();
+        view.SetWheelEnabled(false);
+        view.ViewChanged += OnColumnViewChanged;
+        view.SelectionChanged += OnSelectionChanged;
+        view.PreviewMouseDown += OnPreviewMouseDown;
+        if (_text)
+        {
+            view.SetFragments(session.Fragments(page));
+        }
+
+        view.Show(surface);
+        ApplyTools(view);
+        var slot = new Border
+        {
+            Background = Scroll.Background,
+            Margin = _gap,
+            Tag = page,
+            Child = view
+        };
+        _shown.Add(page, slot);
+        Insert(slot, page);
+        Attach?.Invoke(page, surface);
+    }
+
+    private void Insert(Border slot, int page)
+    {
+        var index = 1;
+        for (var cursor = 1; cursor < Column.Children.Count - 1; cursor++)
+        {
+            if (Column.Children[cursor] is Border border && border.Tag is int other && other < page)
+            {
+                index = cursor + 1;
+            }
+        }
+
+        Column.Children.Insert(index, slot);
+    }
+
+    private void LayoutShown()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var viewWidth = Scroll.ViewportWidth;
+        foreach (var pair in _shown)
+        {
+            var size = Known(_session, pair.Key);
             var scaledWidth = size.Width * _scrollZoom;
             var scaledHeight = size.Height * _scrollZoom;
             var width = viewWidth > scaledWidth ? viewWidth : scaledWidth;
-            var slot = _slots[index];
+            var slot = pair.Value;
             slot.Width = width;
             slot.Height = scaledHeight;
             if (slot.Child is not SurfacePageView view)
@@ -451,54 +569,37 @@ internal sealed class DocumentPane
         }
     }
 
-    private void Realize(DocumentSession session)
+    private void PlaceSpacers()
     {
-        if (_slots.Count == 0)
+        if (_lead is null || _tail is null || _session is null)
         {
             return;
         }
 
-        var top = Scroll.VerticalOffset;
-        var viewport = Scroll.ViewportHeight;
-        var bottom = viewport > 0 ? top + viewport : top + _slots[0].Height + _slots[0].Margin.Top + _slots[0].Margin.Bottom;
-        var y = 0d;
-        for (var index = 0; index < _slots.Count; index++)
+        var first = _session.PageCount + 1;
+        var last = 0;
+        foreach (var page in _shown.Keys)
         {
-            var slot = _slots[index];
-            var slotHeight = SlotHeight(slot);
-            var visible = slotHeight > 0 && y < bottom && y + slotHeight > top;
-            if (visible)
+            if (page < first)
             {
-                Ensure(session, index);
+                first = page;
             }
 
-            y += slotHeight;
+            if (page > last)
+            {
+                last = page;
+            }
         }
-    }
 
-    private void Ensure(DocumentSession session, int index)
-    {
-        var slot = _slots[index];
-        if (slot.Child is SurfacePageView)
+        if (last < 1)
         {
+            _lead.Height = 0;
+            _tail.Height = Extent();
             return;
         }
 
-        var page = index + 1;
-        session.EnsureRendered(page);
-        var view = new SurfacePageView();
-        view.SetWheelEnabled(false);
-        view.ViewChanged += OnColumnViewChanged;
-        view.SelectionChanged += OnSelectionChanged;
-        view.PreviewMouseDown += OnPreviewMouseDown;
-        view.SetFragments(session.Fragments(page));
-        view.Show(session.Page(page));
-        ApplyTools(view);
-        var scaled = _sizes[index].Width * _scrollZoom;
-        var panX = slot.Width > scaled ? (slot.Width - scaled) / 2 : 0;
-        view.ApplyCamera(_scrollZoom, panX, 0, notify: false);
-        slot.Child = view;
-        Attach?.Invoke(page, session.Page(page));
+        _lead.Height = OffsetOf(first);
+        _tail.Height = Math.Max(0, Extent() - OffsetOf(last + 1));
     }
 
     private void ScrollToPage(int page, bool record)
@@ -509,9 +610,9 @@ internal sealed class DocumentPane
         _suppressScroll = false;
         if (_session is not null)
         {
-            LayoutSlots();
             Realize(_session);
         }
+
         if (!record)
         {
             return;
@@ -536,7 +637,8 @@ internal sealed class DocumentPane
 
         var page = _page;
         _scrollZoom = next;
-        LayoutSlots();
+        LayoutShown();
+        PlaceSpacers();
         ScrollToPage(page, record: true);
     }
 
@@ -551,9 +653,22 @@ internal sealed class DocumentPane
 
     private void ClearColumn()
     {
+        foreach (var slot in _shown.Values)
+        {
+            if (slot.Child is SurfacePageView view)
+            {
+                view.ViewChanged -= OnColumnViewChanged;
+                view.SelectionChanged -= OnSelectionChanged;
+                view.PreviewMouseDown -= OnPreviewMouseDown;
+            }
+        }
+
         Column.Children.Clear();
-        _slots.Clear();
-        _sizes.Clear();
+        _shown.Clear();
+        _known.Clear();
+        _lead = null;
+        _tail = null;
+        _estimate = default;
     }
 
     private void ApplyTools(SurfacePageView view)
@@ -572,6 +687,28 @@ internal sealed class DocumentPane
         EachColumn(view => view.SetPanTarget(Scrolling && (_hand || _space) ? _scrollBy : null));
     }
 
+    private void SupplyText()
+    {
+        if (_session is null || _page < 1)
+        {
+            return;
+        }
+
+        if (!Scrolling)
+        {
+            Page.SetFragments(_session.Fragments(_page));
+            return;
+        }
+
+        foreach (var pair in _shown)
+        {
+            if (pair.Value.Child is SurfacePageView view)
+            {
+                view.SetFragments(_session.Fragments(pair.Key));
+            }
+        }
+    }
+
     private void ScrollBy(double dx, double dy)
     {
         Scroll.ScrollToHorizontalOffset(Scroll.HorizontalOffset - dx);
@@ -580,7 +717,7 @@ internal sealed class DocumentPane
 
     private void EachColumn(Action<SurfacePageView> apply)
     {
-        foreach (var slot in _slots)
+        foreach (var slot in _shown.Values)
         {
             if (slot.Child is SurfacePageView view)
             {
@@ -591,7 +728,7 @@ internal sealed class DocumentPane
 
     private bool ColumnEditing()
     {
-        foreach (var slot in _slots)
+        foreach (var slot in _shown.Values)
         {
             if (slot.Child is SurfacePageView view && view.IsEditing)
             {
@@ -604,11 +741,11 @@ internal sealed class DocumentPane
 
     private int PageOf(SurfacePageView view)
     {
-        for (var index = 0; index < _slots.Count; index++)
+        foreach (var pair in _shown)
         {
-            if (ReferenceEquals(_slots[index].Child, view))
+            if (ReferenceEquals(pair.Value.Child, view))
             {
-                return index + 1;
+                return pair.Key;
             }
         }
 
@@ -617,40 +754,81 @@ internal sealed class DocumentPane
 
     private int PageAt(double offset)
     {
-        var y = 0d;
-        for (var index = 0; index < _slots.Count; index++)
+        if (_session is null || _session.PageCount < 1)
         {
-            var height = SlotHeight(_slots[index]);
+            return _page;
+        }
+
+        var y = 0d;
+        for (var page = 1; page <= _session.PageCount; page++)
+        {
+            var height = SlotHeight(page);
             if (offset < y + height)
             {
-                return index + 1;
+                return page;
             }
 
             y += height;
         }
 
-        return _slots.Count > 0 ? _slots.Count : _page;
+        return _session.PageCount;
     }
 
     private double OffsetOf(int page)
     {
         var y = 0d;
         var last = page - 1;
-        if (last > _slots.Count)
+        if (_session is not null && last > _session.PageCount)
         {
-            last = _slots.Count;
+            last = _session.PageCount;
         }
 
-        for (var index = 0; index < last; index++)
+        for (var index = 1; index <= last; index++)
         {
-            y += SlotHeight(_slots[index]);
+            y += SlotHeight(index);
         }
 
         return y;
     }
 
-    private static double SlotHeight(Border slot)
+    private double Extent()
     {
-        return slot.Height + slot.Margin.Top + slot.Margin.Bottom;
+        if (_session is null)
+        {
+            return 0;
+        }
+
+        var total = 0d;
+        for (var page = 1; page <= _session.PageCount; page++)
+        {
+            total += SlotHeight(page);
+        }
+
+        return total;
+    }
+
+    private bool Intersects(int page, double top, double bottom)
+    {
+        var start = OffsetOf(page);
+        var height = SlotHeight(page);
+        return height > 0 && start < bottom && start + height > top;
+    }
+
+    private double SlotHeight(int page)
+    {
+        var size = _known.TryGetValue(page, out var known) ? known : _estimate;
+        return (size.Height * _scrollZoom) + _gap.Top + _gap.Bottom;
+    }
+
+    private Size Known(DocumentSession session, int page)
+    {
+        if (_known.TryGetValue(page, out var size))
+        {
+            return size;
+        }
+
+        size = session.PageSize(page);
+        _known[page] = size;
+        return size;
     }
 }

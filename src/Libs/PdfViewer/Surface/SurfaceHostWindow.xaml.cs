@@ -972,7 +972,13 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, session.Fragments(page)));
+        IReadOnlyList<PageFragment> fragments = [];
+        if (defaults.Kind == SurfaceToolKind.Highlight)
+        {
+            fragments = session.Fragments(page);
+        }
+
+        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, fragments));
     }
 
     private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)

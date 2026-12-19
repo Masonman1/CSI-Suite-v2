@@ -505,6 +505,7 @@ public sealed class SurfaceHostTests
                     Assert.True(session.Pages.ContainsKey(1));
                     Assert.False(session.Pages.ContainsKey(2));
                     Assert.False(session.Pages.ContainsKey(300));
+                    Assert.Equal(0, session.FragmentReads);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && RealizedThumbs(list) > 0, 10000);
                     var realized = 0;
                     ViewerTestHost.Until(() =>
@@ -520,6 +521,11 @@ public sealed class SurfaceHostTests
                     Assert.Null(list.ItemContainerGenerator.ContainerFromIndex(299));
                     Assert.Single(session.Pages);
                     Assert.False(session.Pages.ContainsKey(2));
+                    var rowHeight = (double)window.FindResource("App.PageRowHeight");
+                    var firstRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+                    Assert.Equal(rowHeight, firstRow.Height);
+                    Assert.Equal(rowHeight, firstRow.ActualHeight);
+                    Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(ThumbImage(firstRow));
                     list.ScrollIntoView(list.Items[299]);
                     list.UpdateLayout();
                     ViewerTestHost.Until(() => ShownThumb(list, 299), 10000);
@@ -530,6 +536,26 @@ public sealed class SurfaceHostTests
                     Assert.True(session.Pages.ContainsKey(1));
                     Assert.False(session.Pages.ContainsKey(2));
                     Assert.False(session.Pages.ContainsKey(300));
+                    Assert.Equal(0, session.FragmentReads);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => field.Text == "2");
+                    Assert.True(session.Pages.ContainsKey(2));
+                    Assert.True(session.Pages[2].IsRendered);
+                    Assert.False(session.Pages.ContainsKey(3));
+                    var pageTwo = session.Pages[2].Content.Children[0];
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => field.Text == "1");
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => field.Text == "2");
+                    Assert.Same(pageTwo, session.Pages[2].Content.Children[0]);
+                    Assert.Equal(0, session.FragmentReads);
+                    Assert.IsType<Button>(window.FindName("SelectTextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(session.FragmentReads > 0);
+                    Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));
+                    Assert.True(column.Children.Count <= 5);
+                    Assert.True(column.Children.Count < session.PageCount);
+                    Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -815,9 +841,9 @@ public sealed class SurfaceHostTests
     private static int RealizedThumbs(ListBox list)
     {
         var count = 0;
-        for (var index = 0; index < list.Items.Count; index++)
+        foreach (var item in RealizedRows(list))
         {
-            if (ShownThumb(list, index))
+            if (item.Content is StackPanel)
             {
                 count++;
             }
@@ -830,6 +856,52 @@ public sealed class SurfaceHostTests
     {
         return list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item
             && item.Content is StackPanel;
+    }
+
+    private static IEnumerable<ListBoxItem> RealizedRows(ListBox list)
+    {
+        if (ItemsPanel(list) is not Panel panel)
+        {
+            yield break;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(panel);
+        for (var index = 0; index < count; index++)
+        {
+            if (VisualTreeHelper.GetChild(panel, index) is ListBoxItem item)
+            {
+                yield return item;
+            }
+        }
+    }
+
+    private static Panel? ItemsPanel(DependencyObject root)
+    {
+        if (root is VirtualizingPanel panel)
+        {
+            return panel;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = ItemsPanel(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static System.Windows.Media.ImageSource ThumbImage(ListBoxItem item)
+    {
+        var stack = Assert.IsType<StackPanel>(item.Content);
+        var frame = Assert.IsType<Border>(stack.Children[0]);
+        var plate = Assert.IsType<System.Windows.Shapes.Rectangle>(frame.Child);
+        var brush = Assert.IsType<System.Windows.Media.ImageBrush>(plate.Fill);
+        return brush.ImageSource;
     }
 
     private static void AssertNoRectangles(DependencyObject node)

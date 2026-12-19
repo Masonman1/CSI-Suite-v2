@@ -501,8 +501,11 @@ public sealed class SurfaceTests
                 Assert.False(session.Pages.ContainsKey(2));
                 var thumbnail = session.Thumbnail(2, 96, 128);
                 Assert.NotNull(thumbnail);
+                Assert.IsAssignableFrom<BitmapSource>(thumbnail);
+                Assert.IsNotType<DrawingImage>(thumbnail);
                 Assert.True(thumbnail.Width > 0);
                 Assert.True(thumbnail.Height > 0);
+                Assert.Same(thumbnail, session.Thumbnail(2, 96, 128));
                 Assert.Single(session.Pages);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
@@ -559,6 +562,95 @@ public sealed class SurfaceTests
                 Assert.Same(secondDrawing, second.Content.Children[0]);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
                 Assert.False(session.Pages.ContainsKey(3));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Second_show_of_page_one_does_not_render_again()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Single(session.Pages);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.False(session.Pages.ContainsKey(2));
+                var first = session.Page(1);
+                var drawing = first.Content.Children[0];
+                Assert.Same(first, session.Page(1));
+                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+                Assert.Single(session.Pages);
+
+                var pane = Pane();
+                pane.Show(session, 1, record: false);
+                pane.Show(session, 2, record: false);
+                Assert.True(session.Pages.ContainsKey(2));
+                Assert.True(session.Pages[2].IsRendered);
+                var second = session.Pages[2].Content.Children[0];
+                pane.Show(session, 1, record: false);
+                pane.Show(session, 2, record: false);
+                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+                Assert.Same(second, session.Pages[2].Content.Children[0]);
+                Assert.Equal(0, session.FragmentReads);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Fragments_for_a_page_are_produced_once_and_reused()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Equal(0, session.FragmentReads);
+                var pane = Pane();
+                pane.Show(session, 1, record: false);
+                pane.Show(session, 2, record: false);
+                Assert.Equal(0, session.FragmentReads);
+
+                var first = session.Fragments(2);
+                Assert.Equal(1, session.FragmentReads);
+                Assert.NotEmpty(first);
+                var again = session.Fragments(2);
+                Assert.Same(first, again);
+                Assert.Equal(1, session.FragmentReads);
+
+                pane.ApplyTools(hand: false, select: false, text: true, zoom: false);
+                Assert.Equal(1, session.FragmentReads);
+                pane.Show(session, 1, record: false);
+                Assert.Equal(2, session.FragmentReads);
+                pane.Show(session, 1, record: false);
+                Assert.Equal(2, session.FragmentReads);
             });
         }
         finally
@@ -1810,6 +1902,11 @@ public sealed class SurfaceTests
         var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
         var geometry = Assert.IsType<RectangleGeometry>(drawing.Geometry);
         return geometry.Rect;
+    }
+
+    private static DocumentPane Pane()
+    {
+        return new DocumentPane(new Grid(), new SurfacePageView(), new ScrollViewer(), new StackPanel(), new Thickness());
     }
 
     private static string CreatePdf()
