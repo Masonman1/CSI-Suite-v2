@@ -289,7 +289,7 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        if (_drawing)
+        if (_drawing || _page.Pending)
         {
             _page.PointerMove(ToPage(viewPoint));
         }

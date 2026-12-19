@@ -9,4 +9,10 @@ internal interface ISurfaceTool
     void PointerMove(Point point);
 
     void PointerUp(Point point);
+
+    bool Pending => false;
+
+    void Cancel()
+    {
+    }
 }

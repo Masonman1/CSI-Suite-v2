@@ -20,4 +20,10 @@ internal sealed class RectangleTool : SurfaceTool
     {
         return new RectangleMarkup(origin, point, Stroke);
     }
+
+    protected override bool IsValid(Point origin, Point point)
+    {
+        var bounds = new Rect(origin, point);
+        return bounds.Width >= SurfaceHandle.MinimumSize && bounds.Height >= SurfaceHandle.MinimumSize;
+    }
 }

@@ -20,4 +20,9 @@ internal sealed class LineTool : SurfaceTool
     {
         return new LineMarkup(origin, point, Stroke);
     }
+
+    protected override bool IsValid(Point origin, Point point)
+    {
+        return (point - origin).Length >= SurfaceHandle.MinimumSize;
+    }
 }

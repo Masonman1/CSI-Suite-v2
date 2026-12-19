@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class TextBoxTool : SurfaceTool
+internal sealed class TextBoxTool : SurfaceDragTool
 {
     public TextBoxTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
         : base(layer, preview, defaults)

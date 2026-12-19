@@ -416,6 +416,98 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Stroke_lifecycle_keeps_drag_create_and_owns_click_escape_and_selection()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                var drag = Math.Max(
+                    SystemParameters.MinimumHorizontalDragDistance,
+                    SystemParameters.MinimumVerticalDragDistance);
+                surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+
+                var dragStart = new Point(40, 40);
+                var dragEnd = new Point(160, 140);
+                surface.PointerDown(dragStart);
+                surface.PointerMove(new Point(90, 80));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(dragEnd);
+                var dragged = Assert.IsType<LineMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(dragStart, dragged.Start);
+                Assert.Equal(dragEnd, dragged.End);
+                Assert.Same(dragged, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.Empty(surface.Overlay.Children);
+
+                var clickStart = new Point(200, 40);
+                var clickEnd = new Point(280, 120);
+                surface.PointerDown(clickStart);
+                surface.PointerUp(clickStart);
+                Assert.Single(layer.Items);
+                Assert.True(surface.Pending);
+                surface.PointerMove(new Point(240, 80));
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerDown(clickEnd);
+                surface.PointerUp(clickEnd);
+                Assert.Equal(2, layer.Items.Count);
+                var clicked = Assert.IsType<LineMarkup>(layer.Items[1]);
+                Assert.Equal(clickStart, clicked.Start);
+                Assert.Equal(clickEnd, clicked.End);
+                Assert.Same(clicked, surface.Selected);
+                Assert.False(surface.Pending);
+
+                var tap = new Point(40, 200);
+                surface.PointerDown(tap);
+                surface.PointerMove(new Point(tap.X + (drag / 2), tap.Y));
+                surface.PointerUp(new Point(tap.X + (drag / 2), tap.Y));
+                Assert.Equal(2, layer.Items.Count);
+                Assert.True(surface.Pending);
+                Assert.True(surface.Cancel());
+                Assert.False(surface.Pending);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Equal(2, layer.Items.Count);
+
+                surface.PointerDown(new Point(40, 240));
+                surface.PointerUp(new Point(40, 240));
+                surface.PointerDown(new Point(40, 240));
+                surface.PointerUp(new Point(40, 240));
+                Assert.Equal(2, layer.Items.Count);
+                Assert.False(surface.Pending);
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
+                var rectStart = new Point(220, 180);
+                var rectEnd = new Point(320, 260);
+                Draw(surface, rectStart, rectEnd);
+                var rectangle = Assert.IsType<RectangleMarkup>(layer.Items[2]);
+                Assert.Equal(new Rect(rectStart, rectEnd), rectangle.Bounds);
+                Assert.Same(rectangle, surface.Selected);
+
+                surface.PointerDown(new Point(40, 300));
+                surface.PointerUp(new Point(40, 300));
+                Assert.True(surface.Pending);
+                surface.PointerDown(new Point(120, 380));
+                surface.PointerUp(new Point(120, 380));
+                var clickedRect = Assert.IsType<RectangleMarkup>(layer.Items[3]);
+                Assert.Equal(new Rect(new Point(40, 300), new Point(120, 380)), clickedRect.Bounds);
+                Assert.Same(clickedRect, surface.Selected);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Load_creates_only_the_first_page_surface()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

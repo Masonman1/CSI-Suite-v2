@@ -150,7 +150,17 @@ internal sealed class PageSurface
         _addingLeader = false;
         _leaderCallout = null;
         EndEdit(commit: false, text: null, showAdorners: false);
+        if (_tool is SurfaceTool previous)
+        {
+            previous.Committed -= OnStrokeCommitted;
+        }
+
         _tool = tool;
+        if (_tool is SurfaceTool stroke)
+        {
+            stroke.Committed += OnStrokeCommitted;
+        }
+
         _selection.Clear(Adorners);
         using (Overlay.Open())
         {
@@ -426,6 +436,19 @@ internal sealed class PageSurface
         return true;
     }
 
+    internal bool Pending => _tool?.Pending == true;
+
+    public bool Cancel()
+    {
+        if (_tool is null || !_tool.Pending)
+        {
+            return false;
+        }
+
+        _tool.Cancel();
+        return true;
+    }
+
     public void PointerDown(Point point)
     {
         if (IsEditing)
@@ -445,6 +468,12 @@ internal sealed class PageSurface
 
         _resizeText = null;
         _resizeCallout = null;
+        if (Pending)
+        {
+            _tool?.PointerDown(point);
+            return;
+        }
+
         if (_addingLeader && _leaderCallout is Surface.CalloutMarkup callout)
         {
             callout.AddLeader(point);
@@ -660,6 +689,12 @@ internal sealed class PageSurface
         }
 
         return callout.HitsLeader(point, out index);
+    }
+
+    private void OnStrokeCommitted(IMarkup markup)
+    {
+        _selection.Select(markup, Adorners);
+        NotifySelection();
     }
 
     private void NotifySelection()

@@ -1400,6 +1400,16 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        if (e.Key == Key.Escape)
+        {
+            if (CurrentPage() is PageSurface page && page.Cancel())
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (e.Key == Key.Delete)
         {
             if (CurrentPage() is PageSurface page && page.DeleteSelected())
