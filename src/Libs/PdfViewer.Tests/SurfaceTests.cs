@@ -737,6 +737,75 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Cad_scale_rerenders_only_the_shown_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                Assert.Equal(VectorPage.DipScale, session.RenderScale);
+                Assert.Equal(VectorPage.DipScale, session.Pages[1].Scale);
+                var first = session.Pages[1];
+                var firstDrawing = first.Content.Children[0];
+                var firstBounds = first.Content.Bounds;
+                Assert.True(firstBounds.Width > 0);
+                Assert.True(firstBounds.Height > 0);
+
+                var pane = Pane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages.ContainsKey(2));
+                var second = session.Pages[2];
+                var secondDrawing = second.Content.Children[0];
+                var secondBounds = second.Content.Bounds;
+
+                session.ApplyRenderScale(CadRenderScale.Default);
+                ViewerTestHost.Await(session.SetRenderScaleAsync(CadRenderScale.Default));
+                Assert.Equal(CadRenderScale.Default, session.RenderScale);
+                Assert.Equal(CadRenderScale.Default, second.Scale);
+                Assert.NotSame(secondDrawing, second.Content.Children[0]);
+                Assert.Equal(secondBounds.Width, second.Content.Bounds.Width, 1);
+                Assert.Equal(secondBounds.Height, second.Content.Bounds.Height, 1);
+                Assert.Same(firstDrawing, first.Content.Children[0]);
+                Assert.Equal(VectorPage.DipScale, first.Scale);
+                Assert.False(session.Pages.ContainsKey(3));
+                Assert.Equal(0, session.FragmentReads);
+
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(CadRenderScale.Default, first.Scale);
+                Assert.NotSame(firstDrawing, first.Content.Children[0]);
+                Assert.Equal(firstBounds.Width, first.Content.Bounds.Width, 1);
+                Assert.Equal(firstBounds.Height, first.Content.Bounds.Height, 1);
+
+                ViewerTestHost.Await(session.SetRenderScaleAsync(VectorPage.DipScale));
+                Assert.Equal(VectorPage.DipScale, session.RenderScale);
+                Assert.Equal(VectorPage.DipScale, first.Scale);
+                Assert.Equal(firstBounds.Width, first.Content.Bounds.Width, 1);
+                Assert.Equal(CadRenderScale.Default, second.Scale);
+                Assert.Equal(0, session.FragmentReads);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Fragments_for_a_page_are_produced_once_and_reused()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

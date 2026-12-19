@@ -58,6 +58,7 @@ public partial class SurfaceHostWindow : Window
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
         Closed += OnClosed;
+        RenderModeBar.Changed += OnRenderModeChanged;
     }
 
     internal void Report(string message)
@@ -120,6 +121,7 @@ public partial class SurfaceHostWindow : Window
         DocumentSession? session = new DocumentSession();
         try
         {
+            session.ApplyRenderScale(RenderModeBar.RenderScale);
             await session.LoadAsync(path);
             if (session.PageCount < FirstPage)
             {
@@ -219,6 +221,48 @@ public partial class SurfaceHostWindow : Window
     private void OnExit(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private async void OnRenderModeChanged(object? sender, EventArgs e)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        try
+        {
+            await session.SetRenderScaleAsync(RenderModeBar.RenderScale);
+            Fault.Text = string.Empty;
+        }
+        catch (IOException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (NotSupportedException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (FormatException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            ShowFault(ex);
+        }
     }
 
     private void OnDelete(object sender, RoutedEventArgs e)
@@ -1439,6 +1483,7 @@ public partial class SurfaceHostWindow : Window
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        RenderModeBar.Changed -= OnRenderModeChanged;
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

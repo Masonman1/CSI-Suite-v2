@@ -23,6 +23,7 @@ internal sealed class DocumentSession : IDisposable
     private string? _path;
     private int _pageCount;
     private long _clock;
+    private double _renderScale = VectorPage.DipScale;
     private bool _disposed;
 
     public string? Path => _path;
@@ -36,6 +37,31 @@ internal sealed class DocumentSession : IDisposable
     public MarkupLayer Markup => _markup;
 
     internal int FragmentReads => _vector.FragmentReads;
+
+    internal double RenderScale => _renderScale;
+
+    internal void ApplyRenderScale(double scale)
+    {
+        if (scale <= 0 || !double.IsFinite(scale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale));
+        }
+
+        _renderScale = scale;
+    }
+
+    internal async Task SetRenderScaleAsync(double scale)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ApplyRenderScale(scale);
+        CancelRenders();
+        var shown = new int[_holds.Count];
+        _holds.Keys.CopyTo(shown, 0);
+        foreach (var page in shown)
+        {
+            await EnsureRenderedAsync(page).ConfigureAwait(true);
+        }
+    }
 
     public async Task<IReadOnlyList<PageFragment>> FragmentsAsync(int page)
     {
@@ -145,13 +171,13 @@ internal sealed class DocumentSession : IDisposable
         await OnUi(() =>
         {
             surface = Page(page);
-            if (!surface.IsRendered)
+            if (!IsCurrent(surface))
             {
                 _rendering.TryGetValue(page, out inflight);
             }
         }).ConfigureAwait(true);
 
-        if (surface!.IsRendered)
+        if (IsCurrent(surface!))
         {
             return;
         }
@@ -160,7 +186,7 @@ internal sealed class DocumentSession : IDisposable
         {
             await inflight.ConfigureAwait(true);
             await OnUi(() => surface = Page(page)).ConfigureAwait(true);
-            if (surface!.IsRendered || cancellationToken.IsCancellationRequested)
+            if (IsCurrent(surface!) || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
@@ -272,17 +298,18 @@ internal sealed class DocumentSession : IDisposable
     {
         try
         {
+            var scale = _renderScale;
             var rendered = await OnSta(
                 () =>
                 {
                     if (cancellationToken.IsCancellationRequested)
                     {
-                        return ((Drawing?)null, default(Size));
+                        return ((Drawing?)null, default(Size), scale);
                     }
 
                     var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                     var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-                    return (surface.RenderDrawing(pdfPage), new Size(geometry.PixelWidth, geometry.PixelHeight));
+                    return (PageSurface.RenderDrawing(pdfPage, scale), new Size(geometry.PixelWidth, geometry.PixelHeight), scale);
                 }).ConfigureAwait(true);
 
             if (rendered.Item1 is null)
@@ -297,13 +324,13 @@ internal sealed class DocumentSession : IDisposable
 
             await OnUi(() =>
             {
-                if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface))
+                if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface) || rendered.Item3 != _renderScale)
                 {
                     return;
                 }
 
                 _sizes[page] = rendered.Item2;
-                surface.Apply(rendered.Item1);
+                surface.Apply(rendered.Item1, rendered.Item3);
                 Touch(page);
                 Trim();
             }).ConfigureAwait(true);
@@ -344,6 +371,11 @@ internal sealed class DocumentSession : IDisposable
 
         _cancel.Clear();
         _rendering.Clear();
+    }
+
+    private bool IsCurrent(PageSurface surface)
+    {
+        return surface.IsRendered && surface.Scale == _renderScale;
     }
 
     private void Touch(int page)

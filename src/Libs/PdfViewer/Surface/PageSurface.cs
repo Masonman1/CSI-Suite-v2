@@ -26,6 +26,7 @@ internal sealed class PageSurface
     private double _zoom = 1;
     private double _panX;
     private double _panY;
+    private double _scale;
     private bool _rendered;
 
     public PageSurface(MarkupLayer? layer = null)
@@ -46,6 +47,8 @@ internal sealed class PageSurface
     public DrawingGroup Content { get; }
 
     public bool IsRendered => _rendered;
+
+    internal double Scale => _scale;
 
     public event EventHandler? Rendered;
 
@@ -88,15 +91,24 @@ internal sealed class PageSurface
         ApplyTransform();
     }
 
-    public Drawing RenderDrawing(PdfPage page)
-    {
-        return RenderDrawing(page, VectorPage.DipScale);
-    }
-
     public static Drawing RenderDrawing(PdfPage page, double scale)
     {
         ArgumentNullException.ThrowIfNull(page);
+        if (scale <= 0 || !double.IsFinite(scale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale));
+        }
+
         var drawing = page.RenderToDrawing(scale);
+        if (scale != VectorPage.DipScale)
+        {
+            var fitted = new DrawingGroup();
+            fitted.Children.Add(drawing);
+            var factor = VectorPage.DipScale / scale;
+            fitted.Transform = new ScaleTransform(factor, factor);
+            drawing = fitted;
+        }
+
         if (drawing.CanFreeze)
         {
             drawing.Freeze();
@@ -105,24 +117,15 @@ internal sealed class PageSurface
         return drawing;
     }
 
-    public void Apply(Drawing drawing)
+    public void Apply(Drawing drawing, double scale)
     {
         ArgumentNullException.ThrowIfNull(drawing);
-        if (_rendered)
-        {
-            return;
-        }
-
         using (var context = Content.Open())
         {
             context.DrawDrawing(drawing);
         }
 
-        if (Content.CanFreeze)
-        {
-            Content.Freeze();
-        }
-
+        _scale = scale;
         _rendered = true;
         Rendered?.Invoke(this, EventArgs.Empty);
     }

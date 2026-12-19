@@ -934,6 +934,127 @@ public sealed class SurfaceHostTests
         }
     }
 
+    [Fact]
+    public void Render_mode_toggle_changes_only_the_current_page_scale()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var bar = Assert.IsType<RenderModeBar>(window.FindName("RenderModeBar"));
+                    var mode = Assert.IsType<Button>(bar.FindName("RenderModeButton"));
+                    var spinner = Assert.IsType<DockPanel>(bar.FindName("CadScaleSpinner"));
+                    var scaleBox = Assert.IsType<TextBox>(bar.FindName("CadScaleBox"));
+                    Assert.Equal("LTR", mode.Content);
+                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
+                    Assert.Equal(HorizontalAlignment.Right, bar.HorizontalAlignment);
+                    Assert.Equal(VerticalAlignment.Bottom, bar.VerticalAlignment);
+                    var ltrBrush = Assert.IsType<SolidColorBrush>(mode.Background);
+                    Assert.Equal(((SolidColorBrush)window.FindResource("App.ToolBackground")).Color, ltrBrush.Color);
+
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    Assert.Equal(VectorPage.DipScale, session.Pages[1].Scale);
+                    var firstDrawing = session.Pages[1].Content.Children[0];
+                    var firstBounds = session.Pages[1].Content.Bounds;
+                    Assert.False(session.Pages.ContainsKey(2));
+
+                    mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("CAD", mode.Content);
+                    Assert.Equal(Visibility.Visible, spinner.Visibility);
+                    Assert.Equal("0.5", scaleBox.Text);
+                    var cadBrush = Assert.IsType<SolidColorBrush>(mode.Background);
+                    Assert.Equal(((SolidColorBrush)window.FindResource("App.CadMode")).Color, cadBrush.Color);
+                    Assert.NotEqual(ltrBrush.Color, cadBrush.Color);
+                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Default);
+                    Assert.NotSame(firstDrawing, session.Pages[1].Content.Children[0]);
+                    Assert.Equal(firstBounds.Width, session.Pages[1].Content.Bounds.Width, 1);
+                    Assert.Equal(firstBounds.Height, session.Pages[1].Content.Bounds.Height, 1);
+                    Assert.False(session.Pages.ContainsKey(2));
+                    Assert.Null(view.ContentCache());
+                    Assert.Equal(0, session.FragmentReads);
+
+                    var cadDrawing = session.Pages[1].Content.Children[0];
+                    Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("0.6", scaleBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Scale == 0.6);
+                    Assert.NotSame(cadDrawing, session.Pages[1].Content.Children[0]);
+                    Assert.False(session.Pages.ContainsKey(2));
+
+                    for (var step = 0; step < 8; step++)
+                    {
+                        Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+
+                    Assert.Equal("1.0", scaleBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Maximum);
+                    Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1.0", scaleBox.Text);
+                    Assert.Equal(CadRenderScale.Maximum, session.Pages[1].Scale);
+
+                    for (var step = 0; step < 12; step++)
+                    {
+                        Assert.IsType<Button>(bar.FindName("CadScaleDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+
+                    Assert.Equal("0.1", scaleBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Minimum);
+                    Assert.IsType<Button>(bar.FindName("CadScaleDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("0.1", scaleBox.Text);
+
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Equal(CadRenderScale.Minimum, session.Pages[2].Scale);
+                    var pageOne = session.Pages[1].Content.Children[0];
+                    var pageOneScale = session.Pages[1].Scale;
+
+                    mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("LTR", mode.Content);
+                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
+                    ViewerTestHost.Until(() => session.Pages[2].Scale == VectorPage.DipScale);
+                    Assert.Equal(pageOneScale, session.Pages[1].Scale);
+                    Assert.Same(pageOne, session.Pages[1].Content.Children[0]);
+                    Assert.Null(view.ContentCache());
+
+                    var shown = session.Pages[2].Content.Children[0];
+                    Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.Same(shown, session.Pages[2].Content.Children[0]);
+                    Assert.Null(view.ContentCache());
+                    Assert.Equal(0, session.FragmentReads);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static void AssertIcons(
         UIElementCollection children,
         double size,
