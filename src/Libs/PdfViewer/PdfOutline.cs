@@ -1,3 +1,5 @@
+using PdfLibrary.Editing;
+using PdfLibrary.Structure;
 using PDFiumCore;
 
 namespace PdfViewer;
@@ -7,10 +9,50 @@ internal static class PdfOutline
     // fpdf_doc.h PDFACTION_GOTO. Other actions do not open a page in this document.
     private const ulong GoToAction = 1;
 
+    public static IReadOnlyList<PdfBookmark> Read(PdfDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        using var editor = document.Edit();
+        return ReadItems(editor.Outlines, document.PageCount);
+    }
+
     public static IReadOnlyList<PdfBookmark> Read(FpdfDocumentT document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return ReadChildren(document, null, new HashSet<IntPtr>());
+    }
+
+    private static IReadOnlyList<PdfBookmark> ReadItems(IReadOnlyList<PdfOutlineItem> items, int pageCount)
+    {
+        if (items.Count == 0)
+        {
+            return Array.Empty<PdfBookmark>();
+        }
+
+        var bookmarks = new PdfBookmark[items.Count];
+        for (var index = 0; index < items.Count; index++)
+        {
+            var item = items[index];
+            bookmarks[index] = new PdfBookmark(item.Title, PageOf(item, pageCount), ReadItems(item.Children, pageCount));
+        }
+
+        return bookmarks;
+    }
+
+    private static int? PageOf(PdfOutlineItem item, int pageCount)
+    {
+        if (item.Destination is not { } destination)
+        {
+            return null;
+        }
+
+        var page = destination.PageIndex + 1;
+        if (page < 1 || page > pageCount)
+        {
+            return null;
+        }
+
+        return page;
     }
 
     private static IReadOnlyList<PdfBookmark> ReadChildren(

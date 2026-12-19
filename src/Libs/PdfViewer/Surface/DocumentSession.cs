@@ -1,19 +1,23 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using PdfLibrary.Rendering.Wpf;
 
 namespace PdfViewer;
 
 internal sealed class DocumentSession : IDisposable
 {
     private readonly Dictionary<int, PageSurface> _pages = [];
+    private readonly Dictionary<int, List<IMarkup>> _pending = [];
     private readonly MarkupLayer _markup = new();
     private readonly VectorPage _vector = new();
     private string? _path;
+    private int _pageCount;
     private bool _disposed;
 
     public string? Path => _path;
 
-    public int PageCount => _pages.Count;
+    public int PageCount => _pageCount;
 
     public IReadOnlyDictionary<int, PageSurface> Pages => _pages;
 
@@ -24,7 +28,7 @@ internal sealed class DocumentSession : IDisposable
     public IReadOnlyList<PageFragment> Fragments(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_path is null || page < 1 || page > _pages.Count)
+        if (_path is null || page < 1 || page > _pageCount)
         {
             return [];
         }
@@ -40,15 +44,26 @@ internal sealed class DocumentSession : IDisposable
         return new Size(geometry.PixelWidth, geometry.PixelHeight);
     }
 
-    public PageSurface Page(int page)
+    public ImageSource Thumbnail(int page, double width, double height)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_pages.TryGetValue(page, out var surface))
+        if (_path is null || page < 1 || page > _pageCount || width <= 0 || height <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(page));
         }
 
-        return surface;
+        var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+        var scale = Math.Min(width / geometry.PixelWidth, height / geometry.PixelHeight);
+        var drawing = pdfPage.RenderToDrawing(VectorPage.DipScale * scale);
+        var thumb = pdfPage.GetGeometry(VectorPage.DipScale * scale);
+        return drawing.ToPageImage(thumb.PixelWidth, thumb.PixelHeight);
+    }
+
+    public PageSurface Page(int page)
+    {
+        EnsureRendered(page);
+        return _pages[page];
     }
 
     public void Load(string path)
@@ -56,40 +71,39 @@ internal sealed class DocumentSession : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _pages.Clear();
+        _pending.Clear();
         _markup.Clear();
         Bookmarks = [];
         _path = null;
+        _pageCount = 0;
 
         var pdf = File.ReadAllBytes(path);
-        IReadOnlyList<PdfBookmark> bookmarks;
-        using (var renderer = new PdfPageRenderer())
-        {
-            renderer.Load(path);
-            bookmarks = renderer.Bookmarks;
-        }
-
         _vector.Open(pdf);
         _path = path;
-        Bookmarks = bookmarks;
-        var document = _vector.Document;
-        for (var number = 1; number <= document.PageCount; number++)
-        {
-            var surface = number == 1 ? new PageSurface(_markup) : new PageSurface();
-            _pages.Add(number, surface);
-        }
-
-        if (document.PageCount > 0)
-        {
-            RenderPage(1);
-        }
-
+        _pageCount = _vector.Document.PageCount;
+        Bookmarks = PdfOutline.Read(_vector.Document);
         Place(SurfaceMarkupFile.Read(pdf));
+        if (_pageCount > 0)
+        {
+            EnsureRendered(1);
+        }
     }
 
     public void EnsureRendered(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var surface = Page(page);
+        if (page < 1 || page > _pageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        if (!_pages.TryGetValue(page, out var surface))
+        {
+            surface = page == 1 ? new PageSurface(_markup) : new PageSurface();
+            _pages.Add(page, surface);
+            ApplyPending(page, surface);
+        }
+
         if (surface.IsRendered)
         {
             return;
@@ -120,17 +134,34 @@ internal sealed class DocumentSession : IDisposable
 
         _disposed = true;
         _pages.Clear();
+        _pending.Clear();
         Bookmarks = [];
         _path = null;
+        _pageCount = 0;
         _vector.Dispose();
     }
 
     private List<PlacedSurfaceMarkup> Capture()
     {
         var markups = new List<PlacedSurfaceMarkup>();
-        for (var page = 1; page <= _pages.Count; page++)
+        for (var page = 1; page <= _pageCount; page++)
         {
-            foreach (var item in _pages[page].Layer.Items)
+            if (_pages.TryGetValue(page, out var surface))
+            {
+                foreach (var item in surface.Layer.Items)
+                {
+                    markups.Add(new PlacedSurfaceMarkup(page, item));
+                }
+
+                continue;
+            }
+
+            if (!_pending.TryGetValue(page, out var pending))
+            {
+                continue;
+            }
+
+            foreach (var item in pending)
             {
                 markups.Add(new PlacedSurfaceMarkup(page, item));
             }
@@ -149,22 +180,37 @@ internal sealed class DocumentSession : IDisposable
     {
         foreach (var placed in markups)
         {
-            if (placed.Page > _pages.Count)
+            if (placed.Page > _pageCount)
             {
                 throw new InvalidDataException("The saved markup is invalid.");
             }
         }
 
-        var dirty = new HashSet<int>();
         foreach (var placed in markups)
         {
-            _pages[placed.Page].Layer.Add(placed.Markup);
-            dirty.Add(placed.Page);
+            if (!_pending.TryGetValue(placed.Page, out var items))
+            {
+                items = [];
+                _pending.Add(placed.Page, items);
+            }
+
+            items.Add(placed.Markup);
+        }
+    }
+
+    private void ApplyPending(int page, PageSurface surface)
+    {
+        if (!_pending.TryGetValue(page, out var items))
+        {
+            return;
         }
 
-        foreach (var page in dirty)
+        foreach (var item in items)
         {
-            _pages[page].Layer.Rebuild();
+            surface.Layer.Add(item);
         }
+
+        surface.Layer.Rebuild();
+        _pending.Remove(page);
     }
 }

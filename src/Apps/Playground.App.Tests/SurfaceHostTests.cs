@@ -469,6 +469,61 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Opening_a_large_pdf_shows_page_one_without_realizing_every_thumbnail()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 300; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 20000);
+                    opening.GetAwaiter().GetResult();
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
+                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    Assert.Equal("1", field.Text);
+                    Assert.Equal("/ 300", label.Text);
+                    Assert.Equal(300, list.Items.Count);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && RealizedThumbs(list) > 0);
+                    var realized = RealizedThumbs(list);
+                    Assert.True(realized > 0);
+                    Assert.True(realized < list.Items.Count);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void One_full_page_fits_the_page_in_the_view()
     {
         var settings = TempFiles.NewPath();
@@ -729,6 +784,21 @@ public sealed class SurfaceHostTests
         Assert.Equal(size, image.Height);
         var bitmap = Assert.IsType<BitmapImage>(image.Source);
         Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int RealizedThumbs(ListBox list)
+    {
+        var count = 0;
+        for (var index = 0; index < list.Items.Count; index++)
+        {
+            if (list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item
+                && item.Content is StackPanel)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static void AssertNoRectangles(DependencyObject node)

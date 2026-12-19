@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
@@ -53,6 +54,8 @@ public partial class SurfaceHostWindow : Window
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
+        PageList.ItemContainerGenerator.StatusChanged += OnPageContainers;
+        PageList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -361,7 +364,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (_refreshing || PageList.SelectedItem is not ListBoxItem item || item.Tag is not int page)
+        if (_refreshing || PageList.SelectedItem is not int page)
         {
             return;
         }
@@ -1302,15 +1305,17 @@ public partial class SurfaceHostWindow : Window
     private void FillNavigation()
     {
         _refreshing = true;
-        PageList.Items.Clear();
+        PageList.ItemsSource = null;
         BookmarkTree.Items.Clear();
         if (_session is DocumentSession session)
         {
+            var pages = new int[session.PageCount];
             for (var number = FirstPage; number <= session.PageCount; number++)
             {
-                PageList.Items.Add(CreateThumb(number, session.Page(number).Content));
+                pages[number - FirstPage] = number;
             }
 
+            PageList.ItemsSource = pages;
             foreach (var bookmark in session.Bookmarks)
             {
                 BookmarkTree.Items.Add(CreateBookmark(bookmark));
@@ -1318,13 +1323,57 @@ public partial class SurfaceHostWindow : Window
         }
 
         _refreshing = false;
+        RealizeThumbs();
     }
 
-    private ListBoxItem CreateThumb(int page, DrawingGroup content)
+    private void OnPageContainers(object? sender, EventArgs e)
+    {
+        RealizeThumbs();
+    }
+
+    private void OnPageListScroll(object sender, ScrollChangedEventArgs e)
+    {
+        RealizeThumbs();
+    }
+
+    private void RealizeThumbs()
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        var generator = PageList.ItemContainerGenerator;
+        if (generator.Status != GeneratorStatus.ContainersGenerated)
+        {
+            return;
+        }
+
+        var width = (double)FindResource("App.ThumbWidth");
+        var height = (double)FindResource("App.ThumbHeight");
+        for (var index = 0; index < PageList.Items.Count; index++)
+        {
+            if (generator.ContainerFromIndex(index) is not ListBoxItem item)
+            {
+                continue;
+            }
+
+            var page = index + FirstPage;
+            if (item.Tag is int tagged && tagged == page && item.Content is StackPanel)
+            {
+                continue;
+            }
+
+            item.Tag = page;
+            item.Content = CreateThumb(page, session.Thumbnail(page, width, height));
+        }
+    }
+
+    private StackPanel CreateThumb(int page, ImageSource thumbnail)
     {
         var plate = new System.Windows.Shapes.Rectangle
         {
-            Fill = new DrawingBrush(content)
+            Fill = new ImageBrush(thumbnail)
             {
                 Stretch = Stretch.Uniform
             },
@@ -1348,12 +1397,7 @@ public partial class SurfaceHostWindow : Window
         var stack = new StackPanel();
         stack.Children.Add(frame);
         stack.Children.Add(caption);
-        return new ListBoxItem
-        {
-            Content = stack,
-            Tag = page,
-            HorizontalContentAlignment = HorizontalAlignment.Center
-        };
+        return stack;
     }
 
     private TreeViewItem CreateBookmark(PdfBookmark bookmark)
@@ -1457,6 +1501,8 @@ public partial class SurfaceHostWindow : Window
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        PageList.ItemContainerGenerator.StatusChanged -= OnPageContainers;
+        PageList.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

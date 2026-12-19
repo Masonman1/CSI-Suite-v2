@@ -416,7 +416,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Load_creates_every_page_and_renders_only_the_first()
+    public void Load_creates_only_the_first_page_surface()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -447,7 +447,43 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void EnsureRendered_fills_only_the_requested_page()
+    public void Load_of_a_large_document_creates_only_page_one()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 300; page++)
+            {
+                var label = page.ToString(CultureInfo.InvariantCulture);
+                builder.AddPage(content => content.AddText(label, 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Equal(300, session.PageCount);
+                Assert.Single(session.Pages);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages[1].IsRendered);
+                Assert.NotEmpty(session.Pages[1].Content.Children);
+                Assert.False(session.Pages.ContainsKey(2));
+                Assert.False(session.Pages.ContainsKey(300));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Requesting_page_two_creates_and_renders_only_that_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -462,30 +498,32 @@ public sealed class SurfaceTests
                 using var session = new DocumentSession();
                 session.Load(path);
                 Assert.Equal(3, session.PageCount);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.False(session.Pages.ContainsKey(2));
+                Assert.False(session.Pages.ContainsKey(3));
                 var first = session.Page(1);
-                var second = session.Page(2);
-                var third = session.Page(3);
                 Assert.NotEmpty(first.Content.Children);
-                Assert.Empty(second.Content.Children);
-                Assert.Empty(third.Content.Children);
+                Assert.True(first.IsRendered);
 
                 var firstDrawing = first.Content.Children[0];
                 session.EnsureRendered(1);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
-                Assert.Empty(second.Content.Children);
-                Assert.Empty(third.Content.Children);
+                Assert.False(session.Pages.ContainsKey(2));
+                Assert.False(session.Pages.ContainsKey(3));
 
-                session.EnsureRendered(2);
+                var second = session.Page(2);
+                Assert.True(session.Pages.ContainsKey(2));
+                Assert.True(second.IsRendered);
                 Assert.NotEmpty(second.Content.Children);
                 Assert.False(second.Content.Bounds.IsEmpty);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
-                Assert.Empty(third.Content.Children);
+                Assert.False(session.Pages.ContainsKey(3));
 
                 var secondDrawing = second.Content.Children[0];
                 session.EnsureRendered(2);
                 Assert.Same(secondDrawing, second.Content.Children[0]);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
-                Assert.Empty(third.Content.Children);
+                Assert.False(session.Pages.ContainsKey(3));
             });
         }
         finally
@@ -1091,12 +1129,13 @@ public sealed class SurfaceTests
                 session.Load(path);
                 Assert.Equal(2, session.PageCount);
                 Assert.Same(session.Pages[1], session.Page(1));
-                Assert.Same(session.Pages[2], session.Page(2));
+                Assert.False(session.Pages.ContainsKey(2));
                 Assert.Throws<ArgumentOutOfRangeException>(() => session.Page(0));
                 Assert.Throws<ArgumentOutOfRangeException>(() => session.Page(3));
 
                 var first = session.Page(1);
                 var second = session.Page(2);
+                Assert.Same(session.Pages[2], second);
                 Assert.Same(session.Markup, first.Layer);
                 Assert.NotSame(session.Markup, second.Layer);
                 var rectStart = new Point(30, 40);
@@ -1693,7 +1732,6 @@ public sealed class SurfaceTests
         using var renderer = new PdfPageRenderer();
         renderer.Load(path);
         Assert.Equal(path, session.Path);
-        Assert.Equal(renderer.PageCount, session.Pages.Count);
         Assert.Equal(renderer.PageCount, session.PageCount);
         Assert.Equal(renderer.Bookmarks.Count, session.Bookmarks.Count);
         for (var index = 0; index < renderer.Bookmarks.Count; index++)
@@ -1703,35 +1741,24 @@ public sealed class SurfaceTests
             Assert.Equal(renderer.Bookmarks[index].Children.Count, session.Bookmarks[index].Children.Count);
         }
 
-        for (var number = 1; number <= renderer.PageCount; number++)
+        Assert.True(session.PageCount > 0);
+        Assert.Single(session.Pages);
+        var first = session.Pages[1];
+        Assert.Same(session.Page(1), first);
+        Assert.True(first.IsRendered);
+        Assert.NotEmpty(first.Content.Children);
+        Assert.False(first.Content.Bounds.IsEmpty);
+        Assert.Empty(first.Layer.Items);
+        Assert.Empty(first.Markup.Children);
+        Assert.Same(session.Markup.Drawing, first.Markup);
+        Assert.Same(session.Markup, first.Layer);
+        Assert.Empty(first.Overlay.Children);
+        Assert.Empty(first.Adorners.Children);
+        Assert.Null(first.Selected);
+        Assert.Equal(Transform.Identity, first.Transform);
+        for (var number = 2; number <= renderer.PageCount; number++)
         {
-            var surface = session.Pages[number];
-            Assert.Same(session.Page(number), surface);
-            if (number == 1)
-            {
-                Assert.NotEmpty(surface.Content.Children);
-                Assert.False(surface.Content.Bounds.IsEmpty);
-            }
-            else
-            {
-                Assert.Empty(surface.Content.Children);
-            }
-
-            Assert.Empty(surface.Layer.Items);
-            Assert.Empty(surface.Markup.Children);
-            if (number == 1)
-            {
-                Assert.Same(session.Markup.Drawing, surface.Markup);
-                Assert.Same(session.Markup, surface.Layer);
-            }
-            else
-            {
-                Assert.NotSame(session.Markup, surface.Layer);
-            }
-            Assert.Empty(surface.Overlay.Children);
-            Assert.Empty(surface.Adorners.Children);
-            Assert.Null(surface.Selected);
-            Assert.Equal(Transform.Identity, surface.Transform);
+            Assert.False(session.Pages.ContainsKey(number));
         }
 
         Assert.Empty(session.Markup.Items);
