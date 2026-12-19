@@ -737,7 +737,37 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Cad_scale_rerenders_only_the_shown_page()
+    public void Letter_page_stays_on_the_vector_path()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                Assert.True(surface.IsRendered);
+                Assert.False(surface.IsBitmap);
+                Assert.Equal(VectorPage.DipScale, surface.Scale);
+                Assert.IsType<DrawingGroup>(surface.Content.Children[0]);
+                Assert.Equal(0, surface.Dpi);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cad_override_shows_a_bitmap_and_dpi_rerenders_only_the_shown_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -750,84 +780,110 @@ public sealed class SurfaceTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                Assert.Equal(VectorPage.DipScale, session.RenderScale);
-                Assert.Equal(VectorPage.DipScale, session.Pages[1].Scale);
                 var first = session.Pages[1];
                 var firstDrawing = first.Content.Children[0];
                 var firstBounds = first.Content.Bounds;
-                Assert.True(firstBounds.Width > 0);
-                Assert.True(firstBounds.Height > 0);
+                var firstSize = session.PageSize(1);
+                Assert.False(first.IsBitmap);
 
                 var pane = Pane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.True(session.Pages.ContainsKey(1));
-                Assert.True(session.Pages.ContainsKey(2));
                 var second = session.Pages[2];
                 var secondDrawing = second.Content.Children[0];
-                var secondBounds = second.Content.Bounds;
-                var firstSize = session.PageSize(1);
                 var secondSize = session.PageSize(2);
+                Assert.False(second.IsBitmap);
 
-                session.ApplyRenderScale(CadRenderScale.Default);
-                ViewerTestHost.Await(session.SetRenderScaleAsync(CadRenderScale.Default));
-                Assert.Equal(CadRenderScale.Default, session.RenderScale);
-                Assert.Equal(CadRenderScale.Default, second.Scale);
+                session.ApplyDisplay(true, BitmapDpi.Default);
+                ViewerTestHost.Await(session.RefreshPageAsync(2));
+                Assert.True(second.IsBitmap);
+                Assert.Equal(BitmapDpi.Default, second.Dpi);
+                Assert.Equal(VectorPage.DipScale, second.Scale);
                 Assert.NotSame(secondDrawing, second.Content.Children[0]);
-                Assert.True(second.Content.Bounds.Width < secondBounds.Width);
-                Assert.True(second.Content.Bounds.Height < secondBounds.Height);
-                Assert.Equal(secondBounds.Width * (CadRenderScale.Default / VectorPage.DipScale), second.Content.Bounds.Width, 1);
-                Assert.Equal(secondBounds.Height * (CadRenderScale.Default / VectorPage.DipScale), second.Content.Bounds.Height, 1);
-                Assert.True(session.PageSize(2).Width < secondSize.Width);
-                Assert.True(session.PageSize(2).Height < secondSize.Height);
-                Assert.Equal(secondSize.Width * (CadRenderScale.Default / VectorPage.DipScale), session.PageSize(2).Width, 1);
-                Assert.Equal(secondSize.Height * (CadRenderScale.Default / VectorPage.DipScale), session.PageSize(2).Height, 1);
-                var secondShown = Assert.IsType<DrawingGroup>(second.Content.Children[0]);
-                Assert.Equal(CadRenderScale.Default, secondShown.Transform.Value.M11, 3);
-                Assert.Equal(-CadRenderScale.Default, secondShown.Transform.Value.M22, 3);
+                var secondImage = Assert.IsType<ImageDrawing>(second.Content.Children[0]);
+                Assert.DoesNotContain(second.Content.Children, child => child is DrawingGroup);
+                Assert.Equal(secondSize.Width, session.PageSize(2).Width, 1);
+                Assert.Equal(secondSize.Height, session.PageSize(2).Height, 1);
+                Assert.Equal(secondSize.Width, second.Content.Bounds.Width, 1);
+                Assert.Equal(secondSize.Height, second.Content.Bounds.Height, 1);
+                var secondBitmap = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(secondImage.ImageSource);
+                Assert.Equal((int)Math.Ceiling(secondSize.Width / PdfUnits.DipPerInch * BitmapDpi.Default), secondBitmap.PixelWidth);
                 Assert.Same(firstDrawing, first.Content.Children[0]);
-                Assert.Equal(VectorPage.DipScale, first.Scale);
+                Assert.False(first.IsBitmap);
                 Assert.False(session.Pages.ContainsKey(3));
-                Assert.Equal(0, session.FragmentReads);
+
+                var shown = second.Content.Children[0];
+                second.SetZoom(2);
+                second.Pan(12, 24);
+                Assert.Same(shown, second.Content.Children[0]);
+                Assert.Equal(2, second.Transform.Value.M11);
+                Assert.Equal(12, second.Transform.Value.OffsetX);
+                Assert.Equal(24, second.Transform.Value.OffsetY);
+
+                session.ApplyBitmapDpi(BitmapDpi.Maximum);
+                ViewerTestHost.Await(session.RefreshPageAsync(2));
+                Assert.Equal(BitmapDpi.Maximum, second.Dpi);
+                Assert.True(second.IsBitmap);
+                var raised = Assert.IsType<ImageDrawing>(second.Content.Children[0]);
+                var raisedBitmap = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(raised.ImageSource);
+                Assert.True(raisedBitmap.PixelWidth > secondBitmap.PixelWidth);
+                Assert.Equal(secondSize.Width, second.Content.Bounds.Width, 1);
+                Assert.Same(firstDrawing, first.Content.Children[0]);
 
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.Equal(CadRenderScale.Default, first.Scale);
+                Assert.True(first.IsBitmap);
+                Assert.Equal(BitmapDpi.Maximum, first.Dpi);
                 Assert.NotSame(firstDrawing, first.Content.Children[0]);
-                Assert.True(first.Content.Bounds.Width < firstBounds.Width);
-                Assert.True(first.Content.Bounds.Height < firstBounds.Height);
-                Assert.Equal(firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale), first.Content.Bounds.Width, 1);
-                Assert.Equal(firstBounds.Height * (CadRenderScale.Default / VectorPage.DipScale), first.Content.Bounds.Height, 1);
-                Assert.True(session.PageSize(1).Width < firstSize.Width);
-                Assert.True(session.PageSize(1).Height < firstSize.Height);
-                Assert.Equal(firstSize.Width * (CadRenderScale.Default / VectorPage.DipScale), session.PageSize(1).Width, 1);
-                Assert.Equal(firstSize.Height * (CadRenderScale.Default / VectorPage.DipScale), session.PageSize(1).Height, 1);
-                var firstShown = Assert.IsType<DrawingGroup>(first.Content.Children[0]);
-                Assert.Equal(CadRenderScale.Default, firstShown.Transform.Value.M11, 3);
-                Assert.Equal(-CadRenderScale.Default, firstShown.Transform.Value.M22, 3);
-
-                ViewerTestHost.Await(session.SetRenderScaleAsync(CadRenderScale.Minimum));
-                Assert.Equal(CadRenderScale.Minimum, first.Scale);
-                Assert.True(first.Content.Bounds.Width < firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale));
-                Assert.Equal(firstBounds.Width * (CadRenderScale.Minimum / VectorPage.DipScale), first.Content.Bounds.Width, 1);
-                firstShown = Assert.IsType<DrawingGroup>(first.Content.Children[0]);
-                Assert.Equal(CadRenderScale.Minimum, firstShown.Transform.Value.M11, 3);
-                Assert.Equal(-CadRenderScale.Minimum, firstShown.Transform.Value.M22, 3);
-
-                ViewerTestHost.Await(session.SetRenderScaleAsync(VectorPage.DipScale));
-                Assert.Equal(VectorPage.DipScale, session.RenderScale);
-                Assert.Equal(VectorPage.DipScale, first.Scale);
-                Assert.Equal(firstBounds.Width, first.Content.Bounds.Width, 1);
-                Assert.Equal(firstBounds.Height, first.Content.Bounds.Height, 1);
+                Assert.IsType<ImageDrawing>(first.Content.Children[0]);
                 Assert.Equal(firstSize.Width, session.PageSize(1).Width, 1);
-                Assert.Equal(firstSize.Height, session.PageSize(1).Height, 1);
-                firstShown = Assert.IsType<DrawingGroup>(first.Content.Children[0]);
-                Assert.Equal(VectorPage.DipScale, firstShown.Transform.Value.M11, 3);
-                Assert.Equal(-VectorPage.DipScale, firstShown.Transform.Value.M22, 3);
-                Assert.Equal(CadRenderScale.Default, second.Scale);
+                Assert.Equal(firstSize.Width, first.Content.Bounds.Width, 1);
+                Assert.Equal(firstSize.Height, first.Content.Bounds.Height, 1);
+
+                session.ApplyDisplay(false, BitmapDpi.Default);
+                ViewerTestHost.Await(session.RefreshPageAsync(1));
+                Assert.False(first.IsBitmap);
+                Assert.IsType<DrawingGroup>(first.Content.Children[0]);
+                Assert.Equal(firstBounds.Width, first.Content.Bounds.Width, 1);
+                Assert.True(second.IsBitmap);
                 Assert.Equal(0, session.FragmentReads);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Slow_vector_page_falls_back_to_a_bitmap()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            SaveHeavy(path, 700000);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                var started = Environment.TickCount64;
+                ViewerTestHost.Open(session, path);
+                var elapsed = Environment.TickCount64 - started;
+                var surface = session.Pages[1];
+                Assert.True(surface.IsRendered);
+                Assert.True(surface.IsBitmap);
+                Assert.Equal(BitmapDpi.Default, surface.Dpi);
+                Assert.IsType<ImageDrawing>(surface.Content.Children[0]);
+                Assert.DoesNotContain(surface.Content.Children, child => child is DrawingGroup);
+                Assert.True(elapsed < BitmapDpi.VectorBudgetMs + 8000);
+                var shown = surface.Content.Children[0];
+                surface.SetZoom(1.5);
+                surface.Pan(8, 16);
+                Assert.Same(shown, surface.Content.Children[0]);
             });
         }
         finally
@@ -2141,6 +2197,23 @@ public sealed class SurfaceTests
             .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
             .Save(path);
         return path;
+    }
+
+    private static void SaveHeavy(string path, int lines)
+    {
+        PdfDocumentBuilder.Create()
+            .AddPage(page =>
+            {
+                var pathBuilder = page.AddPath();
+                pathBuilder.MoveTo(36, 36);
+                for (var index = 0; index < lines; index++)
+                {
+                    pathBuilder.LineTo(36 + (index % 540), 36 + ((index * 3) % 720));
+                }
+
+                pathBuilder.Stroke(global::PdfLibrary.Builder.Page.PdfColor.Black, 0.4);
+            })
+            .Save(path);
     }
 
     private static string NewStorePath()

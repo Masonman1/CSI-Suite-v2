@@ -935,7 +935,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Render_mode_toggle_changes_only_the_current_page_scale()
+    public void Render_mode_toggle_forces_a_bitmap_and_dpi_spinner_on_the_current_page()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -955,12 +955,13 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
                     var bar = Assert.IsType<RenderModeBar>(window.FindName("RenderModeBar"));
                     var mode = Assert.IsType<Button>(bar.FindName("RenderModeButton"));
-                    var spinner = Assert.IsType<DockPanel>(bar.FindName("CadScaleSpinner"));
-                    var scaleBox = Assert.IsType<TextBox>(bar.FindName("CadScaleBox"));
+                    var spinner = Assert.IsType<DockPanel>(bar.FindName("BitmapDpiSpinner"));
+                    var dpiBox = Assert.IsType<TextBox>(bar.FindName("BitmapDpiBox"));
                     Assert.Equal("LTR", mode.Content);
                     Assert.Equal(Visibility.Collapsed, spinner.Visibility);
                     Assert.Equal(HorizontalAlignment.Right, bar.HorizontalAlignment);
                     Assert.Equal(VerticalAlignment.Bottom, bar.VerticalAlignment);
+                    Assert.Null(bar.FindName("CadScaleSpinner"));
                     var ltrBrush = Assert.IsType<SolidColorBrush>(mode.Background);
                     Assert.Equal(((SolidColorBrush)window.FindResource("App.ToolBackground")).Color, ltrBrush.Color);
 
@@ -969,85 +970,79 @@ public sealed class SurfaceHostTests
                     opening.GetAwaiter().GetResult();
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
-                    Assert.Equal(VectorPage.DipScale, session.Pages[1].Scale);
+                    Assert.False(session.Pages[1].IsBitmap);
+                    Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
+                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
                     var firstDrawing = session.Pages[1].Content.Children[0];
                     var firstBounds = session.Pages[1].Content.Bounds;
                     Assert.False(session.Pages.ContainsKey(2));
 
                     mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("CAD", mode.Content);
-                    Assert.Equal(Visibility.Visible, spinner.Visibility);
-                    Assert.Equal("0.5", scaleBox.Text);
                     var cadBrush = Assert.IsType<SolidColorBrush>(mode.Background);
                     Assert.Equal(((SolidColorBrush)window.FindResource("App.CadMode")).Color, cadBrush.Color);
                     Assert.NotEqual(ltrBrush.Color, cadBrush.Color);
-                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Default);
+                    ViewerTestHost.Until(() => session.Pages[1].IsBitmap && spinner.Visibility == Visibility.Visible);
+                    Assert.Equal("150", dpiBox.Text);
                     Assert.NotSame(firstDrawing, session.Pages[1].Content.Children[0]);
-                    Assert.True(session.Pages[1].Content.Bounds.Width < firstBounds.Width);
-                    Assert.True(session.Pages[1].Content.Bounds.Height < firstBounds.Height);
-                    Assert.Equal(firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale), session.Pages[1].Content.Bounds.Width, 1);
-                    Assert.Equal(firstBounds.Height * (CadRenderScale.Default / VectorPage.DipScale), session.Pages[1].Content.Bounds.Height, 1);
-                    var cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
-                    Assert.Equal(CadRenderScale.Default, cadShown.Transform.Value.M11, 3);
-                    Assert.Equal(-CadRenderScale.Default, cadShown.Transform.Value.M22, 3);
+                    Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]);
+                    Assert.Equal(session.PageSize(1).Width, session.Pages[1].Content.Bounds.Width, 1);
+                    Assert.Equal(session.PageSize(1).Height, session.Pages[1].Content.Bounds.Height, 1);
+                    Assert.Equal(BitmapDpi.Default, session.Pages[1].Dpi);
                     Assert.False(session.Pages.ContainsKey(2));
                     Assert.Null(view.ContentCache());
                     Assert.Equal(0, session.FragmentReads);
 
                     var cadDrawing = session.Pages[1].Content.Children[0];
-                    var cadBounds = session.Pages[1].Content.Bounds;
-                    Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("0.6", scaleBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Scale == 0.6);
+                    var cadBitmap = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<ImageDrawing>(cadDrawing).ImageSource);
+                    Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("175", dpiBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Dpi == 175);
                     Assert.NotSame(cadDrawing, session.Pages[1].Content.Children[0]);
-                    Assert.True(session.Pages[1].Content.Bounds.Width > cadBounds.Width);
-                    cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
-                    Assert.Equal(0.6, cadShown.Transform.Value.M11, 3);
-                    Assert.Equal(-0.6, cadShown.Transform.Value.M22, 3);
+                    var raised = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]).ImageSource);
+                    Assert.True(raised.PixelWidth > cadBitmap.PixelWidth);
+                    Assert.Equal(session.PageSize(1).Width, session.Pages[1].Content.Bounds.Width, 1);
                     Assert.False(session.Pages.ContainsKey(2));
 
                     for (var step = 0; step < 8; step++)
                     {
-                        Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     }
 
-                    Assert.Equal("1.0", scaleBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Maximum);
-                    Assert.IsType<Button>(bar.FindName("CadScaleUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("1.0", scaleBox.Text);
-                    Assert.Equal(CadRenderScale.Maximum, session.Pages[1].Scale);
+                    Assert.Equal("300", dpiBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Dpi == BitmapDpi.Maximum);
+                    Assert.IsType<Button>(bar.FindName("BitmapDpiUp")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("300", dpiBox.Text);
+                    Assert.Equal(BitmapDpi.Maximum, session.Pages[1].Dpi);
 
                     for (var step = 0; step < 12; step++)
                     {
-                        Assert.IsType<Button>(bar.FindName("CadScaleDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.IsType<Button>(bar.FindName("BitmapDpiDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     }
 
-                    Assert.Equal("0.1", scaleBox.Text);
-                    ViewerTestHost.Until(() => session.Pages[1].Scale == CadRenderScale.Minimum);
-                    Assert.True(session.Pages[1].Content.Bounds.Width < firstBounds.Width * (CadRenderScale.Default / VectorPage.DipScale));
-                    Assert.Equal(firstBounds.Width * (CadRenderScale.Minimum / VectorPage.DipScale), session.Pages[1].Content.Bounds.Width, 1);
-                    cadShown = Assert.IsType<DrawingGroup>(session.Pages[1].Content.Children[0]);
-                    Assert.Equal(CadRenderScale.Minimum, cadShown.Transform.Value.M11, 3);
-                    Assert.Equal(-CadRenderScale.Minimum, cadShown.Transform.Value.M22, 3);
-                    Assert.IsType<Button>(bar.FindName("CadScaleDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal("0.1", scaleBox.Text);
+                    Assert.Equal("100", dpiBox.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].Dpi == BitmapDpi.Minimum);
+                    Assert.IsType<Button>(bar.FindName("BitmapDpiDown")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("100", dpiBox.Text);
+
+                    var shownBitmap = session.Pages[1].Content.Children[0];
+                    Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.Same(shownBitmap, session.Pages[1].Content.Children[0]);
+                    Assert.Null(view.ContentCache());
 
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Equal(CadRenderScale.Minimum, session.Pages[2].Scale);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Pages[2].IsBitmap);
+                    Assert.Equal(BitmapDpi.Minimum, session.Pages[2].Dpi);
+                    Assert.IsType<ImageDrawing>(session.Pages[2].Content.Children[0]);
                     var pageOne = session.Pages[1].Content.Children[0];
-                    var pageOneScale = session.Pages[1].Scale;
+                    var pageOneDpi = session.Pages[1].Dpi;
 
                     mode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("LTR", mode.Content);
-                    Assert.Equal(Visibility.Collapsed, spinner.Visibility);
-                    ViewerTestHost.Until(() => session.Pages[2].Scale == VectorPage.DipScale);
-                    Assert.Equal(pageOneScale, session.Pages[1].Scale);
+                    ViewerTestHost.Until(() => !session.Pages[2].IsBitmap && spinner.Visibility == Visibility.Collapsed);
+                    Assert.Equal(pageOneDpi, session.Pages[1].Dpi);
                     Assert.Same(pageOne, session.Pages[1].Content.Children[0]);
-                    Assert.True(session.Pages[2].Content.Bounds.Width > session.Pages[1].Content.Bounds.Width);
-                    var ltrShown = Assert.IsType<DrawingGroup>(session.Pages[2].Content.Children[0]);
-                    Assert.Equal(VectorPage.DipScale, ltrShown.Transform.Value.M11, 3);
-                    Assert.Equal(-VectorPage.DipScale, ltrShown.Transform.Value.M22, 3);
+                    Assert.IsType<DrawingGroup>(session.Pages[2].Content.Children[0]);
                     Assert.Null(view.ContentCache());
 
                     var shown = session.Pages[2].Content.Children[0];

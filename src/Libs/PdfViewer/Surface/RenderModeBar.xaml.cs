@@ -10,26 +10,26 @@ namespace PdfViewer;
 public partial class RenderModeBar : UserControl
 {
     private bool _cad;
-    private double _cadScale = CadRenderScale.Default;
+    private double _dpi = BitmapDpi.Default;
 
     public RenderModeBar()
     {
         InitializeComponent();
-        ShowScale();
+        ShowDpi();
         ApplyMode();
     }
 
     internal event EventHandler? Changed;
 
+    internal event EventHandler? DpiChanged;
+
     internal bool Cad => _cad;
 
-    internal double CadScale => _cadScale;
-
-    internal double RenderScale => _cad ? _cadScale : CadRenderScale.Dip;
+    internal double Dpi => _dpi;
 
     internal string ModeLabel => RenderModeButton.Content as string ?? string.Empty;
 
-    internal bool SpinnerVisible => CadScaleSpinner.Visibility == Visibility.Visible;
+    internal bool SpinnerVisible => BitmapDpiSpinner.Visibility == Visibility.Visible;
 
     internal Brush ModeBackground => RenderModeButton.Background;
 
@@ -40,20 +40,26 @@ public partial class RenderModeBar : UserControl
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void SetCadScale(double scale)
+    internal void SetSpinnerVisible(bool visible)
     {
-        var next = CadRenderScale.Clamp(scale);
-        if (next == _cadScale)
+        BitmapDpiSpinner.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        ShowDpi();
+    }
+
+    internal void SetDpi(double dpi)
+    {
+        var next = BitmapDpi.Clamp(dpi);
+        if (next == _dpi)
         {
-            ShowScale();
+            ShowDpi();
             return;
         }
 
-        _cadScale = next;
-        ShowScale();
-        if (_cad)
+        _dpi = next;
+        ShowDpi();
+        if (SpinnerVisible)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            DpiChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -62,53 +68,52 @@ public partial class RenderModeBar : UserControl
         Toggle();
     }
 
-    private void OnScaleUp(object sender, RoutedEventArgs e)
+    private void OnDpiUp(object sender, RoutedEventArgs e)
     {
-        SetCadScale(CadRenderScale.StepBy(_cadScale, 1));
+        SetDpi(BitmapDpi.StepBy(_dpi, 1));
     }
 
-    private void OnScaleDown(object sender, RoutedEventArgs e)
+    private void OnDpiDown(object sender, RoutedEventArgs e)
     {
-        SetCadScale(CadRenderScale.StepBy(_cadScale, -1));
+        SetDpi(BitmapDpi.StepBy(_dpi, -1));
     }
 
-    private void OnScaleBox(object sender, RoutedEventArgs e)
+    private void OnDpiBox(object sender, RoutedEventArgs e)
     {
-        ApplyScaleBox();
+        ApplyDpiBox();
     }
 
-    private void OnScaleBoxKey(object sender, KeyEventArgs e)
+    private void OnDpiBoxKey(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)
         {
             return;
         }
 
-        ApplyScaleBox();
+        ApplyDpiBox();
         e.Handled = true;
     }
 
-    private void ApplyScaleBox()
+    private void ApplyDpiBox()
     {
-        if (!InvariantNumber.TryRead(CadScaleBox.Text, out var entered))
+        if (!InvariantNumber.TryRead(BitmapDpiBox.Text, out var entered))
         {
-            ShowScale();
+            ShowDpi();
             return;
         }
 
-        SetCadScale(entered);
+        SetDpi(entered);
     }
 
     private void ApplyMode()
     {
         RenderModeButton.Content = _cad ? "CAD" : "LTR";
         RenderModeButton.Background = (Brush)FindResource(_cad ? "App.CadMode" : "App.ToolBackground");
-        CadScaleSpinner.Visibility = _cad ? Visibility.Visible : Visibility.Collapsed;
-        ShowScale();
+        ShowDpi();
     }
 
-    private void ShowScale()
+    private void ShowDpi()
     {
-        CadScaleBox.Text = _cadScale.ToString("0.0", CultureInfo.InvariantCulture);
+        BitmapDpiBox.Text = _dpi.ToString("0", CultureInfo.InvariantCulture);
     }
 }

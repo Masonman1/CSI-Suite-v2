@@ -27,6 +27,8 @@ internal sealed class PageSurface
     private double _panX;
     private double _panY;
     private double _scale;
+    private double _dpi;
+    private bool _bitmap;
     private bool _rendered;
 
     public PageSurface(MarkupLayer? layer = null)
@@ -48,7 +50,11 @@ internal sealed class PageSurface
 
     public bool IsRendered => _rendered;
 
+    internal bool IsBitmap => _bitmap;
+
     internal double Scale => _scale;
+
+    internal double Dpi => _dpi;
 
     public event EventHandler? Rendered;
 
@@ -108,7 +114,7 @@ internal sealed class PageSurface
         return drawing;
     }
 
-    public void Apply(Drawing drawing, double scale)
+    public void Apply(Drawing drawing, double scale, double dpi = 0)
     {
         ArgumentNullException.ThrowIfNull(drawing);
         using (var context = Content.Open())
@@ -117,8 +123,15 @@ internal sealed class PageSurface
         }
 
         _scale = scale;
+        _dpi = dpi;
+        _bitmap = drawing is ImageDrawing;
         _rendered = true;
         Rendered?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal void Invalidate()
+    {
+        _rendered = false;
     }
 
     public void Attach(ISurfaceTool tool)

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace PdfViewer;
@@ -21,9 +22,11 @@ internal sealed class DocumentSession : IDisposable
     private readonly StaScheduler _sta = new();
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private string? _path;
+    private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
-    private double _renderScale = VectorPage.DipScale;
+    private double _bitmapDpi = PdfViewer.BitmapDpi.Default;
+    private bool _forceBitmap;
     private bool _disposed;
 
     public string? Path => _path;
@@ -38,29 +41,42 @@ internal sealed class DocumentSession : IDisposable
 
     internal int FragmentReads => _vector.FragmentReads;
 
-    internal double RenderScale => _renderScale;
+    internal double FallbackDpi => _bitmapDpi;
 
-    internal void ApplyRenderScale(double scale)
+    internal bool ForceBitmap => _forceBitmap;
+
+    internal void ApplyDisplay(bool forceBitmap, double dpi)
     {
-        if (scale <= 0 || !double.IsFinite(scale))
-        {
-            throw new ArgumentOutOfRangeException(nameof(scale));
-        }
-
-        _renderScale = scale;
+        _forceBitmap = forceBitmap;
+        ApplyBitmapDpi(dpi);
     }
 
-    internal async Task SetRenderScaleAsync(double scale)
+    internal void ApplyBitmapDpi(double dpi)
+    {
+        _bitmapDpi = PdfViewer.BitmapDpi.Clamp(dpi);
+    }
+
+    internal async Task RefreshPageAsync(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ApplyRenderScale(scale);
-        CancelRenders();
-        var shown = new int[_holds.Count];
-        _holds.Keys.CopyTo(shown, 0);
-        foreach (var page in shown)
+        if (page < 1 || page > _pageCount)
         {
-            await EnsureRenderedAsync(page).ConfigureAwait(true);
+            throw new ArgumentOutOfRangeException(nameof(page));
         }
+
+        if (_cancel.TryGetValue(page, out var cancel))
+        {
+            cancel.Cancel();
+        }
+
+        await OnUi(() =>
+        {
+            if (_pages.TryGetValue(page, out var surface))
+            {
+                surface.Invalidate();
+            }
+        }).ConfigureAwait(true);
+        await EnsureRenderedAsync(page).ConfigureAwait(true);
     }
 
     public async Task<IReadOnlyList<PageFragment>> FragmentsAsync(int page)
@@ -120,6 +136,7 @@ internal sealed class DocumentSession : IDisposable
         _markup.Clear();
         Bookmarks = [];
         _path = null;
+        _pdf = null;
         _pageCount = 0;
 
         var opened = await OnSta(() =>
@@ -133,16 +150,17 @@ internal sealed class DocumentSession : IDisposable
             if (count > 0)
             {
                 var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                var geometry = pdfPage.GetGeometry(_renderScale);
+                var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
                 first = new Size(geometry.PixelWidth, geometry.PixelHeight);
             }
 
-            return (count, bookmarks, markups, first);
+            return (pdf, count, bookmarks, markups, first);
         }).ConfigureAwait(true);
 
         await OnUi(() =>
         {
             _path = path;
+            _pdf = opened.pdf;
             _pageCount = opened.count;
             Bookmarks = opened.bookmarks;
             if (opened.count > 0)
@@ -197,7 +215,7 @@ internal sealed class DocumentSession : IDisposable
         {
             var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _cancel[page] = cancel;
-            render = RenderAsync(page, surface!, cancel.Token);
+            render = RenderAsync(page, surface!, cancel);
             _rendering[page] = render;
         }).ConfigureAwait(true);
         await render!.ConfigureAwait(true);
@@ -285,6 +303,7 @@ internal sealed class DocumentSession : IDisposable
         _rendering.Clear();
         Bookmarks = [];
         _path = null;
+        _pdf = null;
         _pageCount = 0;
         _sta.Run(() =>
         {
@@ -294,55 +313,153 @@ internal sealed class DocumentSession : IDisposable
         _sta.Dispose();
     }
 
-    private async Task RenderAsync(int page, PageSurface surface, CancellationToken cancellationToken)
+    private async Task RenderAsync(int page, PageSurface surface, CancellationTokenSource cancel)
     {
+        var force = _forceBitmap;
         try
         {
-            var scale = _renderScale;
-            var rendered = await OnSta(
-                () =>
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        return ((Drawing?)null, default(Size), scale);
-                    }
-
-                    var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                    var geometry = pdfPage.GetGeometry(scale);
-                    return (PageSurface.RenderDrawing(pdfPage, scale), new Size(geometry.PixelWidth, geometry.PixelHeight), scale);
-                }).ConfigureAwait(true);
-
-            if (rendered.Item1 is null)
+            if (force)
             {
+                await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
                 return;
             }
 
-            if (cancellationToken.IsCancellationRequested || _disposed)
-            {
-                return;
-            }
-
-            await OnUi(() =>
-            {
-                if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface) || rendered.Item3 != _renderScale)
-                {
-                    return;
-                }
-
-                _sizes[page] = rendered.Item2;
-                surface.Apply(rendered.Item1, rendered.Item3);
-                Touch(page);
-                Trim();
-            }).ConfigureAwait(true);
+            await RaceAsync(page, surface, cancel).ConfigureAwait(true);
         }
         finally
         {
             _rendering.Remove(page);
-            if (_cancel.Remove(page, out var cancel))
+            _cancel.Remove(page);
+            if (force)
             {
                 cancel.Dispose();
             }
         }
+    }
+
+    private async Task RaceAsync(int page, PageSurface surface, CancellationTokenSource cancel)
+    {
+        var vectorCancel = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
+        var vector = RenderVectorAsync(page, surface, vectorCancel.Token);
+        var budget = Task.Delay(PdfViewer.BitmapDpi.VectorBudgetMs, cancel.Token);
+        var winner = await Task.WhenAny(vector, budget).ConfigureAwait(true);
+        if (cancel.IsCancellationRequested || _disposed)
+        {
+            vectorCancel.Cancel();
+            DisposeAfter(vector, vectorCancel, cancel);
+            return;
+        }
+
+        if (winner == vector)
+        {
+            await vector.ConfigureAwait(true);
+            vectorCancel.Dispose();
+            cancel.Dispose();
+            return;
+        }
+
+        vectorCancel.Cancel();
+        await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
+        DisposeAfter(vector, vectorCancel, cancel);
+    }
+
+    private static void DisposeAfter(Task vector, CancellationTokenSource vectorCancel, CancellationTokenSource cancel)
+    {
+        _ = vector.ContinueWith(
+            _ =>
+            {
+                vectorCancel.Dispose();
+                cancel.Dispose();
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private async Task RenderVectorAsync(int page, PageSurface surface, CancellationToken cancellationToken)
+    {
+        var scale = VectorPage.DipScale;
+        var rendered = await OnSta(
+            () =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return ((Drawing?)null, default(Size), scale);
+                }
+
+                var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                var geometry = pdfPage.GetGeometry(scale);
+                return (PageSurface.RenderDrawing(pdfPage, scale), new Size(geometry.PixelWidth, geometry.PixelHeight), scale);
+            }).ConfigureAwait(true);
+
+        if (rendered.Item1 is null)
+        {
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        await OnUi(() =>
+        {
+            if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface) || surface.IsRendered)
+            {
+                return;
+            }
+
+            _sizes[page] = rendered.Item2;
+            surface.Apply(rendered.Item1, rendered.Item3);
+            Touch(page);
+            Trim();
+        }).ConfigureAwait(true);
+    }
+
+    private async Task RenderBitmapAsync(int page, PageSurface surface, CancellationToken cancellationToken)
+    {
+        var pdf = _pdf;
+        if (pdf is null)
+        {
+            return;
+        }
+
+        var dpi = _bitmapDpi;
+        var rendered = await Task.Run(
+            () =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return ((BitmapSource?)null, default(Size), dpi);
+                }
+
+                var bitmap = PageBitmap.Render(pdf, page, dpi);
+                return (bitmap.Image, bitmap.Size, dpi);
+            }).ConfigureAwait(true);
+
+        if (rendered.Item1 is null || cancellationToken.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        await OnUi(() =>
+        {
+            if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface) || rendered.Item3 != _bitmapDpi)
+            {
+                return;
+            }
+
+            var image = new ImageDrawing(rendered.Item1, new Rect(rendered.Item2));
+            if (image.CanFreeze)
+            {
+                image.Freeze();
+            }
+
+            _sizes[page] = rendered.Item2;
+            surface.Apply(image, VectorPage.DipScale, rendered.Item3);
+            Touch(page);
+            Trim();
+        }).ConfigureAwait(true);
     }
 
     private Task<T> OnSta<T>(Func<T> work, CancellationToken cancellationToken = default)
@@ -366,7 +483,6 @@ internal sealed class DocumentSession : IDisposable
         foreach (var cancel in _cancel.Values)
         {
             cancel.Cancel();
-            cancel.Dispose();
         }
 
         _cancel.Clear();
@@ -375,7 +491,17 @@ internal sealed class DocumentSession : IDisposable
 
     private bool IsCurrent(PageSurface surface)
     {
-        return surface.IsRendered && surface.Scale == _renderScale;
+        if (!surface.IsRendered)
+        {
+            return false;
+        }
+
+        if (_forceBitmap || surface.IsBitmap)
+        {
+            return surface.IsBitmap && surface.Dpi == _bitmapDpi;
+        }
+
+        return !surface.IsBitmap;
     }
 
     private void Touch(int page)

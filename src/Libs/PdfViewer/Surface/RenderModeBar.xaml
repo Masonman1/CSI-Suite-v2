@@ -19,26 +19,26 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Orientation="Horizontal">
-        <DockPanel x:Name="CadScaleSpinner"
+        <DockPanel x:Name="BitmapDpiSpinner"
                    Visibility="Collapsed"
                    LastChildFill="True"
                    Margin="{StaticResource App.ItemMargin}">
             <StackPanel DockPanel.Dock="Right">
-                <Button x:Name="CadScaleUp"
+                <Button x:Name="BitmapDpiUp"
                         Content="+"
                         Style="{StaticResource StepButton}"
-                        Click="OnScaleUp" />
-                <Button x:Name="CadScaleDown"
+                        Click="OnDpiUp" />
+                <Button x:Name="BitmapDpiDown"
                         Content="-"
                         Style="{StaticResource StepButton}"
-                        Click="OnScaleDown" />
+                        Click="OnDpiDown" />
             </StackPanel>
-            <TextBox x:Name="CadScaleBox"
+            <TextBox x:Name="BitmapDpiBox"
                      Width="{StaticResource App.NumberWidth}"
                      VerticalAlignment="Center"
                      TextAlignment="Center"
-                     LostFocus="OnScaleBox"
-                     KeyDown="OnScaleBoxKey" />
+                     LostFocus="OnDpiBox"
+                     KeyDown="OnDpiBoxKey" />
         </DockPanel>
         <Button x:Name="RenderModeButton"
                 Content="LTR"
