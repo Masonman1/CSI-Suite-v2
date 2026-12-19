@@ -41,6 +41,9 @@ Call sites use only the public methods.
 
 - For skeleton or designer-only plans, a successful build plus manual STATUS/HANDOFF update is enough.  
 - For any plan that adds or changes observable behavior, run the relevant tests before considering it Done.  
+- Stage all changes (`git add -A`) and run the deterministic architecture scanner on the diff against the starting base commit:  
+  `git diff --unified=0 <base> -- . | dotnet run --project src/Tools/ArchScanner -- --diff -`  
+  Fix any reported findings and re-run until it exits 0 with no findings before updating `.ai/STATUS.md` and `.ai/HANDOFF.md`, committing, and pushing.  
 - Overwrite .ai/STATUS.md with exactly four lines:  
   Last completed: <one line>  
   Next allowed: <one line>  
