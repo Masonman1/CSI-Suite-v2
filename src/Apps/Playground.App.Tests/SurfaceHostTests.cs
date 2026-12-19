@@ -679,6 +679,83 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Zoom_controls_change_scale_without_replacing_the_page_drawing()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0);
+                    var drawing = session.Pages[1].Content.Children[0];
+                    Assert.Null(view.ContentCache());
+                    var start = view.Zoom();
+
+                    Menu(window, "Zoom in").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.True(view.Zoom() > start);
+                    Assert.Equal(view.Zoom(), session.Pages[1].Transform.Value.M11);
+                    Assert.Null(view.ContentCache());
+                    Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+
+                    Menu(window, "Zoom out").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.Equal(start, view.Zoom());
+                    Assert.Null(view.ContentCache());
+                    Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+
+                    var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
+                    {
+                        RoutedEvent = UIElement.PreviewMouseWheelEvent
+                    };
+                    view.RaiseEvent(wheel);
+                    Assert.True(view.Zoom() > start);
+                    Assert.Equal(view.Zoom(), session.Pages[1].Transform.Value.M11);
+                    Assert.Null(view.ContentCache());
+                    Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+
+                    Menu(window, "Fit width").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    var width = session.Pages[1].Content.Bounds.Width;
+                    Assert.True(width > 0);
+                    Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / width), view.Zoom());
+                    Assert.Equal(view.Zoom(), session.Pages[1].Transform.Value.M11);
+                    Assert.Null(view.ContentCache());
+                    Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+                    Assert.Single(session.Pages);
+                    Assert.Equal(0, session.FragmentReads);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Previous_and_next_view_restore_page_zoom_and_pan()
     {
         var settings = TempFiles.NewPath();
@@ -900,5 +977,28 @@ public sealed class SurfaceHostTests
                 AssertNoRectangles(next);
             }
         }
+    }
+
+    private static MenuItem Menu(DependencyObject root, string header)
+    {
+        return FindMenu(root, header) ?? throw new InvalidOperationException(header);
+    }
+
+    private static MenuItem? FindMenu(DependencyObject root, string header)
+    {
+        if (root is MenuItem item && Equals(item.Header, header))
+        {
+            return item;
+        }
+
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is DependencyObject node && FindMenu(node, header) is MenuItem found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 }

@@ -447,7 +447,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Shown_page_uses_a_bitmap_cache_that_follows_zoom()
+    public void Zoom_updates_the_page_transform_and_keeps_the_rendered_drawing()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -459,14 +459,50 @@ public sealed class SurfaceTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
+                var surface = session.Page(1);
+                var drawing = surface.Content.Children[0];
                 var view = new SurfacePageView();
-                view.Show(session.Page(1));
-                var cached = Assert.IsType<BitmapCache>(view.ContentCache());
-                Assert.Equal(1, cached.RenderAtScale);
+                view.Measure(new Size(400, 500));
+                view.Arrange(new Rect(0, 0, 400, 500));
+                view.Show(surface);
+                Assert.Null(view.ContentCache());
+                Assert.Equal(1, view.Zoom());
+
                 view.ZoomIn();
-                var zoomed = Assert.IsType<BitmapCache>(view.ContentCache());
-                Assert.Equal(view.Zoom(), zoomed.RenderAtScale);
-                Assert.True(zoomed.RenderAtScale > 1);
+                Assert.Equal(SurfacePageView.WheelZoom(120), view.Zoom());
+                Assert.Equal(view.Zoom(), surface.Transform.Value.M11);
+                Assert.Equal(view.Zoom(), surface.Transform.Value.M22);
+                Assert.Null(view.ContentCache());
+                Assert.Same(drawing, surface.Content.Children[0]);
+                Assert.True(surface.IsRendered);
+
+                view.ZoomOut();
+                Assert.Equal(1, view.Zoom());
+                Assert.Equal(1, surface.Transform.Value.M11);
+                Assert.Null(view.ContentCache());
+                Assert.Same(drawing, surface.Content.Children[0]);
+
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
+                {
+                    RoutedEvent = UIElement.PreviewMouseWheelEvent
+                };
+                view.RaiseEvent(wheel);
+                Assert.Equal(SurfacePageView.WheelZoom(120), view.Zoom());
+                Assert.Equal(view.Zoom(), surface.Transform.Value.M11);
+                Assert.Null(view.ContentCache());
+                Assert.Same(drawing, surface.Content.Children[0]);
+
+                view.FitWidth();
+                var width = surface.Content.Bounds.Width;
+                Assert.True(width > 0);
+                Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / width), view.Zoom());
+                Assert.Equal(view.Zoom(), surface.Transform.Value.M11);
+                Assert.Equal(0, surface.Transform.Value.OffsetX);
+                Assert.Equal(0, surface.Transform.Value.OffsetY);
+                Assert.Null(view.ContentCache());
+                Assert.Same(drawing, surface.Content.Children[0]);
+                Assert.Same(surface.Content, session.Page(1).Content);
+                Assert.Single(session.Pages);
             });
         }
         finally

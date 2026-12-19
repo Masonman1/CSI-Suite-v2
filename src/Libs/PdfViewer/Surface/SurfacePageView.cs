@@ -382,7 +382,6 @@ public sealed class SurfacePageView : FrameworkElement
     private void OnPageRendered(object? sender, EventArgs e)
     {
         DrawPage();
-        ApplyCache();
     }
 
     private void DrawPage()
@@ -753,27 +752,10 @@ public sealed class SurfacePageView : FrameworkElement
         _page.SetZoom(_zoom);
         _page.Pan(_panX, _panY);
         _root.Transform = (Transform)_page.Transform.Clone();
-        ApplyCache();
         if (_adorner is not null && _page.TryEditPlacement(out var placement))
         {
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
         }
-    }
-
-    private void ApplyCache()
-    {
-        var scale = Zoom();
-        if (_content.CacheMode is BitmapCache cache && cache.RenderAtScale == scale)
-        {
-            return;
-        }
-
-        _content.CacheMode = new BitmapCache
-        {
-            RenderAtScale = scale,
-            EnableClearType = true,
-            SnapsToDevicePixels = false
-        };
     }
 
     private void ZoomTo(Rect band)
