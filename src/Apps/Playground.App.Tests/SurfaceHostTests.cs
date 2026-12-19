@@ -500,10 +500,36 @@ public sealed class SurfaceHostTests
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 300", label.Text);
                     Assert.Equal(300, list.Items.Count);
-                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && RealizedThumbs(list) > 0);
-                    var realized = RealizedThumbs(list);
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.Single(session.Pages);
+                    Assert.True(session.Pages.ContainsKey(1));
+                    Assert.False(session.Pages.ContainsKey(2));
+                    Assert.False(session.Pages.ContainsKey(300));
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && RealizedThumbs(list) > 0, 10000);
+                    var realized = 0;
+                    ViewerTestHost.Until(() =>
+                    {
+                        var next = RealizedThumbs(list);
+                        var settled = next > 0 && next == realized;
+                        realized = next;
+                        return settled;
+                    }, 10000);
                     Assert.True(realized > 0);
                     Assert.True(realized < list.Items.Count);
+                    Assert.True(realized < 20);
+                    Assert.Null(list.ItemContainerGenerator.ContainerFromIndex(299));
+                    Assert.Single(session.Pages);
+                    Assert.False(session.Pages.ContainsKey(2));
+                    list.ScrollIntoView(list.Items[299]);
+                    list.UpdateLayout();
+                    ViewerTestHost.Until(() => ShownThumb(list, 299), 10000);
+                    Assert.True(RealizedThumbs(list) < list.Items.Count);
+                    Assert.True(RealizedThumbs(list) < 20);
+                    Assert.Equal("1", field.Text);
+                    Assert.Single(session.Pages);
+                    Assert.True(session.Pages.ContainsKey(1));
+                    Assert.False(session.Pages.ContainsKey(2));
+                    Assert.False(session.Pages.ContainsKey(300));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -791,14 +817,19 @@ public sealed class SurfaceHostTests
         var count = 0;
         for (var index = 0; index < list.Items.Count; index++)
         {
-            if (list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item
-                && item.Content is StackPanel)
+            if (ShownThumb(list, index))
             {
                 count++;
             }
         }
 
         return count;
+    }
+
+    private static bool ShownThumb(ListBox list, int index)
+    {
+        return list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item
+            && item.Content is StackPanel;
     }
 
     private static void AssertNoRectangles(DependencyObject node)

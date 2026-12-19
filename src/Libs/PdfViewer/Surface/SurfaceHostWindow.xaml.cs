@@ -3,9 +3,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Common.Core;
 using Common.UI;
 using Microsoft.Win32;
@@ -35,8 +35,11 @@ public partial class SurfaceHostWindow : Window
     private bool _refreshing;
     private bool _textMode;
     private bool _zoomMode;
+    private bool _thumbQueued;
 
     internal Task PlacementSaved => _placementSaved;
+
+    internal DocumentSession? Session => _session;
 
     public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement)
     {
@@ -56,6 +59,7 @@ public partial class SurfaceHostWindow : Window
         PreviewKeyUp += OnPreviewKeyUp;
         PageList.ItemContainerGenerator.StatusChanged += OnPageContainers;
         PageList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
+        PageList.LayoutUpdated += OnPageListLayout;
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -1323,50 +1327,173 @@ public partial class SurfaceHostWindow : Window
         }
 
         _refreshing = false;
-        RealizeThumbs();
+        QueueThumbs();
     }
 
     private void OnPageContainers(object? sender, EventArgs e)
     {
-        RealizeThumbs();
+        QueueThumbs();
     }
 
     private void OnPageListScroll(object sender, ScrollChangedEventArgs e)
     {
-        RealizeThumbs();
+        QueueThumbs();
     }
 
-    private void RealizeThumbs()
+    private void OnPageListLayout(object? sender, EventArgs e)
     {
+        QueueThumbs();
+    }
+
+    private void QueueThumbs()
+    {
+        if (_thumbQueued || _session is null)
+        {
+            return;
+        }
+
+        _thumbQueued = true;
+        Dispatcher.BeginInvoke(DrawNextThumb, DispatcherPriority.Background);
+    }
+
+    private void DrawNextThumb()
+    {
+        _thumbQueued = false;
         if (_session is not DocumentSession session)
         {
             return;
         }
 
-        var generator = PageList.ItemContainerGenerator;
-        if (generator.Status != GeneratorStatus.ContainersGenerated)
+        var item = NextVisibleThumb();
+        if (item is null)
         {
+            return;
+        }
+
+        var page = PageList.ItemContainerGenerator.IndexFromContainer(item) + FirstPage;
+        if (page < FirstPage)
+        {
+            QueueThumbs();
             return;
         }
 
         var width = (double)FindResource("App.ThumbWidth");
         var height = (double)FindResource("App.ThumbHeight");
-        for (var index = 0; index < PageList.Items.Count; index++)
+        item.Tag = page;
+        item.Content = CreateThumb(page, session.Thumbnail(page, width, height));
+        QueueThumbs();
+    }
+
+    private ListBoxItem? NextVisibleThumb()
+    {
+        if (ItemsPanel(PageList) is not Panel panel)
         {
-            if (generator.ContainerFromIndex(index) is not ListBoxItem item)
+            return null;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(panel);
+        for (var index = 0; index < count; index++)
+        {
+            if (VisualTreeHelper.GetChild(panel, index) is not ListBoxItem item)
             {
                 continue;
             }
 
-            var page = index + FirstPage;
+            if (!RowOnScreen(item))
+            {
+                continue;
+            }
+
+            var page = PageList.ItemContainerGenerator.IndexFromContainer(item) + FirstPage;
+            if (page < FirstPage)
+            {
+                continue;
+            }
+
             if (item.Tag is int tagged && tagged == page && item.Content is StackPanel)
             {
                 continue;
             }
 
-            item.Tag = page;
-            item.Content = CreateThumb(page, session.Thumbnail(page, width, height));
+            return item;
         }
+
+        return null;
+    }
+
+    private bool RowOnScreen(ListBoxItem item)
+    {
+        if (!item.IsVisible || item.RenderSize.Width <= 0 || item.RenderSize.Height <= 0)
+        {
+            return false;
+        }
+
+        if (FindViewer(PageList) is not ScrollViewer viewer || viewer.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        if (!Under(item, viewer))
+        {
+            return false;
+        }
+
+        var bounds = item.TransformToAncestor(viewer).TransformBounds(new Rect(item.RenderSize));
+        var viewport = new Rect(0, 0, viewer.ActualWidth, viewer.ActualHeight);
+        return bounds.IntersectsWith(viewport);
+    }
+
+    private static Panel? ItemsPanel(DependencyObject root)
+    {
+        if (root is VirtualizingPanel panel)
+        {
+            return panel;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = ItemsPanel(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static ScrollViewer? FindViewer(DependencyObject root)
+    {
+        if (root is ScrollViewer viewer)
+        {
+            return viewer;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindViewer(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Under(DependencyObject node, DependencyObject ancestor)
+    {
+        for (var current = node; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current == ancestor)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private StackPanel CreateThumb(int page, ImageSource thumbnail)
@@ -1503,6 +1630,7 @@ public partial class SurfaceHostWindow : Window
         Closed -= OnClosed;
         PageList.ItemContainerGenerator.StatusChanged -= OnPageContainers;
         PageList.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnPageListScroll));
+        PageList.LayoutUpdated -= OnPageListLayout;
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

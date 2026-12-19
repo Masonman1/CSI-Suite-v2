@@ -483,6 +483,41 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Requesting_a_thumbnail_for_page_two_does_not_create_a_page_surface()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                session.Load(path);
+                Assert.Single(session.Pages);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.False(session.Pages.ContainsKey(2));
+                var thumbnail = session.Thumbnail(2, 96, 128);
+                Assert.NotNull(thumbnail);
+                Assert.True(thumbnail.Width > 0);
+                Assert.True(thumbnail.Height > 0);
+                Assert.Single(session.Pages);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.False(session.Pages.ContainsKey(2));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Requesting_page_two_creates_and_renders_only_that_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
