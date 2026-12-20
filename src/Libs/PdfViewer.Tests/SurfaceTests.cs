@@ -3216,6 +3216,77 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Highlight_each_line_uses_its_own_bottom_and_font_size()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Title", 72, 520, "Helvetica", 24);
+                    page.AddText("Body", 72, 460, "Helvetica", 12);
+                    page.AddText("More", 140, 460, "Helvetica", 10);
+                    page.AddText("Note", 72, 400, "Helvetica", 8);
+                })
+                .Save(path);
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
+            Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(4, fragments.Count);
+                var title = fragments[0];
+                var body = fragments[1];
+                var more = fragments[2];
+                var note = fragments[3];
+                Assert.Equal("Title", title.Text);
+                Assert.Equal("Body", body.Text);
+                Assert.Equal("More", more.Text);
+                Assert.Equal("Note", note.Text);
+                Assert.Equal(24, title.FontSize);
+                Assert.Equal(12, body.FontSize);
+                Assert.Equal(10, more.FontSize);
+                Assert.Equal(8, note.FontSize);
+                Assert.Equal(body.LineBox, more.LineBox);
+                Assert.NotEqual(title.LineBox, body.LineBox);
+                Assert.NotEqual(body.LineBox, note.LineBox);
+
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                Draw(surface, new Point(title.Bounds.Left, Center(title.Bounds).Y), new Point(more.Bounds.Right, Center(note.Bounds).Y));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal(3, highlight.Bands.Count);
+                AssertGlyphBand(title, highlight.Bands[0], surface.Content);
+                AssertLineBand(highlight.Bands[1], surface.Content, body, more);
+                AssertGlyphBand(note, highlight.Bands[2], surface.Content);
+                Assert.Equal(PdfUnits.ToDips(title.FontSize), highlight.Bands[0].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(body.FontSize), highlight.Bands[1].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(note.FontSize), highlight.Bands[2].Height, 3);
+                Assert.NotEqual(highlight.Bands[0].Height, highlight.Bands[1].Height);
+                Assert.NotEqual(highlight.Bands[1].Height, highlight.Bands[2].Height);
+                Assert.NotEqual(highlight.Bands[0].Bottom, highlight.Bands[1].Bottom);
+                Assert.NotEqual(highlight.Bands[1].Bottom, highlight.Bands[2].Bottom);
+                Assert.NotEqual(highlight.Bands[0].Width, highlight.Bands[1].Width);
+                Assert.NotEqual(highlight.Bands[1].Width, highlight.Bands[2].Width);
+                Assert.True(highlight.Bands[1].Right > body.Bounds.Right);
+                Assert.Empty(surface.Overlay.Children);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Highlight_preview_and_commit_complete_without_walking_the_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
