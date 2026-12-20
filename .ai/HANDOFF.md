@@ -1,7 +1,7 @@
-Success: Cancel an active handle drag on every exit path.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/PageSurface.cs
+Success: Implement the locked Stamp behavior with resize and rotate.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HandleDrag.cs, src/Libs/PdfViewer/Surface/StampMarkup.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfaceHandle.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfaceRotation.cs
 Deviation: none
 Notes for next session:
-- PageSurface.Cancel clears HandleDrag even when no tool is attached, and it keeps already-applied geometry.
-- Escape, tool switch, page change, page control, and lost mouse capture reach that cancel through ExitToIdle.
-- A later pointer move does not continue resizing after cancel, and a completed handle drag still resizes Line, Arrow, Rectangle, Cloud, Text Box, and Callout.
+- StampTool shows a live preview only when a source is loaded; click places the stamp and the host keeps it selected through ExitToIdle.
+- SurfaceRotation owns rotate, unrotate, angle, and rotated resize; HandleDrag applies stamp corner resize and rotate-handle drag.
+- Stamp hit-testing includes corner squares and the rotate handle; rotation is saved with the stamp bounds.

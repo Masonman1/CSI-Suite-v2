@@ -8,6 +8,7 @@ internal sealed class HandleDrag
     private IMarkup? _item;
     private SurfaceCorner _corner;
     private bool _start;
+    private bool _rotate;
     private int _vertex;
 
     public HandleDrag(MarkupLayer layer)
@@ -21,6 +22,7 @@ internal sealed class HandleDrag
     public bool Begin(IMarkup item, Point point)
     {
         ArgumentNullException.ThrowIfNull(item);
+        _rotate = false;
         if (item is TextBoxMarkup text && SurfaceHandle.TryCorner(text.Bounds, point, out _corner))
         {
             _item = text;
@@ -51,6 +53,20 @@ internal sealed class HandleDrag
             return true;
         }
 
+        if (item is Surface.StampMarkup stamp && stamp.TryRotateHandle(point))
+        {
+            _item = stamp;
+            _rotate = true;
+            return true;
+        }
+
+        if (item is Surface.StampMarkup rotating && rotating.TryCorner(point, out _corner))
+        {
+            _item = rotating;
+            _rotate = false;
+            return true;
+        }
+
         return false;
     }
 
@@ -73,12 +89,14 @@ internal sealed class HandleDrag
         }
 
         _item = null;
+        _rotate = false;
         _layer.Rebuild();
     }
 
     public void Cancel()
     {
         _item = null;
+        _rotate = false;
     }
 
     private void Apply(Point point)
@@ -110,6 +128,18 @@ internal sealed class HandleDrag
         if (_item is CloudMarkup cloud)
         {
             cloud.MoveHandle(_vertex, point);
+            return;
+        }
+
+        if (_item is Surface.StampMarkup stamp)
+        {
+            if (_rotate)
+            {
+                stamp.RotateTo(point);
+                return;
+            }
+
+            stamp.SetBox(SurfaceRotation.Resize(stamp.Bounds, stamp.Angle, _corner, point));
         }
     }
 

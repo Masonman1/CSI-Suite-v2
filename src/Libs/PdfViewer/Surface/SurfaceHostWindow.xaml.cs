@@ -991,7 +991,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke() || KeepsCommittedBox())
+        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp())
         {
             ExitToIdle();
         }
@@ -1115,6 +1115,11 @@ public partial class SurfaceHostWindow : Window
             return true;
         }
 
+        if (KeepsCommittedStamp())
+        {
+            return true;
+        }
+
         return _keepBox
             && SelectedMarkup() is IMarkup kept
             && IsBoxedMarkup(kept)
@@ -1136,6 +1141,16 @@ public partial class SurfaceHostWindow : Window
 
         return (_kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
             || (_kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
+    }
+
+    private bool KeepsCommittedStamp()
+    {
+        if (_idle || _kind != SurfaceToolKind.Stamp || CurrentPage() is not PageSurface page)
+        {
+            return false;
+        }
+
+        return SelectedMarkup() is Surface.StampMarkup markup && page.Layer.Items.Contains(markup);
     }
 
     private static bool IsBoxedMarkup(IMarkup? markup)
@@ -1233,7 +1248,7 @@ public partial class SurfaceHostWindow : Window
 
         if (defaults.Kind == SurfaceToolKind.Stamp)
         {
-            return new StampTool(layer, _stamp);
+            return new StampTool(layer, overlay, _stamp);
         }
 
         if (defaults.Kind == SurfaceToolKind.Line)

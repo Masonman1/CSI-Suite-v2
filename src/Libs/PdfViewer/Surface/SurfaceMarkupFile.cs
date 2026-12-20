@@ -123,6 +123,7 @@ internal static class SurfaceMarkupFile
                     Y = stamp.Bounds.Y,
                     Width = stamp.Bounds.Width,
                     Height = stamp.Bounds.Height,
+                    Rotation = stamp.Angle,
                     Pdf = stamp.Pdf
                 };
             case HighlightMarkup highlight:
@@ -160,7 +161,7 @@ internal static class SurfaceMarkupFile
                 Text(record),
                 new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
                 record.Text ?? string.Empty),
-            StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record)),
+            StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
             HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
@@ -383,6 +384,16 @@ internal static class SurfaceMarkupFile
         return new Rect(record.X, record.Y, record.Width, record.Height);
     }
 
+    private static double Rotation(ItemRecord record)
+    {
+        if (!double.IsFinite(record.Rotation))
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return record.Rotation;
+    }
+
     private static Point Corner(Rect bounds, bool end)
     {
         return end ? bounds.BottomRight : bounds.TopLeft;
@@ -487,6 +498,8 @@ internal static class SurfaceMarkupFile
         public double Thickness { get; set; }
 
         public double FillOpacity { get; set; }
+
+        public double Rotation { get; set; }
 
         public byte BorderA { get; set; }
 

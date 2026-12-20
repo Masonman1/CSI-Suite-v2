@@ -2568,6 +2568,45 @@ public sealed class SurfaceTests
                 Assert.Equal(calloutTarget, callout.Box.BottomRight);
                 Assert.Equal(tip, callout.LeaderTip(0));
 
+                var stampDirectory = Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var library = new StampLibrary(stampDirectory);
+                    var source = StampSource.Import(library, "Mark", PaddedPng());
+                    surface.Attach(new StampTool(layer, surface.Overlay, source));
+                    var stampClick = new Point(360, 80);
+                    surface.PointerDown(stampClick);
+                    surface.PointerUp(stampClick);
+                    var stamp = Assert.IsType<Surface.StampMarkup>(layer.Items[6]);
+                    surface.Stop();
+                    var stampHandle = stamp.Bounds.TopLeft;
+                    var stampTarget = new Point(stamp.Bounds.Left + 10, stamp.Bounds.Top + 6);
+                    var stampOpposite = stamp.Bounds.BottomRight;
+                    surface.PointerDown(stampHandle);
+                    surface.PointerMove(stampTarget);
+                    Assert.Equal(new Rect(stampTarget, stampOpposite), stamp.Bounds);
+                    Assert.False(surface.Cancel());
+                    surface.PointerMove(stampTarget + new Vector(8, 8));
+                    Assert.Equal(new Rect(stampTarget, stampOpposite), stamp.Bounds);
+
+                    var stampCenter = SurfaceRotation.Center(stamp.Bounds);
+                    var stampRotate = SurfaceHandle.RotateCenter(stamp.Bounds);
+                    var stampTurned = new Point(stampCenter.X + (stampCenter.Y - stampRotate.Y), stampCenter.Y);
+                    surface.PointerDown(stampRotate);
+                    surface.PointerMove(stampTurned);
+                    Assert.Equal(90, stamp.Angle, 3);
+                    Assert.False(surface.Cancel());
+                    surface.PointerMove(stampTurned + new Vector(12, 0));
+                    Assert.Equal(90, stamp.Angle, 3);
+                }
+                finally
+                {
+                    if (Directory.Exists(stampDirectory))
+                    {
+                        Directory.Delete(stampDirectory, true);
+                    }
+                }
+
                 surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
                 var completeHandle = line.End;
                 var completeStart = line.Start;
@@ -2712,11 +2751,15 @@ public sealed class SurfaceTests
                 ViewerTestHost.Open(session, path);
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new StampTool(layer, source));
+                surface.Attach(new StampTool(layer, surface.Overlay, source));
                 var click = new Point(160, 140);
                 var secondClick = new Point(420, 300);
+                surface.PointerMove(click);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.Empty(layer.Items);
                 surface.PointerDown(click);
                 surface.PointerUp(click);
+                Assert.Empty(surface.Overlay.Children);
                 var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
                 Assert.Same(stamp, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
@@ -2741,8 +2784,8 @@ public sealed class SurfaceTests
 
                 surface.PointerDown(click);
                 Assert.Same(stamp, surface.Selected);
-                var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
-                Assert.Equal(stamp.Bounds, Assert.IsType<RectangleGeometry>(adorners.Geometry).Rect);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.True(surface.Adorners.Bounds.Contains(click));
                 var before = stamp.Bounds;
                 var delta = new Vector(24, 16);
                 surface.PointerMove(click + delta);
@@ -2761,6 +2804,112 @@ public sealed class SurfaceTests
                 Assert.Equal(second.Bounds, loadedSecond.Bounds);
                 Assert.True(loadedFirst.HitTest(click + delta));
                 Assert.True(loadedSecond.HitTest(secondClick));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Stamp_preview_resize_and_rotate_use_handles()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        var directory = Path.Combine(Path.GetTempPath(), "csi-stamps-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                surface.Attach(new StampTool(layer, surface.Overlay, null));
+                surface.PointerMove(new Point(160, 140));
+                surface.PointerDown(new Point(160, 140));
+                surface.PointerUp(new Point(160, 140));
+                Assert.Empty(layer.Items);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Null(surface.Selected);
+
+                var library = new StampLibrary(directory);
+                var source = StampSource.Import(library, "Mark", PaddedPng());
+                surface.Attach(new StampTool(layer, surface.Overlay, source));
+                var hover = new Point(180, 160);
+                surface.PointerMove(hover);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.Empty(layer.Items);
+                surface.PointerDown(hover);
+                surface.PointerUp(hover);
+                var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
+                Assert.Same(stamp, surface.Selected);
+                Assert.Equal(0, stamp.Angle);
+                surface.Stop();
+
+                var outer = new Point(stamp.Bounds.Left - 2, stamp.Bounds.Top - 2);
+                Assert.True(stamp.HitsHandle(outer));
+                Assert.True(stamp.HitTest(outer));
+                Assert.Same(stamp, layer.HitTest(outer));
+                var rotate = SurfaceHandle.RotateCenter(stamp.Bounds);
+                Assert.True(stamp.HitsHandle(rotate));
+                Assert.True(stamp.HitTest(rotate));
+                Assert.Same(stamp, layer.HitTest(rotate));
+                Assert.True(stamp.HitTest(new Point(rotate.X + 3, rotate.Y + 3)));
+
+                var opposite = stamp.Bounds.BottomRight;
+                var resizedHandle = new Point(stamp.Bounds.Left + 12, stamp.Bounds.Top + 8);
+                surface.PointerDown(stamp.Bounds.TopLeft);
+                Assert.Same(stamp, surface.Selected);
+                surface.PointerMove(resizedHandle);
+                Assert.Equal(new Rect(resizedHandle, opposite), stamp.Bounds);
+                surface.PointerUp(resizedHandle);
+                Assert.Equal(opposite, stamp.Bounds.BottomRight);
+                Assert.Same(stamp, surface.Selected);
+
+                var center = SurfaceRotation.Center(stamp.Bounds);
+                var rest = SurfaceHandle.RotateCenter(stamp.Bounds);
+                var turned = new Point(center.X + (center.Y - rest.Y), center.Y);
+                surface.PointerDown(rest);
+                surface.PointerMove(turned);
+                Assert.Equal(90, stamp.Angle, 3);
+                surface.PointerUp(turned);
+                Assert.Equal(90, stamp.Angle, 3);
+                Assert.Same(stamp, surface.Selected);
+                var visual = SurfaceRotation.Rotate(stamp.Bounds.TopLeft, center, stamp.Angle);
+                Assert.True(stamp.HitTest(SurfaceRotation.Center(stamp.Bounds)));
+                Assert.True(stamp.HitsHandle(SurfaceRotation.Rotate(stamp.Bounds.TopLeft, center, stamp.Angle)));
+                Assert.Same(stamp, layer.HitTest(visual));
+                var rotatedHandle = SurfaceRotation.Rotate(SurfaceHandle.RotateCenter(stamp.Bounds), center, stamp.Angle);
+                Assert.True(stamp.HitsHandle(rotatedHandle));
+                Assert.Same(stamp, layer.HitTest(rotatedHandle));
+
+                var beforeMove = stamp.Bounds;
+                var body = SurfaceRotation.Center(stamp.Bounds);
+                var delta = new Vector(18, 10);
+                surface.PointerDown(body);
+                surface.PointerMove(body + delta);
+                surface.PointerUp(body + delta);
+                Assert.Equal(Rect.Offset(beforeMove, delta), stamp.Bounds);
+                Assert.Equal(90, stamp.Angle, 3);
+
+                surface.PointerDown(new Point(8, 8));
+                Assert.Null(surface.Selected);
+                Assert.Empty(surface.Adorners.Children);
+
+                ViewerTestHost.Await(session.SaveAsync());
+                using var loaded = new DocumentSession();
+                ViewerTestHost.Open(loaded, path);
+                var loadedStamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(loaded.Page(1).Layer.Items));
+                Assert.Equal(stamp.Bounds, loadedStamp.Bounds);
+                Assert.Equal(stamp.Angle, loadedStamp.Angle, 3);
+                Assert.True(loadedStamp.HitTest(SurfaceRotation.Center(loadedStamp.Bounds)));
             });
         }
         finally

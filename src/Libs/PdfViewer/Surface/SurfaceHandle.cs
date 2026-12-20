@@ -16,6 +16,7 @@ internal static class SurfaceHandle
     internal const double MinimumSize = 1;
 
     private const double Size = 8;
+    private const double RotateOffset = 16;
 
     internal static bool HasMinimumSize(Point origin, Point point)
     {
@@ -26,6 +27,11 @@ internal static class SurfaceHandle
     internal static bool Contains(Point center, Point point)
     {
         return Square(center).Contains(point);
+    }
+
+    internal static Point RotateCenter(Rect box)
+    {
+        return new Point(box.Left + (box.Width / 2), box.Top - RotateOffset);
     }
 
     internal static bool TryCorner(Rect box, Point point, out SurfaceCorner corner)

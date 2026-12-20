@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -843,6 +844,158 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_stamp_preview_places_resizes_rotates_and_exits()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var directory = Path.Combine(Path.GetTempPath(), "csi-host-stamps-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
+
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    view.Move(new Point(80, 80));
+                    view.Press(new Point(80, 80), 1);
+                    view.Release(new Point(80, 80));
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    var library = new StampLibrary(directory);
+                    var source = StampSource.Import(library, "Mark", HostStampPng());
+                    typeof(SurfaceHostWindow).GetField("_stamp", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .SetValue(window, source);
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    view.Move(new Point(120, 110));
+                    Assert.NotEmpty(session.Pages[1].Overlay.Children);
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    view.Press(new Point(120, 110), 1);
+                    view.Release(new Point(120, 110));
+                    var stamp = Assert.IsType<PdfViewer.Surface.StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Same(stamp, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, idleTool));
+                    Assert.Same(stamp, session.Pages[1].Selected);
+
+                    var outer = new Point(stamp.Bounds.Left - 2, stamp.Bounds.Top - 2);
+                    Assert.True(stamp.HitsHandle(outer));
+                    Assert.Same(stamp, session.Pages[1].Layer.HitTest(outer));
+                    var opposite = stamp.Bounds.BottomRight;
+                    var resized = new Point(stamp.Bounds.Left + 10, stamp.Bounds.Top + 8);
+                    view.Press(stamp.Bounds.TopLeft, 1);
+                    view.Move(resized);
+                    view.Release(resized);
+                    Assert.Equal(resized.X, stamp.Bounds.Left, 3);
+                    Assert.Equal(resized.Y, stamp.Bounds.Top, 3);
+                    Assert.Equal(opposite.X, stamp.Bounds.Right, 3);
+                    Assert.Equal(opposite.Y, stamp.Bounds.Bottom, 3);
+                    Assert.Same(stamp, session.Pages[1].Selected);
+
+                    var center = SurfaceRotation.Center(stamp.Bounds);
+                    var rest = SurfaceHandle.RotateCenter(stamp.Bounds);
+                    Assert.True(stamp.HitsHandle(rest));
+                    Assert.Same(stamp, session.Pages[1].Layer.HitTest(rest));
+                    var turned = new Point(center.X + (center.Y - rest.Y), center.Y);
+                    view.Press(rest, 1);
+                    view.Move(turned);
+                    view.Release(turned);
+                    Assert.Equal(90, stamp.Angle, 3);
+                    Assert.Same(stamp, session.Pages[1].Selected);
+
+                    var body = SurfaceRotation.Center(stamp.Bounds);
+                    var moved = body + new Vector(16, 12);
+                    var before = stamp.Bounds;
+                    view.Press(body, 1);
+                    view.Move(moved);
+                    view.Release(moved);
+                    Assert.Equal(before.X + 16, stamp.Bounds.X, 3);
+                    Assert.Equal(before.Y + 12, stamp.Bounds.Y, 3);
+                    Assert.Equal(before.Width, stamp.Bounds.Width, 3);
+                    Assert.Equal(before.Height, stamp.Bounds.Height, 3);
+                    Assert.Equal(90, stamp.Angle, 3);
+
+                    RaiseEscape(window);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Single(session.Pages[1].Layer.Items);
+
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    view.Press(new Point(220, 180), 1);
+                    view.Release(new Point(220, 180));
+                    var second = Assert.IsType<PdfViewer.Surface.StampMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.Same(second, session.Pages[1].Selected);
+                    view.Press(new Point(8, 8), 1);
+                    view.Release(new Point(8, 8));
+                    Assert.Null(session.Pages[1].Selected);
+
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    view.Press(new Point(300, 220), 1);
+                    view.Release(new Point(300, 220));
+                    Assert.Equal(3, session.Pages[1].Layer.Items.Count);
+                    Assert.NotNull(session.Pages[1].Selected);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    view.Press(new Point(360, 260), 1);
+                    view.Release(new Point(360, 260));
+                    Assert.NotNull(session.Pages[1].Selected);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Null(session.Pages[2].Selected);
+                    Assert.Equal(4, session.Pages[1].Layer.Items.Count);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
         }
     }
 
@@ -3336,6 +3489,31 @@ public sealed class SurfaceHostTests
         view.Release(third);
         view.Press(first, 1);
         view.Release(first);
+    }
+
+    private static byte[] HostStampPng()
+    {
+        const int size = 48;
+        const int ink = 6;
+        var pixels = new byte[size * size * 4];
+        var origin = (size - ink) / 2;
+        for (var y = origin; y < origin + ink; y++)
+        {
+            for (var x = origin; x < origin + ink; x++)
+            {
+                var pixel = ((y * size) + x) * 4;
+                pixels[pixel + 1] = 255;
+                pixels[pixel + 3] = 255;
+            }
+        }
+
+        var bitmap = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, pixels, size * 4);
+        bitmap.Freeze();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     private static void Activate(SurfacePageView view)
