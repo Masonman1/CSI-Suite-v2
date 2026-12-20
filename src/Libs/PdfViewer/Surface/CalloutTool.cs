@@ -23,6 +23,8 @@ internal sealed class CalloutTool : ISurfaceTool
         _defaults = defaults;
     }
 
+    public event Action<IMarkup>? Committed;
+
     public bool Pending => _pressed || _armed;
 
     public void PointerDown(Point point)
@@ -62,6 +64,7 @@ internal sealed class CalloutTool : ISurfaceTool
         Clear();
         _layer.Add(markup);
         _layer.Rebuild();
+        Committed?.Invoke(markup);
     }
 
     public void Cancel()

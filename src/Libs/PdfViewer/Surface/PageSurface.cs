@@ -152,10 +152,7 @@ internal sealed class PageSurface
         EndEdit(commit: false, text: null, showAdorners: false);
         Stop();
         _tool = tool;
-        if (_tool is SurfaceTool stroke)
-        {
-            stroke.Committed += OnStrokeCommitted;
-        }
+        _tool.Committed += OnCommitted;
 
         ClearSelection();
         using (Overlay.Open())
@@ -165,9 +162,9 @@ internal sealed class PageSurface
 
     public void Stop()
     {
-        if (_tool is SurfaceTool previous)
+        if (_tool is not null)
         {
-            previous.Committed -= OnStrokeCommitted;
+            _tool.Committed -= OnCommitted;
         }
 
         _tool?.Cancel();
@@ -576,12 +573,7 @@ internal sealed class PageSurface
             return;
         }
 
-        var count = _layer.Items.Count;
         _tool?.PointerUp(point);
-        if (_layer.Items.Count == count + 1 && _layer.Items[^1] is ITextEdit created)
-        {
-            BeginEdit(created);
-        }
     }
 
     private void BeginEdit(ITextEdit markup)
@@ -701,10 +693,14 @@ internal sealed class PageSurface
         return callout.HitsLeader(point, out index);
     }
 
-    private void OnStrokeCommitted(IMarkup markup)
+    private void OnCommitted(IMarkup markup)
     {
         _selection.Select(markup, Adorners);
         NotifySelection();
+        if (markup is ITextEdit created)
+        {
+            BeginEdit(created);
+        }
     }
 
     private void NotifySelection()

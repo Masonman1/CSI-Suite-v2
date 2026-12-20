@@ -1,7 +1,7 @@
-Success: Collapse the stroke lifecycle to a single owner and close the cancel gaps.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceDragTool.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/TextBoxTool.cs, src/Libs/PdfViewer/Surface/TypewriterTool.cs
+Success: Remove the remaining dual commit path and the dead code in the stroke lifecycle.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs
 Deviation: none
 Notes for next session:
-- SurfaceTool is the only stroke lifecycle owner. Text box and typewriter use drag-only mode; Line and Rectangle keep click-or-drag.
-- The host starts a tool, stops a tool, and clears selection. Escape, another tool, page controls, page change, and lost capture cancel the active tool and return to idle.
+- PageSurface uses only Committed for post-commit selection and text-edit start. SurfaceTool and CalloutTool raise that event.
+- Drag-only and click-or-drag creation, Cancel on exit paths, and selection-after-commit are unchanged. SurfaceTool dropped the unused pressed flag with the unreachable guards.
 - This work stays on rewrite/viewer-surface. Do not merge and do not open a pull request.

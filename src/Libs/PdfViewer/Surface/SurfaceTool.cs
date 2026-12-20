@@ -11,7 +11,6 @@ internal abstract class SurfaceTool : ISurfaceTool
     private readonly bool _dragOnly;
     private Point? _origin;
     private Point _press;
-    private bool _pressed;
     private bool _awaitingEnd;
 
     protected SurfaceTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults, bool dragOnly = false)
@@ -29,7 +28,7 @@ internal abstract class SurfaceTool : ISurfaceTool
 
     protected SurfaceText Text => _defaults.Text;
 
-    internal event Action<IMarkup>? Committed;
+    public event Action<IMarkup>? Committed;
 
     public bool Pending => _origin is not null;
 
@@ -39,7 +38,6 @@ internal abstract class SurfaceTool : ISurfaceTool
         {
             _origin = point;
             _press = point;
-            _pressed = true;
             _awaitingEnd = false;
             return;
         }
@@ -48,7 +46,6 @@ internal abstract class SurfaceTool : ISurfaceTool
         {
             _origin = point;
             _press = point;
-            _pressed = true;
             _awaitingEnd = false;
             return;
         }
@@ -56,18 +53,12 @@ internal abstract class SurfaceTool : ISurfaceTool
         if (_awaitingEnd)
         {
             _press = point;
-            _pressed = true;
         }
     }
 
     public void PointerMove(Point point)
     {
         if (_origin is not Point origin)
-        {
-            return;
-        }
-
-        if (!_pressed && !_awaitingEnd)
         {
             return;
         }
@@ -88,12 +79,6 @@ internal abstract class SurfaceTool : ISurfaceTool
             return;
         }
 
-        if (!_pressed)
-        {
-            return;
-        }
-
-        _pressed = false;
         if (Dragged(_press, point))
         {
             Commit(origin, point);
@@ -134,7 +119,6 @@ internal abstract class SurfaceTool : ISurfaceTool
     private void Reset()
     {
         _origin = null;
-        _pressed = false;
         _awaitingEnd = false;
     }
 
