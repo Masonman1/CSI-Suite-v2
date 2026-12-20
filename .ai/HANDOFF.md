@@ -1,7 +1,7 @@
-Success: Use each line’s own bottom and font size for the highlight.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs
+Success: Stop overlapping highlight bands on the top or bottom lines of a multi-line drag.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs
 Deviation: none
 Notes for next session:
-- HighlightBand.Lines still uses stored covers and gives each line that line’s lowest bottom and that line’s font size.
-- Pointer move and pointer up do not walk the page drawing.
-- Mixed-size lines keep their own height, bottom, and width; later lines do not reuse the first line.
+- HighlightBand.Lines assigns each intersecting fragment to exactly one line; empty LineBox fragments use PageFragments.SameTextLine.
+- Pointer move and pointer up still use stored covers and do not walk the page drawing.
+- Top and bottom lines with empty LineBox now emit one rectangle per line, using that line’s own bottom and font size.

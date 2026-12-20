@@ -65,23 +65,31 @@ internal static class HighlightBand
             }
 
             taken[index] = true;
+            var lineTaken = new bool[fragments.Count];
+            lineTaken[index] = true;
             var left = fragments[index].Bounds.Left;
             var right = fragments[index].Bounds.Right;
             var bottom = covers[index].Bottom;
             var fontSize = PdfUnits.ToDips(fragments[index].FontSize);
-            var line = fragments[index].LineBox;
-            for (var other = 0; other < fragments.Count; other++)
+            var joined = true;
+            while (joined)
             {
-                if (other == index || taken[other] || !SameLine(line, fragments[other].LineBox) || !Hits(covers[other], drag))
+                joined = false;
+                for (var other = 0; other < fragments.Count; other++)
                 {
-                    continue;
-                }
+                    if (taken[other] || !Hits(covers[other], drag) || !SameLineAs(fragments, lineTaken, other))
+                    {
+                        continue;
+                    }
 
-                taken[other] = true;
-                left = Math.Min(left, fragments[other].Bounds.Left);
-                right = Math.Max(right, fragments[other].Bounds.Right);
-                bottom = Math.Max(bottom, covers[other].Bottom);
-                fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragments[other].FontSize));
+                    taken[other] = true;
+                    lineTaken[other] = true;
+                    joined = true;
+                    left = Math.Min(left, fragments[other].Bounds.Left);
+                    right = Math.Max(right, fragments[other].Bounds.Right);
+                    bottom = Math.Max(bottom, covers[other].Bottom);
+                    fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragments[other].FontSize));
+                }
             }
 
             var top = bottom - fontSize;
@@ -148,8 +156,26 @@ internal static class HighlightBand
         return !cover.IsEmpty && cover.Width > 0 && cover.Height > 0 && cover.IntersectsWith(drag);
     }
 
-    private static bool SameLine(Rect left, Rect right)
+    private static bool SameLineAs(IReadOnlyList<PageFragment> fragments, bool[] lineTaken, int other)
     {
-        return !left.IsEmpty && left == right;
+        for (var member = 0; member < fragments.Count; member++)
+        {
+            if (lineTaken[member] && SameLine(fragments[member], fragments[other]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool SameLine(PageFragment left, PageFragment right)
+    {
+        if (!left.LineBox.IsEmpty && !right.LineBox.IsEmpty)
+        {
+            return left.LineBox == right.LineBox;
+        }
+
+        return PageFragments.SameTextLine(left.Bounds, right.Bounds);
     }
 }

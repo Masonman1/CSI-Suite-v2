@@ -3287,6 +3287,125 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Highlight_multiline_drag_keeps_edge_lines_from_overlapping()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Big", 72, 520, "Helvetica", 24);
+                    page.AddText("Title", 160, 520, "Helvetica", 24);
+                    page.AddText("aa", 72, 470, "Helvetica", 8);
+                    page.AddText("bb", 100, 470, "Helvetica", 8);
+                    page.AddText("cc", 72, 456, "Helvetica", 8);
+                    page.AddText("dd", 100, 456, "Helvetica", 8);
+                    page.AddText("ee", 72, 442, "Helvetica", 8);
+                    page.AddText("ff", 100, 442, "Helvetica", 8);
+                    page.AddText("Big", 72, 400, "Helvetica", 24);
+                    page.AddText("End", 160, 400, "Helvetica", 24);
+                })
+                .Save(path);
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
+            Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(10, fragments.Count);
+                var titleLeft = fragments[0];
+                var titleRight = fragments[1];
+                var midLeft = fragments[2];
+                var midRight = fragments[3];
+                var nextLeft = fragments[4];
+                var nextRight = fragments[5];
+                var laterLeft = fragments[6];
+                var laterRight = fragments[7];
+                var endLeft = fragments[8];
+                var endRight = fragments[9];
+                Assert.Equal("Big", titleLeft.Text);
+                Assert.Equal("Title", titleRight.Text);
+                Assert.Equal("aa", midLeft.Text);
+                Assert.Equal("bb", midRight.Text);
+                Assert.Equal("cc", nextLeft.Text);
+                Assert.Equal("dd", nextRight.Text);
+                Assert.Equal("ee", laterLeft.Text);
+                Assert.Equal("ff", laterRight.Text);
+                Assert.Equal("Big", endLeft.Text);
+                Assert.Equal("End", endRight.Text);
+                Assert.True(titleLeft.LineBox.IsEmpty);
+                Assert.True(titleRight.LineBox.IsEmpty);
+                Assert.Equal(midLeft.LineBox, midRight.LineBox);
+                Assert.Equal(nextLeft.LineBox, nextRight.LineBox);
+                Assert.Equal(laterLeft.LineBox, laterRight.LineBox);
+                Assert.True(endLeft.LineBox.IsEmpty);
+                Assert.True(endRight.LineBox.IsEmpty);
+                Assert.True(PageFragments.SameTextLine(titleLeft.Bounds, titleRight.Bounds));
+                Assert.True(PageFragments.SameTextLine(endLeft.Bounds, endRight.Bounds));
+                Assert.False(PageFragments.SameTextLine(titleLeft.Bounds, midLeft.Bounds));
+                Assert.False(PageFragments.SameTextLine(laterLeft.Bounds, endLeft.Bounds));
+
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                var right = Math.Max(titleRight.Bounds.Right, endRight.Bounds.Right);
+                Draw(surface, new Point(titleLeft.Bounds.Left, Center(titleLeft.Bounds).Y), new Point(right, Center(endLeft.Bounds).Y));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal(5, highlight.Bands.Count);
+                AssertLineBand(highlight.Bands[0], surface.Content, titleLeft, titleRight);
+                AssertLineBand(highlight.Bands[1], surface.Content, midLeft, midRight);
+                AssertLineBand(highlight.Bands[2], surface.Content, nextLeft, nextRight);
+                AssertLineBand(highlight.Bands[3], surface.Content, laterLeft, laterRight);
+                AssertLineBand(highlight.Bands[4], surface.Content, endLeft, endRight);
+                Assert.Equal(PdfUnits.ToDips(titleLeft.FontSize), highlight.Bands[0].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(midLeft.FontSize), highlight.Bands[1].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(nextLeft.FontSize), highlight.Bands[2].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(laterLeft.FontSize), highlight.Bands[3].Height, 3);
+                Assert.Equal(PdfUnits.ToDips(endLeft.FontSize), highlight.Bands[4].Height, 3);
+                Assert.Equal(highlight.Bands[0].Bottom - highlight.Bands[0].Height, highlight.Bands[0].Top, 3);
+                Assert.Equal(highlight.Bands[1].Bottom - highlight.Bands[1].Height, highlight.Bands[1].Top, 3);
+                Assert.Equal(highlight.Bands[2].Bottom - highlight.Bands[2].Height, highlight.Bands[2].Top, 3);
+                Assert.Equal(highlight.Bands[3].Bottom - highlight.Bands[3].Height, highlight.Bands[3].Top, 3);
+                Assert.Equal(highlight.Bands[4].Bottom - highlight.Bands[4].Height, highlight.Bands[4].Top, 3);
+                for (var band = 0; band < highlight.Bands.Count; band++)
+                {
+                    for (var other = band + 1; other < highlight.Bands.Count; other++)
+                    {
+                        var overlap = Rect.Intersect(highlight.Bands[band], highlight.Bands[other]);
+                        Assert.True(overlap.IsEmpty || overlap.Width <= 0 || overlap.Height <= 0, $"bands {band} and {other} overlap at {overlap}");
+                    }
+                }
+
+                foreach (var fragment in fragments)
+                {
+                    var hits = 0;
+                    foreach (var band in highlight.Bands)
+                    {
+                        if (band.IntersectsWith(fragment.Bounds))
+                        {
+                            hits++;
+                        }
+                    }
+
+                    Assert.Equal(1, hits);
+                }
+
+                Assert.Empty(surface.Overlay.Children);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Highlight_preview_and_commit_complete_without_walking_the_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
