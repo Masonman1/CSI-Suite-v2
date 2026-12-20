@@ -1,7 +1,7 @@
-Success: Implement the locked Line tool behavior on the existing stroke lifecycle owner.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/LineMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Collapse the Line exit path into the single host owner and close the selection and split-view gaps.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- SurfaceTool still owns click-click, click-drag, preview, and near-zero discard. LineMarkup.HitTest includes the endpoint handles.
-- After a Line commit the host stops the Line tool and keeps the new line selected so property-bar edits apply to that line.
-- Escape while a Line point is pending cancels that point and stays in the Line tool. Escape with the line selected, or a click outside the line and its handles, returns to fully idle.
+- ExitToIdle is the only Line exit path. After a Line commit the new line stays selected; a later page change, tool switch, Escape, or click outside clears that selection.
+- Escape while a Line point is pending cancels only the current pane and stays in the Line tool. The other split pane keeps its pending stroke.
+- ReleaseLineTool is gone. SurfaceTool lifecycle, Committed selection, and Cancel stay unchanged for the other tools.

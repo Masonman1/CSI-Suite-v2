@@ -36,6 +36,7 @@ public partial class SurfaceHostWindow : Window
     private bool _textMode;
     private bool _zoomMode;
     private bool _idle;
+    private bool _exiting;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -963,7 +964,11 @@ public partial class SurfaceHostWindow : Window
     {
         if (!_idle && _kind == SurfaceToolKind.Line && SelectedMarkup() is LineMarkup)
         {
-            ReleaseLineTool();
+            ExitToIdle();
+        }
+        else if (_idle && SelectedMarkup() is null)
+        {
+            ExitToIdle();
         }
 
         ShowProperties();
@@ -976,22 +981,31 @@ public partial class SurfaceHostWindow : Window
 
     private void ExitToIdle()
     {
-        CancelActiveTool();
-        StopActiveTool();
-        ClearSelection();
-        _idle = true;
-        _active = null;
-        ApplyInteraction();
-        ShowProperties();
-    }
+        if (_exiting)
+        {
+            return;
+        }
 
-    private void ReleaseLineTool()
-    {
-        CancelActiveTool();
-        StopActiveTool();
-        _idle = true;
-        _active = null;
-        ApplyInteraction();
+        _exiting = true;
+        try
+        {
+            var keepLine = !_idle && _kind == SurfaceToolKind.Line && SelectedMarkup() is LineMarkup;
+            CancelActiveTool();
+            StopActiveTool();
+            if (!keepLine)
+            {
+                ClearSelection();
+            }
+
+            _idle = true;
+            _active = null;
+            ApplyInteraction();
+            ShowProperties();
+        }
+        finally
+        {
+            _exiting = false;
+        }
     }
 
     private bool CancelPendingLine()
@@ -1001,15 +1015,7 @@ public partial class SurfaceHostWindow : Window
             return false;
         }
 
-        var pending = false;
-        EachShown(page =>
-        {
-            if (page.Cancel())
-            {
-                pending = true;
-            }
-        });
-        return pending;
+        return CurrentPage() is PageSurface page && page.Cancel();
     }
 
     private void CancelActiveTool()
