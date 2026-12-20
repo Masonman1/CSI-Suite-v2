@@ -8,8 +8,7 @@ internal sealed class HighlightTool : ISurfaceTool
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;
     private readonly SurfaceToolDefaults _defaults;
-    private readonly IReadOnlyList<PageFragment> _fragments;
-    private readonly DrawingGroup _content;
+    private readonly IReadOnlyList<Rect> _covers;
     private Point? _origin;
 
     public event Action<IMarkup>? Committed;
@@ -29,8 +28,7 @@ internal sealed class HighlightTool : ISurfaceTool
         _layer = layer;
         _preview = preview;
         _defaults = defaults;
-        _fragments = fragments;
-        _content = content;
+        _covers = HighlightBand.Covers(fragments, content);
     }
 
     public bool Pending => _origin is not null;
@@ -98,15 +96,8 @@ internal sealed class HighlightTool : ISurfaceTool
     {
         var drag = Drag(origin, point);
         var bands = new List<Rect>();
-        foreach (var fragment in _fragments)
+        foreach (var cover in _covers)
         {
-            var bounds = fragment.Bounds;
-            if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0)
-            {
-                continue;
-            }
-
-            var cover = HighlightBand.Cover(fragment, _content);
             if (cover.IsEmpty || cover.Width <= 0 || cover.Height <= 0)
             {
                 continue;

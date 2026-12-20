@@ -1,7 +1,7 @@
-Success: Fix highlight band geometry.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Make highlight preview and commit immediate.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs
 Deviation: none
 Notes for next session:
-- Highlight bands use the fragment glyph-ink height and are centered on that ink.
-- A drag hits the glyph band, so a one-line drag does not include the line above or below.
+- HighlightBand.Covers walks the page once when the highlight tool is created from loaded fragments.
+- Pointer move and pointer up size bands from those stored covers and do not call Cover or PageDrawing.Visit.
 - Highlights still draw behind page text. Mouse-up exits through ExitToIdle with nothing selected.

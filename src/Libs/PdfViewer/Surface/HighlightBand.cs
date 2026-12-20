@@ -5,16 +5,42 @@ namespace PdfViewer;
 
 internal static class HighlightBand
 {
-    internal static Rect Cover(PageFragment fragment, Drawing content)
+    internal static IReadOnlyList<Rect> Covers(IReadOnlyList<PageFragment> fragments, Drawing content)
     {
+        ArgumentNullException.ThrowIfNull(fragments);
         ArgumentNullException.ThrowIfNull(content);
-        var ink = Ink(fragment, content);
-        if (ink.IsEmpty || ink.Height <= 0)
+        var ink = new Rect[fragments.Count];
+        for (var index = 0; index < ink.Length; index++)
         {
-            return fragment.Bounds;
+            ink[index] = Rect.Empty;
         }
 
-        return new Rect(fragment.Bounds.X, ink.Top, fragment.Bounds.Width, ink.Height);
+        PageDrawing.Visit(content, (drawing, transform) =>
+        {
+            if (drawing is not GeometryDrawing && drawing is not GlyphRunDrawing)
+            {
+                return;
+            }
+
+            var bounds = PageDrawing.Map(drawing.Bounds, transform);
+            for (var index = 0; index < fragments.Count; index++)
+            {
+                if (!HitsGlyph(bounds, fragments[index]))
+                {
+                    continue;
+                }
+
+                ink[index] = ink[index].IsEmpty ? bounds : Rect.Union(ink[index], bounds);
+            }
+        });
+
+        var covers = new Rect[fragments.Count];
+        for (var index = 0; index < fragments.Count; index++)
+        {
+            covers[index] = Cover(fragments[index], ink[index]);
+        }
+
+        return covers;
     }
 
     internal static bool HitsText(Rect bounds, PageFragment fragment)
@@ -34,25 +60,14 @@ internal static class HighlightBand
         return bounds.Height <= fragment.Bounds.Height * 2 && bounds.Width <= Math.Max(fragment.Bounds.Width, fragment.Bounds.Height) * 2;
     }
 
-    private static Rect Ink(PageFragment fragment, Drawing content)
+    private static Rect Cover(PageFragment fragment, Rect ink)
     {
-        var ink = Rect.Empty;
-        PageDrawing.Visit(content, (drawing, transform) =>
+        if (ink.IsEmpty || ink.Height <= 0)
         {
-            if (drawing is not GeometryDrawing && drawing is not GlyphRunDrawing)
-            {
-                return;
-            }
+            return fragment.Bounds;
+        }
 
-            var bounds = PageDrawing.Map(drawing.Bounds, transform);
-            if (!HitsGlyph(bounds, fragment))
-            {
-                return;
-            }
-
-            ink = ink.IsEmpty ? bounds : Rect.Union(ink, bounds);
-        });
-        return ink;
+        return new Rect(fragment.Bounds.X, ink.Top, fragment.Bounds.Width, ink.Height);
     }
 
     private static bool HitsGlyph(Rect bounds, PageFragment fragment)

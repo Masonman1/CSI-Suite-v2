@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -2941,6 +2942,9 @@ public sealed class SurfaceTests
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
             var markupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
             Assert.Contains("PageFragment", toolSource, StringComparison.Ordinal);
+            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Cover(", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
             AssertNoCharacterBoxApi(toolSource);
             AssertNoCharacterBoxApi(markupSource);
 
@@ -3191,6 +3195,60 @@ public sealed class SurfaceTests
                 var band = Assert.Single(highlight.Bands);
                 AssertGlyphBand(first, band, surface.Content);
                 Assert.False(highlight.HitTest(Center(GlyphInk(surface.Content, second))));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Highlight_preview_and_commit_complete_without_walking_the_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    for (var row = 0; row < 40; row++)
+                    {
+                        for (var column = 0; column < 8; column++)
+                        {
+                            page.AddText("Word", 72 + (column * 60), 720 - (row * 16), "Helvetica", 12);
+                        }
+                    }
+                })
+                .Save(path);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(320, fragments.Count);
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                var start = Center(fragments[0].Bounds);
+                var end = Center(fragments[fragments.Count - 1].Bounds);
+                var clock = Stopwatch.StartNew();
+                surface.PointerDown(start);
+                surface.PointerMove(new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2));
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerMove(end);
+                surface.PointerUp(end);
+                clock.Stop();
+                Assert.True(clock.ElapsedMilliseconds < 1000, $"highlight drag took {clock.ElapsedMilliseconds} ms");
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.NotEmpty(highlight.Bands);
+                Assert.Empty(surface.Overlay.Children);
+                foreach (var band in highlight.Bands)
+                {
+                    Assert.True(band.Width > 0 && band.Height > 0);
+                }
             });
         }
         finally
