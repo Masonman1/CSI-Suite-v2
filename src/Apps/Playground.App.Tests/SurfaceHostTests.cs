@@ -882,6 +882,116 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Property_bar_keeps_the_document_area_fixed()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+
+                    view.Press(new Point(40, 50), 1);
+                    view.Move(new Point(90, 100));
+                    view.Release(new Point(140, 160));
+                    var markup = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                    window.UpdateLayout();
+                    var height = bar.ActualHeight;
+                    var viewSize = view.RenderSize;
+                    var viewOrigin = view.TranslatePoint(new Point(0, 0), window);
+                    var zoom = view.Zoom();
+                    var bounds = markup.Bounds;
+                    var markupOrigin = view.TranslatePoint(bounds.TopLeft, window);
+                    Assert.Equal(Visibility.Visible, bar.Visibility);
+                    Assert.True(height > 0);
+
+                    void AssertFixed()
+                    {
+                        window.UpdateLayout();
+                        Assert.Equal(Visibility.Visible, bar.Visibility);
+                        Assert.Equal(height, bar.ActualHeight);
+                        Assert.Equal(viewSize, view.RenderSize);
+                        Assert.Equal(viewOrigin, view.TranslatePoint(new Point(0, 0), window));
+                        Assert.Equal(zoom, view.Zoom());
+                        Assert.Equal(bounds, markup.Bounds);
+                        Assert.Equal(markupOrigin, view.TranslatePoint(markup.Bounds.TopLeft, window));
+                    }
+
+                    Assert.IsType<Button>(window.FindName("SelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    AssertFixed();
+                    var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+                    view.Press(center, 1);
+                    view.Release(center);
+                    Assert.Same(markup, session.Pages[1].Selected);
+                    AssertFixed();
+
+                    RaiseEscape(window);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    Assert.Null(session.Pages[1].Selected);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility == Visibility.Visible);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility == Visibility.Visible);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Visible);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
+                        && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Collapsed);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("HandButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    AssertFixed();
+
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
+                    AssertFixed();
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Surface_host_bottom_bar_uses_navigation_icons()
     {
         var path = TempFiles.NewPath();
@@ -1129,7 +1239,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("/ 3", label.Text);
                     Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(window.FindName("PropertiesBar")).Visibility);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<Border>(window.FindName("PropertiesBar")).Visibility);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);

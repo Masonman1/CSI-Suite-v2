@@ -142,8 +142,15 @@
                 BorderThickness="{StaticResource App.PaneTabBorder}"
                 Padding="{StaticResource App.BarPadding}"
                 TextElement.FontSize="{StaticResource App.ChromeFontSize}">
-            <StackPanel>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"
+                                   MinHeight="{StaticResource App.SwatchSize}" />
+                    <RowDefinition Height="Auto"
+                                   MinHeight="{StaticResource App.SwatchSize}" />
+                </Grid.RowDefinitions>
                 <StackPanel x:Name="StrokeProperties"
+                            Grid.Row="0"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left">
                     <TextBlock Text="Color"
@@ -166,6 +173,7 @@
                              LostFocus="OnThickness" />
                 </StackPanel>
                 <StackPanel x:Name="HighlightProperties"
+                            Grid.Row="0"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             Visibility="Collapsed">
@@ -181,6 +189,7 @@
                             Click="OnHighlightColor" />
                 </StackPanel>
                 <StackPanel x:Name="TextProperties"
+                            Grid.Row="0"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             Visibility="Collapsed">
@@ -207,6 +216,7 @@
                              LostFocus="OnFontSize" />
                 </StackPanel>
                 <StackPanel x:Name="CalloutProperties"
+                            Grid.Row="1"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             Visibility="Collapsed">
@@ -251,7 +261,7 @@
                              VerticalAlignment="Center"
                              LostFocus="OnFillOpacity" />
                 </StackPanel>
-            </StackPanel>
+            </Grid>
         </Border>
         <TextBlock x:Name="Fault"
                    DockPanel.Dock="Top"

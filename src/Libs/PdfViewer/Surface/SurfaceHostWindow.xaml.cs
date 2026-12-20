@@ -1285,7 +1285,6 @@ public partial class SurfaceHostWindow : Window
             HighlightProperties.Visibility = Visibility.Visible;
             HighlightColorButton.Background = new SolidColorBrush(highlightColor);
             _refreshing = false;
-            ShowPropertiesBar();
             return;
         }
 
@@ -1303,7 +1302,6 @@ public partial class SurfaceHostWindow : Window
             FillColorButton.Background = new SolidColorBrush(callout.Fill);
             FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
             _refreshing = false;
-            ShowPropertiesBar();
             return;
         }
 
@@ -1317,7 +1315,6 @@ public partial class SurfaceHostWindow : Window
             TextColorButton.Background = new SolidColorBrush(textColor);
             FontSizeBox.Text = InvariantNumber.Text(fontSize);
             _refreshing = false;
-            ShowPropertiesBar();
             return;
         }
 
@@ -1325,7 +1322,6 @@ public partial class SurfaceHostWindow : Window
         if (!TryViewStroke(out var color, out var thickness))
         {
             StrokeProperties.Visibility = Visibility.Collapsed;
-            ShowPropertiesBar();
             return;
         }
 
@@ -1334,16 +1330,6 @@ public partial class SurfaceHostWindow : Window
         ColorButton.Background = new SolidColorBrush(color);
         ThicknessBox.Text = InvariantNumber.Text(thickness);
         _refreshing = false;
-        ShowPropertiesBar();
-    }
-
-    private void ShowPropertiesBar()
-    {
-        var open = StrokeProperties.Visibility == Visibility.Visible
-            || TextProperties.Visibility == Visibility.Visible
-            || CalloutProperties.Visibility == Visibility.Visible
-            || HighlightProperties.Visibility == Visibility.Visible;
-        PropertiesBar.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private bool TryViewHighlight(out Color color)
