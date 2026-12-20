@@ -47,9 +47,7 @@ internal sealed class MarkupMove
         }
 
         _item = null;
-        using (_preview.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(_preview);
 
         _layer.Rebuild();
     }

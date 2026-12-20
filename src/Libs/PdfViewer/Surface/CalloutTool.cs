@@ -61,7 +61,7 @@ internal sealed class CalloutTool : ISurfaceTool
 
         var markup = Surface.CalloutMarkup.Create(point, _tip, _defaults.Text, _defaults.Callout);
         _armed = false;
-        Clear();
+        SurfaceTool.ClearPreview(_preview);
         _layer.Add(markup);
         _layer.Rebuild();
         Committed?.Invoke(markup);
@@ -71,19 +71,12 @@ internal sealed class CalloutTool : ISurfaceTool
     {
         _pressed = false;
         _armed = false;
-        Clear();
+        SurfaceTool.ClearPreview(_preview);
     }
 
     private void Show(Point tip, Point boxOrigin)
     {
         using var context = _preview.Open();
         Surface.CalloutMarkup.Create(boxOrigin, tip, _defaults.Text, _defaults.Callout).Draw(context);
-    }
-
-    private void Clear()
-    {
-        using (_preview.Open())
-        {
-        }
     }
 }

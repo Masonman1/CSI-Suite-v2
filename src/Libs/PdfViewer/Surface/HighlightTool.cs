@@ -55,9 +55,7 @@ internal sealed class HighlightTool : ISurfaceTool
 
         _origin = null;
         var bands = Words(origin, point);
-        using (_preview.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(_preview);
 
         if (bands.Count == 0)
         {
@@ -73,9 +71,7 @@ internal sealed class HighlightTool : ISurfaceTool
     public void Cancel()
     {
         _origin = null;
-        using (_preview.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(_preview);
     }
 
     private void Show(Point origin, Point point)

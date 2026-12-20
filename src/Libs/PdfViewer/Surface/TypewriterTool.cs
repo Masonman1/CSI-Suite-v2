@@ -10,12 +10,6 @@ internal sealed class TypewriterTool : SurfaceTool
     {
     }
 
-    protected override void ShowPreview(DrawingGroup preview, Point origin, Point point)
-    {
-        using var context = preview.Open();
-        Create(origin, origin).Draw(context);
-    }
-
     protected override IMarkup Create(Point origin, Point point)
     {
         return new TypewriterMarkup(origin, Text);

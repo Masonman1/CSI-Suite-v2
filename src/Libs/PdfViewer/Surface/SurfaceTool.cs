@@ -63,7 +63,7 @@ internal abstract class SurfaceTool : ISurfaceTool
             return;
         }
 
-        ShowPreview(_preview, origin, point);
+        ShowPreview(origin, point);
     }
 
     public void PointerUp(Point point)
@@ -86,25 +86,37 @@ internal abstract class SurfaceTool : ISurfaceTool
         }
 
         _awaitingEnd = true;
-        ShowPreview(_preview, origin, point);
+        ShowPreview(origin, point);
     }
 
     public void Cancel()
     {
         Reset();
-        ClearPreview();
+        ClearPreview(_preview);
     }
 
-    protected abstract void ShowPreview(DrawingGroup preview, Point origin, Point point);
+    internal static void ClearPreview(DrawingGroup preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        using (preview.Open())
+        {
+        }
+    }
 
     protected abstract IMarkup Create(Point origin, Point point);
 
     protected abstract bool IsValid(Point origin, Point point);
 
+    private void ShowPreview(Point origin, Point point)
+    {
+        using var context = _preview.Open();
+        Create(origin, point).Draw(context);
+    }
+
     private void Commit(Point origin, Point point)
     {
         Reset();
-        ClearPreview();
+        ClearPreview(_preview);
         if (!IsValid(origin, point))
         {
             return;
@@ -120,13 +132,6 @@ internal abstract class SurfaceTool : ISurfaceTool
     {
         _origin = null;
         _awaitingEnd = false;
-    }
-
-    private void ClearPreview()
-    {
-        using (_preview.Open())
-        {
-        }
     }
 
     private static bool Dragged(Point press, Point point)

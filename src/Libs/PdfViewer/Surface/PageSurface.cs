@@ -155,9 +155,7 @@ internal sealed class PageSurface
         _tool.Committed += OnCommitted;
 
         ClearSelection();
-        using (Overlay.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(Overlay);
     }
 
     public void Stop()
@@ -581,9 +579,7 @@ internal sealed class PageSurface
         _selection.Select(markup, Adorners);
         _editing = markup;
         markup.BeginEdit();
-        using (Adorners.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(Adorners);
 
         EditChanged?.Invoke(this, EventArgs.Empty);
         NotifySelection();
@@ -619,9 +615,7 @@ internal sealed class PageSurface
     {
         _tipCallout = null;
         _tipIndex = -1;
-        using (Overlay.Open())
-        {
-        }
+        SurfaceTool.ClearPreview(Overlay);
 
         _layer.Rebuild();
         if (!IsEditing)
