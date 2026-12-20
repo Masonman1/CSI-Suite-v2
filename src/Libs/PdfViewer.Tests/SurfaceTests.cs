@@ -346,7 +346,10 @@ public sealed class SurfaceTests
                 Assert.True(line.Bounds.Contains(offSegment));
                 Assert.False(line.HitTest(offSegment));
                 Assert.True(line.HitTest(onSegment));
+                Assert.True(line.HitTest(start));
+                Assert.True(line.HitsHandle(start));
                 Assert.Same(line, layer.HitTest(onSegment));
+                Assert.Same(line, layer.HitTest(start));
                 Assert.Null(layer.HitTest(new Point(8, 8)));
                 Assert.Empty(surface.Overlay.Children);
                 var drawn = DrawnLine(layer, 0);

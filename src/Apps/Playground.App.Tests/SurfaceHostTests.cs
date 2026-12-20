@@ -1054,15 +1054,17 @@ public sealed class SurfaceHostTests
                     view.Release(new Point(40, 40));
                     Assert.True(session.Pages[1].Pending);
                     RaiseEscape(window);
-                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Empty(session.Markup.Items);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Overlay.Children);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
                     view.Press(new Point(40, 40), 1);
-                    view.Move(new Point(120, 100));
-                    view.Release(new Point(120, 100));
-                    Assert.Empty(session.Markup.Items);
+                    view.Release(new Point(40, 40));
+                    Assert.True(session.Pages[1].Pending);
+                    RaiseEscape(window);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
@@ -1135,6 +1137,138 @@ public sealed class SurfaceHostTests
             {
                 File.Delete(path);
             }
+        }
+    }
+
+    [Fact]
+    public void Line_tool_commits_selects_and_returns_to_idle()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
+
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    thickness.Text = InvariantNumber.Text(6);
+                    thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(settings, InvariantNumber.Text(6)));
+
+                    view.Press(new Point(40, 40), 1);
+                    view.Release(new Point(40, 40));
+                    Assert.True(session.Pages[1].Pending);
+                    view.Move(new Point(90, 80));
+                    Assert.NotEmpty(session.Pages[1].Overlay.Children);
+                    view.Press(new Point(160, 140), 1);
+                    view.Release(new Point(160, 140));
+                    var clicked = Assert.IsType<LineMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal(6, clicked.Thickness);
+                    Assert.Same(clicked, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    thickness.Text = InvariantNumber.Text(8);
+                    thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => clicked.Thickness == 8);
+                    Assert.Equal(8, clicked.Thickness);
+
+                    view.Press(clicked.Start, 1);
+                    view.Release(clicked.Start);
+                    Assert.Same(clicked, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+
+                    view.Press(new Point(8, 8), 1);
+                    view.Release(new Point(8, 8));
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    view.Press(new Point(40, 200), 1);
+                    view.Move(new Point(80, 240));
+                    view.Release(new Point(120, 280));
+                    Assert.Single(session.Markup.Items);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 200), 1);
+                    view.Release(new Point(40, 200));
+                    view.Press(new Point(40, 200), 1);
+                    view.Release(new Point(40, 200));
+                    Assert.Single(session.Markup.Items);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    view.Press(new Point(180, 200), 1);
+                    view.Move(new Point(220, 240));
+                    view.Release(new Point(280, 300));
+                    var dragged = Assert.IsType<LineMarkup>(session.Markup.Items[1]);
+                    Assert.Same(dragged, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    RaiseEscape(window);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    view.Press(new Point(40, 320), 1);
+                    view.Move(new Point(90, 360));
+                    view.Release(new Point(140, 400));
+                    Assert.Equal(2, session.Markup.Items.Count);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    private static bool SavedThickness(string settings, string thickness)
+    {
+        try
+        {
+            if (!File.Exists(settings))
+            {
+                return false;
+            }
+
+            var text = File.ReadAllText(settings);
+            return text.Contains("Surface.Line.Thickness", StringComparison.Ordinal)
+                && text.Contains("\"" + thickness + "\"", StringComparison.Ordinal);
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 

@@ -30,7 +30,7 @@ internal sealed class LineMarkup : StrokeMarkup
 
     public override bool HitTest(Point point)
     {
-        return SurfaceSegment.Hits(Start, End, point, HitTolerance);
+        return SurfaceSegment.Hits(Start, End, point, HitTolerance) || HitsHandle(point);
     }
 
     public override bool HitsHandle(Point point)

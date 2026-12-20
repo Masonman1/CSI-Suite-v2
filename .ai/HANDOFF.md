@@ -1,7 +1,7 @@
-Success: Collapse the duplicated preview drawing and the repeated preview-clear blocks into the single stroke lifecycle owner.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/LineTool.cs, src/Libs/PdfViewer/Surface/MarkupMove.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/RectangleTool.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/TextBoxTool.cs, src/Libs/PdfViewer/Surface/TypewriterTool.cs
+Success: Implement the locked Line tool behavior on the existing stroke lifecycle owner.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/LineMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- SurfaceTool owns preview open, draw, and clear. LineTool, RectangleTool, TextBoxTool, and TypewriterTool supply markup through Create.
-- SurfaceTool.ClearPreview is the single clear helper. CalloutTool, HighlightTool, PageSurface, and MarkupMove call it.
-- This work stays on rewrite/viewer-surface. Do not merge and do not open a pull request.
+- SurfaceTool still owns click-click, click-drag, preview, and near-zero discard. LineMarkup.HitTest includes the endpoint handles.
+- After a Line commit the host stops the Line tool and keeps the new line selected so property-bar edits apply to that line.
+- Escape while a Line point is pending cancels that point and stays in the Line tool. Escape with the line selected, or a click outside the line and its handles, returns to fully idle.

@@ -961,6 +961,11 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
+        if (!_idle && _kind == SurfaceToolKind.Line && SelectedMarkup() is LineMarkup)
+        {
+            ReleaseLineTool();
+        }
+
         ShowProperties();
     }
 
@@ -978,6 +983,33 @@ public partial class SurfaceHostWindow : Window
         _active = null;
         ApplyInteraction();
         ShowProperties();
+    }
+
+    private void ReleaseLineTool()
+    {
+        CancelActiveTool();
+        StopActiveTool();
+        _idle = true;
+        _active = null;
+        ApplyInteraction();
+    }
+
+    private bool CancelPendingLine()
+    {
+        if (_idle || _kind != SurfaceToolKind.Line)
+        {
+            return false;
+        }
+
+        var pending = false;
+        EachShown(page =>
+        {
+            if (page.Cancel())
+            {
+                pending = true;
+            }
+        });
+        return pending;
     }
 
     private void CancelActiveTool()
@@ -1024,7 +1056,6 @@ public partial class SurfaceHostWindow : Window
         if (_idle || _active is not SurfaceToolDefaults defaults || _session is not DocumentSession session)
         {
             surface.Stop();
-            surface.ClearSelection();
             return;
         }
 
@@ -1474,7 +1505,11 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Escape)
         {
-            ExitToIdle();
+            if (!CancelPendingLine())
+            {
+                ExitToIdle();
+            }
+
             e.Handled = true;
             return;
         }
