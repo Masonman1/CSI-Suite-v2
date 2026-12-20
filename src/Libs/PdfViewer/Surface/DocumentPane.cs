@@ -25,7 +25,7 @@ internal sealed class DocumentPane
         Page.ViewChanged += OnViewChanged;
         Page.SelectionChanged += OnSelectionChanged;
         Page.DrawCaptureLost += OnDrawCaptureLost;
-        Page.TypewriterEscape += OnTypewriterEscape;
+        Page.EditorEscape += OnEditorEscape;
         Page.PreviewMouseDown += OnPreviewMouseDown;
     }
 
@@ -41,9 +41,9 @@ internal sealed class DocumentPane
 
     public bool IsEditing => Page.IsEditing;
 
-    public void CommitTypewriter()
+    public void CommitOpenEditor()
     {
-        Page.CommitTypewriter();
+        Page.CommitOpenEditor();
     }
 
     public Action<int, PageSurface>? Attach { get; set; }
@@ -56,7 +56,7 @@ internal sealed class DocumentPane
 
     public event EventHandler? DrawCaptureLost;
 
-    public event EventHandler? TypewriterEscape;
+    public event EventHandler? EditorEscape;
 
     public void Reset()
     {
@@ -277,9 +277,9 @@ internal sealed class DocumentPane
         DrawCaptureLost?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnTypewriterEscape(object? sender, EventArgs e)
+    private void OnEditorEscape(object? sender, EventArgs e)
     {
-        TypewriterEscape?.Invoke(this, EventArgs.Empty);
+        EditorEscape?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)

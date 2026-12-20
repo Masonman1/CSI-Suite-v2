@@ -847,11 +847,18 @@ public sealed class SurfaceTests
 
                 surface.PointerDown(boxStart);
                 surface.PointerUp(boxStart);
-                var clickedBox = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
+                Assert.Empty(layer.Items);
+                Assert.False(surface.Pending);
+                Assert.False(surface.IsEditing);
+                surface.PointerDown(boxStart);
+                surface.PointerMove(new Point(90, 90));
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(boxEnd);
+                var draggedBox = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
                 Assert.True(surface.IsEditing);
-                surface.CancelEdit();
-                Assert.True(clickedBox.Bounds.Width > 0);
-                Assert.True(clickedBox.Bounds.Height > 0);
+                surface.CommitEdit("Box");
+                Assert.Equal("Box", draggedBox.Text);
+                Assert.Same(draggedBox, surface.Selected);
 
                 surface.Attach(new TypewriterTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Typewriter)));
                 var insertion = new Point(90, 140);
@@ -1719,6 +1726,33 @@ public sealed class SurfaceTests
                 Assert.Equal("One\nTwo", content.Text);
                 Assert.False(editor.IsOpen);
 
+                var boxed = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+                boxed.BeginEdit();
+                var boxEscaped = 0;
+                committed = null;
+                editor = new SurfaceTextEditor(
+                    canvas,
+                    boxed.Placement(new Rect(12, 16, 220, 90)),
+                    text =>
+                    {
+                        committed = text;
+                        boxed.Commit(text);
+                    },
+                    boxed.Cancel,
+                    escape: () => boxEscaped++,
+                    textBox: true);
+                editor.Draft = "ab";
+                editor.Caret = 1;
+                editor.HandleKey(Key.Enter, ModifierKeys.None);
+                Assert.Equal("a\nb", Lines(editor.Draft));
+                Assert.Null(committed);
+                Assert.Equal(0, boxEscaped);
+                editor.HandleKey(Key.Escape, ModifierKeys.None);
+                Assert.Equal(1, boxEscaped);
+                Assert.Equal("a\nb", committed);
+                Assert.Equal("a\nb", boxed.Text);
+                Assert.False(editor.IsOpen);
+
                 var typed = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
                 typed.BeginEdit();
                 var escaped = 0;
@@ -1841,13 +1875,19 @@ public sealed class SurfaceTests
                 Assert.Equal(18, second.FontSize);
                 Assert.Equal(Colors.Blue, second.Color);
                 Assert.Equal(SurfaceText.FallbackFamily, second.FontFamily);
-                surface.CommitEdit(string.Empty);
+                surface.CommitEdit("Two");
                 surface.PointerDown(new Point(300, 90));
                 Assert.Same(second, surface.Selected);
                 surface.UpdateText(second, 20, Colors.Green);
                 surface.PointerUp(new Point(300, 90));
                 Assert.Equal(20, second.FontSize);
                 Assert.Equal(Colors.Green, second.Color);
+                Assert.True(surface.TryBeginEdit(new Point(300, 90)));
+                surface.CommitEdit(string.Empty);
+                Assert.Single(layer.Items);
+                Assert.Same(first, layer.Items[0]);
+                Assert.Null(surface.Selected);
+                Assert.False(surface.IsEditing);
                 Assert.Equal(SurfaceText.FallbackSize, first.FontSize);
                 Assert.Equal(SurfaceText.FallbackColor, first.Color);
                 Assert.Equal(18, defaults.FontSize);

@@ -76,6 +76,8 @@ internal sealed class PageSurface
 
     internal bool IsTypewriterEdit => _editing is TypewriterMarkup;
 
+    internal bool IsTextBoxEdit => _editing is TextBoxMarkup;
+
     public Transform Transform
     {
         get => _visual.Transform;
@@ -250,6 +252,7 @@ internal sealed class PageSurface
         var editing = _editing;
         EndEdit(commit: true, text, showAdorners: true);
         FinishTypewriter(editing, commit: true);
+        FinishTextBox(editing);
     }
 
     public void CancelEdit()
@@ -761,6 +764,19 @@ internal sealed class PageSurface
 
         typewriter.Discard();
         if (ReferenceEquals(Selected, markup))
+        {
+            ClearSelection();
+        }
+    }
+
+    private void FinishTextBox(ITextEdit? editing)
+    {
+        if (editing is not TextBoxMarkup markup || markup.Text.Length > 0)
+        {
+            return;
+        }
+
+        if (_layer.Remove(markup) && ReferenceEquals(Selected, markup))
         {
             ClearSelection();
         }

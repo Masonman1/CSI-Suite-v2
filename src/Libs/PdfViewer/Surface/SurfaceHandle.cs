@@ -17,6 +17,12 @@ internal static class SurfaceHandle
 
     private const double Size = 8;
 
+    internal static bool HasMinimumSize(Point origin, Point point)
+    {
+        var bounds = new Rect(origin, point);
+        return bounds.Width >= MinimumSize && bounds.Height >= MinimumSize;
+    }
+
     internal static bool Contains(Point center, Point point)
     {
         return Square(center).Contains(point);

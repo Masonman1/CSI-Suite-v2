@@ -17,6 +17,6 @@ internal sealed class TextBoxTool : SurfaceTool
 
     protected override bool IsValid(Point origin, Point point)
     {
-        return true;
+        return SurfaceHandle.HasMinimumSize(origin, point);
     }
 }

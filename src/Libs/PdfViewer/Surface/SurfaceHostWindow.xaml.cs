@@ -56,7 +56,7 @@ public partial class SurfaceHostWindow : Window
         _primary.PageChanged += OnPaneChanged;
         _primary.SelectionChanged += OnSelectionChanged;
         _primary.DrawCaptureLost += OnDrawCaptureLost;
-        _primary.TypewriterEscape += OnTypewriterEscape;
+        _primary.EditorEscape += OnEditorEscape;
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -426,12 +426,12 @@ public partial class SurfaceHostWindow : Window
 
         if (_primary != pane)
         {
-            _primary?.CommitTypewriter();
+            _primary?.CommitOpenEditor();
         }
 
         if (_second != pane)
         {
-            _second?.CommitTypewriter();
+            _second?.CommitOpenEditor();
         }
 
         if (pane == _focus)
@@ -534,7 +534,7 @@ public partial class SurfaceHostWindow : Window
         pane.PageChanged += OnPaneChanged;
         pane.SelectionChanged += OnSelectionChanged;
         pane.DrawCaptureLost += OnDrawCaptureLost;
-        pane.TypewriterEscape += OnTypewriterEscape;
+        pane.EditorEscape += OnEditorEscape;
         return pane;
     }
 
@@ -577,7 +577,7 @@ public partial class SurfaceHostWindow : Window
         _second.PageChanged -= OnPaneChanged;
         _second.SelectionChanged -= OnSelectionChanged;
         _second.DrawCaptureLost -= OnDrawCaptureLost;
-        _second.TypewriterEscape -= OnTypewriterEscape;
+        _second.EditorEscape -= OnEditorEscape;
         _second.Reset();
         DocumentGrid.Children.Remove(_second.Root);
         DocumentGrid.RowDefinitions.Clear();
@@ -990,7 +990,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke())
+        if (KeepsCommittedStroke() || KeepsCommittedTextBox())
         {
             ExitToIdle();
         }
@@ -1007,7 +1007,7 @@ public partial class SurfaceHostWindow : Window
         ExitToIdle();
     }
 
-    private void OnTypewriterEscape(object? sender, EventArgs e)
+    private void OnEditorEscape(object? sender, EventArgs e)
     {
         ExitToIdle();
     }
@@ -1023,7 +1023,7 @@ public partial class SurfaceHostWindow : Window
         try
         {
             var keepSelection = KeepsCommittedMarkup();
-            CommitOpenTypewriter();
+            CommitOpenEditor();
             CancelActiveTool();
             StopActiveTool();
             if (!keepSelection)
@@ -1092,17 +1092,33 @@ public partial class SurfaceHostWindow : Window
             return true;
         }
 
-        return !_idle
+        if (!_idle
             && _kind == SurfaceToolKind.Typewriter
             && SelectedMarkup() is TypewriterMarkup markup
+            && CurrentPage() is PageSurface page
+            && page.Layer.Items.Contains(markup))
+        {
+            return true;
+        }
+
+        return SelectedMarkup() is TextBoxMarkup box
+            && CurrentPage() is PageSurface textPage
+            && textPage.Layer.Items.Contains(box);
+    }
+
+    private bool KeepsCommittedTextBox()
+    {
+        return !_idle
+            && _kind == SurfaceToolKind.TextBox
+            && SelectedMarkup() is TextBoxMarkup markup
             && CurrentPage() is PageSurface page
             && page.Layer.Items.Contains(markup);
     }
 
-    private void CommitOpenTypewriter()
+    private void CommitOpenEditor()
     {
-        _primary?.CommitTypewriter();
-        _second?.CommitTypewriter();
+        _primary?.CommitOpenEditor();
+        _second?.CommitOpenEditor();
     }
 
     private void CancelActiveTool()
@@ -1676,7 +1692,7 @@ public partial class SurfaceHostWindow : Window
             _primary.PageChanged -= OnPaneChanged;
             _primary.SelectionChanged -= OnSelectionChanged;
             _primary.DrawCaptureLost -= OnDrawCaptureLost;
-            _primary.TypewriterEscape -= OnTypewriterEscape;
+            _primary.EditorEscape -= OnEditorEscape;
         }
 
         CloseSplit();

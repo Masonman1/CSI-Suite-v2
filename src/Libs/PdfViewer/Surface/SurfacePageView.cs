@@ -53,7 +53,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal event EventHandler? DrawCaptureLost;
 
-    internal event EventHandler? TypewriterEscape;
+    internal event EventHandler? EditorEscape;
 
     public SurfacePageView()
     {
@@ -80,9 +80,9 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal bool IsEditing => _page?.IsEditing == true;
 
-    internal void CommitTypewriter()
+    internal void CommitOpenEditor()
     {
-        if (_adorner is not null && _page?.IsTypewriterEdit == true)
+        if (_adorner is not null && (_page?.IsTypewriterEdit == true || _page?.IsTextBoxEdit == true))
         {
             _adorner.Commit();
         }
@@ -242,7 +242,13 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_adorner is not null)
         {
+            var textBox = _page.IsTextBoxEdit;
             _adorner.Commit();
+            if (textBox)
+            {
+                Focus();
+                return;
+            }
         }
 
         if (_suppressDraw)
@@ -874,7 +880,8 @@ public sealed class SurfacePageView : FrameworkElement
                 CommitEditor,
                 CancelEditor,
                 _page.IsTypewriterEdit,
-                OnTypewriterEscape);
+                OnEditorEscape,
+                _page.IsTextBoxEdit);
             layer.Add(_adorner);
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
             _adorner.FocusEditor();
@@ -899,6 +906,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void CommitEditor(string text)
     {
+        var textBox = _page?.IsTextBoxEdit == true;
         if (Mouse.LeftButton == MouseButtonState.Pressed && _page?.IsTypewriterEdit != true)
         {
             _suppressDraw = true;
@@ -906,11 +914,15 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         _page?.CommitEdit(text);
+        if (textBox)
+        {
+            EditorEscape?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    private void OnTypewriterEscape()
+    private void OnEditorEscape()
     {
-        TypewriterEscape?.Invoke(this, EventArgs.Empty);
+        EditorEscape?.Invoke(this, EventArgs.Empty);
     }
 
     private void CancelEditor()

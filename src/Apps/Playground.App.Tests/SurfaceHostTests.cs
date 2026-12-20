@@ -122,6 +122,199 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Text_box_opens_an_in_place_editor_and_commits_on_escape()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    var textButton = Assert.IsType<Button>(window.FindName("TextButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12)
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    fontSize.Text = InvariantNumber.Text(18);
+                    fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
+
+                    view.Press(new Point(40, 50), 1);
+                    view.Release(new Point(40, 50));
+                    Assert.Empty(session.Markup.Items);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(Visibility.Visible, textProperties.Visibility);
+
+                    view.Press(new Point(40, 50), 1);
+                    view.Move(new Point(120, 110));
+                    view.Release(new Point(220, 160));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    var box = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal(new Rect(new Point(40, 50), new Point(220, 160)), box.Bounds);
+                    Assert.Equal(18, box.FontSize);
+                    Assert.Same(box, session.Pages[1].Selected);
+                    var editor = FindTypewriterEditor(window);
+                    Assert.True(editor.IsVisible);
+                    Assert.NotNull(editor.CaretBrush);
+                    Assert.Equal(TextWrapping.Wrap, editor.TextWrapping);
+                    ViewerTestHost.Until(() => editor.IsKeyboardFocused);
+                    editor.Text = "Hi";
+                    Assert.Equal("Hi", editor.Text);
+                    RaiseKey(editor, Key.Enter);
+                    Assert.Contains("\n", editor.Text.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+                    Assert.True(session.Pages[1].IsEditing);
+                    editor.Text = "Hello";
+                    RaiseKey(editor, Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Equal("Hello", box.Text);
+                    Assert.Same(box, session.Pages[1].Selected);
+                    Assert.Equal(Visibility.Visible, textProperties.Visibility);
+
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(new Point(40, 200), 1);
+                    view.Move(new Point(90, 240));
+                    view.Release(new Point(180, 280));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Gone";
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    var kept = Assert.IsType<TextBoxMarkup>(session.Markup.Items[1]);
+                    Assert.Equal("Gone", kept.Text);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Text_box_exit_and_empty_commit_use_idle()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    var textButton = Assert.IsType<Button>(window.FindName("TextButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12)
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(new Point(40, 50), 1);
+                    view.Move(new Point(120, 110));
+                    view.Release(new Point(220, 160));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Keep";
+                    view.Press(new Point(300, 300), 1);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    var kept = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal("Keep", kept.Text);
+                    Assert.Same(kept, session.Pages[1].Selected);
+
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(new Point(40, 200), 1);
+                    view.Move(new Point(90, 240));
+                    view.Release(new Point(180, 280));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = string.Empty;
+                    RaiseKey(FindTypewriterEditor(window), Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Single(session.Markup.Items);
+                    Assert.Same(kept, session.Markup.Items[0]);
+
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(new Point(40, 200), 1);
+                    view.Move(new Point(90, 240));
+                    view.Release(new Point(180, 280));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Page";
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.False(session.Pages[1].IsEditing);
+                    var paged = Assert.IsType<TextBoxMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.Equal("Page", paged.Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Typewriter_opens_an_in_place_editor_and_commits_on_escape()
     {
         var settings = TempFiles.NewPath();

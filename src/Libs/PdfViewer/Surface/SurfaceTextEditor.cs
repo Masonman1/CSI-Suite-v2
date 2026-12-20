@@ -11,6 +11,7 @@ internal sealed class SurfaceTextEditor
     private readonly Action _cancel;
     private readonly Action? _escape;
     private readonly bool _typewriter;
+    private readonly bool _textBox;
     private readonly double _fontSize;
     private TextBox? _box;
 
@@ -20,7 +21,8 @@ internal sealed class SurfaceTextEditor
         Action<string> commit,
         Action cancel,
         bool typewriter = false,
-        Action? escape = null)
+        Action? escape = null,
+        bool textBox = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement.Text);
@@ -30,13 +32,14 @@ internal sealed class SurfaceTextEditor
         _cancel = cancel;
         _escape = escape;
         _typewriter = typewriter;
+        _textBox = textBox;
         _fontSize = placement.FontSize;
         var brush = new SolidColorBrush(placement.Color);
         brush.Freeze();
         var box = new TextBox
         {
             Text = placement.Text,
-            AcceptsReturn = typewriter,
+            AcceptsReturn = typewriter || textBox,
             Background = Brushes.White,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
@@ -115,7 +118,7 @@ internal sealed class SurfaceTextEditor
 
         if (key == Key.Escape)
         {
-            if (_typewriter)
+            if (_typewriter || _textBox)
             {
                 Commit();
                 _escape?.Invoke();
@@ -131,7 +134,7 @@ internal sealed class SurfaceTextEditor
             return;
         }
 
-        if (_typewriter || (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+        if (_typewriter || _textBox || (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
             InsertNewline();
             return;
