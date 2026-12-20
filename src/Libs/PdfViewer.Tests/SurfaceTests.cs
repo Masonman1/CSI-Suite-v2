@@ -3042,6 +3042,18 @@ public sealed class SurfaceTests
                 var remaining = Assert.IsType<HighlightMarkup>(Assert.Single(loaded.Page(1).Layer.Items));
                 Assert.Equal<Rect>(loadedSecond.Bands, remaining.Bands);
                 Assert.Empty(loaded.Page(1).Adorners.Children);
+
+                var loadedFragments = ViewerTestHost.Await(loaded.FragmentsAsync(1));
+                var loadedHello = loadedFragments[0];
+                var loadedWorld = loadedFragments[1];
+                var loadedNext = loadedFragments[2];
+                loaded.Page(1).Attach(new HighlightTool(loaded.Page(1).Layer, loaded.Page(1).Overlay, defaults, loadedFragments, loaded.Page(1).Content));
+                Draw(loaded.Page(1), new Point(loadedHello.Bounds.Left, Center(loadedHello.Bounds).Y), new Point(loadedWorld.Bounds.Right, Center(loadedNext.Bounds).Y));
+                var across = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[1]);
+                Assert.Equal(2, across.Bands.Count);
+                AssertLineBand(across.Bands[0], loaded.Page(1).Content, loadedHello, loadedWorld);
+                AssertLineBand(across.Bands[1], loaded.Page(1).Content, loadedNext);
+                Assert.NotEqual(across.Bands[0].Width, across.Bands[1].Width);
             });
         }
         finally
@@ -3104,7 +3116,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Committed_highlight_draws_behind_page_text_on_glyph_height()
+    public void Committed_highlight_draws_behind_page_text_on_font_size()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3268,9 +3280,10 @@ public sealed class SurfaceTests
         Assert.Equal(fragment.Bounds.Width, band.Width, 3);
         var ink = GlyphInk(content, fragment);
         Assert.False(ink.IsEmpty);
-        Assert.Equal(ink.Height, band.Height, 3);
-        Assert.Equal(ink.Top + (ink.Height / 2), band.Top + (band.Height / 2), 1);
-        Assert.True(band.Height < fragment.Bounds.Height, $"band {band} still uses the fragment height {fragment.Bounds}");
+        var fontSize = PdfUnits.ToDips(fragment.FontSize);
+        Assert.Equal(ink.Bottom, band.Bottom, 3);
+        Assert.Equal(fontSize, band.Height, 3);
+        Assert.Equal(band.Bottom - fontSize, band.Top, 3);
         Assert.True(ink.Top >= band.Top - 1 && ink.Bottom <= band.Bottom + 1, $"ink {ink} is outside band {band}");
     }
 
@@ -3279,24 +3292,24 @@ public sealed class SurfaceTests
         Assert.NotEmpty(fragments);
         var left = fragments[0].Bounds.Left;
         var right = fragments[0].Bounds.Right;
-        var top = double.PositiveInfinity;
         var bottom = double.NegativeInfinity;
+        var fontSize = 0d;
         foreach (var fragment in fragments)
         {
             left = Math.Min(left, fragment.Bounds.Left);
             right = Math.Max(right, fragment.Bounds.Right);
+            fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragment.FontSize));
             var ink = GlyphInk(content, fragment);
             Assert.False(ink.IsEmpty);
-            top = Math.Min(top, ink.Top);
             bottom = Math.Max(bottom, ink.Bottom);
             Assert.True(ink.Top >= band.Top - 1 && ink.Bottom <= band.Bottom + 1, $"ink {ink} is outside band {band}");
         }
 
         Assert.Equal(left, band.Left, 3);
         Assert.Equal(right, band.Right, 3);
-        Assert.Equal(top, band.Top, 3);
         Assert.Equal(bottom, band.Bottom, 3);
-        Assert.True(band.Height < fragments[0].LineBox.Height, $"band {band} still uses the line height {fragments[0].LineBox}");
+        Assert.Equal(fontSize, band.Height, 3);
+        Assert.Equal(bottom - fontSize, band.Top, 3);
     }
 
     private static Rect GlyphInk(Drawing content, PageFragment fragment)

@@ -67,8 +67,8 @@ internal static class HighlightBand
             taken[index] = true;
             var left = fragments[index].Bounds.Left;
             var right = fragments[index].Bounds.Right;
-            var top = covers[index].Top;
             var bottom = covers[index].Bottom;
+            var fontSize = PdfUnits.ToDips(fragments[index].FontSize);
             var line = fragments[index].LineBox;
             for (var other = 0; other < fragments.Count; other++)
             {
@@ -80,13 +80,14 @@ internal static class HighlightBand
                 taken[other] = true;
                 left = Math.Min(left, fragments[other].Bounds.Left);
                 right = Math.Max(right, fragments[other].Bounds.Right);
-                top = Math.Min(top, covers[other].Top);
                 bottom = Math.Max(bottom, covers[other].Bottom);
+                fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragments[other].FontSize));
             }
 
-            if (right > left && bottom > top)
+            var top = bottom - fontSize;
+            if (right > left && fontSize > 0)
             {
-                bands.Add(new Rect(left, top, right - left, bottom - top));
+                bands.Add(new Rect(left, top, right - left, fontSize));
             }
         }
 
