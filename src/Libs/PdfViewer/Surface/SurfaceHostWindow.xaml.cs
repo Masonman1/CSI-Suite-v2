@@ -1384,7 +1384,7 @@ public partial class SurfaceHostWindow : Window
 
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            return new HighlightTool(layer, overlay, defaults, fragments, surface.Content);
+            return new HighlightTool(layer, overlay, defaults, fragments);
         }
 
         return new RectangleTool(layer, overlay, defaults);
