@@ -962,7 +962,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (!_idle && _kind == SurfaceToolKind.Line && SelectedMarkup() is LineMarkup)
+        if (KeepsCommittedStroke())
         {
             ExitToIdle();
         }
@@ -989,10 +989,10 @@ public partial class SurfaceHostWindow : Window
         _exiting = true;
         try
         {
-            var keepLine = !_idle && _kind == SurfaceToolKind.Line && SelectedMarkup() is LineMarkup;
+            var keepStroke = KeepsCommittedStroke();
             CancelActiveTool();
             StopActiveTool();
-            if (!keepLine)
+            if (!keepStroke)
             {
                 ClearSelection();
             }
@@ -1008,14 +1008,34 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private bool CancelPendingLine()
+    private bool CancelPendingStroke()
     {
-        if (_idle || _kind != SurfaceToolKind.Line)
+        if (!StrokeToolActive())
         {
             return false;
         }
 
         return CurrentPage() is PageSurface page && page.Cancel();
+    }
+
+    private bool StrokeToolActive()
+    {
+        return !_idle && (_kind == SurfaceToolKind.Line || _kind == SurfaceToolKind.Rectangle);
+    }
+
+    private bool KeepsCommittedStroke()
+    {
+        if (_idle)
+        {
+            return false;
+        }
+
+        if (_kind == SurfaceToolKind.Line)
+        {
+            return SelectedMarkup() is LineMarkup;
+        }
+
+        return _kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
     }
 
     private void CancelActiveTool()
@@ -1511,7 +1531,7 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Escape)
         {
-            if (!CancelPendingLine())
+            if (!CancelPendingStroke())
             {
                 ExitToIdle();
             }
