@@ -2974,17 +2974,17 @@ public sealed class SurfaceTests
 
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments, surface.Content));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
                 Assert.Same(highlight, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
                 Assert.Equal(Colors.Yellow, highlight.Color);
                 Assert.Equal(2, highlight.Bands.Count);
-                Assert.Equal(hello.Bounds, highlight.Bands[0]);
-                Assert.Equal(world.Bounds, highlight.Bands[1]);
+                AssertGlyphBand(hello, highlight.Bands[0], surface.Content);
+                AssertGlyphBand(world, highlight.Bands[1], surface.Content);
                 Assert.NotEqual(hello.LineBox, highlight.Bands[0]);
-                Assert.Equal(Rect.Union(hello.Bounds, world.Bounds), highlight.Bounds);
+                Assert.Equal(Rect.Union(highlight.Bands[0], highlight.Bands[1]), highlight.Bounds);
                 Assert.Empty(surface.Overlay.Children);
                 AssertFilledBands(layer, highlight);
                 Assert.NotEmpty(surface.Content.Children);
@@ -2998,15 +2998,15 @@ public sealed class SurfaceTests
                     Assert.False(highlight.HitTest(gap));
                 }
 
-                surface.PointerDown(Center(hello.Bounds));
+                surface.PointerDown(Center(highlight.Bands[0]));
                 Assert.Same(highlight, surface.Selected);
                 var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
                 Assert.Equal(highlight.Bounds, Assert.IsType<RectangleGeometry>(adorners.Geometry).Rect);
-                var shifted = Center(hello.Bounds) + new Vector(36, 24);
+                var shifted = Center(highlight.Bands[0]) + new Vector(36, 24);
                 surface.PointerMove(shifted);
                 surface.PointerUp(shifted);
-                Assert.Equal(hello.Bounds, highlight.Bands[0]);
-                Assert.Equal(world.Bounds, highlight.Bands[1]);
+                AssertGlyphBand(hello, highlight.Bands[0], surface.Content);
+                AssertGlyphBand(world, highlight.Bands[1], surface.Content);
                 Assert.Single(layer.Items);
 
                 surface.UpdateHighlight(highlight, Colors.Blue);
@@ -3019,7 +3019,7 @@ public sealed class SurfaceTests
                 var second = Assert.IsType<HighlightMarkup>(layer.Items[1]);
                 Assert.Same(second, surface.Selected);
                 Assert.Equal(Colors.Orange, second.Color);
-                Assert.Equal(next.Bounds, Assert.Single(second.Bands));
+                AssertGlyphBand(next, Assert.Single(second.Bands), surface.Content);
                 Assert.Equal(Colors.Blue, highlight.Color);
                 Assert.False(second.HitTest(Center(hello.Bounds)));
 
@@ -3066,7 +3066,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
 
                 var click = Center(hello.Bounds);
                 surface.PointerDown(click);
@@ -3090,7 +3090,7 @@ public sealed class SurfaceTests
 
                 Draw(surface, new Point(hello.Bounds.Left, click.Y), new Point(hello.Bounds.Right, click.Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
-                Assert.Equal(hello.Bounds, Assert.Single(highlight.Bands));
+                AssertGlyphBand(hello, Assert.Single(highlight.Bands), surface.Content);
             });
         }
         finally
@@ -3101,7 +3101,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Committed_highlight_draws_behind_page_text()
+    public void Committed_highlight_draws_behind_page_text_on_glyph_height()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3129,11 +3129,11 @@ public sealed class SurfaceTests
                 view.Arrange(new Rect(0, 0, 820, 720));
                 view.Show(surface);
                 view.SetFragments(fragments);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(highlight.Bands);
-                Assert.Equal(hello.Bounds, band);
+                AssertGlyphBand(hello, band, surface.Content);
                 surface.ClearSelection();
                 view.SetFragments(fragments);
 
@@ -3146,7 +3146,51 @@ public sealed class SurfaceTests
 
                 Draw(surface, new Point(descenders.Bounds.Left, Center(descenders.Bounds).Y), new Point(descenders.Bounds.Right, Center(descenders.Bounds).Y));
                 var second = Assert.IsType<HighlightMarkup>(surface.Layer.Items[1]);
-                Assert.Equal(descenders.Bounds, Assert.Single(second.Bands));
+                AssertGlyphBand(descenders, Assert.Single(second.Bands), surface.Content);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Highlight_drag_on_one_line_does_not_include_the_next_line()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("TightA", 72, 200, "Helvetica", 12);
+                    page.AddText("TightB", 72, 188, "Helvetica", 12);
+                })
+                .Save(path);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(2, fragments.Count);
+                var first = fragments[0];
+                var second = fragments[1];
+                Assert.Equal("TightA", first.Text);
+                Assert.Equal("TightB", second.Text);
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                var ink = GlyphInk(surface.Content, first);
+                Assert.False(ink.IsEmpty);
+                Assert.True(ink.Bottom > second.Bounds.Top, $"ink {ink} does not reach the next fragment {second.Bounds}");
+                Draw(surface, new Point(first.Bounds.Left, ink.Top), new Point(first.Bounds.Right, ink.Bottom));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                var band = Assert.Single(highlight.Bands);
+                AssertGlyphBand(first, band, surface.Content);
+                Assert.False(highlight.HitTest(Center(GlyphInk(surface.Content, second))));
             });
         }
         finally
@@ -3159,6 +3203,18 @@ public sealed class SurfaceTests
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+    }
+
+    private static void AssertGlyphBand(PageFragment fragment, Rect band, Drawing content)
+    {
+        Assert.Equal(fragment.Bounds.X, band.X, 3);
+        Assert.Equal(fragment.Bounds.Width, band.Width, 3);
+        var ink = GlyphInk(content, fragment);
+        Assert.False(ink.IsEmpty);
+        Assert.Equal(ink.Height, band.Height, 3);
+        Assert.Equal(ink.Top + (ink.Height / 2), band.Top + (band.Height / 2), 1);
+        Assert.True(band.Height < fragment.Bounds.Height, $"band {band} still uses the fragment height {fragment.Bounds}");
+        Assert.True(ink.Top >= band.Top - 1 && ink.Bottom <= band.Bottom + 1, $"ink {ink} is outside band {band}");
     }
 
     private static Rect GlyphInk(Drawing content, PageFragment fragment)
@@ -3200,8 +3256,18 @@ public sealed class SurfaceTests
 
         var bounds = drawing.Bounds.IsEmpty ? Rect.Empty : transform.TransformBounds(drawing.Bounds);
         var area = fragment.Bounds;
-        area.Inflate(0, fragment.Bounds.Height);
-        if (bounds.IsEmpty || !area.IntersectsWith(bounds))
+        if (bounds.IsEmpty || bounds.Height <= 0 || bounds.Width <= 0 || area.IsEmpty)
+        {
+            return;
+        }
+
+        if (bounds.Height > area.Height * 2 || bounds.Right <= area.Left || bounds.Left >= area.Right)
+        {
+            return;
+        }
+
+        var center = bounds.Top + (bounds.Height / 2);
+        if (center < area.Top || center > area.Bottom)
         {
             return;
         }

@@ -9,6 +9,7 @@ internal sealed class HighlightTool : ISurfaceTool
     private readonly DrawingGroup _preview;
     private readonly SurfaceToolDefaults _defaults;
     private readonly IReadOnlyList<PageFragment> _fragments;
+    private readonly DrawingGroup _content;
     private Point? _origin;
 
     public event Action<IMarkup>? Committed;
@@ -17,16 +18,19 @@ internal sealed class HighlightTool : ISurfaceTool
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
-        IReadOnlyList<PageFragment> fragments)
+        IReadOnlyList<PageFragment> fragments,
+        DrawingGroup content)
     {
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(defaults);
         ArgumentNullException.ThrowIfNull(fragments);
+        ArgumentNullException.ThrowIfNull(content);
         _layer = layer;
         _preview = preview;
         _defaults = defaults;
         _fragments = fragments;
+        _content = content;
     }
 
     public bool Pending => _origin is not null;
@@ -102,9 +106,15 @@ internal sealed class HighlightTool : ISurfaceTool
                 continue;
             }
 
-            if (bounds.IntersectsWith(drag))
+            var cover = HighlightBand.Cover(fragment, _content);
+            if (cover.IsEmpty || cover.Width <= 0 || cover.Height <= 0)
             {
-                bands.Add(bounds);
+                continue;
+            }
+
+            if (cover.IntersectsWith(drag))
+            {
+                bands.Add(cover);
             }
         }
 
