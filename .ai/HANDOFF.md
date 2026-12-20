@@ -1,7 +1,7 @@
-Success: Add the Arrow tool and make it behave identically to the locked Line tool.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/ArrowMarkup.cs, src/Libs/PdfViewer/Surface/ArrowTool.cs, src/Libs/PdfViewer/Surface/CalloutMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceArrow.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
+Success: Collapse the duplicated segment geometry so Line and Arrow share one owner.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/ArrowMarkup.cs, src/Libs/PdfViewer/Surface/ArrowTool.cs, src/Libs/PdfViewer/Surface/LineMarkup.cs, src/Libs/PdfViewer/Surface/LineTool.cs, src/Libs/PdfViewer/Surface/SegmentMarkup.cs, src/Libs/PdfViewer/Surface/SegmentTool.cs
 Deviation: none
 Notes for next session:
-- ExitToIdle is the only Line, Arrow, and Rectangle exit path. After a commit the new stroke stays selected; a later page change, tool switch, Escape, or click outside clears that selection.
-- Escape while a Line, Arrow, or Rectangle point is pending cancels only the current pane and stays in that tool. The other split pane keeps its pending stroke.
-- SurfaceArrow owns arrowhead drawing for ArrowMarkup and CalloutMarkup leaders.
+- SegmentMarkup owns start/end, bounds, hit-test, hits-handle, translate, and adorner setup. LineMarkup and ArrowMarkup only draw a plain line or an arrowhead.
+- SegmentTool owns the shared Line and Arrow length check. SurfaceArrow still owns arrowhead drawing for ArrowMarkup and CalloutMarkup leaders.
+- ExitToIdle is still the Line, Arrow, and Rectangle exit path. A handle hit selects the stroke and does not translate it.
