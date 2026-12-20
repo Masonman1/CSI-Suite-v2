@@ -2029,7 +2029,8 @@ public sealed class SurfaceTests
                 Assert.NotEmpty(surface.Overlay.Children);
 
                 surface.PointerDown(boxOrigin);
-                surface.PointerUp(boxOrigin);
+                surface.PointerMove(new Point(boxOrigin.X + 90, boxOrigin.Y + 70));
+                surface.PointerUp(new Point(boxOrigin.X + 90, boxOrigin.Y + 70));
                 var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(layer.Items));
                 Assert.Equal(1, callout.LeaderCount);
                 Assert.Equal(tip, callout.LeaderTip(0));
@@ -2037,8 +2038,14 @@ public sealed class SurfaceTests
                 Assert.Equal(SurfaceText.FallbackFamily, callout.FontFamily);
                 Assert.Equal(SurfaceText.FallbackSize, callout.FontSize);
                 Assert.True(surface.IsEditing);
+                Assert.True(surface.IsBoxedEdit);
                 Assert.Empty(surface.Adorners.Children);
                 Assert.Empty(surface.Overlay.Children);
+                var defaultSize = callout.Box.Size;
+                Assert.True(defaultSize.Width > 0);
+                Assert.True(defaultSize.Height > 0);
+                Assert.NotEqual(90, defaultSize.Width);
+                Assert.NotEqual(70, defaultSize.Height);
 
                 surface.CommitEdit("Note");
                 Assert.False(surface.IsEditing);
@@ -2080,6 +2087,40 @@ public sealed class SurfaceTests
                 Assert.NotEqual(beforeEnd, callout.LeaderEnd(0));
                 Assert.True(callout.HitTest(center + delta));
                 Assert.True(callout.HitTest(tip));
+
+                var movedTip = new Point(tip.X + 14, tip.Y - 9);
+                surface.PointerDown(tip);
+                surface.PointerMove(movedTip);
+                surface.PointerUp(movedTip);
+                Assert.Equal(movedTip, callout.LeaderTip(0));
+                Assert.Equal(Rect.Offset(beforeBox, delta), callout.Box);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
+                PlaceCallout(surface, new Point(300, 220), new Point(360, 90));
+                Assert.Equal(2, layer.Items.Count);
+                surface.CommitEdit(string.Empty);
+                Assert.Same(callout, Assert.Single(layer.Items));
+                Assert.Null(surface.Selected);
+                Assert.False(surface.IsEditing);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
+                PlaceCallout(surface, new Point(300, 220), new Point(360, 90));
+                surface.CommitEdit("   ");
+                Assert.Same(callout, Assert.Single(layer.Items));
+                Assert.Null(surface.Selected);
+
+                SetFontSize(defaults, 18);
+                defaults.SetCalloutAsync(defaults.Callout.WithFill(Colors.Yellow, 30)).GetAwaiter().GetResult();
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
+                PlaceCallout(surface, new Point(300, 220), new Point(360, 90));
+                var styled = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                Assert.Equal(18, styled.FontSize);
+                Assert.Equal(Colors.Yellow, styled.FillColor);
+                Assert.Equal(30, styled.FillOpacity);
+                Assert.Equal(defaultSize.Width * 18 / SurfaceText.FallbackSize, styled.Box.Width, 3);
+                Assert.Equal(defaultSize.Height * 18 / SurfaceText.FallbackSize, styled.Box.Height, 3);
+                surface.CommitEdit("Styled");
+                Assert.Equal(2, layer.Items.Count);
             });
         }
         finally

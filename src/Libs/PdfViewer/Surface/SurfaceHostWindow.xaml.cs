@@ -37,7 +37,7 @@ public partial class SurfaceHostWindow : Window
     private bool _zoomMode;
     private bool _idle;
     private bool _exiting;
-    private bool _keepTextBox;
+    private bool _keepBox;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -991,7 +991,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke() || KeepsCommittedTextBox())
+        if (KeepsCommittedStroke() || KeepsCommittedBox())
         {
             ExitToIdle();
         }
@@ -1010,14 +1010,14 @@ public partial class SurfaceHostWindow : Window
 
     private void OnEditorEscape(object? sender, EventArgs e)
     {
-        _keepTextBox = true;
+        _keepBox = true;
         try
         {
             ExitToIdle();
         }
         finally
         {
-            _keepTextBox = false;
+            _keepBox = false;
         }
     }
 
@@ -1110,24 +1110,37 @@ public partial class SurfaceHostWindow : Window
             return true;
         }
 
-        if (KeepsCommittedTextBox())
+        if (KeepsCommittedBox())
         {
             return true;
         }
 
-        return _keepTextBox
-            && SelectedMarkup() is TextBoxMarkup box
+        return _keepBox
+            && SelectedMarkup() is IMarkup kept
+            && IsBoxedMarkup(kept)
             && CurrentPage() is PageSurface textPage
-            && textPage.Layer.Items.Contains(box);
+            && textPage.Layer.Items.Contains(kept);
     }
 
-    private bool KeepsCommittedTextBox()
+    private bool KeepsCommittedBox()
     {
-        return !_idle
-            && _kind == SurfaceToolKind.TextBox
-            && SelectedMarkup() is TextBoxMarkup markup
-            && CurrentPage() is PageSurface page
-            && page.Layer.Items.Contains(markup);
+        if (_idle || CurrentPage() is not PageSurface page || SelectedMarkup() is not IMarkup markup)
+        {
+            return false;
+        }
+
+        if (!page.Layer.Items.Contains(markup))
+        {
+            return false;
+        }
+
+        return (_kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
+            || (_kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
+    }
+
+    private static bool IsBoxedMarkup(IMarkup? markup)
+    {
+        return markup is TextBoxMarkup or PdfViewer.Surface.CalloutMarkup;
     }
 
     private void CommitOpenEditor()

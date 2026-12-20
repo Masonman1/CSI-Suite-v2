@@ -29,6 +29,12 @@ internal sealed class CalloutTool : ISurfaceTool
 
     public void PointerDown(Point point)
     {
+        if (_armed)
+        {
+            Commit(point);
+            return;
+        }
+
         _pressed = true;
         _press = point;
     }
@@ -51,20 +57,9 @@ internal sealed class CalloutTool : ISurfaceTool
         }
 
         _pressed = false;
-        if (!_armed)
-        {
-            _tip = _press;
-            _armed = true;
-            Show(_tip, point);
-            return;
-        }
-
-        var markup = Surface.CalloutMarkup.Create(point, _tip, _defaults.Text, _defaults.Callout);
-        _armed = false;
-        SurfaceTool.ClearPreview(_preview);
-        _layer.Add(markup);
-        _layer.Rebuild();
-        Committed?.Invoke(markup);
+        _tip = _press;
+        _armed = true;
+        Show(_tip, point);
     }
 
     public void Cancel()
@@ -72,6 +67,17 @@ internal sealed class CalloutTool : ISurfaceTool
         _pressed = false;
         _armed = false;
         SurfaceTool.ClearPreview(_preview);
+    }
+
+    private void Commit(Point boxOrigin)
+    {
+        var markup = Surface.CalloutMarkup.Create(boxOrigin, _tip, _defaults.Text, _defaults.Callout);
+        _pressed = false;
+        _armed = false;
+        SurfaceTool.ClearPreview(_preview);
+        _layer.Add(markup);
+        _layer.Rebuild();
+        Committed?.Invoke(markup);
     }
 
     private void Show(Point tip, Point boxOrigin)

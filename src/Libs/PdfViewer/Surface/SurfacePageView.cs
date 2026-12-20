@@ -82,7 +82,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal void CommitOpenEditor()
     {
-        if (_adorner is not null && (_page?.IsTypewriterEdit == true || _page?.IsTextBoxEdit == true))
+        if (_adorner is not null && (_page?.IsTypewriterEdit == true || _page?.IsBoxedEdit == true))
         {
             _adorner.Commit();
         }
@@ -242,9 +242,9 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_adorner is not null)
         {
-            var textBox = _page.IsTextBoxEdit;
+            var boxed = _page.IsBoxedEdit;
             _adorner.Commit();
-            if (textBox)
+            if (boxed)
             {
                 Focus();
                 return;
@@ -881,7 +881,7 @@ public sealed class SurfacePageView : FrameworkElement
                 CancelEditor,
                 _page.IsTypewriterEdit,
                 OnEditorEscape,
-                _page.IsTextBoxEdit);
+                _page.IsBoxedEdit);
             layer.Add(_adorner);
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
             _adorner.FocusEditor();
@@ -906,7 +906,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void CommitEditor(string text)
     {
-        var textBox = _page?.IsTextBoxEdit == true;
+        var boxed = _page?.IsBoxedEdit == true;
         if (Mouse.LeftButton == MouseButtonState.Pressed && _page?.IsTypewriterEdit != true)
         {
             _suppressDraw = true;
@@ -914,7 +914,7 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         _page?.CommitEdit(text);
-        if (textBox)
+        if (boxed)
         {
             EditorEscape?.Invoke(this, EventArgs.Empty);
         }

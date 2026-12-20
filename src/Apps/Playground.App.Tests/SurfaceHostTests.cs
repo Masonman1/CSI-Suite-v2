@@ -347,6 +347,258 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Callout_opens_an_in_place_editor_and_commits_on_escape()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    var calloutButton = Assert.IsType<Button>(window.FindName("CalloutButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12)
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    fontSize.Text = InvariantNumber.Text(18);
+                    fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
+
+                    var tip = new Point(40, 200);
+                    var origin = new Point(180, 60);
+                    view.Press(tip, 1);
+                    view.Release(tip);
+                    Assert.Empty(session.Markup.Items);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(Visibility.Visible, calloutProperties.Visibility);
+                    view.Move(origin);
+                    view.Press(origin, 1);
+                    view.Move(new Point(origin.X + 80, origin.Y + 70));
+                    view.Release(new Point(origin.X + 80, origin.Y + 70));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal(tip, callout.LeaderTip(0));
+                    Assert.Equal(origin, callout.Box.TopLeft);
+                    Assert.Equal(18, callout.FontSize);
+                    Assert.Same(callout, session.Pages[1].Selected);
+                    var editor = FindTypewriterEditor(window);
+                    Assert.True(editor.IsVisible);
+                    Assert.NotNull(editor.CaretBrush);
+                    Assert.Equal(TextWrapping.Wrap, editor.TextWrapping);
+                    ViewerTestHost.Until(() => editor.IsKeyboardFocused);
+                    editor.Text = "Hi";
+                    Assert.Equal("Hi", editor.Text);
+                    RaiseKey(editor, Key.Enter);
+                    Assert.Contains("\n", editor.Text.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+                    Assert.True(session.Pages[1].IsEditing);
+                    editor.Text = "Hello";
+                    RaiseKey(editor, Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Equal("Hello", callout.Text);
+                    Assert.Same(callout, session.Pages[1].Selected);
+                    Assert.Equal(Visibility.Visible, calloutProperties.Visibility);
+                    Assert.Equal(Visibility.Visible, textProperties.Visibility);
+
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    view.Press(new Point(40, 320), 1);
+                    view.Release(new Point(40, 320));
+                    view.Press(new Point(180, 240), 1);
+                    view.Release(new Point(180, 240));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Gone";
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Markup.Items[1]);
+                    Assert.Equal("Gone", kept.Text);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Callout_exit_and_empty_commit_use_idle()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    var calloutButton = Assert.IsType<Button>(window.FindName("CalloutButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12)
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    view.Press(new Point(40, 200), 1);
+                    view.Release(new Point(40, 200));
+                    view.Press(new Point(180, 60), 1);
+                    view.Release(new Point(180, 60));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Keep";
+                    view.Press(new Point(300, 300), 1);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal("Keep", kept.Text);
+                    Assert.Same(kept, session.Pages[1].Selected);
+
+                    var beforeTip = kept.LeaderTip(0);
+                    var beforeBox = kept.Box;
+                    var center = new Point(beforeBox.Left + (beforeBox.Width / 2), beforeBox.Top + (beforeBox.Height / 2));
+                    view.Press(center, 1);
+                    view.Move(center + new Vector(24, 10));
+                    view.Release(center + new Vector(24, 10));
+                    Assert.Equal(beforeTip, kept.LeaderTip(0));
+                    Assert.Equal(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
+
+                    var tip = kept.LeaderTip(0);
+                    var movedTip = new Point(tip.X + 12, tip.Y + 8);
+                    view.Press(tip, 1);
+                    view.Move(movedTip);
+                    view.Release(movedTip);
+                    Assert.Equal(movedTip, kept.LeaderTip(0));
+                    Assert.Equal(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
+
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    view.Press(kept.Box.TopLeft + new Vector(20, 16), 1);
+                    view.Release(kept.Box.TopLeft + new Vector(20, 16));
+                    Assert.Same(kept, session.Pages[1].Selected);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    view.Press(new Point(40, 320), 1);
+                    view.Release(new Point(40, 320));
+                    view.Press(new Point(180, 240), 1);
+                    view.Release(new Point(180, 240));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = string.Empty;
+                    RaiseKey(FindTypewriterEditor(window), Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Single(session.Markup.Items);
+                    Assert.Same(kept, session.Markup.Items[0]);
+
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    view.Press(new Point(40, 320), 1);
+                    view.Release(new Point(40, 320));
+                    view.Press(new Point(180, 240), 1);
+                    view.Release(new Point(180, 240));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "   ";
+                    RaiseKey(FindTypewriterEditor(window), Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Single(session.Markup.Items);
+                    Assert.Same(kept, session.Markup.Items[0]);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    view.Press(new Point(40, 320), 1);
+                    view.Release(new Point(40, 320));
+                    view.Press(new Point(180, 240), 1);
+                    view.Release(new Point(180, 240));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Page";
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.False(session.Pages[1].IsEditing);
+                    var paged = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.Equal("Page", paged.Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Typewriter_opens_an_in_place_editor_and_commits_on_escape()
     {
         var settings = TempFiles.NewPath();

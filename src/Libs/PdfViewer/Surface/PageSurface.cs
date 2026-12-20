@@ -76,7 +76,7 @@ internal sealed class PageSurface
 
     internal bool IsTypewriterEdit => _editing is TypewriterMarkup;
 
-    internal bool IsTextBoxEdit => _editing is TextBoxMarkup;
+    internal bool IsBoxedEdit => _editing is TextBoxMarkup or Surface.CalloutMarkup;
 
     public Transform Transform
     {
@@ -252,7 +252,7 @@ internal sealed class PageSurface
         var editing = _editing;
         EndEdit(commit: true, text, showAdorners: true);
         FinishTypewriter(editing, commit: true);
-        FinishTextBox(editing);
+        FinishBoxedText(editing);
     }
 
     public void CancelEdit()
@@ -769,9 +769,9 @@ internal sealed class PageSurface
         }
     }
 
-    private void FinishTextBox(ITextEdit? editing)
+    private void FinishBoxedText(ITextEdit? editing)
     {
-        if (editing is not TextBoxMarkup markup || !string.IsNullOrWhiteSpace(markup.Text))
+        if (!TryEmptyBoxed(editing, out var markup))
         {
             return;
         }
@@ -780,6 +780,24 @@ internal sealed class PageSurface
         {
             ClearSelection();
         }
+    }
+
+    private static bool TryEmptyBoxed(ITextEdit? editing, out IMarkup markup)
+    {
+        if (editing is TextBoxMarkup box && string.IsNullOrWhiteSpace(box.Text))
+        {
+            markup = box;
+            return true;
+        }
+
+        if (editing is Surface.CalloutMarkup callout && string.IsNullOrWhiteSpace(callout.Text))
+        {
+            markup = callout;
+            return true;
+        }
+
+        markup = null!;
+        return false;
     }
 
     private void NotifySelection()
