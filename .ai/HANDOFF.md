@@ -1,7 +1,7 @@
-Success: Add the Cloud tool with the locked polygon creation model.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CloudMarkup.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
+Success: Fix the two Cloud close-behavior gaps.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs
 Deviation: none
 Notes for next session:
-- CloudTool owns the polygon gesture: click vertices, close near the start, double-click, or Enter. CloudMarkup owns vertices, scalloped drawing, hit-test, handles, and translate.
-- Successful commit still raises Committed so PageSurface selects the cloud, then the host ExitToIdle path keeps that selection. Escape while pending cancels only the current pane and stays in the Cloud tool.
-- Property-bar stroke changes before the first vertex write Cloud defaults. After commit they update the selected CloudMarkup through the existing stroke path.
+- Double-click or Enter with fewer than 3 vertices leaves the pending cloud, preview, and Cloud tool in place so more vertices can be added.
+- TryBeginEdit refuses while a Cloud is pending, so a closing double-click on a selected text markup still closes the cloud and does not start text editing.
+- Commit with 3 or more vertices, Escape cancel on the current pane, Committed selection, and ExitToIdle are unchanged.

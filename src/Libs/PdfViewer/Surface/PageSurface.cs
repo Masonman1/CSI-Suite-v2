@@ -227,6 +227,11 @@ internal sealed class PageSurface
             return false;
         }
 
+        if (_tool is CloudTool && Pending)
+        {
+            return false;
+        }
+
         if (Selected is ITextEdit markup && markup.HitTest(point))
         {
             BeginEdit(markup);

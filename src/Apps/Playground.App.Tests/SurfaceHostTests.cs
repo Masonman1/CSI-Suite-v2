@@ -2091,9 +2091,22 @@ public sealed class SurfaceHostTests
                     Assert.True(session.Pages[1].Pending);
                     RaiseEnter(window);
                     Assert.Single(session.Markup.Items);
+                    Assert.True(session.Pages[1].Pending);
+                    Assert.NotEmpty(session.Pages[1].Overlay.Children);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.True(ReferenceEquals(cloudButton.Background, activeTool));
+                    view.Press(new Point(80, 260), 1);
+                    view.Release(new Point(80, 260));
+                    RaiseEnter(window);
+                    var continued = Assert.IsType<CloudMarkup>(session.Markup.Items[1]);
+                    Assert.Equal(new Point(40, 200), continued.Vertices[0]);
+                    Assert.Same(continued, session.Pages[1].Selected);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.False(ReferenceEquals(cloudButton.Background, activeTool));
 
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
                     view.Press(new Point(180, 200), 1);
                     view.Release(new Point(180, 200));
                     view.Press(new Point(280, 200), 1);
@@ -2101,7 +2114,7 @@ public sealed class SurfaceHostTests
                     view.Press(new Point(230, 280), 1);
                     view.Release(new Point(230, 280));
                     view.Press(new Point(230, 240), 2);
-                    var entered = Assert.IsType<CloudMarkup>(session.Markup.Items[1]);
+                    var entered = Assert.IsType<CloudMarkup>(session.Markup.Items[2]);
                     Assert.Same(entered, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
@@ -2110,10 +2123,10 @@ public sealed class SurfaceHostTests
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    Assert.Equal(2, session.Markup.Items.Count);
+                    Assert.Equal(3, session.Markup.Items.Count);
                     view.Press(new Point(40, 320), 1);
                     view.Release(new Point(40, 320));
-                    Assert.Equal(2, session.Markup.Items.Count);
+                    Assert.Equal(3, session.Markup.Items.Count);
                 }
                 finally
                 {

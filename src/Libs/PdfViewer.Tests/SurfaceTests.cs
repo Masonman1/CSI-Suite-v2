@@ -604,6 +604,20 @@ public sealed class SurfaceTests
                 surface.PointerUp(new Point(260, 40));
                 Assert.True(surface.Finish());
                 Assert.Single(layer.Items);
+                Assert.True(surface.Pending);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.True(surface.DoubleClick(new Point(260, 80)));
+                Assert.Single(layer.Items);
+                Assert.True(surface.Pending);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerDown(new Point(230, 120));
+                surface.PointerUp(new Point(230, 120));
+                Assert.True(surface.Finish());
+                var continued = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                Assert.Equal(new Point(200, 40), continued.Vertices[0]);
+                Assert.Equal(new Point(260, 40), continued.Vertices[1]);
+                Assert.Equal(new Point(230, 120), continued.Vertices[2]);
+                Assert.Same(continued, surface.Selected);
                 Assert.False(surface.Pending);
                 Assert.Empty(surface.Overlay.Children);
 
@@ -614,7 +628,7 @@ public sealed class SurfaceTests
                 surface.PointerDown(new Point(200.4, 180.1));
                 surface.PointerUp(new Point(200.4, 180.1));
                 Assert.True(surface.DoubleClick(new Point(210, 190)));
-                Assert.Single(layer.Items);
+                Assert.Equal(2, layer.Items.Count);
                 Assert.False(surface.Pending);
 
                 surface.PointerDown(new Point(40, 200));
@@ -624,7 +638,7 @@ public sealed class SurfaceTests
                 surface.PointerDown(new Point(80, 260));
                 surface.PointerUp(new Point(80, 260));
                 Assert.True(surface.Finish());
-                var entered = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                var entered = Assert.IsType<CloudMarkup>(layer.Items[2]);
                 Assert.Equal(new Point(40, 200), entered.Vertices[0]);
                 Assert.Same(entered, surface.Selected);
 
@@ -634,7 +648,76 @@ public sealed class SurfaceTests
                 Assert.True(surface.Cancel());
                 Assert.False(surface.Pending);
                 Assert.Empty(surface.Overlay.Children);
-                Assert.Equal(2, layer.Items.Count);
+                Assert.Equal(3, layer.Items.Count);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Cloud_close_on_selected_text_commits_without_starting_edit()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.TextBox)));
+                Draw(surface, new Point(40, 50), new Point(180, 140));
+                var text = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
+                surface.CommitEdit("Note");
+                Assert.Same(text, surface.Selected);
+
+                var defaults = LoadDefaults(storePath, SurfaceToolKind.Cloud);
+                surface.Attach(new CloudTool(layer, surface.Overlay, defaults));
+                var view = new SurfacePageView();
+                view.Measure(new Size(400, 500));
+                view.Arrange(new Rect(0, 0, 400, 500));
+                view.Show(surface);
+
+                var first = new Point(40, 200);
+                var second = new Point(160, 200);
+                var third = new Point(100, 280);
+                surface.PointerDown(first);
+                surface.PointerUp(first);
+                surface.PointerDown(second);
+                surface.PointerUp(second);
+                Assert.True(surface.Pending);
+                Assert.True(surface.TryPrepareTextBoxMenu(new Point(80, 90)));
+                Assert.Same(text, surface.Selected);
+                Assert.False(surface.TryBeginEdit(new Point(80, 90)));
+                Assert.False(surface.IsEditing);
+                view.Press(new Point(80, 90), 2);
+                Assert.True(surface.Pending);
+                Assert.False(surface.IsEditing);
+                Assert.Single(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.Same(text, surface.Selected);
+
+                surface.PointerDown(third);
+                surface.PointerUp(third);
+                Assert.True(surface.TryPrepareTextBoxMenu(new Point(80, 90)));
+                Assert.Same(text, surface.Selected);
+                view.Press(new Point(80, 90), 2);
+                var cloud = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                Assert.Equal(3, cloud.Vertices.Count);
+                Assert.Equal(first, cloud.Vertices[0]);
+                Assert.Equal(second, cloud.Vertices[1]);
+                Assert.Equal(third, cloud.Vertices[2]);
+                Assert.Same(cloud, surface.Selected);
+                Assert.False(surface.Pending);
+                Assert.False(surface.IsEditing);
+                Assert.False(view.IsEditing);
+                Assert.Empty(surface.Overlay.Children);
             });
         }
         finally

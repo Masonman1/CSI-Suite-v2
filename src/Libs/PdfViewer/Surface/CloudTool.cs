@@ -78,6 +78,11 @@ internal sealed class CloudTool : ISurfaceTool
             return false;
         }
 
+        if (_vertices.Count < CloudMarkup.MinimumVertices)
+        {
+            return true;
+        }
+
         TryCommit();
         return true;
     }
