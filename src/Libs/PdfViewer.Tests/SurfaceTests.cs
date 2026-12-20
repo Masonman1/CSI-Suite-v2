@@ -2455,6 +2455,141 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Cancel_stops_an_active_handle_drag_and_keeps_applied_geometry()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+
+                surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+                Draw(surface, new Point(40, 40), new Point(160, 140));
+                var line = Assert.IsType<LineMarkup>(layer.Items[0]);
+                surface.Stop();
+                var lineHandle = line.Start;
+                var movedStart = lineHandle + new Vector(24, 16);
+                var fixedEnd = line.End;
+                surface.PointerDown(lineHandle);
+                surface.PointerMove(movedStart);
+                Assert.Equal(movedStart, line.Start);
+                Assert.Equal(fixedEnd, line.End);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(movedStart + new Vector(18, 12));
+                Assert.Equal(movedStart, line.Start);
+                Assert.Equal(fixedEnd, line.End);
+
+                surface.Attach(new ArrowTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Arrow)));
+                Draw(surface, new Point(200, 40), new Point(320, 140));
+                var arrow = Assert.IsType<ArrowMarkup>(layer.Items[1]);
+                surface.Stop();
+                var arrowHandle = arrow.Start;
+                var movedArrow = arrowHandle + new Vector(16, 20);
+                var fixedArrowEnd = arrow.End;
+                surface.PointerDown(arrowHandle);
+                surface.PointerMove(movedArrow);
+                Assert.Equal(movedArrow, arrow.Start);
+                Assert.Equal(fixedArrowEnd, arrow.End);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(movedArrow + new Vector(10, 8));
+                Assert.Equal(movedArrow, arrow.Start);
+                Assert.Equal(fixedArrowEnd, arrow.End);
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
+                Draw(surface, new Point(40, 180), new Point(140, 260));
+                var rectangle = Assert.IsType<RectangleMarkup>(layer.Items[2]);
+                surface.Stop();
+                var rectHandle = new Point(rectangle.Bounds.Left + 2, rectangle.Bounds.Top + 2);
+                var resizedHandle = new Point(rectHandle.X + 20, rectHandle.Y + 12);
+                var opposite = rectangle.Bounds.BottomRight;
+                surface.PointerDown(rectHandle);
+                surface.PointerMove(resizedHandle);
+                var resized = new Rect(resizedHandle, opposite);
+                Assert.Equal(resized, rectangle.Bounds);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(resizedHandle + new Vector(14, 10));
+                Assert.Equal(resized, rectangle.Bounds);
+
+                surface.Attach(new CloudTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Cloud)));
+                PlaceCloud(surface, new Point(180, 180), new Point(280, 180), new Point(230, 260));
+                var cloud = Assert.IsType<CloudMarkup>(layer.Items[3]);
+                surface.Stop();
+                var vertex = cloud.Vertices[1];
+                var movedVertex = vertex + new Vector(-8, 16);
+                var fixedFirst = cloud.Vertices[0];
+                var fixedThird = cloud.Vertices[2];
+                surface.PointerDown(vertex);
+                surface.PointerMove(movedVertex);
+                Assert.Equal(movedVertex, cloud.Vertices[1]);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(movedVertex + new Vector(12, 6));
+                Assert.Equal(fixedFirst, cloud.Vertices[0]);
+                Assert.Equal(movedVertex, cloud.Vertices[1]);
+                Assert.Equal(fixedThird, cloud.Vertices[2]);
+
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.TextBox)));
+                Draw(surface, new Point(40, 300), new Point(160, 380));
+                var box = Assert.IsType<TextBoxMarkup>(layer.Items[4]);
+                surface.CommitEdit("Box");
+                surface.Stop();
+                var boxHandle = new Point(box.Bounds.Right - 2, box.Bounds.Bottom - 2);
+                var boxTarget = new Point(box.Bounds.Right + 24, box.Bounds.Bottom + 16);
+                var boxOrigin = box.Bounds.TopLeft;
+                surface.PointerDown(boxHandle);
+                surface.PointerMove(boxTarget);
+                Assert.Equal(boxOrigin, box.Bounds.TopLeft);
+                Assert.Equal(boxTarget, box.Bounds.BottomRight);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(boxTarget + new Vector(12, 8));
+                Assert.Equal(boxOrigin, box.Bounds.TopLeft);
+                Assert.Equal(boxTarget, box.Bounds.BottomRight);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Callout)));
+                PlaceCallout(surface, new Point(220, 320), new Point(280, 300));
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[5]);
+                surface.CommitEdit("Callout");
+                surface.Stop();
+                var calloutHandle = new Point(callout.Box.Right - 2, callout.Box.Bottom - 2);
+                var calloutTarget = new Point(callout.Box.Right + 20, callout.Box.Bottom + 12);
+                var calloutOrigin = callout.Box.TopLeft;
+                var tip = callout.LeaderTip(0);
+                surface.PointerDown(calloutHandle);
+                surface.PointerMove(calloutTarget);
+                Assert.Equal(calloutOrigin, callout.Box.TopLeft);
+                Assert.Equal(calloutTarget, callout.Box.BottomRight);
+                Assert.False(surface.Cancel());
+                surface.PointerMove(calloutTarget + new Vector(10, 8));
+                Assert.Equal(calloutOrigin, callout.Box.TopLeft);
+                Assert.Equal(calloutTarget, callout.Box.BottomRight);
+                Assert.Equal(tip, callout.LeaderTip(0));
+
+                surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+                var completeHandle = line.End;
+                var completeStart = line.Start;
+                var completeEnd = completeHandle + new Vector(8, -6);
+                surface.PointerDown(completeHandle);
+                surface.PointerMove(completeEnd);
+                surface.PointerUp(completeEnd);
+                Assert.Equal(completeStart, line.Start);
+                Assert.Equal(completeEnd, line.End);
+                surface.PointerMove(completeEnd + new Vector(20, 20));
+                Assert.Equal(completeStart, line.Start);
+                Assert.Equal(completeEnd, line.End);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Callout_fill_defaults_to_transparent_and_edits_one_callout()
     {
         var path = CreatePdf();

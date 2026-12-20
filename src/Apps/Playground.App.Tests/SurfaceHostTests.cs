@@ -1947,6 +1947,156 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Exit_paths_cancel_an_active_handle_drag()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 40), 1);
+                    view.Release(new Point(40, 40));
+                    view.Press(new Point(160, 140), 1);
+                    view.Release(new Point(160, 140));
+                    var line = Assert.IsType<LineMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    var start = line.Start;
+                    var end = line.End;
+
+                    var escaped = start + new Vector(24, 16);
+                    view.Press(start, 1);
+                    view.Move(escaped);
+                    Assert.Equal(escaped, line.Start);
+                    Assert.Equal(end, line.End);
+                    RaiseEscape(window);
+                    view.Move(escaped + new Vector(18, 12));
+                    session.Pages[1].PointerMove(escaped + new Vector(18, 12));
+                    Assert.Equal(escaped, line.Start);
+                    Assert.Equal(end, line.End);
+                    view.Release(escaped);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    var switched = escaped + new Vector(12, 8);
+                    view.Press(escaped, 1);
+                    view.Move(switched);
+                    Assert.Equal(switched, line.Start);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var rectangleReady = false;
+                    ViewerTestHost.Until(() =>
+                    {
+                        if (stroke.Visibility == Visibility.Collapsed)
+                        {
+                            rectangleReady = true;
+                        }
+
+                        return rectangleReady && stroke.Visibility == Visibility.Visible;
+                    });
+                    view.Move(switched + new Vector(10, 10));
+                    session.Pages[1].PointerMove(switched + new Vector(10, 10));
+                    Assert.Equal(switched, line.Start);
+                    Assert.Equal(end, line.End);
+                    view.Release(switched);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    var paged = switched + new Vector(8, 14);
+                    view.Press(switched, 1);
+                    view.Move(paged);
+                    Assert.Equal(paged, line.Start);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.True(session.Pages.ContainsKey(1));
+                    session.Pages[1].PointerMove(paged + new Vector(16, 10));
+                    Assert.Equal(paged, line.Start);
+                    Assert.Equal(end, line.End);
+
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var controlled = paged + new Vector(10, 6);
+                    view.Press(paged, 1);
+                    view.Move(controlled);
+                    Assert.Equal(controlled, line.Start);
+                    field.Text = "2";
+                    field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    Assert.Equal("2", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.True(session.Pages.ContainsKey(1));
+                    session.Pages[1].PointerMove(controlled + new Vector(14, 8));
+                    Assert.Equal(controlled, line.Start);
+                    Assert.Equal(end, line.End);
+
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    var lost = controlled + new Vector(6, 12);
+                    view.Press(controlled, 1);
+                    view.Move(lost);
+                    Assert.Equal(lost, line.Start);
+                    view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    {
+                        RoutedEvent = Mouse.LostMouseCaptureEvent
+                    });
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    view.Move(lost + new Vector(12, 12));
+                    session.Pages[1].PointerMove(lost + new Vector(12, 12));
+                    Assert.Equal(lost, line.Start);
+                    Assert.Equal(end, line.End);
+
+                    view.Press(lost, 1);
+                    var completed = lost + new Vector(8, -4);
+                    view.Move(completed);
+                    view.Release(completed);
+                    Assert.Equal(completed, line.Start);
+                    Assert.Equal(end, line.End);
+                    view.Move(completed + new Vector(20, 20));
+                    session.Pages[1].PointerMove(completed + new Vector(20, 20));
+                    Assert.Equal(completed, line.Start);
+                    Assert.Equal(end, line.End);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Line_tool_commits_selects_and_returns_to_idle()
     {
         var settings = TempFiles.NewPath();

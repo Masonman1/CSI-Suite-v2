@@ -1,7 +1,7 @@
-Success: Make handle dragging resize markups for Line, Arrow, Rectangle, and Cloud.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CloudMarkup.cs, src/Libs/PdfViewer/Surface/HandleDrag.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/RectangleMarkup.cs, src/Libs/PdfViewer/Surface/SegmentMarkup.cs
+Success: Cancel an active handle drag on every exit path.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/PageSurface.cs
 Deviation: none
 Notes for next session:
-- HandleDrag owns starting, updating, and ending handle drags for Text Box, Callout, Line, Arrow, Rectangle, and Cloud.
-- Line and Arrow endpoint drags keep the other endpoint fixed and redraw live; Cloud vertex drags keep the other vertices fixed.
-- Rectangle hit-testing includes the full corner handle square, and Text Box and Callout handle dragging is unchanged.
+- PageSurface.Cancel clears HandleDrag even when no tool is attached, and it keeps already-applied geometry.
+- Escape, tool switch, page change, page control, and lost mouse capture reach that cancel through ExitToIdle.
+- A later pointer move does not continue resizing after cancel, and a completed handle drag still resizes Line, Arrow, Rectangle, Cloud, Text Box, and Callout.

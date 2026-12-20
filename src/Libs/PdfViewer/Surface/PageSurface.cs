@@ -459,6 +459,7 @@ internal sealed class PageSurface
 
     public bool Cancel()
     {
+        _handleDrag.Cancel();
         if (_tool is null)
         {
             return false;
