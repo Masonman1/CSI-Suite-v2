@@ -3,10 +3,10 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class TextBoxTool : SurfaceDragTool
+internal sealed class TextBoxTool : SurfaceTool
 {
     public TextBoxTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
-        : base(layer, preview, defaults)
+        : base(layer, preview, defaults, dragOnly: true)
     {
     }
 
@@ -19,5 +19,10 @@ internal sealed class TextBoxTool : SurfaceDragTool
     protected override IMarkup Create(Point origin, Point point)
     {
         return new TextBoxMarkup(origin, point, Text);
+    }
+
+    protected override bool IsValid(Point origin, Point point)
+    {
+        return true;
     }
 }

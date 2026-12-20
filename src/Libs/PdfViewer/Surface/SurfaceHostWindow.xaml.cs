@@ -35,6 +35,7 @@ public partial class SurfaceHostWindow : Window
     private bool _refreshing;
     private bool _textMode;
     private bool _zoomMode;
+    private bool _idle;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -53,6 +54,7 @@ public partial class SurfaceHostWindow : Window
         _primary.Activated += OnPaneActivated;
         _primary.PageChanged += OnPaneChanged;
         _primary.SelectionChanged += OnSelectionChanged;
+        _primary.DrawCaptureLost += OnDrawCaptureLost;
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -231,21 +233,25 @@ public partial class SurfaceHostWindow : Window
 
     private void OnFirstPage(object sender, RoutedEventArgs e)
     {
+        ExitToIdle();
         ShowPage(FirstPage);
     }
 
     private void OnPreviousPage(object sender, RoutedEventArgs e)
     {
+        ExitToIdle();
         ShowPage(_pageNumber - 1);
     }
 
     private void OnNextPage(object sender, RoutedEventArgs e)
     {
+        ExitToIdle();
         ShowPage(_pageNumber + 1);
     }
 
     private void OnLastPage(object sender, RoutedEventArgs e)
     {
+        ExitToIdle();
         if (_session is DocumentSession session)
         {
             ShowPage(session.PageCount);
@@ -259,12 +265,14 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        ExitToIdle();
         ApplyPageField();
         e.Handled = true;
     }
 
     private void OnPageField(object sender, RoutedEventArgs e)
     {
+        ExitToIdle();
         ApplyPageField();
     }
 
@@ -338,6 +346,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        ExitToIdle();
         pane.Restore(session, state);
         _focus.FocusPage();
     }
@@ -349,6 +358,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        ExitToIdle();
         pane.Restore(session, state);
         _focus.FocusPage();
     }
@@ -367,6 +377,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        ExitToIdle();
         ShowPage(page);
     }
 
@@ -377,6 +388,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        ExitToIdle();
         ShowPage(page);
     }
 
@@ -385,6 +397,11 @@ public partial class SurfaceHostWindow : Window
         if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount || page == _pageNumber)
         {
             return;
+        }
+
+        if (_pageNumber >= FirstPage)
+        {
+            ExitToIdle();
         }
 
         if (_focus is not DocumentPane pane)
@@ -499,6 +516,7 @@ public partial class SurfaceHostWindow : Window
         pane.Activated += OnPaneActivated;
         pane.PageChanged += OnPaneChanged;
         pane.SelectionChanged += OnSelectionChanged;
+        pane.DrawCaptureLost += OnDrawCaptureLost;
         return pane;
     }
 
@@ -540,6 +558,7 @@ public partial class SurfaceHostWindow : Window
         _second.Activated -= OnPaneActivated;
         _second.PageChanged -= OnPaneChanged;
         _second.SelectionChanged -= OnSelectionChanged;
+        _second.DrawCaptureLost -= OnDrawCaptureLost;
         _second.Reset();
         DocumentGrid.Children.Remove(_second.Root);
         DocumentGrid.RowDefinitions.Clear();
@@ -829,8 +848,10 @@ public partial class SurfaceHostWindow : Window
         await previous;
         try
         {
+            ExitToIdle();
             _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
+            _idle = false;
             _textMode = false;
             _zoomMode = false;
             ApplyInteraction();
@@ -943,6 +964,55 @@ public partial class SurfaceHostWindow : Window
         ShowProperties();
     }
 
+    private void OnDrawCaptureLost(object? sender, EventArgs e)
+    {
+        ExitToIdle();
+    }
+
+    private void ExitToIdle()
+    {
+        CancelActiveTool();
+        StopActiveTool();
+        ClearSelection();
+        _idle = true;
+        _active = null;
+        ApplyInteraction();
+        ShowProperties();
+    }
+
+    private void CancelActiveTool()
+    {
+        EachShown(page => page.Cancel());
+    }
+
+    private void StopActiveTool()
+    {
+        EachShown(page => page.Stop());
+    }
+
+    private void ClearSelection()
+    {
+        EachShown(page => page.ClearSelection());
+    }
+
+    private void EachShown(Action<PageSurface> action)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        if (_primary is DocumentPane primary && primary.Number >= FirstPage)
+        {
+            action(session.Page(primary.Number));
+        }
+
+        if (_second is DocumentPane second && second.Number >= FirstPage)
+        {
+            action(session.Page(second.Number));
+        }
+    }
+
     private void AttachTool()
     {
         _primary?.AttachShown();
@@ -951,8 +1021,10 @@ public partial class SurfaceHostWindow : Window
 
     private void AttachShown(int page, PageSurface surface)
     {
-        if (_active is not SurfaceToolDefaults defaults || _session is not DocumentSession session)
+        if (_idle || _active is not SurfaceToolDefaults defaults || _session is not DocumentSession session)
         {
+            surface.Stop();
+            surface.ClearSelection();
             return;
         }
 
@@ -1255,8 +1327,8 @@ public partial class SurfaceHostWindow : Window
 
     private void ApplyInteraction()
     {
-        var hand = !_textMode && !_zoomMode && _kind == SurfaceToolKind.Hand;
-        var select = !_textMode && !_zoomMode && _kind == SurfaceToolKind.Select;
+        var hand = !_idle && !_textMode && !_zoomMode && _kind == SurfaceToolKind.Hand;
+        var select = !_idle && !_textMode && !_zoomMode && _kind == SurfaceToolKind.Select;
         _primary?.ApplyTools(hand, select, _textMode, _zoomMode);
         _second?.ApplyTools(hand, select, _textMode, _zoomMode);
         Mark(SelectButton, SurfaceToolKind.Select);
@@ -1276,7 +1348,7 @@ public partial class SurfaceHostWindow : Window
 
     private void Mark(Button button, SurfaceToolKind kind)
     {
-        button.Background = (Brush)FindResource(_kind == kind ? "App.ActiveTool" : "App.ToolBackground");
+        button.Background = (Brush)FindResource(!_idle && _kind == kind ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void MarkActive(Button button, bool active)
@@ -1402,11 +1474,8 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Escape)
         {
-            if (CurrentPage() is PageSurface page && page.Cancel())
-            {
-                e.Handled = true;
-            }
-
+            ExitToIdle();
+            e.Handled = true;
             return;
         }
 
@@ -1422,6 +1491,7 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key is Key.PageDown or Key.Right)
         {
+            ExitToIdle();
             ShowPage(_pageNumber + 1);
             e.Handled = true;
             return;
@@ -1429,6 +1499,7 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key is Key.PageUp or Key.Left)
         {
+            ExitToIdle();
             ShowPage(_pageNumber - 1);
             e.Handled = true;
         }
@@ -1454,6 +1525,7 @@ public partial class SurfaceHostWindow : Window
             _primary.Activated -= OnPaneActivated;
             _primary.PageChanged -= OnPaneChanged;
             _primary.SelectionChanged -= OnSelectionChanged;
+            _primary.DrawCaptureLost -= OnDrawCaptureLost;
         }
 
         CloseSplit();

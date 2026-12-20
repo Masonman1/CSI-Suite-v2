@@ -51,6 +51,8 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal event EventHandler? ViewChanged;
 
+    internal event EventHandler? DrawCaptureLost;
+
     public SurfacePageView()
     {
         Unloaded += OnUnloaded;
@@ -569,7 +571,7 @@ public sealed class SurfacePageView : FrameworkElement
         ClearBand();
         if (drawing && _page is not null)
         {
-            _page.PointerUp(ToPage(e.GetPosition(this)));
+            DrawCaptureLost?.Invoke(this, EventArgs.Empty);
         }
 
         UpdateCursor();

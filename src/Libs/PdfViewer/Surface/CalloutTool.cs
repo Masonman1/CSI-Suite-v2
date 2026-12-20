@@ -23,6 +23,8 @@ internal sealed class CalloutTool : ISurfaceTool
         _defaults = defaults;
     }
 
+    public bool Pending => _pressed || _armed;
+
     public void PointerDown(Point point)
     {
         _pressed = true;
@@ -60,6 +62,13 @@ internal sealed class CalloutTool : ISurfaceTool
         Clear();
         _layer.Add(markup);
         _layer.Rebuild();
+    }
+
+    public void Cancel()
+    {
+        _pressed = false;
+        _armed = false;
+        Clear();
     }
 
     private void Show(Point tip, Point boxOrigin)

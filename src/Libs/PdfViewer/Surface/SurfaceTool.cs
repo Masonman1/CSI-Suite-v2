@@ -8,12 +8,13 @@ internal abstract class SurfaceTool : ISurfaceTool
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;
     private readonly SurfaceToolDefaults _defaults;
+    private readonly bool _dragOnly;
     private Point? _origin;
     private Point _press;
     private bool _pressed;
     private bool _awaitingEnd;
 
-    protected SurfaceTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
+    protected SurfaceTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults, bool dragOnly = false)
     {
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(preview);
@@ -21,9 +22,12 @@ internal abstract class SurfaceTool : ISurfaceTool
         _layer = layer;
         _preview = preview;
         _defaults = defaults;
+        _dragOnly = dragOnly;
     }
 
     protected SurfaceStroke Stroke => _defaults.Stroke;
+
+    protected SurfaceText Text => _defaults.Text;
 
     internal event Action<IMarkup>? Committed;
 
@@ -31,6 +35,15 @@ internal abstract class SurfaceTool : ISurfaceTool
 
     public void PointerDown(Point point)
     {
+        if (_dragOnly)
+        {
+            _origin = point;
+            _press = point;
+            _pressed = true;
+            _awaitingEnd = false;
+            return;
+        }
+
         if (_origin is null)
         {
             _origin = point;
@@ -69,7 +82,7 @@ internal abstract class SurfaceTool : ISurfaceTool
             return;
         }
 
-        if (_awaitingEnd)
+        if (_dragOnly || _awaitingEnd)
         {
             Commit(origin, point);
             return;
@@ -93,11 +106,6 @@ internal abstract class SurfaceTool : ISurfaceTool
 
     public void Cancel()
     {
-        if (_origin is null)
-        {
-            return;
-        }
-
         Reset();
         ClearPreview();
     }

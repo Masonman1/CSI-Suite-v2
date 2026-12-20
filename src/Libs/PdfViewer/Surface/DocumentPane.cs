@@ -24,6 +24,7 @@ internal sealed class DocumentPane
         Page = page;
         Page.ViewChanged += OnViewChanged;
         Page.SelectionChanged += OnSelectionChanged;
+        Page.DrawCaptureLost += OnDrawCaptureLost;
         Page.PreviewMouseDown += OnPreviewMouseDown;
     }
 
@@ -46,6 +47,8 @@ internal sealed class DocumentPane
     public event EventHandler? PageChanged;
 
     public event EventHandler? SelectionChanged;
+
+    public event EventHandler? DrawCaptureLost;
 
     public void Reset()
     {
@@ -259,6 +262,11 @@ internal sealed class DocumentPane
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
         SelectionChanged?.Invoke(sender, e);
+    }
+
+    private void OnDrawCaptureLost(object? sender, EventArgs e)
+    {
+        DrawCaptureLost?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)

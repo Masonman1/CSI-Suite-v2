@@ -508,6 +508,69 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Text_tools_use_drag_only_lifecycle_and_cancel_without_commit()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.TextBox)));
+
+                var boxStart = new Point(40, 50);
+                var boxEnd = new Point(180, 140);
+                surface.PointerDown(boxStart);
+                surface.PointerMove(new Point(90, 90));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.True(surface.Cancel());
+                Assert.False(surface.Pending);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(layer.Items);
+
+                surface.PointerDown(boxStart);
+                surface.PointerUp(boxStart);
+                var clickedBox = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
+                Assert.True(surface.IsEditing);
+                surface.CancelEdit();
+                Assert.True(clickedBox.Bounds.Width > 0);
+                Assert.True(clickedBox.Bounds.Height > 0);
+
+                surface.Attach(new TypewriterTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Typewriter)));
+                var insertion = new Point(90, 140);
+                surface.PointerDown(insertion);
+                surface.PointerMove(new Point(130, 180));
+                Assert.Single(layer.Items);
+                Assert.True(surface.Pending);
+                Assert.True(surface.Cancel());
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Single(layer.Items);
+
+                surface.PointerDown(insertion);
+                surface.PointerUp(insertion);
+                var typed = Assert.IsType<TypewriterMarkup>(layer.Items[1]);
+                Assert.Equal(insertion, typed.Insertion);
+                Assert.True(surface.IsEditing);
+                surface.CancelEdit();
+
+                Draw(surface, new Point(200, 80), new Point(260, 120));
+                var dragged = Assert.IsType<TypewriterMarkup>(layer.Items[2]);
+                Assert.Equal(new Point(200, 80), dragged.Insertion);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Load_creates_only_the_first_page_surface()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

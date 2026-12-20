@@ -150,22 +150,33 @@ internal sealed class PageSurface
         _addingLeader = false;
         _leaderCallout = null;
         EndEdit(commit: false, text: null, showAdorners: false);
-        if (_tool is SurfaceTool previous)
-        {
-            previous.Committed -= OnStrokeCommitted;
-        }
-
+        Stop();
         _tool = tool;
         if (_tool is SurfaceTool stroke)
         {
             stroke.Committed += OnStrokeCommitted;
         }
 
-        _selection.Clear(Adorners);
+        ClearSelection();
         using (Overlay.Open())
         {
         }
+    }
 
+    public void Stop()
+    {
+        if (_tool is SurfaceTool previous)
+        {
+            previous.Committed -= OnStrokeCommitted;
+        }
+
+        _tool?.Cancel();
+        _tool = null;
+    }
+
+    public void ClearSelection()
+    {
+        _selection.Clear(Adorners);
         NotifySelection();
     }
 
@@ -287,8 +298,7 @@ internal sealed class PageSurface
             return false;
         }
 
-        _selection.Clear(Adorners);
-        NotifySelection();
+        ClearSelection();
         return true;
     }
 
@@ -440,13 +450,14 @@ internal sealed class PageSurface
 
     public bool Cancel()
     {
-        if (_tool is null || !_tool.Pending)
+        if (_tool is null)
         {
             return false;
         }
 
+        var pending = _tool.Pending;
         _tool.Cancel();
-        return true;
+        return pending;
     }
 
     public void PointerDown(Point point)
@@ -510,8 +521,7 @@ internal sealed class PageSurface
             return;
         }
 
-        _selection.Clear(Adorners);
-        NotifySelection();
+        ClearSelection();
         _tool?.PointerDown(point);
     }
 

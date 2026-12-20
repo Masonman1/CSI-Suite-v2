@@ -27,6 +27,8 @@ internal sealed class HighlightTool : ISurfaceTool
         _fragments = fragments;
     }
 
+    public bool Pending => _origin is not null;
+
     public void PointerDown(Point point)
     {
         _origin = point;
@@ -62,6 +64,14 @@ internal sealed class HighlightTool : ISurfaceTool
 
         _layer.Add(new HighlightMarkup(bands, _defaults.Color));
         _layer.Rebuild();
+    }
+
+    public void Cancel()
+    {
+        _origin = null;
+        using (_preview.Open())
+        {
+        }
     }
 
     private void Show(Point origin, Point point)
