@@ -16,12 +16,17 @@ internal sealed class StampSource
         _size = size;
     }
 
+    internal static StampSource From(StampEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var appearance = StampAppearance.Read(entry.Pdf);
+        return new StampSource(entry.Pdf.ToArray(), appearance.Image, appearance.Size);
+    }
+
     internal static StampSource Import(StampLibrary library, string name, byte[] file)
     {
         ArgumentNullException.ThrowIfNull(library);
-        var entry = library.Add(name, file);
-        var appearance = StampAppearance.Read(entry.Pdf);
-        return new StampSource(entry.Pdf.ToArray(), appearance.Image, appearance.Size);
+        return From(library.Add(name, file));
     }
 
     internal Surface.StampMarkup Place(Point center)

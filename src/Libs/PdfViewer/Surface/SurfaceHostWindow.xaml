@@ -74,7 +74,6 @@
                     <MenuItem Header="Arrow" Click="OnArrow" />
                     <MenuItem Header="Cloud" Click="OnCloud" />
                     <MenuItem Header="Stamp" Click="OnStamp" />
-                    <MenuItem Header="Import stamp" Click="OnImportStamp" />
                 </MenuItem>
             </Menu>
         </Border>
@@ -129,10 +128,6 @@
                         Content="Stamp"
                         Style="{StaticResource ToolButton}"
                         Click="OnStamp" />
-                <Button x:Name="ImportStampButton"
-                        Content="Import stamp"
-                        Style="{StaticResource ToolButton}"
-                        Click="OnImportStamp" />
             </StackPanel>
         </Border>
         <Border x:Name="PropertiesBar"

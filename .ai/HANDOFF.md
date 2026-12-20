@@ -1,7 +1,7 @@
-Success: Implement the locked Stamp behavior with resize and rotate.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HandleDrag.cs, src/Libs/PdfViewer/Surface/StampMarkup.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfaceHandle.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfaceRotation.cs
+Success: Persist the stamp library and open a picker when Stamp is activated.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/HostStampLibrary.cs, src/Apps/PdfViewer.App.Tests/MainWindowCloseTests.cs, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/Playground.App.Tests/HostStampLibrary.cs, src/Apps/Playground.App.Tests/SurfaceHostCloseTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App/App.xaml.cs, src/Libs/Common.Core.Tests/StampLibraryPathTests.cs, src/Libs/Common.Core.Tests/UiJsonPathTests.cs, src/Libs/Common.Core/StampLibraryPath.cs, src/Libs/Common.Core/UiJsonPath.cs, src/Libs/PdfViewer/Surface/StampPicker.cs, src/Libs/PdfViewer/Surface/StampSource.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- StampTool shows a live preview only when a source is loaded; click places the stamp and the host keeps it selected through ExitToIdle.
-- SurfaceRotation owns rotate, unrotate, angle, and rotated resize; HandleDrag applies stamp corner resize and rotate-handle drag.
-- Stamp hit-testing includes corner squares and the rotate handle; rotation is saved with the stamp bounds.
+- StampLibraryPath.Build places stamps under LocalApplicationData\CSI Suite\{app}\stamps; the host loads that library on startup.
+- Stamp click opens StampPicker with loaded stamp names plus Import; choosing or importing sets StampSource and then activates the Stamp tool.
+- Placement, selection, resize, rotate, and ExitToIdle are unchanged after a stamp is chosen.

@@ -19,7 +19,7 @@ public sealed class MainWindowCloseTests
             await new WindowPlacement().SaveAsync(store, 12, 24, 800, 600, "Normal");
             ViewerTestHost.Run(() =>
             {
-                var window = App.CreateMainWindow(store, new WindowPlacement());
+                var window = App.CreateMainWindow(store, new WindowPlacement(), HostStampLibrary.Open(path));
                 window.WindowState = WindowState.Maximized;
                 window.Close();
                 ViewerTestHost.Await(window.PlacementSaved);
@@ -51,7 +51,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(path);
             ViewerTestHost.Run(() =>
             {
-                var window = App.CreateMainWindow(store, new WindowPlacement());
+                var window = App.CreateMainWindow(store, new WindowPlacement(), HostStampLibrary.Open(path));
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Left = -20;
                 window.Top = 10.5;
@@ -89,7 +89,7 @@ public sealed class MainWindowCloseTests
             var store = new UIPersistence(Path.Combine(blocker, "ui.json"));
             ViewerTestHost.Run(() =>
             {
-                var window = App.CreateMainWindow(store, new WindowPlacement());
+                var window = App.CreateMainWindow(store, new WindowPlacement(), HostStampLibrary.Open(Path.Combine(blocker, "ui.json")));
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Left = 12;
                 window.Top = 24;

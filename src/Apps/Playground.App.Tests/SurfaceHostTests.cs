@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,7 +22,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     Assert.Equal("Playground", window.Title);
@@ -37,7 +36,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
                     Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
                     Assert.Equal("Stamp", Assert.IsType<Button>(window.FindName("StampButton")).Content);
-                    Assert.Equal("Import stamp", Assert.IsType<Button>(window.FindName("ImportStampButton")).Content);
+                    Assert.Null(window.FindName("ImportStampButton"));
                     var color = Assert.IsType<Button>(window.FindName("ColorButton"));
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
                     var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
@@ -70,7 +69,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     window.Show();
@@ -134,7 +133,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -237,7 +236,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -359,7 +358,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -468,7 +467,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -611,7 +610,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -722,7 +721,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -811,7 +810,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     window.Show();
@@ -823,7 +822,8 @@ public sealed class SurfaceHostTests
                     var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
-                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    HostStampLibrary.Open(path).Add("Mark", HostStampPng());
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
                         && text.Visibility == Visibility.Collapsed
                         && callout.Visibility == Visibility.Collapsed
@@ -852,7 +852,6 @@ public sealed class SurfaceHostTests
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
-        var directory = Path.Combine(Path.GetTempPath(), "csi-host-stamps-" + Guid.NewGuid().ToString("N"));
         try
         {
             PdfDocumentBuilder.Create()
@@ -861,7 +860,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -878,19 +877,15 @@ public sealed class SurfaceHostTests
                     var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
 
                     stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
-                    view.Move(new Point(80, 80));
-                    view.Press(new Point(80, 80), 1);
-                    view.Release(new Point(80, 80));
+                    var empty = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
+                    Assert.True(empty.IsOpen);
+                    Assert.Equal(StampPicker.ImportHeader, Assert.IsType<MenuItem>(Assert.Single(empty.Items)).Header);
+                    empty.IsOpen = false;
+                    Assert.False(ReferenceEquals(stampButton.Background, activeTool));
                     Assert.Empty(session.Pages[1].Layer.Items);
-                    Assert.Empty(session.Pages[1].Overlay.Children);
-                    Assert.Null(session.Pages[1].Selected);
 
-                    var library = new StampLibrary(directory);
-                    var source = StampSource.Import(library, "Mark", HostStampPng());
-                    typeof(SurfaceHostWindow).GetField("_stamp", BindingFlags.Instance | BindingFlags.NonPublic)!
-                        .SetValue(window, source);
-                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
                     view.Move(new Point(120, 110));
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
@@ -946,7 +941,7 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     Assert.Single(session.Pages[1].Layer.Items);
 
-                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
                     view.Press(new Point(220, 180), 1);
                     view.Release(new Point(220, 180));
@@ -956,7 +951,7 @@ public sealed class SurfaceHostTests
                     view.Release(new Point(8, 8));
                     Assert.Null(session.Pages[1].Selected);
 
-                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
                     view.Press(new Point(300, 220), 1);
                     view.Release(new Point(300, 220));
@@ -966,7 +961,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
 
-                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
                     view.Press(new Point(360, 260), 1);
                     view.Release(new Point(360, 260));
@@ -991,10 +986,77 @@ public sealed class SurfaceHostTests
             {
                 File.Delete(path);
             }
+        }
+    }
 
-            if (Directory.Exists(directory))
+    [Fact]
+    public void Surface_host_stamp_picker_lists_saved_stamps_and_imports()
+    {
+        var settings = TempFiles.NewPath();
+        var importPath = Path.Combine(Path.GetTempPath(), "Mark-" + Guid.NewGuid().ToString("N") + ".png");
+        try
+        {
+            File.WriteAllBytes(importPath, HostStampPng());
+            ViewerTestHost.Run(() =>
             {
-                Directory.Delete(directory, true);
+                var first = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    first.Show();
+                    var thickness = Assert.IsType<TextBox>(first.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var stampButton = Assert.IsType<Button>(first.FindName("StampButton"));
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var empty = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
+                    Assert.True(empty.IsOpen);
+                    Assert.Equal(StampPicker.ImportHeader, Assert.IsType<MenuItem>(Assert.Single(empty.Items)).Header);
+                    empty.IsOpen = false;
+
+                    var importing = first.ImportStampFileAsync(importPath);
+                    ViewerTestHost.Until(() => importing.IsCompleted);
+                    importing.GetAwaiter().GetResult();
+                    var activeTool = Assert.IsType<SolidColorBrush>(first.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    var listed = Assert.Single(HostStampLibrary.Open(settings).Load());
+                    Assert.Equal(Path.GetFileNameWithoutExtension(importPath), listed.Name);
+                }
+                finally
+                {
+                    first.Close();
+                    ViewerTestHost.Await(first.PlacementSaved);
+                }
+
+                var second = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    second.Show();
+                    var thickness = Assert.IsType<TextBox>(second.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var stampButton = Assert.IsType<Button>(second.FindName("StampButton"));
+                    stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var menu = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
+                    Assert.True(menu.IsOpen);
+                    Assert.Equal(2, menu.Items.Count);
+                    Assert.StartsWith("Mark-", Assert.IsType<MenuItem>(menu.Items[0]).Header?.ToString(), StringComparison.Ordinal);
+                    Assert.Equal(StampPicker.ImportHeader, Assert.IsType<MenuItem>(menu.Items[1]).Header);
+                    ChooseStamp(second, Assert.IsType<MenuItem>(menu.Items[0]).Header!.ToString()!);
+                    var activeTool = Assert.IsType<SolidColorBrush>(second.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(second.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    second.Close();
+                    ViewerTestHost.Await(second.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(importPath))
+            {
+                File.Delete(importPath);
             }
         }
     }
@@ -1007,7 +1069,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     window.Show();
@@ -1057,7 +1119,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1124,7 +1186,8 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Visible);
                     AssertFixed();
 
-                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
                         && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Collapsed);
                     AssertFixed();
@@ -1163,7 +1226,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     var size = Assert.IsType<double>(window.FindResource("App.IconSize"));
@@ -1242,7 +1305,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));
@@ -1314,7 +1377,7 @@ public sealed class SurfaceHostTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
@@ -1364,7 +1427,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1401,7 +1464,8 @@ public sealed class SurfaceHostTests
                     field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     Assert.Equal("2", field.Text);
                     Assert.Equal("/ 3", label.Text);
-                    Assert.IsType<Button>(window.FindName("StampButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
+                    ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.Equal(Visibility.Visible, Assert.IsType<Border>(window.FindName("PropertiesBar")).Visibility);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1442,7 +1506,7 @@ public sealed class SurfaceHostTests
             builder.Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1492,7 +1556,7 @@ public sealed class SurfaceHostTests
             builder.Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1594,7 +1658,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1648,7 +1712,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1726,7 +1790,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1789,7 +1853,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1849,7 +1913,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1906,7 +1970,7 @@ public sealed class SurfaceHostTests
             SaveHeavy(heavy, 700000);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -1980,7 +2044,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2112,7 +2176,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2261,7 +2325,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2375,7 +2439,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2467,7 +2531,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2548,7 +2612,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2662,7 +2726,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2754,7 +2818,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2835,7 +2899,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -2949,7 +3013,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -3041,7 +3105,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -3122,7 +3186,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -3252,7 +3316,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -3338,7 +3402,7 @@ public sealed class SurfaceHostTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     window.Show();
@@ -3489,6 +3553,25 @@ public sealed class SurfaceHostTests
         view.Release(third);
         view.Press(first, 1);
         view.Release(first);
+    }
+
+    private static void ChooseStamp(SurfaceHostWindow window, string name)
+    {
+        var button = Assert.IsType<Button>(window.FindName("StampButton"));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var menu = Assert.IsType<ContextMenu>(button.ContextMenu);
+        MenuItem? chosen = null;
+        foreach (var item in menu.Items)
+        {
+            if (item is MenuItem menuItem && Equals(menuItem.Header, name))
+            {
+                chosen = menuItem;
+                break;
+            }
+        }
+
+        Assert.NotNull(chosen);
+        chosen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
 
     private static byte[] HostStampPng()

@@ -19,7 +19,8 @@ public partial class App : Application
         var persistence = new UIPersistence(UiJsonPath.Build("Playground"));
         string? placementError = null;
         var placement = await WindowPlacementLoad.LoadAsync(persistence, message => placementError = message);
-        var window = new SurfaceHostWindow(persistence, placement);
+        var stamps = new StampLibrary(StampLibraryPath.Build("Playground"));
+        var window = new SurfaceHostWindow(persistence, placement, stamps);
         window.Show();
         await window.LoadSampleAsync();
         if (placementError is not null)

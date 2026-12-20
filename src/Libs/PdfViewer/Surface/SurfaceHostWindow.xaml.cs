@@ -20,9 +20,9 @@ public partial class SurfaceHostWindow : Window
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
+    private readonly StampLibrary _stamps;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
-    private StampLibrary? _stamps;
     private StampSource? _stamp;
     private DocumentPane? _primary;
     private DocumentPane? _second;
@@ -43,12 +43,14 @@ public partial class SurfaceHostWindow : Window
 
     internal DocumentSession? Session => _session;
 
-    public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement)
+    public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
     {
         ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(placement);
+        ArgumentNullException.ThrowIfNull(stamps);
         _persistence = persistence;
         _placement = placement;
+        _stamps = stamps;
         InitializeComponent();
         WindowBounds.Apply(this, placement);
         _primary = new DocumentPane(PrimaryPane, PageView);
@@ -86,6 +88,23 @@ public partial class SurfaceHostWindow : Window
     {
         Loaded -= OnLoaded;
         await SwitchToolAsync(SurfaceToolKind.Rectangle);
+        try
+        {
+            _stamps.Load();
+        }
+        catch (IOException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+
         if (_afterTools is not null)
         {
             Report(_afterTools);
@@ -639,9 +658,25 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Callout);
     }
 
-    private async void OnStamp(object sender, RoutedEventArgs e)
+    private void OnStamp(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Stamp);
+        try
+        {
+            StampPicker.Open(StampButton, _stamps.Load(), OnChooseStamp, OnImportStamp);
+            Fault.Text = string.Empty;
+        }
+        catch (IOException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
     }
 
     private async void OnHighlight(object sender, RoutedEventArgs e)
@@ -649,29 +684,11 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Highlight);
     }
 
-    private async void OnImportStamp(object sender, RoutedEventArgs e)
+    private async void OnChooseStamp(StampEntry entry)
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Import stamp",
-            Filter = StampFilter,
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true)
-        {
-            return;
-        }
-
         try
         {
-            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
-            var name = Path.GetFileNameWithoutExtension(dialog.FileName);
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                name = "Stamp";
-            }
-
-            _stamp = StampSource.Import(Library(), name, bytes);
+            _stamp = StampSource.From(entry);
             await SwitchToolAsync(SurfaceToolKind.Stamp);
             Fault.Text = string.Empty;
         }
@@ -699,6 +716,64 @@ public partial class SurfaceHostWindow : Window
         {
             ShowFault(ex);
         }
+    }
+
+    private async void OnImportStamp()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import stamp",
+            Filter = StampFilter,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await ImportStampFileAsync(dialog.FileName);
+        }
+        catch (IOException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (NotSupportedException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (FormatException ex)
+        {
+            ShowFault(ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowFault(ex);
+        }
+    }
+
+    internal async Task ImportStampFileAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        var bytes = await File.ReadAllBytesAsync(path);
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = "Stamp";
+        }
+
+        _stamp = StampSource.Import(_stamps, name, bytes);
+        await SwitchToolAsync(SurfaceToolKind.Stamp);
+        Fault.Text = string.Empty;
     }
 
     private async void OnHighlightColor(object sender, RoutedEventArgs e)
@@ -1476,17 +1551,6 @@ public partial class SurfaceHostWindow : Window
         color = defaults.Color;
         thickness = defaults.Thickness;
         return true;
-    }
-
-    private StampLibrary Library()
-    {
-        if (_stamps is null)
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "csi-surface-stamps-" + Guid.NewGuid().ToString("N"));
-            _stamps = new StampLibrary(directory);
-        }
-
-        return _stamps;
     }
 
     private PageSurface? CurrentPage()

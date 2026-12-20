@@ -20,7 +20,7 @@ public sealed class MainWindowSurfaceTests
         {
             ViewerTestHost.Run(() =>
             {
-                var window = App.CreateMainWindow(new UIPersistence(path), new WindowPlacement());
+                var window = App.CreateMainWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
                     Assert.Equal("PDF Viewer", window.Title);
@@ -36,7 +36,7 @@ public sealed class MainWindowSurfaceTests
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
                     Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
                     Assert.Equal("Stamp", Assert.IsType<Button>(window.FindName("StampButton")).Content);
-                    Assert.Equal("Import stamp", Assert.IsType<Button>(window.FindName("ImportStampButton")).Content);
+                    Assert.Null(window.FindName("ImportStampButton"));
                     window.ReportAfterTools("placement");
                     window.Show();
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
@@ -73,7 +73,7 @@ public sealed class MainWindowSurfaceTests
                 .Save(path);
             ViewerTestHost.Run(() =>
             {
-                var window = App.CreateMainWindow(new UIPersistence(settings), new WindowPlacement());
+                var window = App.CreateMainWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
                 try
                 {
                     var previous = Assert.IsType<Button>(window.FindName("PreviousPageButton"));

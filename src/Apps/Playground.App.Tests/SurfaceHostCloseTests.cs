@@ -20,7 +20,7 @@ public sealed class SurfaceHostCloseTests
             await new WindowPlacement().SaveAsync(store, 12, 24, 800, 600, "Normal");
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(store, new WindowPlacement());
+                var window = new SurfaceHostWindow(store, new WindowPlacement(), HostStampLibrary.Open(path));
                 window.WindowState = WindowState.Maximized;
                 window.Close();
                 ViewerTestHost.Await(window.PlacementSaved);
@@ -52,7 +52,7 @@ public sealed class SurfaceHostCloseTests
             var store = new UIPersistence(path);
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(store, new WindowPlacement())
+                var window = new SurfaceHostWindow(store, new WindowPlacement(), HostStampLibrary.Open(path))
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -20,
@@ -76,7 +76,7 @@ public sealed class SurfaceHostCloseTests
             Assert.Equal("Normal", loaded.State);
             ViewerTestHost.Run(() =>
             {
-                var restored = new SurfaceHostWindow(store, loaded);
+                var restored = new SurfaceHostWindow(store, loaded, HostStampLibrary.Open(path));
                 try
                 {
                     Assert.Equal(-20, restored.Left);
@@ -109,7 +109,7 @@ public sealed class SurfaceHostCloseTests
             var store = new UIPersistence(Path.Combine(blocker, "ui.json"));
             ViewerTestHost.Run(() =>
             {
-                var window = new SurfaceHostWindow(store, new WindowPlacement())
+                var window = new SurfaceHostWindow(store, new WindowPlacement(), HostStampLibrary.Open(Path.Combine(blocker, "ui.json")))
                 {
                     WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = 12,
