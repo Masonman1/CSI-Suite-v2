@@ -43,6 +43,56 @@ internal static class HighlightBand
         return covers;
     }
 
+    internal static IReadOnlyList<Rect> Lines(
+        IReadOnlyList<PageFragment> fragments,
+        IReadOnlyList<Rect> covers,
+        Rect drag)
+    {
+        ArgumentNullException.ThrowIfNull(fragments);
+        ArgumentNullException.ThrowIfNull(covers);
+        if (fragments.Count != covers.Count)
+        {
+            throw new ArgumentException("Highlight covers must match the page fragments.", nameof(covers));
+        }
+
+        var bands = new List<Rect>();
+        var taken = new bool[fragments.Count];
+        for (var index = 0; index < fragments.Count; index++)
+        {
+            if (taken[index] || !Hits(covers[index], drag))
+            {
+                continue;
+            }
+
+            taken[index] = true;
+            var left = fragments[index].Bounds.Left;
+            var right = fragments[index].Bounds.Right;
+            var top = covers[index].Top;
+            var bottom = covers[index].Bottom;
+            var line = fragments[index].LineBox;
+            for (var other = 0; other < fragments.Count; other++)
+            {
+                if (other == index || taken[other] || !SameLine(line, fragments[other].LineBox) || !Hits(covers[other], drag))
+                {
+                    continue;
+                }
+
+                taken[other] = true;
+                left = Math.Min(left, fragments[other].Bounds.Left);
+                right = Math.Max(right, fragments[other].Bounds.Right);
+                top = Math.Min(top, covers[other].Top);
+                bottom = Math.Max(bottom, covers[other].Bottom);
+            }
+
+            if (right > left && bottom > top)
+            {
+                bands.Add(new Rect(left, top, right - left, bottom - top));
+            }
+        }
+
+        return bands;
+    }
+
     internal static bool HitsText(Rect bounds, PageFragment fragment)
     {
         var area = fragment.Bounds;
@@ -90,5 +140,15 @@ internal static class HighlightBand
 
         var center = bounds.Top + (bounds.Height / 2);
         return center >= area.Top && center <= area.Bottom;
+    }
+
+    private static bool Hits(Rect cover, Rect drag)
+    {
+        return !cover.IsEmpty && cover.Width > 0 && cover.Height > 0 && cover.IntersectsWith(drag);
+    }
+
+    private static bool SameLine(Rect left, Rect right)
+    {
+        return !left.IsEmpty && left == right;
     }
 }

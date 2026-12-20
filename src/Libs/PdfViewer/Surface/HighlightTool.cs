@@ -8,6 +8,7 @@ internal sealed class HighlightTool : ISurfaceTool
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;
     private readonly SurfaceToolDefaults _defaults;
+    private readonly IReadOnlyList<PageFragment> _fragments;
     private readonly IReadOnlyList<Rect> _covers;
     private Point? _origin;
 
@@ -28,6 +29,7 @@ internal sealed class HighlightTool : ISurfaceTool
         _layer = layer;
         _preview = preview;
         _defaults = defaults;
+        _fragments = fragments;
         _covers = HighlightBand.Covers(fragments, content);
     }
 
@@ -62,7 +64,7 @@ internal sealed class HighlightTool : ISurfaceTool
             return;
         }
 
-        var bands = Words(origin, point);
+        var bands = HighlightBand.Lines(_fragments, _covers, Drag(origin, point));
         if (bands.Count == 0)
         {
             return;
@@ -83,33 +85,13 @@ internal sealed class HighlightTool : ISurfaceTool
     private void Show(Point origin, Point point)
     {
         using var context = _preview.Open();
-        var bands = Words(origin, point);
+        var bands = HighlightBand.Lines(_fragments, _covers, Drag(origin, point));
         if (bands.Count == 0)
         {
             return;
         }
 
         new HighlightMarkup(bands, _defaults.Color).Draw(context);
-    }
-
-    private List<Rect> Words(Point origin, Point point)
-    {
-        var drag = Drag(origin, point);
-        var bands = new List<Rect>();
-        foreach (var cover in _covers)
-        {
-            if (cover.IsEmpty || cover.Width <= 0 || cover.Height <= 0)
-            {
-                continue;
-            }
-
-            if (cover.IntersectsWith(drag))
-            {
-                bands.Add(cover);
-            }
-        }
-
-        return bands;
     }
 
     private static Rect Drag(Point origin, Point point)

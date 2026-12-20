@@ -1192,7 +1192,7 @@ public sealed class SurfaceHostTests
                     view.Move(end);
                     view.Release(end);
                     var markup = Assert.IsType<HighlightMarkup>(Assert.Single(session.Pages[1].Layer.Items));
-                    Assert.Equal(2, markup.Bands.Count);
+                    Assert.Single(markup.Bands);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     Assert.Empty(session.Pages[1].Overlay.Children);
