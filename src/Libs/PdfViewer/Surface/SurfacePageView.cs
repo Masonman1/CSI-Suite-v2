@@ -17,6 +17,8 @@ public sealed class SurfacePageView : FrameworkElement
     private readonly VisualCollection _children;
     private readonly ContainerVisual _root = new();
     private readonly DrawingVisual _content = new();
+    private readonly DrawingVisual _highlight = new();
+    private readonly DrawingVisual _text = new();
     private readonly DrawingVisual _markup = new();
     private readonly DrawingVisual _overlay = new();
     private readonly DrawingVisual _adorners = new();
@@ -60,6 +62,8 @@ public sealed class SurfacePageView : FrameworkElement
         Unloaded += OnUnloaded;
         _children = new VisualCollection(this);
         _root.Children.Add(_content);
+        _root.Children.Add(_highlight);
+        _root.Children.Add(_text);
         _root.Children.Add(_markup);
         _root.Children.Add(_overlay);
         _root.Children.Add(_adorners);
@@ -121,6 +125,7 @@ public sealed class SurfacePageView : FrameworkElement
     {
         ArgumentNullException.ThrowIfNull(fragments);
         _fragments = fragments;
+        DrawPage();
     }
 
     internal static double ClampZoom(double zoom)
@@ -412,9 +417,22 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         Draw(_content, _page.Content);
-        Draw(_markup, _page.Markup);
+        Draw(_highlight, _page.Highlights);
+        DrawText();
+        Draw(_markup, _page.Marks);
         Draw(_overlay, _page.Overlay);
         Draw(_adorners, _page.Adorners);
+    }
+
+    private void DrawText()
+    {
+        using var context = _text.RenderOpen();
+        if (_page is null || _page.IsBitmap)
+        {
+            return;
+        }
+
+        PageText.Draw(context, _page.Content, _fragments);
     }
 
     private void OnLeftButtonDown(object sender, MouseButtonEventArgs e)

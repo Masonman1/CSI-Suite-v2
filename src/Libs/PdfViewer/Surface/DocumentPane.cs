@@ -223,7 +223,7 @@ internal sealed class DocumentPane
         }
 
         IReadOnlyList<PageFragment>? fragments = null;
-        if (_text)
+        if (_text || HasHighlight(surface))
         {
             fragments = await session.FragmentsAsync(page);
         }
@@ -285,6 +285,19 @@ internal sealed class DocumentPane
     private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         Activated?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static bool HasHighlight(PageSurface surface)
+    {
+        foreach (var item in surface.Layer.Items)
+        {
+            if (item is HighlightMarkup)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void SupplyText()

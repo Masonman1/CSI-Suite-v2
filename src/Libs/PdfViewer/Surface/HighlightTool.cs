@@ -9,6 +9,7 @@ internal sealed class HighlightTool : ISurfaceTool
     private readonly DrawingGroup _preview;
     private readonly SurfaceToolDefaults _defaults;
     private readonly IReadOnlyList<PageFragment> _fragments;
+    private readonly DrawingGroup _content;
     private Point? _origin;
 
     public event Action<IMarkup>? Committed;
@@ -17,16 +18,19 @@ internal sealed class HighlightTool : ISurfaceTool
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
-        IReadOnlyList<PageFragment> fragments)
+        IReadOnlyList<PageFragment> fragments,
+        DrawingGroup content)
     {
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(defaults);
         ArgumentNullException.ThrowIfNull(fragments);
+        ArgumentNullException.ThrowIfNull(content);
         _layer = layer;
         _preview = preview;
         _defaults = defaults;
         _fragments = fragments;
+        _content = content;
     }
 
     public bool Pending => _origin is not null;
@@ -54,9 +58,13 @@ internal sealed class HighlightTool : ISurfaceTool
         }
 
         _origin = null;
-        var bands = Words(origin, point);
         SurfaceTool.ClearPreview(_preview);
+        if (NearZero(origin, point))
+        {
+            return;
+        }
 
+        var bands = Words(origin, point);
         if (bands.Count == 0)
         {
             return;
@@ -100,7 +108,7 @@ internal sealed class HighlightTool : ISurfaceTool
 
             if (bounds.IntersectsWith(drag))
             {
-                bands.Add(bounds);
+                bands.Add(HighlightBand.Cover(fragment, _content));
             }
         }
 
@@ -113,21 +121,12 @@ internal sealed class HighlightTool : ISurfaceTool
         var top = Math.Min(origin.Y, point.Y);
         var right = Math.Max(origin.X, point.X);
         var bottom = Math.Max(origin.Y, point.Y);
-        var pad = SurfaceHandle.MinimumSize;
-        if (right - left < pad)
-        {
-            var mid = (left + right) / 2;
-            left = mid - pad;
-            right = mid + pad;
-        }
-
-        if (bottom - top < pad)
-        {
-            var mid = (top + bottom) / 2;
-            top = mid - pad;
-            bottom = mid + pad;
-        }
-
         return new Rect(new Point(left, top), new Point(right, bottom));
+    }
+
+    private static bool NearZero(Point origin, Point point)
+    {
+        var drag = Drag(origin, point);
+        return drag.Width < SurfaceHandle.MinimumSize && drag.Height < SurfaceHandle.MinimumSize;
     }
 }

@@ -1108,6 +1108,117 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Highlight_commit_exits_to_idle_without_selection()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Hello", 72, 520, "Helvetica", 12);
+                    page.AddText("World", 160, 520, "Helvetica", 12);
+                })
+                .AddPage(page => page.AddText("Next", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var highlightButton = Assert.IsType<Button>(window.FindName("HighlightButton"));
+                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
+
+                    highlightButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => highlight.Visibility == Visibility.Visible && session.FragmentReads > 0);
+                    var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                    var hello = fragments[0];
+                    var world = fragments[1];
+                    var click = ViewPoint(view, Center(hello.Bounds));
+                    var start = ViewPoint(view, Center(hello.Bounds));
+                    var end = ViewPoint(view, Center(world.Bounds));
+                    ArmHighlight(view, session.Pages[1], start);
+                    view.Release(start);
+                    view.Press(click, 1);
+                    view.Release(click);
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.True(ReferenceEquals(highlightButton.Background, activeTool));
+                    Assert.Equal(Visibility.Visible, highlight.Visibility);
+
+                    view.Press(ViewPoint(view, new Point(20, 20)), 1);
+                    view.Release(ViewPoint(view, new Point(48, 48)));
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.True(ReferenceEquals(highlightButton.Background, activeTool));
+
+                    view.Press(start, 1);
+                    view.Move(end);
+                    Assert.True(session.Pages[1].Pending);
+                    RaiseEscape(window);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.Null(session.Pages[1].Selected);
+                    ViewerTestHost.Until(() => ReferenceEquals(highlightButton.Background, idleTool));
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+
+                    highlightButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => highlight.Visibility == Visibility.Visible);
+                    ArmHighlight(view, session.Pages[1], start);
+                    view.Move(end);
+                    Assert.True(session.Pages[1].Pending);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.Null(session.Pages[1].Selected);
+                    ViewerTestHost.Until(() => ReferenceEquals(highlightButton.Background, idleTool));
+
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    highlightButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => highlight.Visibility == Visibility.Visible);
+                    ArmHighlight(view, session.Pages[1], start);
+                    view.Move(end);
+                    view.Release(end);
+                    var markup = Assert.IsType<HighlightMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Equal(2, markup.Bands.Count);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+                    ViewerTestHost.Until(() => ReferenceEquals(highlightButton.Background, idleTool));
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(Colors.Yellow, markup.Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Property_bar_keeps_the_document_area_fixed()
     {
         var settings = TempFiles.NewPath();
@@ -3515,6 +3626,31 @@ public sealed class SurfaceHostTests
         }
 
         return null;
+    }
+
+    private static Point Center(Rect bounds)
+    {
+        return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
+    }
+
+    private static Point ViewPoint(SurfacePageView view, Point page)
+    {
+        var camera = view.Camera();
+        return new Point((page.X * camera.Zoom) + camera.PanX, (page.Y * camera.Zoom) + camera.PanY);
+    }
+
+    private static void ArmHighlight(SurfacePageView view, PageSurface page, Point start)
+    {
+        ViewerTestHost.Until(() =>
+        {
+            if (page.Pending)
+            {
+                return true;
+            }
+
+            view.Press(start, 1);
+            return page.Pending;
+        });
     }
 
     private static void RaiseEscape(Window window)

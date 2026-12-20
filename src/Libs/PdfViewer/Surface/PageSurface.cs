@@ -59,6 +59,10 @@ internal sealed class PageSurface
 
     public DrawingGroup Markup { get; }
 
+    internal DrawingGroup Highlights => _layer.Highlights;
+
+    internal DrawingGroup Marks => _layer.Marks;
+
     internal MarkupLayer Layer => _layer;
 
     public DrawingGroup Overlay { get; }

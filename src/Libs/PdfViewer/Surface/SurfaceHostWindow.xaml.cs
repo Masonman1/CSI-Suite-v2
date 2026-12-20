@@ -1066,7 +1066,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp())
+        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp() || KeepsCommittedHighlight())
         {
             ExitToIdle();
         }
@@ -1228,6 +1228,16 @@ public partial class SurfaceHostWindow : Window
         return SelectedMarkup() is Surface.StampMarkup markup && page.Layer.Items.Contains(markup);
     }
 
+    private bool KeepsCommittedHighlight()
+    {
+        if (_idle || _kind != SurfaceToolKind.Highlight)
+        {
+            return false;
+        }
+
+        return SelectedMarkup() is HighlightMarkup;
+    }
+
     private static bool IsBoxedMarkup(IMarkup? markup)
     {
         return markup is TextBoxMarkup or PdfViewer.Surface.CalloutMarkup;
@@ -1292,7 +1302,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, []));
+        surface.Attach(CreateTool(surface, defaults, []));
     }
 
     private async Task AttachHighlightAsync(int page, PageSurface surface, SurfaceToolDefaults defaults)
@@ -1310,12 +1320,28 @@ public partial class SurfaceHostWindow : Window
                 return;
             }
 
-            surface.Attach(CreateTool(surface.Layer, surface.Overlay, defaults, fragments));
+            surface.Attach(CreateTool(surface, defaults, fragments));
+            ShowHighlightFragments(page, fragments);
         }).Task.ConfigureAwait(true);
     }
 
-    private ISurfaceTool CreateTool(MarkupLayer layer, DrawingGroup overlay, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
+    private void ShowHighlightFragments(int page, IReadOnlyList<PageFragment> fragments)
     {
+        if (_primary is DocumentPane primary && primary.Number == page)
+        {
+            primary.Page.SetFragments(fragments);
+        }
+
+        if (_second is DocumentPane second && second.Number == page)
+        {
+            second.Page.SetFragments(fragments);
+        }
+    }
+
+    private ISurfaceTool CreateTool(PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
+    {
+        var layer = surface.Layer;
+        var overlay = surface.Overlay;
         if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand)
         {
             return new SurfacePointerTool();
@@ -1358,7 +1384,7 @@ public partial class SurfaceHostWindow : Window
 
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            return new HighlightTool(layer, overlay, defaults, fragments);
+            return new HighlightTool(layer, overlay, defaults, fragments, surface.Content);
         }
 
         return new RectangleTool(layer, overlay, defaults);
