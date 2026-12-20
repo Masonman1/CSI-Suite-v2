@@ -3406,6 +3406,64 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Highlight_drag_shows_a_simple_preview_then_commits_line_bands()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Hello", 72, 520, "Helvetica", 12);
+                    page.AddText("World", 160, 520, "Helvetica", 12);
+                    page.AddText("Next", 72, 400, "Helvetica", 12);
+                })
+                .Save(path);
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var showAt = toolSource.IndexOf("private void Show", StringComparison.Ordinal);
+            Assert.True(showAt >= 0);
+            Assert.Contains("HighlightBand.Lines", toolSource[..showAt], StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Lines", toolSource[showAt..], StringComparison.Ordinal);
+            Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(3, fragments.Count);
+                var hello = fragments[0];
+                var world = fragments[1];
+                var next = fragments[2];
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
+                var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
+                var drag = new Rect(start, end);
+                surface.PointerDown(start);
+                surface.PointerMove(end);
+                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
+                Assert.Equal(drag, Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
+                Assert.Empty(surface.Layer.Items);
+                surface.PointerUp(end);
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal(2, highlight.Bands.Count);
+                AssertLineBand(highlight.Bands[0], surface.Content, hello, world);
+                AssertLineBand(highlight.Bands[1], surface.Content, next);
+                Assert.NotEqual(drag, highlight.Bands[0]);
+                Assert.NotEqual(drag, highlight.Bands[1]);
+                Assert.Empty(surface.Overlay.Children);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Highlight_preview_and_commit_complete_without_walking_the_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -3437,9 +3495,13 @@ public sealed class SurfaceTests
                 var end = Center(fragments[fragments.Count - 1].Bounds);
                 var clock = Stopwatch.StartNew();
                 surface.PointerDown(start);
-                surface.PointerMove(new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2));
-                Assert.NotEmpty(surface.Overlay.Children);
+                var mid = new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2);
+                surface.PointerMove(mid);
+                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
+                Assert.Equal(new Rect(start, mid), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
                 surface.PointerMove(end);
+                preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
+                Assert.Equal(new Rect(start, end), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
                 surface.PointerUp(end);
                 clock.Stop();
                 Assert.True(clock.ElapsedMilliseconds < 1000, $"highlight drag took {clock.ElapsedMilliseconds} ms");

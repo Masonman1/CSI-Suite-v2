@@ -1,7 +1,7 @@
-Success: Stop overlapping highlight bands on the top or bottom lines of a multi-line drag.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs
+Success: Use a simple preview while dragging and replace it with per-line bands on mouse-up.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs
 Deviation: none
 Notes for next session:
-- HighlightBand.Lines assigns each intersecting fragment to exactly one line; empty LineBox fragments use PageFragments.SameTextLine.
-- Pointer move and pointer up still use stored covers and do not walk the page drawing.
-- Top and bottom lines with empty LineBox now emit one rectangle per line, using that line’s own bottom and font size.
+- Pointer move draws only the drag rectangle and does not group lines or compute per-line heights.
+- Pointer up uses stored covers, groups intersecting fragments into lines, and commits one rectangle per line.
+- The committed highlight stays behind the text; the host exits with nothing selected.

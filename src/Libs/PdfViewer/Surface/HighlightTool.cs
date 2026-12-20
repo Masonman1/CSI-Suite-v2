@@ -85,13 +85,13 @@ internal sealed class HighlightTool : ISurfaceTool
     private void Show(Point origin, Point point)
     {
         using var context = _preview.Open();
-        var bands = HighlightBand.Lines(_fragments, _covers, Drag(origin, point));
-        if (bands.Count == 0)
+        var drag = Drag(origin, point);
+        if (drag.Width <= 0 || drag.Height <= 0)
         {
             return;
         }
 
-        new HighlightMarkup(bands, _defaults.Color).Draw(context);
+        new HighlightMarkup(new[] { drag }, _defaults.Color).Draw(context);
     }
 
     private static Rect Drag(Point origin, Point point)
