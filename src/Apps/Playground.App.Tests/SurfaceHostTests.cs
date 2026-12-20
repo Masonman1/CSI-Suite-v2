@@ -638,12 +638,23 @@ public sealed class SurfaceHostTests
                     Assert.True(editor.IsVisible);
                     Assert.NotNull(editor.CaretBrush);
                     ViewerTestHost.Until(() => editor.IsKeyboardFocused);
+                    window.UpdateLayout();
+                    Assert.True(editor.ActualHeight >= editor.FontSize);
+                    Assert.True(editor.ActualWidth >= editor.FontSize * 4);
+                    var emptyWidth = editor.ActualWidth;
+                    var emptyHeight = editor.ActualHeight;
                     editor.Text = "Hi";
                     Assert.Equal("Hi", editor.Text);
+                    window.UpdateLayout();
+                    Assert.True(editor.ActualHeight >= editor.FontSize);
+                    Assert.True(editor.ActualWidth >= emptyWidth);
                     RaiseKey(editor, Key.Enter);
                     Assert.Contains("\n", editor.Text.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
                     Assert.True(session.Pages[1].IsEditing);
                     editor.Text = "Hello";
+                    window.UpdateLayout();
+                    Assert.True(editor.ActualHeight >= emptyHeight);
+                    Assert.True(editor.ActualWidth >= editor.FontSize * 4);
 
                     view.Press(new Point(180, 160), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing && session.Markup.Items.Count == 1);

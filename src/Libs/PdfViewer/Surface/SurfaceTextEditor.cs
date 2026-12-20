@@ -14,6 +14,8 @@ internal sealed class SurfaceTextEditor
     private readonly bool _textBox;
     private readonly double _fontSize;
     private TextBox? _box;
+    private double _minWidth;
+    private double _minHeight;
 
     public SurfaceTextEditor(
         Panel host,
@@ -55,6 +57,7 @@ internal sealed class SurfaceTextEditor
         };
         box.PreviewKeyDown += OnPreviewKeyDown;
         box.LostKeyboardFocus += OnLostFocus;
+        box.TextChanged += OnTextChanged;
         _box = box;
         host.Children.Add(box);
         Move(placement.Bounds, 1);
@@ -104,9 +107,12 @@ internal sealed class SurfaceTextEditor
         var scale = zoom > 0 && double.IsFinite(zoom) ? zoom : 1;
         Canvas.SetLeft(_box, viewBounds.X);
         Canvas.SetTop(_box, viewBounds.Y);
-        _box.Width = Math.Max(0, viewBounds.Width);
-        _box.Height = Math.Max(0, viewBounds.Height);
+        _minWidth = Math.Max(0, viewBounds.Width);
+        _minHeight = Math.Max(0, viewBounds.Height);
+        _box.Width = _minWidth;
+        _box.Height = _minHeight;
         _box.FontSize = _fontSize * scale;
+        Fit();
     }
 
     internal void HandleKey(Key key, ModifierKeys modifiers)
@@ -176,6 +182,7 @@ internal sealed class SurfaceTextEditor
         _box = null;
         box.PreviewKeyDown -= OnPreviewKeyDown;
         box.LostKeyboardFocus -= OnLostFocus;
+        box.TextChanged -= OnTextChanged;
         if (box.Parent is Panel panel)
         {
             panel.Children.Remove(box);
@@ -201,6 +208,27 @@ internal sealed class SurfaceTextEditor
         }
 
         Commit();
+    }
+
+    private void OnTextChanged(object sender, TextChangedEventArgs e)
+    {
+        Fit();
+    }
+
+    private void Fit()
+    {
+        if (!_typewriter || _box is not TextBox box)
+        {
+            return;
+        }
+
+        box.MinWidth = _minWidth;
+        box.MinHeight = _minHeight;
+        box.Width = double.NaN;
+        box.Height = double.NaN;
+        box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        box.Width = Math.Max(_minWidth, box.DesiredSize.Width);
+        box.Height = Math.Max(_minHeight, box.DesiredSize.Height);
     }
 
     private void InsertNewline()

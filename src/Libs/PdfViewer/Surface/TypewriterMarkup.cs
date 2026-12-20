@@ -41,16 +41,19 @@ internal sealed class TypewriterMarkup : IMarkup, ITextEdit
         {
             var measured = _content.Measure();
             var width = measured.Width;
+            var height = measured.Height;
             if (_content.Text.Length == 0)
             {
                 width = Math.Max(width, _content.FontSize * MinimumColumns);
+                var line = new TextContent("x", FontFamily, FontSize, Color).Measure();
+                height = Math.Max(height, line.Height);
             }
 
             return new Rect(
                 Insertion.X - TextContent.Padding,
                 Insertion.Y - _content.Baseline() - TextContent.Padding,
                 width,
-                measured.Height);
+                height);
         }
     }
 

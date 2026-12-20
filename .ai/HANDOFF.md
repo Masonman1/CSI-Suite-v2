@@ -1,7 +1,7 @@
-Success: Stop the property bar from shifting the page when a markup is selected.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Make Typewriter text visible while typing.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs, src/Libs/PdfViewer/Surface/TypewriterMarkup.cs
 Deviation: none
 Notes for next session:
-- The property bar stays visible and keeps the two-row callout height for every tool.
-- Stroke, highlight, text, and callout controls still show and hide; the document area does not move.
-- Selecting a markup, exiting a tool, or changing tools leaves the page and markup in place.
+- An empty Typewriter editor is at least one line tall and wide enough for several characters.
+- The in-place TextBox grows with typed characters and newlines so the caret stays visible.
+- Enter newline, click-elsewhere commit-and-restart, Escape commit-and-select, empty discard, and ExitToIdle are unchanged.

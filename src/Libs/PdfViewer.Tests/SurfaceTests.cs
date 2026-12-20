@@ -1948,6 +1948,10 @@ public sealed class SurfaceTests
                 Assert.Equal(insertion, draft.Insertion);
                 Assert.Equal(16, draft.FontSize);
                 Assert.Equal(SurfaceText.FallbackFamily, draft.FontFamily);
+                Assert.True(surface.TryEditPlacement(out var emptyPlacement));
+                var emptyLine = BareText("x", draft.FontSize);
+                Assert.True(emptyPlacement.Bounds.Height >= emptyLine.Height);
+                Assert.True(emptyPlacement.Bounds.Width >= draft.FontSize * 4);
 
                 surface.CommitEdit("Hello\nThere");
                 var markup = Assert.IsType<TypewriterMarkup>(Assert.Single(layer.Items));
