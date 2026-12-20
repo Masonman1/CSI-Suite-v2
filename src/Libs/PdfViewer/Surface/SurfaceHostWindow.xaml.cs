@@ -595,6 +595,11 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Line);
     }
 
+    private async void OnArrow(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Arrow);
+    }
+
     private async void OnTextBox(object sender, RoutedEventArgs e)
     {
         await SwitchToolAsync(SurfaceToolKind.TextBox);
@@ -1020,7 +1025,7 @@ public partial class SurfaceHostWindow : Window
 
     private bool StrokeToolActive()
     {
-        return !_idle && (_kind == SurfaceToolKind.Line || _kind == SurfaceToolKind.Rectangle);
+        return !_idle && (_kind == SurfaceToolKind.Line || _kind == SurfaceToolKind.Arrow || _kind == SurfaceToolKind.Rectangle);
     }
 
     private bool KeepsCommittedStroke()
@@ -1033,6 +1038,11 @@ public partial class SurfaceHostWindow : Window
         if (_kind == SurfaceToolKind.Line)
         {
             return SelectedMarkup() is LineMarkup;
+        }
+
+        if (_kind == SurfaceToolKind.Arrow)
+        {
+            return SelectedMarkup() is ArrowMarkup;
         }
 
         return _kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
@@ -1128,6 +1138,11 @@ public partial class SurfaceHostWindow : Window
         if (defaults.Kind == SurfaceToolKind.Line)
         {
             return new LineTool(layer, overlay, defaults);
+        }
+
+        if (defaults.Kind == SurfaceToolKind.Arrow)
+        {
+            return new ArrowTool(layer, overlay, defaults);
         }
 
         if (defaults.Kind == SurfaceToolKind.TextBox)
@@ -1396,6 +1411,7 @@ public partial class SurfaceHostWindow : Window
         Mark(CalloutButton, SurfaceToolKind.Callout);
         Mark(RectangleButton, SurfaceToolKind.Rectangle);
         Mark(LineButton, SurfaceToolKind.Line);
+        Mark(ArrowButton, SurfaceToolKind.Arrow);
         Mark(StampButton, SurfaceToolKind.Stamp);
         MarkActive(PanButton, hand);
         MarkActive(NavSelectButton, select);

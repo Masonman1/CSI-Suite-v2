@@ -71,6 +71,7 @@
                     <MenuItem Header="Callout" Click="OnCallout" />
                     <MenuItem Header="Rectangle" Click="OnRectangle" />
                     <MenuItem Header="Line" Click="OnLine" />
+                    <MenuItem Header="Arrow" Click="OnArrow" />
                     <MenuItem Header="Stamp" Click="OnStamp" />
                     <MenuItem Header="Import stamp" Click="OnImportStamp" />
                 </MenuItem>
@@ -115,6 +116,10 @@
                         Content="Line"
                         Style="{StaticResource ToolButton}"
                         Click="OnLine" />
+                <Button x:Name="ArrowButton"
+                        Content="Arrow"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnArrow" />
                 <Button x:Name="StampButton"
                         Content="Stamp"
                         Style="{StaticResource ToolButton}"

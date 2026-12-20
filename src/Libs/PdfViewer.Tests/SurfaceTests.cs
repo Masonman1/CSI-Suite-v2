@@ -419,6 +419,115 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Arrow_tool_adds_a_segment_that_selects_translates_and_leaves_lines_working()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var content = surface.Content;
+                var layer = session.Markup;
+                var start = new Point(40, 40);
+                var end = new Point(160, 140);
+                var arrowDefaults = LoadDefaults(storePath, SurfaceToolKind.Arrow);
+                Assert.Equal(SurfaceStroke.FallbackColor, arrowDefaults.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, arrowDefaults.Thickness);
+                surface.Attach(new ArrowTool(layer, surface.Overlay, arrowDefaults));
+                surface.PointerDown(start);
+                surface.PointerMove(new Point(90, 80));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(end);
+
+                var arrow = Assert.IsType<ArrowMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(start, arrow.Start);
+                Assert.Equal(end, arrow.End);
+                Assert.Equal(SurfaceStroke.FallbackThickness, arrow.Thickness);
+                Assert.Equal(SurfaceStroke.FallbackColor, arrow.Color);
+                var onSegment = new Point(100, 90);
+                var offSegment = new Point(40, 140);
+                Assert.True(arrow.Bounds.Contains(offSegment));
+                Assert.False(arrow.HitTest(offSegment));
+                Assert.True(arrow.HitTest(onSegment));
+                Assert.True(arrow.HitTest(start));
+                Assert.True(arrow.HitsHandle(start));
+                Assert.Same(arrow, layer.HitTest(onSegment));
+                Assert.Same(arrow, layer.HitTest(start));
+                Assert.Null(layer.HitTest(new Point(8, 8)));
+                Assert.Empty(surface.Overlay.Children);
+                Assert.NotEmpty(layer.Drawing.Children);
+                AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+
+                surface.PointerDown(onSegment);
+                Assert.Same(arrow, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.True(arrow.HitsHandle(start));
+                var delta = new Vector(30, -10);
+                var target = onSegment + delta;
+                surface.PointerMove(target);
+                Assert.Equal(start + delta, arrow.Start);
+                Assert.Equal(end + delta, arrow.End);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerUp(target);
+                Assert.Equal(start + delta, arrow.Start);
+                Assert.Equal(end + delta, arrow.End);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Same(arrow, surface.Selected);
+
+                var handle = arrow.Start;
+                Assert.True(arrow.HitsHandle(handle));
+                surface.PointerDown(handle);
+                surface.PointerMove(handle + new Vector(24, 16));
+                surface.PointerUp(handle + new Vector(24, 16));
+                Assert.Equal(start + delta, arrow.Start);
+                Assert.Equal(end + delta, arrow.End);
+
+                surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+                var lineStart = new Point(220, 40);
+                var lineEnd = new Point(340, 160);
+                surface.PointerDown(lineStart);
+                surface.PointerMove(new Point(280, 100));
+                surface.PointerUp(lineEnd);
+                var line = Assert.IsType<LineMarkup>(layer.Items[1]);
+                Assert.Equal(lineStart, line.Start);
+                Assert.Equal(lineEnd, line.End);
+                Assert.Same(arrow, layer.Items[0]);
+                var onLine = new Point(280, 100);
+                surface.PointerDown(onLine);
+                Assert.Same(line, surface.Selected);
+                var moved = new Point(310, 130);
+                surface.PointerMove(moved);
+                surface.PointerUp(moved);
+                var lineDelta = moved - onLine;
+                Assert.Equal(lineStart + lineDelta, line.Start);
+                Assert.Equal(lineEnd + lineDelta, line.End);
+                Assert.Equal(start + delta, arrow.Start);
+                Assert.Equal(end + delta, arrow.End);
+                Assert.Same(content, surface.Content);
+                Assert.NotEmpty(surface.Content.Children);
+                Assert.Equal(Transform.Identity, surface.Transform);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Stroke_lifecycle_keeps_drag_create_and_owns_click_escape_and_selection()
     {
         var path = CreatePdf();
@@ -1742,6 +1851,9 @@ public sealed class SurfaceTests
                 var lineDefaults = LoadDefaults(storePath, SurfaceToolKind.Line);
                 SetColor(lineDefaults, Colors.Green);
                 SetThickness(lineDefaults, 2);
+                var arrowDefaults = LoadDefaults(storePath, SurfaceToolKind.Arrow);
+                SetColor(arrowDefaults, Colors.Purple);
+                SetThickness(arrowDefaults, 5);
                 var textDefaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
                 SetFontSize(textDefaults, 18);
                 SetColor(textDefaults, Colors.Navy);
@@ -1768,6 +1880,10 @@ public sealed class SurfaceTests
                 var lineEnd = new Point(200, 120);
                 second.Attach(new LineTool(second.Layer, second.Overlay, lineDefaults));
                 Draw(second, lineStart, lineEnd);
+                var arrowStart = new Point(40, 160);
+                var arrowEnd = new Point(180, 200);
+                second.Attach(new ArrowTool(second.Layer, second.Overlay, arrowDefaults));
+                Draw(second, arrowStart, arrowEnd);
                 var tip = new Point(40, 220);
                 var boxOrigin = new Point(180, 40);
                 var added = new Point(30, 80);
@@ -1785,7 +1901,8 @@ public sealed class SurfaceTests
                 var textBox = Assert.IsType<TextBoxMarkup>(first.Layer.Items[1]);
                 var typewriter = Assert.IsType<TypewriterMarkup>(first.Layer.Items[2]);
                 var line = Assert.IsType<LineMarkup>(second.Layer.Items[0]);
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[1]);
+                var arrow = Assert.IsType<ArrowMarkup>(second.Layer.Items[1]);
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[2]);
                 var bookmark = session.Bookmarks[0];
                 ViewerTestHost.Await(session.SaveAsync());
 
@@ -1800,9 +1917,10 @@ public sealed class SurfaceTests
                 var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[1]);
                 var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[2]);
                 var loadedLine = Assert.IsType<LineMarkup>(loaded.Page(2).Layer.Items[0]);
-                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(2).Layer.Items[1]);
+                var loadedArrow = Assert.IsType<ArrowMarkup>(loaded.Page(2).Layer.Items[1]);
+                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(2).Layer.Items[2]);
                 Assert.Equal(3, loaded.Page(1).Layer.Items.Count);
-                Assert.Equal(2, loaded.Page(2).Layer.Items.Count);
+                Assert.Equal(3, loaded.Page(2).Layer.Items.Count);
                 Assert.Equal(rectangle.Bounds, loadedRectangle.Bounds);
                 Assert.Equal(Colors.Blue, loadedRectangle.Color);
                 Assert.Equal(4, loadedRectangle.Thickness);
@@ -1820,6 +1938,10 @@ public sealed class SurfaceTests
                 Assert.Equal(line.End, loadedLine.End);
                 Assert.Equal(Colors.Green, loadedLine.Color);
                 Assert.Equal(2, loadedLine.Thickness);
+                Assert.Equal(arrow.Start, loadedArrow.Start);
+                Assert.Equal(arrow.End, loadedArrow.End);
+                Assert.Equal(Colors.Purple, loadedArrow.Color);
+                Assert.Equal(5, loadedArrow.Thickness);
                 Assert.Equal(callout.Box, loadedCallout.Box);
                 Assert.Equal(callout.Text, loadedCallout.Text);
                 Assert.Equal(callout.FontFamily, loadedCallout.FontFamily);
@@ -1829,6 +1951,7 @@ public sealed class SurfaceTests
                 Assert.Equal(callout.LeaderTip(0), loadedCallout.LeaderTip(0));
                 Assert.Equal(callout.LeaderTip(1), loadedCallout.LeaderTip(1));
                 Assert.Empty(loaded.Page(1).Layer.Items.OfType<LineMarkup>());
+                Assert.Empty(loaded.Page(1).Layer.Items.OfType<ArrowMarkup>());
                 Assert.Empty(loaded.Page(2).Layer.Items.OfType<RectangleMarkup>());
             });
         }

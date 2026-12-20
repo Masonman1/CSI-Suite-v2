@@ -14,6 +14,7 @@ internal static class SurfaceMarkupFile
     private const string PayloadName = "Payload";
     private const string RectangleKind = "Rectangle";
     private const string LineKind = "Line";
+    private const string ArrowKind = "Arrow";
     private const string TextBoxKind = "TextBox";
     private const string TypewriterKind = "Typewriter";
     private const string CalloutKind = "Callout";
@@ -85,18 +86,9 @@ internal static class SurfaceMarkupFile
             case RectangleMarkup rectangle:
                 return StrokeRecord(RectangleKind, page, rectangle.Bounds, rectangle.Color, rectangle.Thickness);
             case LineMarkup line:
-                var lineRecord = new ItemRecord
-                {
-                    Kind = LineKind,
-                    Page = page,
-                    X = line.Start.X,
-                    Y = line.Start.Y,
-                    X2 = line.End.X,
-                    Y2 = line.End.Y,
-                    Thickness = line.Thickness
-                };
-                Paint(lineRecord, line.Color);
-                return lineRecord;
+                return SegmentRecord(LineKind, page, line.Start, line.End, line.Color, line.Thickness);
+            case ArrowMarkup arrow:
+                return SegmentRecord(ArrowKind, page, arrow.Start, arrow.End, arrow.Color, arrow.Thickness);
             case TextBoxMarkup box:
                 return TextRecord(TextBoxKind, page, box.Bounds, box.Text, box.FontFamily, box.FontSize, box.Color);
             case TypewriterMarkup typewriter:
@@ -155,6 +147,7 @@ internal static class SurfaceMarkupFile
         {
             RectangleKind => new RectangleMarkup(Corner(Bounds(record), end: false), Corner(Bounds(record), end: true), Stroke(record)),
             LineKind => new LineMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
+            ArrowKind => new ArrowMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
             TextBoxKind => TextBoxMarkup.Restore(Bounds(record), Text(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
             CalloutKind => Surface.CalloutMarkup.Restore(
@@ -168,6 +161,22 @@ internal static class SurfaceMarkupFile
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
+    }
+
+    private static ItemRecord SegmentRecord(string kind, int page, Point start, Point end, Color color, double thickness)
+    {
+        var record = new ItemRecord
+        {
+            Kind = kind,
+            Page = page,
+            X = start.X,
+            Y = start.Y,
+            X2 = end.X,
+            Y2 = end.Y,
+            Thickness = thickness
+        };
+        Paint(record, color);
+        return record;
     }
 
     private static ItemRecord StrokeRecord(string kind, int page, Rect bounds, Color color, double thickness)

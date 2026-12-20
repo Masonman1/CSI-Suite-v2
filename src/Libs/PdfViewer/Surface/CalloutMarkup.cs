@@ -8,7 +8,6 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
     private const double BoxColumns = 12;
     private const double BoxRows = 4;
     private const double LeaderTolerance = 4;
-    private const double HeadLength = 10;
 
     private readonly TextContent _content;
     private readonly List<Point> _tips = [];
@@ -186,7 +185,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         var pen = BorderPen();
         for (var index = 0; index < _tips.Count; index++)
         {
-            DrawLeader(context, pen, _tips[index], Attachment(index));
+            SurfaceArrow.Draw(context, pen, Attachment(index), _tips[index]);
         }
 
         context.DrawRectangle(FillBrush(), pen, _box);
@@ -285,31 +284,5 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         var brush = new SolidColorBrush(_fill) { Opacity = _fillOpacity / SurfaceCallout.MaximumOpacity };
         brush.Freeze();
         return brush;
-    }
-
-    private static void DrawLeader(DrawingContext context, Pen pen, Point tip, Point end)
-    {
-        context.DrawLine(pen, end, tip);
-        var direction = tip - end;
-        if (direction.Length < 1)
-        {
-            return;
-        }
-
-        direction.Normalize();
-        var normal = new Vector(-direction.Y, direction.X);
-        var back = tip - (direction * HeadLength);
-        var left = back + (normal * (HeadLength / 2));
-        var right = back - (normal * (HeadLength / 2));
-        var geometry = new StreamGeometry();
-        using (var figure = geometry.Open())
-        {
-            figure.BeginFigure(tip, true, true);
-            figure.LineTo(left, true, false);
-            figure.LineTo(right, true, false);
-        }
-
-        geometry.Freeze();
-        context.DrawGeometry(pen.Brush, null, geometry);
     }
 }
