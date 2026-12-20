@@ -1,7 +1,7 @@
-Success: Remove the remaining dual commit path and the dead code in the stroke lifecycle.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs
+Success: Make every tool raise Committed so post-commit selection works for all markups.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfacePointerTool.cs
 Deviation: none
 Notes for next session:
-- PageSurface uses only Committed for post-commit selection and text-edit start. SurfaceTool and CalloutTool raise that event.
-- Drag-only and click-or-drag creation, Cancel on exit paths, and selection-after-commit are unchanged. SurfaceTool dropped the unused pressed flag with the unreachable guards.
+- ISurfaceTool.Committed is required. HighlightTool and StampTool raise it after add and rebuild. CalloutTool and SurfaceTool paths are unchanged.
+- SurfacePointerTool provides Committed and never raises it because it does not add a markup.
 - This work stays on rewrite/viewer-surface. Do not merge and do not open a pull request.

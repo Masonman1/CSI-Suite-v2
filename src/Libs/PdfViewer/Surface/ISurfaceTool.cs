@@ -4,11 +4,7 @@ namespace PdfViewer;
 
 internal interface ISurfaceTool
 {
-    event Action<IMarkup>? Committed
-    {
-        add { }
-        remove { }
-    }
+    event Action<IMarkup>? Committed;
 
     void PointerDown(Point point);
 

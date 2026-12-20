@@ -14,6 +14,8 @@ internal sealed class StampTool : ISurfaceTool
         _source = source;
     }
 
+    public event Action<IMarkup>? Committed;
+
     public void PointerDown(Point point)
     {
     }
@@ -29,7 +31,9 @@ internal sealed class StampTool : ISurfaceTool
             return;
         }
 
-        _layer.Add(_source.Place(point));
+        var markup = _source.Place(point);
+        _layer.Add(markup);
         _layer.Rebuild();
+        Committed?.Invoke(markup);
     }
 }

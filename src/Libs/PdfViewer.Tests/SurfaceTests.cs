@@ -2036,6 +2036,8 @@ public sealed class SurfaceTests
                 surface.PointerDown(click);
                 surface.PointerUp(click);
                 var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
+                Assert.Same(stamp, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
                 Assert.True(stamp.Bounds.Width < 70, $"width {stamp.Bounds.Width}");
                 Assert.True(stamp.Bounds.Height < 70, $"height {stamp.Bounds.Height}");
                 Assert.True(stamp.Bounds.Width > 16 && stamp.Bounds.Height > 16, $"{stamp.Bounds.Width}x{stamp.Bounds.Height}");
@@ -2051,6 +2053,7 @@ public sealed class SurfaceTests
                 surface.PointerUp(secondClick);
                 Assert.Equal(2, layer.Items.Count);
                 var second = Assert.IsType<Surface.StampMarkup>(layer.Items[1]);
+                Assert.Same(second, surface.Selected);
                 Assert.Same(second, layer.HitTest(secondClick));
                 Assert.Same(stamp, layer.HitTest(click));
 
@@ -2143,6 +2146,8 @@ public sealed class SurfaceTests
                 surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
+                Assert.Same(highlight, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
                 Assert.Equal(Colors.Yellow, highlight.Color);
                 Assert.Equal(2, highlight.Bands.Count);
                 Assert.Equal(hello.Bounds, highlight.Bands[0]);
@@ -2181,6 +2186,7 @@ public sealed class SurfaceTests
                 SetColor(defaults, Colors.Orange);
                 Draw(surface, Center(next.Bounds), Center(next.Bounds));
                 var second = Assert.IsType<HighlightMarkup>(layer.Items[1]);
+                Assert.Same(second, surface.Selected);
                 Assert.Equal(Colors.Orange, second.Color);
                 Assert.Equal(next.Bounds, Assert.Single(second.Bands));
                 Assert.Equal(Colors.Blue, highlight.Color);

@@ -11,6 +11,8 @@ internal sealed class HighlightTool : ISurfaceTool
     private readonly IReadOnlyList<PageFragment> _fragments;
     private Point? _origin;
 
+    public event Action<IMarkup>? Committed;
+
     public HighlightTool(
         MarkupLayer layer,
         DrawingGroup preview,
@@ -62,8 +64,10 @@ internal sealed class HighlightTool : ISurfaceTool
             return;
         }
 
-        _layer.Add(new HighlightMarkup(bands, _defaults.Color));
+        var markup = new HighlightMarkup(bands, _defaults.Color);
+        _layer.Add(markup);
         _layer.Rebuild();
+        Committed?.Invoke(markup);
     }
 
     public void Cancel()
