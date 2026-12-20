@@ -279,20 +279,43 @@ public sealed class SurfaceTests
                 Assert.NotEmpty(surface.Adorners.Children);
                 Assert.True(surface.Adorners.Bounds.Contains(new Point(300, 140)));
 
+                var outer = new Point(expected.Left - 2, expected.Top - 2);
+                Assert.True(second.HitsHandle(outer));
+                Assert.True(second.HitTest(outer));
+                Assert.Same(second, layer.HitTest(outer));
+                surface.PointerDown(outer);
+                Assert.Same(second, surface.Selected);
+                var outerTarget = outer + new Vector(-12, -8);
+                surface.PointerMove(outerTarget);
+                Assert.Equal(outerTarget, second.Bounds.TopLeft);
+                Assert.Equal(expected.BottomRight, second.Bounds.BottomRight);
+                Assert.Equal(new Rect(outerTarget, expected.BottomRight), DrawnRect(layer, 1));
+                surface.PointerUp(outerTarget);
+                expected = second.Bounds;
+                Assert.Same(second, surface.Selected);
+
                 var handle = new Point(expected.Left + 2, expected.Top + 2);
                 Assert.True(second.HitsHandle(handle));
+                var opposite = expected.BottomRight;
+                var resizedHandle = new Point(handle.X + 40, handle.Y);
                 surface.PointerDown(handle);
-                surface.PointerMove(new Point(handle.X + 40, handle.Y));
-                surface.PointerUp(new Point(handle.X + 40, handle.Y));
-                Assert.Equal(expected, second.Bounds);
-                Assert.Equal(expected, DrawnRect(layer, 1));
                 Assert.Same(second, surface.Selected);
+                surface.PointerMove(resizedHandle);
+                var resized = new Rect(resizedHandle, opposite);
+                Assert.Equal(resized, second.Bounds);
+                Assert.Equal(resized, DrawnRect(layer, 1));
+                Assert.Equal(opposite, second.Bounds.BottomRight);
+                surface.PointerUp(resizedHandle);
+                Assert.Equal(resized, second.Bounds);
+                Assert.Equal(resized, DrawnRect(layer, 1));
+                Assert.Same(second, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
 
                 surface.PointerDown(new Point(8, 8));
                 Assert.Null(surface.Selected);
                 Assert.Empty(surface.Adorners.Children);
-                Assert.Equal(expected, second.Bounds);
-                Assert.Equal(expected, DrawnRect(layer, 1));
+                Assert.Equal(resized, second.Bounds);
+                Assert.Equal(resized, DrawnRect(layer, 1));
                 Assert.Same(content, surface.Content);
                 Assert.NotEmpty(surface.Content.Children);
                 Assert.Equal(Transform.Identity, surface.Transform);
@@ -377,11 +400,19 @@ public sealed class SurfaceTests
 
                 var handle = line.Start;
                 Assert.True(line.HitsHandle(handle));
+                var movedStart = handle + new Vector(24, 16);
+                var fixedEnd = line.End;
                 surface.PointerDown(handle);
-                surface.PointerMove(handle + new Vector(24, 16));
-                surface.PointerUp(handle + new Vector(24, 16));
-                Assert.Equal(start + delta, line.Start);
-                Assert.Equal(end + delta, line.End);
+                Assert.Same(line, surface.Selected);
+                surface.PointerMove(movedStart);
+                Assert.Equal(movedStart, line.Start);
+                Assert.Equal(fixedEnd, line.End);
+                Assert.Equal(movedStart, DrawnLine(layer, 0).StartPoint);
+                Assert.Equal(fixedEnd, DrawnLine(layer, 0).EndPoint);
+                surface.PointerUp(movedStart);
+                Assert.Equal(movedStart, line.Start);
+                Assert.Equal(fixedEnd, line.End);
+                Assert.Same(line, surface.Selected);
 
                 surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
                 var rectStart = new Point(220, 40);
@@ -400,8 +431,8 @@ public sealed class SurfaceTests
                 surface.PointerUp(moved);
                 var rectDelta = moved - onRectangle;
                 Assert.Equal(Rect.Offset(new Rect(rectStart, rectEnd), rectDelta), rectangle.Bounds);
-                Assert.Equal(start + delta, line.Start);
-                Assert.Equal(end + delta, line.End);
+                Assert.Equal(movedStart, line.Start);
+                Assert.Equal(fixedEnd, line.End);
                 Assert.Same(content, surface.Content);
                 Assert.NotEmpty(surface.Content.Children);
                 Assert.Equal(Transform.Identity, surface.Transform);
@@ -484,11 +515,17 @@ public sealed class SurfaceTests
 
                 var handle = arrow.Start;
                 Assert.True(arrow.HitsHandle(handle));
+                var movedStart = handle + new Vector(24, 16);
+                var fixedEnd = arrow.End;
                 surface.PointerDown(handle);
-                surface.PointerMove(handle + new Vector(24, 16));
-                surface.PointerUp(handle + new Vector(24, 16));
-                Assert.Equal(start + delta, arrow.Start);
-                Assert.Equal(end + delta, arrow.End);
+                Assert.Same(arrow, surface.Selected);
+                surface.PointerMove(movedStart);
+                Assert.Equal(movedStart, arrow.Start);
+                Assert.Equal(fixedEnd, arrow.End);
+                surface.PointerUp(movedStart);
+                Assert.Equal(movedStart, arrow.Start);
+                Assert.Equal(fixedEnd, arrow.End);
+                Assert.Same(arrow, surface.Selected);
 
                 surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
                 var lineStart = new Point(220, 40);
@@ -509,8 +546,8 @@ public sealed class SurfaceTests
                 var lineDelta = moved - onLine;
                 Assert.Equal(lineStart + lineDelta, line.Start);
                 Assert.Equal(lineEnd + lineDelta, line.End);
-                Assert.Equal(start + delta, arrow.Start);
-                Assert.Equal(end + delta, arrow.End);
+                Assert.Equal(movedStart, arrow.Start);
+                Assert.Equal(fixedEnd, arrow.End);
                 Assert.Same(content, surface.Content);
                 Assert.NotEmpty(surface.Content.Children);
                 Assert.Equal(Transform.Identity, surface.Transform);
@@ -591,6 +628,22 @@ public sealed class SurfaceTests
                 Assert.Equal(first + delta, cloud.Vertices[0]);
                 Assert.Equal(second + delta, cloud.Vertices[1]);
                 Assert.Equal(third + delta, cloud.Vertices[2]);
+                Assert.Same(cloud, surface.Selected);
+
+                var vertex = cloud.Vertices[1];
+                var movedVertex = vertex + new Vector(-8, 16);
+                var fixedFirst = cloud.Vertices[0];
+                var fixedThird = cloud.Vertices[2];
+                surface.PointerDown(vertex);
+                Assert.Same(cloud, surface.Selected);
+                surface.PointerMove(movedVertex);
+                Assert.Equal(fixedFirst, cloud.Vertices[0]);
+                Assert.Equal(movedVertex, cloud.Vertices[1]);
+                Assert.Equal(fixedThird, cloud.Vertices[2]);
+                surface.PointerUp(movedVertex);
+                Assert.Equal(fixedFirst, cloud.Vertices[0]);
+                Assert.Equal(movedVertex, cloud.Vertices[1]);
+                Assert.Equal(fixedThird, cloud.Vertices[2]);
                 Assert.Same(cloud, surface.Selected);
 
                 surface.PointerDown(new Point(8, 8));

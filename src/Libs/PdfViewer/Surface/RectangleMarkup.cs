@@ -17,7 +17,7 @@ internal sealed class RectangleMarkup : StrokeMarkup
 
     public override bool HitTest(Point point)
     {
-        return Bounds.Contains(point);
+        return Bounds.Contains(point) || HitsHandle(point);
     }
 
     public override bool HitsHandle(Point point)
@@ -26,6 +26,11 @@ internal sealed class RectangleMarkup : StrokeMarkup
             || SurfaceHandle.Contains(Bounds.TopRight, point)
             || SurfaceHandle.Contains(Bounds.BottomLeft, point)
             || SurfaceHandle.Contains(Bounds.BottomRight, point);
+    }
+
+    public void SetBox(Rect box)
+    {
+        _bounds = box;
     }
 
     public override void Translate(Vector offset)

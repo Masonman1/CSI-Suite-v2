@@ -18,6 +18,35 @@ internal abstract class SegmentMarkup : StrokeMarkup
 
     public Point End { get; private set; }
 
+    public bool TryHandle(Point point, out bool start)
+    {
+        if (SurfaceHandle.Contains(Start, point))
+        {
+            start = true;
+            return true;
+        }
+
+        if (SurfaceHandle.Contains(End, point))
+        {
+            start = false;
+            return true;
+        }
+
+        start = false;
+        return false;
+    }
+
+    public void MoveHandle(bool start, Point point)
+    {
+        if (start)
+        {
+            Start = point;
+            return;
+        }
+
+        End = point;
+    }
+
     public override Rect Bounds
     {
         get
@@ -35,7 +64,7 @@ internal abstract class SegmentMarkup : StrokeMarkup
 
     public override bool HitsHandle(Point point)
     {
-        return SurfaceHandle.Contains(Start, point) || SurfaceHandle.Contains(End, point);
+        return TryHandle(point, out _);
     }
 
     public override void Translate(Vector offset)

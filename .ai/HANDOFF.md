@@ -1,7 +1,7 @@
-Success: Make Typewriter text visible while typing.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs, src/Libs/PdfViewer/Surface/TypewriterMarkup.cs
+Success: Make handle dragging resize markups for Line, Arrow, Rectangle, and Cloud.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CloudMarkup.cs, src/Libs/PdfViewer/Surface/HandleDrag.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/RectangleMarkup.cs, src/Libs/PdfViewer/Surface/SegmentMarkup.cs
 Deviation: none
 Notes for next session:
-- An empty Typewriter editor is at least one line tall and wide enough for several characters.
-- The in-place TextBox grows with typed characters and newlines so the caret stays visible.
-- Enter newline, click-elsewhere commit-and-restart, Escape commit-and-select, empty discard, and ExitToIdle are unchanged.
+- HandleDrag owns starting, updating, and ending handle drags for Text Box, Callout, Line, Arrow, Rectangle, and Cloud.
+- Line and Arrow endpoint drags keep the other endpoint fixed and redraw live; Cloud vertex drags keep the other vertices fixed.
+- Rectangle hit-testing includes the full corner handle square, and Text Box and Callout handle dragging is unchanged.

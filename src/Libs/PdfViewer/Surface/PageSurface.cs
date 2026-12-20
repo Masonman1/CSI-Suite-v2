@@ -11,6 +11,7 @@ internal sealed class PageSurface
     private readonly MarkupLayer _layer;
     private readonly SurfaceSelection _selection = new();
     private readonly MarkupMove _move;
+    private readonly HandleDrag _handleDrag;
     private ISurfaceTool? _tool;
     private ITextEdit? _editing;
     private Surface.CalloutMarkup? _tipCallout;
@@ -18,9 +19,6 @@ internal sealed class PageSurface
     private Surface.CalloutMarkup? _menuCallout;
     private int _menuLeader = -1;
     private TextBoxMarkup? _menuText;
-    private TextBoxMarkup? _resizeText;
-    private Surface.CalloutMarkup? _resizeCallout;
-    private SurfaceCorner _corner;
     private Surface.CalloutMarkup? _leaderCallout;
     private bool _addingLeader;
     private double _zoom = 1;
@@ -39,6 +37,7 @@ internal sealed class PageSurface
         Overlay = new DrawingGroup();
         Adorners = new DrawingGroup();
         _move = new MarkupMove(_layer, Overlay);
+        _handleDrag = new HandleDrag(_layer);
         _visual.Children.Add(Host(Content));
         _visual.Children.Add(Host(Markup));
         _visual.Children.Add(Host(Overlay));
@@ -148,8 +147,7 @@ internal sealed class PageSurface
             _layer.Rebuild();
         }
 
-        _resizeText = null;
-        _resizeCallout = null;
+        _handleDrag.Cancel();
 
         _addingLeader = false;
         _leaderCallout = null;
@@ -498,13 +496,16 @@ internal sealed class PageSurface
             _move.End();
         }
 
+        if (_handleDrag.Active)
+        {
+            _handleDrag.Cancel();
+        }
+
         if (_tipCallout is not null)
         {
             EndTip();
         }
 
-        _resizeText = null;
-        _resizeCallout = null;
         if (_tool is TypewriterTool)
         {
             ClearSelection();
@@ -542,7 +543,7 @@ internal sealed class PageSurface
                 return;
             }
 
-            if (BeginBoxResize(hit, point))
+            if (_handleDrag.Begin(hit, point))
             {
                 return;
             }
@@ -569,9 +570,10 @@ internal sealed class PageSurface
             return;
         }
 
-        if (_resizeText is not null || _resizeCallout is not null)
+        if (_handleDrag.Active)
         {
-            ResizeTo(point);
+            _handleDrag.Move(point);
+            ShowHandles();
             return;
         }
 
@@ -594,11 +596,11 @@ internal sealed class PageSurface
             return;
         }
 
-        if (_resizeText is not null || _resizeCallout is not null)
+        if (_handleDrag.Active)
         {
-            ResizeTo(point);
-            _resizeText = null;
-            _resizeCallout = null;
+            _handleDrag.Move(point);
+            _handleDrag.End();
+            ShowHandles();
             return;
         }
 
@@ -674,46 +676,18 @@ internal sealed class PageSurface
         _tipCallout.Draw(context);
     }
 
-    private bool BeginBoxResize(IMarkup hit, Point point)
+    private void ShowHandles()
     {
-        if (hit is TextBoxMarkup text && SurfaceHandle.TryCorner(text.Bounds, point, out _corner))
+        if (!IsEditing)
         {
-            _resizeText = text;
-            _resizeCallout = null;
-            return true;
+            _selection.Show(Adorners);
         }
-
-        if (hit is Surface.CalloutMarkup callout && SurfaceHandle.TryCorner(callout.Box, point, out _corner))
-        {
-            _resizeCallout = callout;
-            _resizeText = null;
-            return true;
-        }
-
-        return false;
-    }
-
-    private void ResizeTo(Point point)
-    {
-        if (_resizeText is TextBoxMarkup text)
-        {
-            text.SetBox(SurfaceHandle.Drag(text.Bounds, _corner, point));
-        }
-        else if (_resizeCallout is Surface.CalloutMarkup callout)
-        {
-            callout.SetBox(SurfaceHandle.Drag(callout.Box, _corner, point));
-        }
-
-        RefreshMarkup();
     }
 
     private void RefreshMarkup()
     {
         _layer.Rebuild();
-        if (!IsEditing)
-        {
-            _selection.Show(Adorners);
-        }
+        ShowHandles();
     }
 
     private static bool LeaderAt(Surface.CalloutMarkup callout, Point point, out int index)

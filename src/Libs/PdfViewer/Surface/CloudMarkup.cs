@@ -107,6 +107,11 @@ internal sealed class CloudMarkup : StrokeMarkup
         return false;
     }
 
+    public void MoveHandle(int index, Point point)
+    {
+        _vertices[index] = point;
+    }
+
     public override void Translate(Vector offset)
     {
         for (var index = 0; index < _vertices.Count; index++)
