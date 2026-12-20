@@ -751,7 +751,7 @@ internal sealed class PageSurface
         if (commit)
         {
             typewriter.Complete(markup);
-            if (markup.Text.Length == 0)
+            if (!_layer.Items.Contains(markup))
             {
                 ClearSelection();
             }

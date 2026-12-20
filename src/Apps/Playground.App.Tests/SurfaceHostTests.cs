@@ -197,8 +197,104 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
-                    Assert.Equal(2, session.Markup.Items.Count);
+                    Assert.Equal(3, session.Markup.Items.Count);
+                    var kept = Assert.IsType<TypewriterMarkup>(session.Markup.Items[2]);
+                    Assert.Equal("Gone", kept.Text);
                     Assert.Null(session.Pages[1].Selected);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Typewriter_exit_and_other_pane_commit_the_open_draft()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12));
+                    view.Press(new Point(90, 140), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Keep";
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.False(session.Pages[1].IsEditing);
+                    var kept = Assert.IsType<TypewriterMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Equal("Keep", kept.Text);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 200), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "   ";
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Single(session.Pages[1].Layer.Items);
+                    Assert.Null(FindAcceptsReturn(window));
+
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    Assert.Equal(2, grid.Children.Count);
+                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
+                    Activate(view);
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible);
+                    view.Press(new Point(50, 220), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Split";
+                    Activate(second);
+                    second.Press(new Point(40, 40), 1);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(2, session.Pages[1].Layer.Items.Count);
+                    var split = Assert.IsType<TypewriterMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.Equal("Split", split.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

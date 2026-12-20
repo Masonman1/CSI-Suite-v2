@@ -80,6 +80,14 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal bool IsEditing => _page?.IsEditing == true;
 
+    internal void CommitTypewriter()
+    {
+        if (_adorner is not null && _page?.IsTypewriterEdit == true)
+        {
+            _adorner.Commit();
+        }
+    }
+
     internal CacheMode? ContentCache()
     {
         return _content.CacheMode;

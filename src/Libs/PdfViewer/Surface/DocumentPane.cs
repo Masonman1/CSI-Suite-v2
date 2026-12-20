@@ -41,6 +41,11 @@ internal sealed class DocumentPane
 
     public bool IsEditing => Page.IsEditing;
 
+    public void CommitTypewriter()
+    {
+        Page.CommitTypewriter();
+    }
+
     public Action<int, PageSurface>? Attach { get; set; }
 
     public event EventHandler? Activated;

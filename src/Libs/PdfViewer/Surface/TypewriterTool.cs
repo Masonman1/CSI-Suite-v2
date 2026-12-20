@@ -59,7 +59,7 @@ internal sealed class TypewriterTool : ISurfaceTool
         }
 
         _draft = null;
-        if (markup.Text.Length == 0)
+        if (string.IsNullOrWhiteSpace(markup.Text))
         {
             return;
         }

@@ -1927,6 +1927,13 @@ public sealed class SurfaceTests
                 Assert.False(surface.IsEditing);
                 Assert.Null(surface.Selected);
 
+                surface.PointerDown(new Point(200, 80));
+                Assert.True(surface.IsEditing);
+                surface.CommitEdit("   ");
+                Assert.Single(layer.Items);
+                Assert.False(surface.IsEditing);
+                Assert.Null(surface.Selected);
+
                 var next = new Point(210, 90);
                 surface.PointerDown(next);
                 surface.CommitEdit("Next");

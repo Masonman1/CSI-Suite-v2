@@ -419,7 +419,22 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPaneActivated(object? sender, EventArgs e)
     {
-        if (sender is not DocumentPane pane || pane == _focus)
+        if (sender is not DocumentPane pane)
+        {
+            return;
+        }
+
+        if (_primary != pane)
+        {
+            _primary?.CommitTypewriter();
+        }
+
+        if (_second != pane)
+        {
+            _second?.CommitTypewriter();
+        }
+
+        if (pane == _focus)
         {
             return;
         }
@@ -1008,6 +1023,7 @@ public partial class SurfaceHostWindow : Window
         try
         {
             var keepSelection = KeepsCommittedMarkup();
+            CommitOpenTypewriter();
             CancelActiveTool();
             StopActiveTool();
             if (!keepSelection)
@@ -1081,6 +1097,12 @@ public partial class SurfaceHostWindow : Window
             && SelectedMarkup() is TypewriterMarkup markup
             && CurrentPage() is PageSurface page
             && page.Layer.Items.Contains(markup);
+    }
+
+    private void CommitOpenTypewriter()
+    {
+        _primary?.CommitTypewriter();
+        _second?.CommitTypewriter();
     }
 
     private void CancelActiveTool()
