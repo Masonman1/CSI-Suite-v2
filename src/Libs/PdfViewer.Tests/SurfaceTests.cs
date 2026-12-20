@@ -528,6 +528,123 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Cloud_tool_builds_a_polygon_that_selects_translates_and_discards_short_or_flat_results()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var store = new UIPersistence(storePath);
+            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Cloud)));
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Cloud);
+            Assert.Equal(SurfaceStroke.FallbackColor, defaults.Color);
+            Assert.Equal(SurfaceStroke.FallbackThickness, defaults.Thickness);
+            Assert.Equal(SurfaceStroke.FallbackColor.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Cloud)));
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new CloudTool(layer, surface.Overlay, defaults));
+
+                var first = new Point(40, 40);
+                var second = new Point(160, 40);
+                var third = new Point(100, 140);
+                surface.PointerDown(first);
+                surface.PointerUp(first);
+                Assert.True(surface.Pending);
+                surface.PointerMove(new Point(90, 50));
+                Assert.Empty(layer.Items);
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerDown(second);
+                surface.PointerUp(second);
+                surface.PointerDown(third);
+                surface.PointerUp(third);
+                Assert.True(surface.Pending);
+                surface.PointerMove(new Point(70, 80));
+                Assert.NotEmpty(surface.Overlay.Children);
+                surface.PointerDown(first);
+                surface.PointerUp(first);
+
+                var cloud = Assert.IsType<CloudMarkup>(Assert.Single(layer.Items));
+                Assert.Equal(3, cloud.Vertices.Count);
+                Assert.Equal(first, cloud.Vertices[0]);
+                Assert.Equal(second, cloud.Vertices[1]);
+                Assert.Equal(third, cloud.Vertices[2]);
+                Assert.Equal(SurfaceStroke.FallbackColor, cloud.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, cloud.Thickness);
+                Assert.Same(cloud, surface.Selected);
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.False(surface.Pending);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.True(cloud.HitTest(new Point(100, 70)));
+                Assert.True(cloud.HitsHandle(first));
+                Assert.Same(cloud, layer.HitTest(new Point(100, 70)));
+                Assert.Null(layer.HitTest(new Point(8, 8)));
+
+                var delta = new Vector(12, 8);
+                var onCloud = new Point(100, 70);
+                surface.PointerDown(onCloud);
+                surface.PointerMove(onCloud + delta);
+                surface.PointerUp(onCloud + delta);
+                Assert.Equal(first + delta, cloud.Vertices[0]);
+                Assert.Equal(second + delta, cloud.Vertices[1]);
+                Assert.Equal(third + delta, cloud.Vertices[2]);
+                Assert.Same(cloud, surface.Selected);
+
+                surface.PointerDown(new Point(8, 8));
+                Assert.Null(surface.Selected);
+                Assert.Empty(surface.Adorners.Children);
+
+                surface.Attach(new CloudTool(layer, surface.Overlay, defaults));
+                surface.PointerDown(new Point(200, 40));
+                surface.PointerUp(new Point(200, 40));
+                surface.PointerDown(new Point(260, 40));
+                surface.PointerUp(new Point(260, 40));
+                Assert.True(surface.Finish());
+                Assert.Single(layer.Items);
+                Assert.False(surface.Pending);
+                Assert.Empty(surface.Overlay.Children);
+
+                surface.PointerDown(new Point(200, 180));
+                surface.PointerUp(new Point(200, 180));
+                surface.PointerDown(new Point(200.2, 180.2));
+                surface.PointerUp(new Point(200.2, 180.2));
+                surface.PointerDown(new Point(200.4, 180.1));
+                surface.PointerUp(new Point(200.4, 180.1));
+                Assert.True(surface.DoubleClick(new Point(210, 190)));
+                Assert.Single(layer.Items);
+                Assert.False(surface.Pending);
+
+                surface.PointerDown(new Point(40, 200));
+                surface.PointerUp(new Point(40, 200));
+                surface.PointerDown(new Point(120, 200));
+                surface.PointerUp(new Point(120, 200));
+                surface.PointerDown(new Point(80, 260));
+                surface.PointerUp(new Point(80, 260));
+                Assert.True(surface.Finish());
+                var entered = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                Assert.Equal(new Point(40, 200), entered.Vertices[0]);
+                Assert.Same(entered, surface.Selected);
+
+                surface.Attach(new CloudTool(layer, surface.Overlay, defaults));
+                surface.PointerDown(new Point(220, 220));
+                surface.PointerUp(new Point(220, 220));
+                Assert.True(surface.Cancel());
+                Assert.False(surface.Pending);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Equal(2, layer.Items.Count);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Stroke_lifecycle_keeps_drag_create_and_owns_click_escape_and_selection()
     {
         var path = CreatePdf();
@@ -1859,6 +1976,9 @@ public sealed class SurfaceTests
                 SetColor(textDefaults, Colors.Navy);
                 var typewriterDefaults = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
                 var calloutDefaults = LoadDefaults(storePath, SurfaceToolKind.Callout);
+                var cloudDefaults = LoadDefaults(storePath, SurfaceToolKind.Cloud);
+                SetColor(cloudDefaults, Colors.Orange);
+                SetThickness(cloudDefaults, 3);
 
                 var first = session.Page(1);
                 var rectStart = new Point(30, 40);
@@ -1874,6 +1994,8 @@ public sealed class SurfaceTests
                 first.Attach(new TypewriterTool(first.Layer, first.Overlay, typewriterDefaults));
                 Draw(first, insertion, new Point(120, 260));
                 first.CommitEdit("Typed");
+                first.Attach(new CloudTool(first.Layer, first.Overlay, cloudDefaults));
+                PlaceCloud(first, new Point(40, 280), new Point(140, 280), new Point(90, 360));
 
                 var second = session.Page(2);
                 var lineStart = new Point(24, 36);
@@ -1900,6 +2022,7 @@ public sealed class SurfaceTests
                 var rectangle = Assert.IsType<RectangleMarkup>(first.Layer.Items[0]);
                 var textBox = Assert.IsType<TextBoxMarkup>(first.Layer.Items[1]);
                 var typewriter = Assert.IsType<TypewriterMarkup>(first.Layer.Items[2]);
+                var cloud = Assert.IsType<CloudMarkup>(first.Layer.Items[3]);
                 var line = Assert.IsType<LineMarkup>(second.Layer.Items[0]);
                 var arrow = Assert.IsType<ArrowMarkup>(second.Layer.Items[1]);
                 var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[2]);
@@ -1916,10 +2039,11 @@ public sealed class SurfaceTests
                 var loadedRectangle = Assert.IsType<RectangleMarkup>(loaded.Page(1).Layer.Items[0]);
                 var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[1]);
                 var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedCloud = Assert.IsType<CloudMarkup>(loaded.Page(1).Layer.Items[3]);
                 var loadedLine = Assert.IsType<LineMarkup>(loaded.Page(2).Layer.Items[0]);
                 var loadedArrow = Assert.IsType<ArrowMarkup>(loaded.Page(2).Layer.Items[1]);
                 var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(2).Layer.Items[2]);
-                Assert.Equal(3, loaded.Page(1).Layer.Items.Count);
+                Assert.Equal(4, loaded.Page(1).Layer.Items.Count);
                 Assert.Equal(3, loaded.Page(2).Layer.Items.Count);
                 Assert.Equal(rectangle.Bounds, loadedRectangle.Bounds);
                 Assert.Equal(Colors.Blue, loadedRectangle.Color);
@@ -1934,6 +2058,12 @@ public sealed class SurfaceTests
                 Assert.Equal(typewriter.FontFamily, loadedTypewriter.FontFamily);
                 Assert.Equal(typewriter.FontSize, loadedTypewriter.FontSize);
                 Assert.Equal(typewriter.Color, loadedTypewriter.Color);
+                Assert.Equal(cloud.Vertices.Count, loadedCloud.Vertices.Count);
+                Assert.Equal(cloud.Vertices[0], loadedCloud.Vertices[0]);
+                Assert.Equal(cloud.Vertices[1], loadedCloud.Vertices[1]);
+                Assert.Equal(cloud.Vertices[2], loadedCloud.Vertices[2]);
+                Assert.Equal(Colors.Orange, loadedCloud.Color);
+                Assert.Equal(3, loadedCloud.Thickness);
                 Assert.Equal(line.Start, loadedLine.Start);
                 Assert.Equal(line.End, loadedLine.End);
                 Assert.Equal(Colors.Green, loadedLine.Color);
@@ -2613,6 +2743,18 @@ public sealed class SurfaceTests
         surface.PointerUp(tip);
         surface.PointerDown(origin);
         surface.PointerUp(origin);
+    }
+
+    private static void PlaceCloud(PageSurface surface, Point first, Point second, Point third)
+    {
+        surface.PointerDown(first);
+        surface.PointerUp(first);
+        surface.PointerDown(second);
+        surface.PointerUp(second);
+        surface.PointerDown(third);
+        surface.PointerUp(third);
+        surface.PointerDown(first);
+        surface.PointerUp(first);
     }
 
     private static bool HasFill(Drawing drawing, Color color, double opacity)

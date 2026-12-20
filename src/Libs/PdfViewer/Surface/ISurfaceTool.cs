@@ -14,6 +14,10 @@ internal interface ISurfaceTool
 
     bool Pending => false;
 
+    bool DoubleClick(Point point) => false;
+
+    bool Finish() => false;
+
     void Cancel()
     {
     }

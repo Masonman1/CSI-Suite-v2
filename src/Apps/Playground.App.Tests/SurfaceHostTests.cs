@@ -30,6 +30,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
                     Assert.Equal("Arrow", Assert.IsType<Button>(window.FindName("ArrowButton")).Content);
+                    Assert.Equal("Cloud", Assert.IsType<Button>(window.FindName("CloudButton")).Content);
                     Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
@@ -2015,6 +2016,290 @@ public sealed class SurfaceHostTests
         }
     }
 
+    [Fact]
+    public void Cloud_tool_commits_selects_and_returns_to_idle()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var cloudButton = Assert.IsType<Button>(window.FindName("CloudButton"));
+
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    thickness.Text = InvariantNumber.Text(6);
+                    thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Cloud.Thickness", InvariantNumber.Text(6)));
+
+                    PlaceCloud(view, new Point(40, 40), new Point(160, 40), new Point(100, 140));
+                    var clicked = Assert.IsType<CloudMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Equal(6, clicked.Thickness);
+                    Assert.Same(clicked, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.False(ReferenceEquals(cloudButton.Background, activeTool));
+
+                    thickness.Text = InvariantNumber.Text(8);
+                    thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => clicked.Thickness == 8);
+                    Assert.Equal(8, clicked.Thickness);
+
+                    view.Press(new Point(100, 70), 1);
+                    view.Release(new Point(100, 70));
+                    Assert.Same(clicked, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+
+                    view.Press(new Point(8, 8), 1);
+                    view.Release(new Point(8, 8));
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    view.Press(new Point(40, 200), 1);
+                    view.Release(new Point(40, 200));
+                    view.Press(new Point(160, 200), 1);
+                    view.Release(new Point(160, 200));
+                    view.Press(new Point(100, 280), 1);
+                    view.Release(new Point(100, 280));
+                    Assert.Single(session.Markup.Items);
+
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 200), 1);
+                    view.Release(new Point(40, 200));
+                    view.Press(new Point(120, 200), 1);
+                    view.Release(new Point(120, 200));
+                    Assert.True(session.Pages[1].Pending);
+                    RaiseEnter(window);
+                    Assert.Single(session.Markup.Items);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    view.Press(new Point(180, 200), 1);
+                    view.Release(new Point(180, 200));
+                    view.Press(new Point(280, 200), 1);
+                    view.Release(new Point(280, 200));
+                    view.Press(new Point(230, 280), 1);
+                    view.Release(new Point(230, 280));
+                    view.Press(new Point(230, 240), 2);
+                    var entered = Assert.IsType<CloudMarkup>(session.Markup.Items[1]);
+                    Assert.Same(entered, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    RaiseEscape(window);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    view.Press(new Point(40, 320), 1);
+                    view.Release(new Point(40, 320));
+                    Assert.Equal(2, session.Markup.Items.Count);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cloud_commit_keeps_selection_until_page_change_or_tool_switch()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var cloudButton = Assert.IsType<Button>(window.FindName("CloudButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    PlaceCloud(view, new Point(40, 40), new Point(160, 40), new Point(100, 140));
+                    var committed = Assert.IsType<CloudMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Same(committed, session.Pages[1].Selected);
+                    Assert.NotEmpty(session.Pages[1].Adorners.Children);
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.False(ReferenceEquals(cloudButton.Background, activeTool));
+
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Pages[2].Selected);
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    PlaceCloud(view, new Point(40, 200), new Point(160, 200), new Point(100, 280));
+                    var second = Assert.IsType<CloudMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.Same(second, session.Pages[1].Selected);
+
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var rectangleReady = false;
+                    ViewerTestHost.Until(() =>
+                    {
+                        if (stroke.Visibility == Visibility.Collapsed)
+                        {
+                            rectangleReady = true;
+                        }
+
+                        return rectangleReady && stroke.Visibility == Visibility.Visible;
+                    });
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Escape_cancels_a_pending_cloud_only_on_the_current_split_pane()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(2, grid.Children.Count);
+                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
+
+                    var cloudButton = Assert.IsType<Button>(window.FindName("CloudButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+
+                    second.Press(new Point(40, 40), 1);
+                    second.Release(new Point(40, 40));
+                    Assert.True(session.Pages[2].Pending);
+                    Activate(primary);
+                    primary.Press(new Point(50, 50), 1);
+                    primary.Release(new Point(50, 50));
+                    Assert.True(session.Pages[1].Pending);
+                    Assert.True(session.Pages[2].Pending);
+
+                    RaiseEscape(window);
+                    Assert.False(session.Pages[1].Pending);
+                    Assert.True(session.Pages[2].Pending);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+                    Assert.NotEmpty(session.Pages[2].Overlay.Children);
+                    Assert.True(ReferenceEquals(cloudButton.Background, activeTool));
+                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+
+                    Activate(second);
+                    RaiseEscape(window);
+                    Assert.False(session.Pages[2].Pending);
+                    Assert.Empty(session.Pages[2].Overlay.Children);
+                    Assert.True(ReferenceEquals(cloudButton.Background, activeTool));
+                    Assert.Empty(session.Pages[1].Layer.Items);
+                    Assert.Empty(session.Pages[2].Layer.Items);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static bool SavedThickness(string settings, string key, string thickness)
     {
         try
@@ -2036,13 +2321,35 @@ public sealed class SurfaceHostTests
 
     private static void RaiseEscape(Window window)
     {
+        RaiseKey(window, Key.Escape);
+    }
+
+    private static void RaiseEnter(Window window)
+    {
+        RaiseKey(window, Key.Enter);
+    }
+
+    private static void RaiseKey(Window window, Key key)
+    {
         var source = PresentationSource.FromVisual(window);
         Assert.NotNull(source);
-        var escape = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape)
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent
         };
-        window.RaiseEvent(escape);
+        window.RaiseEvent(args);
+    }
+
+    private static void PlaceCloud(SurfacePageView view, Point first, Point second, Point third)
+    {
+        view.Press(first, 1);
+        view.Release(first);
+        view.Press(second, 1);
+        view.Release(second);
+        view.Press(third, 1);
+        view.Release(third);
+        view.Press(first, 1);
+        view.Release(first);
     }
 
     private static void Activate(SurfacePageView view)

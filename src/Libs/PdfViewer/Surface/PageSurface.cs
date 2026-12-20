@@ -455,6 +455,16 @@ internal sealed class PageSurface
         return pending;
     }
 
+    internal bool DoubleClick(Point point)
+    {
+        return _tool?.DoubleClick(point) == true;
+    }
+
+    internal bool Finish()
+    {
+        return _tool?.Finish() == true;
+    }
+
     public void PointerDown(Point point)
     {
         if (IsEditing)

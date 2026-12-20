@@ -600,6 +600,11 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Arrow);
     }
 
+    private async void OnCloud(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.Cloud);
+    }
+
     private async void OnTextBox(object sender, RoutedEventArgs e)
     {
         await SwitchToolAsync(SurfaceToolKind.TextBox);
@@ -1025,7 +1030,10 @@ public partial class SurfaceHostWindow : Window
 
     private bool StrokeToolActive()
     {
-        return !_idle && (_kind == SurfaceToolKind.Line || _kind == SurfaceToolKind.Arrow || _kind == SurfaceToolKind.Rectangle);
+        return !_idle && (_kind == SurfaceToolKind.Line
+            || _kind == SurfaceToolKind.Arrow
+            || _kind == SurfaceToolKind.Rectangle
+            || _kind == SurfaceToolKind.Cloud);
     }
 
     private bool KeepsCommittedStroke()
@@ -1043,6 +1051,11 @@ public partial class SurfaceHostWindow : Window
         if (_kind == SurfaceToolKind.Arrow)
         {
             return SelectedMarkup() is ArrowMarkup;
+        }
+
+        if (_kind == SurfaceToolKind.Cloud)
+        {
+            return SelectedMarkup() is CloudMarkup;
         }
 
         return _kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
@@ -1143,6 +1156,11 @@ public partial class SurfaceHostWindow : Window
         if (defaults.Kind == SurfaceToolKind.Arrow)
         {
             return new ArrowTool(layer, overlay, defaults);
+        }
+
+        if (defaults.Kind == SurfaceToolKind.Cloud)
+        {
+            return new CloudTool(layer, overlay, defaults);
         }
 
         if (defaults.Kind == SurfaceToolKind.TextBox)
@@ -1412,6 +1430,7 @@ public partial class SurfaceHostWindow : Window
         Mark(RectangleButton, SurfaceToolKind.Rectangle);
         Mark(LineButton, SurfaceToolKind.Line);
         Mark(ArrowButton, SurfaceToolKind.Arrow);
+        Mark(CloudButton, SurfaceToolKind.Cloud);
         Mark(StampButton, SurfaceToolKind.Stamp);
         MarkActive(PanButton, hand);
         MarkActive(NavSelectButton, select);
@@ -1542,6 +1561,16 @@ public partial class SurfaceHostWindow : Window
 
         if (_focus?.IsEditing == true)
         {
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            if (CurrentPage() is PageSurface page && page.Finish())
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 

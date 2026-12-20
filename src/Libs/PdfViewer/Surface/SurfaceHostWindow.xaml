@@ -72,6 +72,7 @@
                     <MenuItem Header="Rectangle" Click="OnRectangle" />
                     <MenuItem Header="Line" Click="OnLine" />
                     <MenuItem Header="Arrow" Click="OnArrow" />
+                    <MenuItem Header="Cloud" Click="OnCloud" />
                     <MenuItem Header="Stamp" Click="OnStamp" />
                     <MenuItem Header="Import stamp" Click="OnImportStamp" />
                 </MenuItem>
@@ -120,6 +121,10 @@
                         Content="Arrow"
                         Style="{StaticResource ToolButton}"
                         Click="OnArrow" />
+                <Button x:Name="CloudButton"
+                        Content="Cloud"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnCloud" />
                 <Button x:Name="StampButton"
                         Content="Stamp"
                         Style="{StaticResource ToolButton}"

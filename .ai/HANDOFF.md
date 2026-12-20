@@ -1,7 +1,7 @@
-Success: Collapse the duplicated segment geometry so Line and Arrow share one owner.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/ArrowMarkup.cs, src/Libs/PdfViewer/Surface/ArrowTool.cs, src/Libs/PdfViewer/Surface/LineMarkup.cs, src/Libs/PdfViewer/Surface/LineTool.cs, src/Libs/PdfViewer/Surface/SegmentMarkup.cs, src/Libs/PdfViewer/Surface/SegmentTool.cs
+Success: Add the Cloud tool with the locked polygon creation model.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CloudMarkup.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
 Deviation: none
 Notes for next session:
-- SegmentMarkup owns start/end, bounds, hit-test, hits-handle, translate, and adorner setup. LineMarkup and ArrowMarkup only draw a plain line or an arrowhead.
-- SegmentTool owns the shared Line and Arrow length check. SurfaceArrow still owns arrowhead drawing for ArrowMarkup and CalloutMarkup leaders.
-- ExitToIdle is still the Line, Arrow, and Rectangle exit path. A handle hit selects the stroke and does not translate it.
+- CloudTool owns the polygon gesture: click vertices, close near the start, double-click, or Enter. CloudMarkup owns vertices, scalloped drawing, hit-test, handles, and translate.
+- Successful commit still raises Committed so PageSurface selects the cloud, then the host ExitToIdle path keeps that selection. Escape while pending cancels only the current pane and stays in the Cloud tool.
+- Property-bar stroke changes before the first vertex write Cloud defaults. After commit they update the selected CloudMarkup through the existing stroke path.

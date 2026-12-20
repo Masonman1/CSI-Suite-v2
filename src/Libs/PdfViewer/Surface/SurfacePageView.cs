@@ -248,6 +248,11 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
+        if (clicks > 1 && _page.DoubleClick(ToPage(viewPoint)))
+        {
+            return;
+        }
+
         if (_space || (_hand && !_textSelect && !_zoomTool))
         {
             BeginPan(viewPoint, MouseButton.Left);

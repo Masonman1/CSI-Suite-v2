@@ -5,6 +5,7 @@ internal enum SurfaceToolKind
     Rectangle,
     Line,
     Arrow,
+    Cloud,
     Highlight,
     TextBox,
     Typewriter,

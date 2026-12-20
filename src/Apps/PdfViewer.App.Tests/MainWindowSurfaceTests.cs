@@ -30,6 +30,7 @@ public sealed class MainWindowSurfaceTests
                     Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
                     Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
                     Assert.Equal("Arrow", Assert.IsType<Button>(window.FindName("ArrowButton")).Content);
+                    Assert.Equal("Cloud", Assert.IsType<Button>(window.FindName("CloudButton")).Content);
                     Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);

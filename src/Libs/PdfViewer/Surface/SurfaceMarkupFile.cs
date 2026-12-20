@@ -15,6 +15,7 @@ internal static class SurfaceMarkupFile
     private const string RectangleKind = "Rectangle";
     private const string LineKind = "Line";
     private const string ArrowKind = "Arrow";
+    private const string CloudKind = "Cloud";
     private const string TextBoxKind = "TextBox";
     private const string TypewriterKind = "Typewriter";
     private const string CalloutKind = "Callout";
@@ -89,6 +90,8 @@ internal static class SurfaceMarkupFile
                 return SegmentRecord(LineKind, page, line.Start, line.End, line.Color, line.Thickness);
             case ArrowMarkup arrow:
                 return SegmentRecord(ArrowKind, page, arrow.Start, arrow.End, arrow.Color, arrow.Thickness);
+            case CloudMarkup cloud:
+                return CloudRecord(page, cloud);
             case TextBoxMarkup box:
                 return TextRecord(TextBoxKind, page, box.Bounds, box.Text, box.FontFamily, box.FontSize, box.Color);
             case TypewriterMarkup typewriter:
@@ -148,6 +151,7 @@ internal static class SurfaceMarkupFile
             RectangleKind => new RectangleMarkup(Corner(Bounds(record), end: false), Corner(Bounds(record), end: true), Stroke(record)),
             LineKind => new LineMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
             ArrowKind => new ArrowMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
+            CloudKind => CloudMarkup.Restore(Vertices(record), Stroke(record)),
             TextBoxKind => TextBoxMarkup.Restore(Bounds(record), Text(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
             CalloutKind => Surface.CalloutMarkup.Restore(
@@ -161,6 +165,19 @@ internal static class SurfaceMarkupFile
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
+    }
+
+    private static ItemRecord CloudRecord(int page, CloudMarkup cloud)
+    {
+        var record = new ItemRecord
+        {
+            Kind = CloudKind,
+            Page = page,
+            Vertices = WrittenVertices(cloud),
+            Thickness = cloud.Thickness
+        };
+        Paint(record, cloud.Color);
+        return record;
     }
 
     private static ItemRecord SegmentRecord(string kind, int page, Point start, Point end, Color color, double thickness)
@@ -223,6 +240,39 @@ internal static class SurfaceMarkupFile
         }
 
         return tips;
+    }
+
+    private static List<PointRecord> WrittenVertices(CloudMarkup cloud)
+    {
+        var vertices = new List<PointRecord>(cloud.Vertices.Count);
+        foreach (var vertex in cloud.Vertices)
+        {
+            vertices.Add(new PointRecord { X = vertex.X, Y = vertex.Y });
+        }
+
+        return vertices;
+    }
+
+    private static Point[] Vertices(ItemRecord record)
+    {
+        if (record.Vertices is null || record.Vertices.Count < CloudMarkup.MinimumVertices)
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        var vertices = new Point[record.Vertices.Count];
+        for (var index = 0; index < record.Vertices.Count; index++)
+        {
+            var vertex = record.Vertices[index];
+            vertices[index] = Point(vertex.X, vertex.Y);
+        }
+
+        if (!CloudMarkup.IsValid(vertices))
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return vertices;
     }
 
     private static Point[] Tips(ItemRecord record)
@@ -455,6 +505,9 @@ internal static class SurfaceMarkupFile
         public byte FillB { get; set; }
 
         public List<PointRecord>? Tips { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<PointRecord>? Vertices { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public byte[]? Pdf { get; set; }
