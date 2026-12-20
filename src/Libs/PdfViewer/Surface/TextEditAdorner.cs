@@ -10,12 +10,18 @@ internal sealed class TextEditAdorner : System.Windows.Documents.Adorner
     private readonly PassCanvas _canvas = new();
     private readonly SurfaceTextEditor _editor;
 
-    internal TextEditAdorner(UIElement adorned, TextPlacement placement, Action<string> commit, Action cancel)
+    internal TextEditAdorner(
+        UIElement adorned,
+        TextPlacement placement,
+        Action<string> commit,
+        Action cancel,
+        bool typewriter = false,
+        Action? escape = null)
         : base(adorned)
     {
         ArgumentNullException.ThrowIfNull(commit);
         ArgumentNullException.ThrowIfNull(cancel);
-        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel);
+        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel, typewriter, escape);
         AddVisualChild(_canvas);
         AddLogicalChild(_canvas);
         Focusable = false;

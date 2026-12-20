@@ -56,6 +56,7 @@ public partial class SurfaceHostWindow : Window
         _primary.PageChanged += OnPaneChanged;
         _primary.SelectionChanged += OnSelectionChanged;
         _primary.DrawCaptureLost += OnDrawCaptureLost;
+        _primary.TypewriterEscape += OnTypewriterEscape;
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -518,6 +519,7 @@ public partial class SurfaceHostWindow : Window
         pane.PageChanged += OnPaneChanged;
         pane.SelectionChanged += OnSelectionChanged;
         pane.DrawCaptureLost += OnDrawCaptureLost;
+        pane.TypewriterEscape += OnTypewriterEscape;
         return pane;
     }
 
@@ -560,6 +562,7 @@ public partial class SurfaceHostWindow : Window
         _second.PageChanged -= OnPaneChanged;
         _second.SelectionChanged -= OnSelectionChanged;
         _second.DrawCaptureLost -= OnDrawCaptureLost;
+        _second.TypewriterEscape -= OnTypewriterEscape;
         _second.Reset();
         DocumentGrid.Children.Remove(_second.Root);
         DocumentGrid.RowDefinitions.Clear();
@@ -989,6 +992,11 @@ public partial class SurfaceHostWindow : Window
         ExitToIdle();
     }
 
+    private void OnTypewriterEscape(object? sender, EventArgs e)
+    {
+        ExitToIdle();
+    }
+
     private void ExitToIdle()
     {
         if (_exiting)
@@ -999,10 +1007,10 @@ public partial class SurfaceHostWindow : Window
         _exiting = true;
         try
         {
-            var keepStroke = KeepsCommittedStroke();
+            var keepSelection = KeepsCommittedMarkup();
             CancelActiveTool();
             StopActiveTool();
-            if (!keepStroke)
+            if (!keepSelection)
             {
                 ClearSelection();
             }
@@ -1059,6 +1067,20 @@ public partial class SurfaceHostWindow : Window
         }
 
         return _kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
+    }
+
+    private bool KeepsCommittedMarkup()
+    {
+        if (KeepsCommittedStroke())
+        {
+            return true;
+        }
+
+        return !_idle
+            && _kind == SurfaceToolKind.Typewriter
+            && SelectedMarkup() is TypewriterMarkup markup
+            && CurrentPage() is PageSurface page
+            && page.Layer.Items.Contains(markup);
     }
 
     private void CancelActiveTool()
@@ -1632,6 +1654,7 @@ public partial class SurfaceHostWindow : Window
             _primary.PageChanged -= OnPaneChanged;
             _primary.SelectionChanged -= OnSelectionChanged;
             _primary.DrawCaptureLost -= OnDrawCaptureLost;
+            _primary.TypewriterEscape -= OnTypewriterEscape;
         }
 
         CloseSplit();

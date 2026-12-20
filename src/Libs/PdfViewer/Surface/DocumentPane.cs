@@ -25,6 +25,7 @@ internal sealed class DocumentPane
         Page.ViewChanged += OnViewChanged;
         Page.SelectionChanged += OnSelectionChanged;
         Page.DrawCaptureLost += OnDrawCaptureLost;
+        Page.TypewriterEscape += OnTypewriterEscape;
         Page.PreviewMouseDown += OnPreviewMouseDown;
     }
 
@@ -49,6 +50,8 @@ internal sealed class DocumentPane
     public event EventHandler? SelectionChanged;
 
     public event EventHandler? DrawCaptureLost;
+
+    public event EventHandler? TypewriterEscape;
 
     public void Reset()
     {
@@ -267,6 +270,11 @@ internal sealed class DocumentPane
     private void OnDrawCaptureLost(object? sender, EventArgs e)
     {
         DrawCaptureLost?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnTypewriterEscape(object? sender, EventArgs e)
+    {
+        TypewriterEscape?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)

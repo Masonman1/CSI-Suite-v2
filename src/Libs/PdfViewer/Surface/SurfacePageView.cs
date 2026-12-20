@@ -53,6 +53,8 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal event EventHandler? DrawCaptureLost;
 
+    internal event EventHandler? TypewriterEscape;
+
     public SurfacePageView()
     {
         Unloaded += OnUnloaded;
@@ -858,7 +860,13 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_adorner is null)
         {
-            _adorner = new TextEditAdorner(this, placement, CommitEditor, CancelEditor);
+            _adorner = new TextEditAdorner(
+                this,
+                placement,
+                CommitEditor,
+                CancelEditor,
+                _page.IsTypewriterEdit,
+                OnTypewriterEscape);
             layer.Add(_adorner);
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
             _adorner.FocusEditor();
@@ -883,13 +891,18 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void CommitEditor(string text)
     {
-        if (Mouse.LeftButton == MouseButtonState.Pressed)
+        if (Mouse.LeftButton == MouseButtonState.Pressed && _page?.IsTypewriterEdit != true)
         {
             _suppressDraw = true;
             Dispatcher.BeginInvoke(() => _suppressDraw = false, DispatcherPriority.Input);
         }
 
         _page?.CommitEdit(text);
+    }
+
+    private void OnTypewriterEscape()
+    {
+        TypewriterEscape?.Invoke(this, EventArgs.Empty);
     }
 
     private void CancelEditor()

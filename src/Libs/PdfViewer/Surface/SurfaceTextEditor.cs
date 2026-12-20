@@ -9,10 +9,18 @@ internal sealed class SurfaceTextEditor
 {
     private readonly Action<string> _commit;
     private readonly Action _cancel;
+    private readonly Action? _escape;
+    private readonly bool _typewriter;
     private readonly double _fontSize;
     private TextBox? _box;
 
-    public SurfaceTextEditor(Panel host, TextPlacement placement, Action<string> commit, Action cancel)
+    public SurfaceTextEditor(
+        Panel host,
+        TextPlacement placement,
+        Action<string> commit,
+        Action cancel,
+        bool typewriter = false,
+        Action? escape = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement.Text);
@@ -20,13 +28,15 @@ internal sealed class SurfaceTextEditor
         ArgumentNullException.ThrowIfNull(cancel);
         _commit = commit;
         _cancel = cancel;
+        _escape = escape;
+        _typewriter = typewriter;
         _fontSize = placement.FontSize;
         var brush = new SolidColorBrush(placement.Color);
         brush.Freeze();
         var box = new TextBox
         {
             Text = placement.Text,
-            AcceptsReturn = false,
+            AcceptsReturn = typewriter,
             Background = Brushes.White,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
@@ -105,6 +115,13 @@ internal sealed class SurfaceTextEditor
 
         if (key == Key.Escape)
         {
+            if (_typewriter)
+            {
+                Commit();
+                _escape?.Invoke();
+                return;
+            }
+
             Cancel();
             return;
         }
@@ -114,7 +131,7 @@ internal sealed class SurfaceTextEditor
             return;
         }
 
-        if ((modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+        if (_typewriter || (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
             InsertNewline();
             return;
@@ -175,6 +192,11 @@ internal sealed class SurfaceTextEditor
 
     private void OnLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (_typewriter)
+        {
+            return;
+        }
+
         Commit();
     }
 

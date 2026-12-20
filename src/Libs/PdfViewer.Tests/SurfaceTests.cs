@@ -856,23 +856,31 @@ public sealed class SurfaceTests
                 surface.Attach(new TypewriterTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Typewriter)));
                 var insertion = new Point(90, 140);
                 surface.PointerDown(insertion);
-                surface.PointerMove(new Point(130, 180));
                 Assert.Single(layer.Items);
+                Assert.True(surface.IsEditing);
                 Assert.True(surface.Pending);
+                surface.PointerMove(new Point(130, 180));
                 Assert.True(surface.Cancel());
-                Assert.Empty(surface.Overlay.Children);
+                Assert.False(surface.Pending);
+                Assert.False(surface.IsEditing);
                 Assert.Single(layer.Items);
 
                 surface.PointerDown(insertion);
-                surface.PointerUp(insertion);
+                Assert.True(surface.IsEditing);
+                Assert.Single(layer.Items);
+                surface.CommitEdit("Typed");
                 var typed = Assert.IsType<TypewriterMarkup>(layer.Items[1]);
                 Assert.Equal(insertion, typed.Insertion);
-                Assert.True(surface.IsEditing);
-                surface.CancelEdit();
+                Assert.Equal("Typed", typed.Text);
+                Assert.False(surface.IsEditing);
+                Assert.Same(typed, surface.Selected);
 
-                Draw(surface, new Point(200, 80), new Point(260, 120));
-                var dragged = Assert.IsType<TypewriterMarkup>(layer.Items[2]);
-                Assert.Equal(new Point(200, 80), dragged.Insertion);
+                surface.PointerDown(new Point(200, 80));
+                Assert.True(surface.IsEditing);
+                surface.CommitEdit("Next");
+                var next = Assert.IsType<TypewriterMarkup>(layer.Items[2]);
+                Assert.Equal(new Point(200, 80), next.Insertion);
+                Assert.Equal("Next", next.Text);
             });
         }
         finally
@@ -1711,6 +1719,33 @@ public sealed class SurfaceTests
                 Assert.Equal("One\nTwo", content.Text);
                 Assert.False(editor.IsOpen);
 
+                var typed = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+                typed.BeginEdit();
+                var escaped = 0;
+                committed = null;
+                editor = new SurfaceTextEditor(
+                    canvas,
+                    typed.Placement(new Rect(12, 16, 220, 90)),
+                    text =>
+                    {
+                        committed = text;
+                        typed.Commit(text);
+                    },
+                    typed.Cancel,
+                    typewriter: true,
+                    escape: () => escaped++);
+                editor.Draft = "ab";
+                editor.Caret = 1;
+                editor.HandleKey(Key.Enter, ModifierKeys.None);
+                Assert.Equal("a\nb", Lines(editor.Draft));
+                Assert.Null(committed);
+                Assert.Equal(0, escaped);
+                editor.HandleKey(Key.Escape, ModifierKeys.None);
+                Assert.Equal(1, escaped);
+                Assert.Equal("a\nb", committed);
+                Assert.Equal("a\nb", typed.Text);
+                Assert.False(editor.IsOpen);
+
                 var lost = new TextContent("Keep", style.FontFamily, style.FontSize, style.Color);
                 lost.BeginEdit();
                 var other = new Button { Content = "Other" };
@@ -1856,18 +1891,20 @@ public sealed class SurfaceTests
                 var layer = session.Markup;
                 surface.Attach(new TypewriterTool(layer, surface.Overlay, defaults));
                 var insertion = new Point(90, 140);
-                Draw(surface, insertion, new Point(130, 180));
-                var markup = Assert.IsType<TypewriterMarkup>(Assert.Single(layer.Items));
-                Assert.Equal(insertion, markup.Insertion);
-                Assert.Equal(16, markup.FontSize);
-                Assert.Equal(SurfaceText.FallbackFamily, markup.FontFamily);
+                surface.PointerDown(insertion);
+                Assert.Empty(layer.Items);
                 Assert.True(surface.IsEditing);
                 Assert.Empty(surface.Adorners.Children);
-                Assert.Same(markup, surface.Selected);
+                var draft = Assert.IsType<TypewriterMarkup>(surface.Selected);
+                Assert.Equal(insertion, draft.Insertion);
+                Assert.Equal(16, draft.FontSize);
+                Assert.Equal(SurfaceText.FallbackFamily, draft.FontFamily);
 
                 surface.CommitEdit("Hello\nThere");
+                var markup = Assert.IsType<TypewriterMarkup>(Assert.Single(layer.Items));
                 Assert.False(surface.IsEditing);
                 Assert.Equal("Hello\nThere", markup.Text);
+                Assert.Same(markup, surface.Selected);
                 Assert.Equal(insertion, markup.Insertion);
                 Assert.True(markup.Bounds.Top < insertion.Y);
                 Assert.True(markup.Bounds.Bottom > insertion.Y);
@@ -1882,6 +1919,23 @@ public sealed class SurfaceTests
                 surface.CancelEdit();
                 Assert.Equal("Hello\nThere", markup.Text);
                 Assert.Equal(insertion, markup.Insertion);
+
+                surface.PointerDown(new Point(200, 80));
+                Assert.True(surface.IsEditing);
+                surface.CommitEdit(string.Empty);
+                Assert.Single(layer.Items);
+                Assert.False(surface.IsEditing);
+                Assert.Null(surface.Selected);
+
+                var next = new Point(210, 90);
+                surface.PointerDown(next);
+                surface.CommitEdit("Next");
+                Assert.Equal(2, layer.Items.Count);
+                var second = Assert.IsType<TypewriterMarkup>(layer.Items[1]);
+                Assert.Equal(next, second.Insertion);
+                Assert.Equal("Next", second.Text);
+                Assert.Same(second, surface.Selected);
+                Assert.False(surface.Pending);
             });
         }
         finally
@@ -2075,7 +2129,7 @@ public sealed class SurfaceTests
                 first.CommitEdit("Hello\nWorld");
                 var insertion = new Point(80, 220);
                 first.Attach(new TypewriterTool(first.Layer, first.Overlay, typewriterDefaults));
-                Draw(first, insertion, new Point(120, 260));
+                first.PointerDown(insertion);
                 first.CommitEdit("Typed");
                 first.Attach(new CloudTool(first.Layer, first.Overlay, cloudDefaults));
                 PlaceCloud(first, new Point(40, 280), new Point(140, 280), new Point(90, 360));

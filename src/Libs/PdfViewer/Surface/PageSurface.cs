@@ -74,6 +74,8 @@ internal sealed class PageSurface
 
     public bool IsEditing => _editing is not null;
 
+    internal bool IsTypewriterEdit => _editing is TypewriterMarkup;
+
     public Transform Transform
     {
         get => _visual.Transform;
@@ -149,7 +151,9 @@ internal sealed class PageSurface
 
         _addingLeader = false;
         _leaderCallout = null;
+        var editing = _editing;
         EndEdit(commit: false, text: null, showAdorners: false);
+        FinishTypewriter(editing, commit: false);
         Stop();
         _tool = tool;
         _tool.Committed += OnCommitted;
@@ -243,12 +247,16 @@ internal sealed class PageSurface
 
     public void CommitEdit(string text)
     {
+        var editing = _editing;
         EndEdit(commit: true, text, showAdorners: true);
+        FinishTypewriter(editing, commit: true);
     }
 
     public void CancelEdit()
     {
+        var editing = _editing;
         EndEdit(commit: false, text: null, showAdorners: true);
+        FinishTypewriter(editing, commit: false);
     }
 
     public void UpdateHighlight(HighlightMarkup markup, Color color)
@@ -457,6 +465,11 @@ internal sealed class PageSurface
 
         var pending = _tool.Pending;
         _tool.Cancel();
+        if (pending && IsEditing && _editing is TypewriterMarkup)
+        {
+            CancelEdit();
+        }
+
         return pending;
     }
 
@@ -472,7 +485,7 @@ internal sealed class PageSurface
 
     public void PointerDown(Point point)
     {
-        if (IsEditing)
+        if (IsEditing && _tool is not TypewriterTool)
         {
             CancelEdit();
         }
@@ -489,6 +502,14 @@ internal sealed class PageSurface
 
         _resizeText = null;
         _resizeCallout = null;
+        if (_tool is TypewriterTool)
+        {
+            ClearSelection();
+            _tool.PointerDown(point);
+            BeginTypewriter();
+            return;
+        }
+
         if (Pending)
         {
             _tool?.PointerDown(point);
@@ -706,9 +727,42 @@ internal sealed class PageSurface
     {
         _selection.Select(markup, Adorners);
         NotifySelection();
-        if (markup is ITextEdit created)
+        if (markup is ITextEdit created && markup is not TypewriterMarkup)
         {
             BeginEdit(created);
+        }
+    }
+
+    private void BeginTypewriter()
+    {
+        if (_tool is TypewriterTool typewriter && typewriter.Draft is TypewriterMarkup draft && !IsEditing)
+        {
+            BeginEdit(draft);
+        }
+    }
+
+    private void FinishTypewriter(ITextEdit? editing, bool commit)
+    {
+        if (_tool is not TypewriterTool typewriter || editing is not TypewriterMarkup markup)
+        {
+            return;
+        }
+
+        if (commit)
+        {
+            typewriter.Complete(markup);
+            if (markup.Text.Length == 0)
+            {
+                ClearSelection();
+            }
+
+            return;
+        }
+
+        typewriter.Discard();
+        if (ReferenceEquals(Selected, markup))
+        {
+            ClearSelection();
         }
     }
 

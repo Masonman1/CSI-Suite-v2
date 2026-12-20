@@ -122,6 +122,103 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Typewriter_opens_an_in_place_editor_and_commits_on_escape()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement());
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && fontSize.Text == InvariantNumber.Text(12));
+                    fontSize.Text = InvariantNumber.Text(18);
+                    fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)));
+
+                    view.Press(new Point(90, 140), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    var editor = FindTypewriterEditor(window);
+                    Assert.True(editor.IsVisible);
+                    Assert.NotNull(editor.CaretBrush);
+                    ViewerTestHost.Until(() => editor.IsKeyboardFocused);
+                    editor.Text = "Hi";
+                    Assert.Equal("Hi", editor.Text);
+                    RaiseKey(editor, Key.Enter);
+                    Assert.Contains("\n", editor.Text.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+                    Assert.True(session.Pages[1].IsEditing);
+                    editor.Text = "Hello";
+
+                    view.Press(new Point(180, 160), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing && session.Markup.Items.Count == 1);
+                    var first = Assert.IsType<TypewriterMarkup>(session.Markup.Items[0]);
+                    Assert.Equal("Hello", first.Text);
+                    Assert.Equal(18, first.FontSize);
+                    Assert.Equal(new Point(90, 140), first.Insertion);
+                    var next = FindTypewriterEditor(window);
+                    next.Text = "There";
+                    ViewerTestHost.Until(() => next.IsKeyboardFocused);
+                    RaiseKey(next, Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    var second = Assert.IsType<TypewriterMarkup>(session.Markup.Items[1]);
+                    Assert.Equal("There", second.Text);
+                    Assert.Same(second, session.Pages[1].Selected);
+                    Assert.Equal(Visibility.Visible, textProperties.Visibility);
+                    fontSize.Text = InvariantNumber.Text(20);
+                    fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => second.FontSize == 20);
+                    Assert.Equal(18, first.FontSize);
+
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 200), 1);
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Gone";
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.False(session.Pages[1].IsEditing);
+                    Assert.Equal(2, session.Markup.Items.Count);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Surface_host_hides_the_property_surface_for_the_stamp_tool()
     {
         var path = TempFiles.NewPath();
@@ -2332,6 +2429,33 @@ public sealed class SurfaceHostTests
         }
     }
 
+    private static TextBox FindTypewriterEditor(DependencyObject root)
+    {
+        var editor = FindAcceptsReturn(root);
+        Assert.NotNull(editor);
+        return editor;
+    }
+
+    private static TextBox? FindAcceptsReturn(DependencyObject root)
+    {
+        if (root is TextBox box && box.AcceptsReturn)
+        {
+            return box;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindAcceptsReturn(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     private static void RaiseEscape(Window window)
     {
         RaiseKey(window, Key.Escape);
@@ -2344,13 +2468,18 @@ public sealed class SurfaceHostTests
 
     private static void RaiseKey(Window window, Key key)
     {
-        var source = PresentationSource.FromVisual(window);
+        RaiseKey((UIElement)window, key);
+    }
+
+    private static void RaiseKey(UIElement target, Key key)
+    {
+        var source = PresentationSource.FromVisual(target);
         Assert.NotNull(source);
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent
         };
-        window.RaiseEvent(args);
+        target.RaiseEvent(args);
     }
 
     private static void PlaceCloud(SurfacePageView view, Point first, Point second, Point third)
