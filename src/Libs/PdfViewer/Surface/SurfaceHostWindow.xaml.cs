@@ -37,6 +37,7 @@ public partial class SurfaceHostWindow : Window
     private bool _zoomMode;
     private bool _idle;
     private bool _exiting;
+    private bool _keepTextBox;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -1009,7 +1010,15 @@ public partial class SurfaceHostWindow : Window
 
     private void OnEditorEscape(object? sender, EventArgs e)
     {
-        ExitToIdle();
+        _keepTextBox = true;
+        try
+        {
+            ExitToIdle();
+        }
+        finally
+        {
+            _keepTextBox = false;
+        }
     }
 
     private void ExitToIdle()
@@ -1101,7 +1110,13 @@ public partial class SurfaceHostWindow : Window
             return true;
         }
 
-        return SelectedMarkup() is TextBoxMarkup box
+        if (KeepsCommittedTextBox())
+        {
+            return true;
+        }
+
+        return _keepTextBox
+            && SelectedMarkup() is TextBoxMarkup box
             && CurrentPage() is PageSurface textPage
             && textPage.Layer.Items.Contains(box);
     }

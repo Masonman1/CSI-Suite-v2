@@ -1888,6 +1888,15 @@ public sealed class SurfaceTests
                 Assert.Same(first, layer.Items[0]);
                 Assert.Null(surface.Selected);
                 Assert.False(surface.IsEditing);
+
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, defaults));
+                Draw(surface, new Point(260, 48), new Point(420, 170));
+                Assert.Equal(2, layer.Items.Count);
+                surface.CommitEdit("   ");
+                Assert.Single(layer.Items);
+                Assert.Same(first, layer.Items[0]);
+                Assert.Null(surface.Selected);
+                Assert.False(surface.IsEditing);
                 Assert.Equal(SurfaceText.FallbackSize, first.FontSize);
                 Assert.Equal(SurfaceText.FallbackColor, first.Color);
                 Assert.Equal(18, defaults.FontSize);

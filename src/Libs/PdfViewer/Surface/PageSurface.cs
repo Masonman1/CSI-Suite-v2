@@ -771,7 +771,7 @@ internal sealed class PageSurface
 
     private void FinishTextBox(ITextEdit? editing)
     {
-        if (editing is not TextBoxMarkup markup || markup.Text.Length > 0)
+        if (editing is not TextBoxMarkup markup || !string.IsNullOrWhiteSpace(markup.Text))
         {
             return;
         }

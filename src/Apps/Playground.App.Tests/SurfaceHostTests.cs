@@ -268,6 +268,24 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Keep", kept.Text);
                     Assert.Same(kept, session.Pages[1].Selected);
 
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    Assert.Null(session.Pages[1].Selected);
+
+                    view.Press(new Point(80, 90), 1);
+                    view.Release(new Point(80, 90));
+                    Assert.Same(kept, session.Pages[1].Selected);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
                         && ReferenceEquals(textButton.Background, activeTool));
@@ -280,6 +298,20 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
                     Assert.Single(session.Markup.Items);
                     Assert.Same(kept, session.Markup.Items[0]);
+
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(new Point(40, 200), 1);
+                    view.Move(new Point(90, 240));
+                    view.Release(new Point(180, 280));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "   ";
+                    RaiseKey(FindTypewriterEditor(window), Key.Escape);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    Assert.Single(session.Markup.Items);
+                    Assert.Same(kept, session.Markup.Items[0]);
+                    Assert.Null(session.Pages[1].Selected);
 
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textProperties.Visibility == Visibility.Visible
