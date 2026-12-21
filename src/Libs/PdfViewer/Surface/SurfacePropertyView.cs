@@ -169,6 +169,16 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.Typewriter;
     }
 
+    public bool ShowsTextBoxBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is TextBoxMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.TextBox;
+    }
+
     public bool TryViewTextStyle(
         PageSurface? page,
         SurfaceToolDefaults? active,

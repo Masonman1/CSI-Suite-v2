@@ -59,6 +59,13 @@
     <Resource Include="Assets\Properties\icon-italic.png" />
     <Resource Include="Assets\Properties\icon-underline.png" />
     <None Remove="Assets\Properties\*.png" />
+    <Resource Include="Assets\Property\icon-align-center.png" />
+    <Resource Include="Assets\Property\icon-align-left.png" />
+    <Resource Include="Assets\Property\icon-align-right.png" />
+    <Resource Include="Assets\Property\icon-bold.png" />
+    <Resource Include="Assets\Property\icon-italic.png" />
+    <Resource Include="Assets\Property\icon-underline.png" />
+    <None Remove="Assets\Property\*.png" />
   </ItemGroup>
 
   <ItemGroup>
