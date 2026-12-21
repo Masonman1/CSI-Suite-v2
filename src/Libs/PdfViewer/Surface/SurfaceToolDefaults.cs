@@ -10,6 +10,7 @@ internal sealed class SurfaceToolDefaults
     private SurfaceText? _text;
     private SurfaceCallout? _callout;
     private Color? _highlight;
+    private double? _highlightOpacity;
 
     private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, SurfaceStroke stroke)
     {
@@ -32,11 +33,12 @@ internal sealed class SurfaceToolDefaults
         Kind = kind;
     }
 
-    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, Color highlight)
+    private SurfaceToolDefaults(UIPersistence store, SurfaceToolKind kind, Color highlight, double highlightOpacity)
     {
         _store = store;
         Kind = kind;
         _highlight = highlight;
+        _highlightOpacity = highlightOpacity;
     }
 
     public SurfaceToolKind Kind { get; }
@@ -74,6 +76,8 @@ internal sealed class SurfaceToolDefaults
 
     public double FontSize => Text.FontSize;
 
+    public double HighlightOpacity => _highlightOpacity ?? throw new InvalidOperationException("The tool has no highlight.");
+
     public static async Task<SurfaceToolDefaults> OpenAsync(
         UIPersistence store,
         SurfaceToolKind kind,
@@ -88,12 +92,12 @@ internal sealed class SurfaceToolDefaults
         if (kind == SurfaceToolKind.Highlight)
         {
             var highlight = await SurfaceHighlightDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
-            return new SurfaceToolDefaults(store, kind, highlight);
+            return new SurfaceToolDefaults(store, kind, highlight.Color, highlight.Opacity);
         }
 
         if (kind is SurfaceToolKind.TextBox or SurfaceToolKind.Typewriter or SurfaceToolKind.Callout)
         {
-            var text = await SurfaceTextDefaults.LoadAsync(store, cancellationToken).ConfigureAwait(false);
+            var text = await SurfaceTextDefaults.LoadAsync(store, kind, cancellationToken).ConfigureAwait(false);
             SurfaceCallout? callout = null;
             if (kind == SurfaceToolKind.Callout)
             {
@@ -111,7 +115,7 @@ internal sealed class SurfaceToolDefaults
     {
         if (_highlight is not null)
         {
-            return SaveHighlightAsync(color, cancellationToken);
+            return SaveHighlightAsync(color, HighlightOpacity, cancellationToken);
         }
 
         if (_text is SurfaceText text)
@@ -134,12 +138,26 @@ internal sealed class SurfaceToolDefaults
 
     public Task SetTextAsync(double fontSize, Color color, CancellationToken cancellationToken = default)
     {
-        return SaveTextAsync(new SurfaceText(Text.FontFamily, fontSize, color), cancellationToken);
+        return SaveTextAsync(
+            new SurfaceText(
+                Text.FontFamily,
+                fontSize,
+                color,
+                Text.Bold,
+                Text.Italic,
+                Text.Underline,
+                Text.HorizontalAlignment,
+                Text.VerticalAlignment,
+                Text.Fill,
+                Text.FillOpacity),
+            cancellationToken);
     }
 
     public Task SetStrokeAsync(Color color, double thickness, CancellationToken cancellationToken = default)
     {
-        return SaveStrokeAsync(new SurfaceStroke(color, thickness), cancellationToken);
+        return SaveStrokeAsync(
+            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop),
+            cancellationToken);
     }
 
     public Task SetCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken = default)
@@ -160,14 +178,15 @@ internal sealed class SurfaceToolDefaults
 
     private async Task SaveTextAsync(SurfaceText text, CancellationToken cancellationToken)
     {
-        await SurfaceTextDefaults.SaveAsync(_store, text, cancellationToken).ConfigureAwait(false);
+        await SurfaceTextDefaults.SaveAsync(_store, Kind, text, cancellationToken).ConfigureAwait(false);
         _text = text;
     }
 
-    private async Task SaveHighlightAsync(Color color, CancellationToken cancellationToken)
+    private async Task SaveHighlightAsync(Color color, double opacity, CancellationToken cancellationToken)
     {
-        await SurfaceHighlightDefaults.SaveAsync(_store, color, cancellationToken).ConfigureAwait(false);
+        await SurfaceHighlightDefaults.SaveAsync(_store, color, opacity, cancellationToken).ConfigureAwait(false);
         _highlight = color;
+        _highlightOpacity = opacity;
     }
 
     private async Task SaveCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken)

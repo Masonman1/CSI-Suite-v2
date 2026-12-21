@@ -1,7 +1,7 @@
-Success: Fix the two architecture violations in the highlight and strike-through band path.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/BandOffset.cs, src/Libs/PdfViewer/Surface/HighlightMarkup.cs, src/Libs/PdfViewer/Surface/MarkupLayer.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs
+Success: Persistence for the locked markup properties.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/StrokeMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceCalloutDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceValue.cs
 Deviation: none
 Notes for next session:
-- BandOffset.Apply owns OffsetFraction 0.74; HighlightMarkup and StrikeThroughMarkup call Apply(band).
-- MarkupLayer.Rebuild writes Highlights and Marks only; PageSurface no longer exposes Markup.
-- HighlightBand.Lines and BandTool lifecycle are unchanged.
+- SurfaceValue owns load, fallback, and save-if-missing for color, double, bool, and string. Keys stay Surface.{Kind}.{Name}.
+- Text Box, Typewriter, and Callout still share Surface.TextBox.* style keys. Text Box fill uses Surface.TextBox.FillColor and FillOpacity.
+- Line, Arrow, and Strike-through persist Color and Thickness only. Stamp stays empty. Draw and UI are unchanged.

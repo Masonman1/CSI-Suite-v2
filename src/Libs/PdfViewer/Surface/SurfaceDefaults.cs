@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using Common.Core;
 
 namespace PdfViewer;
@@ -7,6 +6,9 @@ internal static class SurfaceDefaults
 {
     private const string ColorName = "Color";
     private const string ThicknessName = "Thickness";
+    private const string FillColorName = "FillColor";
+    private const string FillOpacityName = "FillOpacity";
+    private const string ScallopName = "ScallopSize";
 
     public static async Task<SurfaceStroke> LoadAsync(
         UIPersistence store,
@@ -14,37 +16,46 @@ internal static class SurfaceDefaults
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        var colorKey = ColorKey(kind);
-        var thicknessKey = ThicknessKey(kind);
-        var colorText = await store.LoadAsync(colorKey, cancellationToken).ConfigureAwait(false);
-        var thicknessText = await store.LoadAsync(thicknessKey, cancellationToken).ConfigureAwait(false);
-        var colorMissing = string.IsNullOrWhiteSpace(colorText);
-        var thicknessMissing = string.IsNullOrWhiteSpace(thicknessText);
-        var color = SurfaceStroke.FallbackColor;
-        if (!colorMissing && !SurfaceColor.TryRead(colorText, out color))
+        var color = await SurfaceValue.LoadColorAsync(
+            store,
+            ColorKey(kind),
+            SurfaceStroke.FallbackColor,
+            cancellationToken).ConfigureAwait(false);
+        var thickness = await SurfaceValue.LoadDoubleAsync(
+            store,
+            ThicknessKey(kind),
+            SurfaceStroke.FallbackThickness,
+            SurfaceStroke.IsThickness,
+            cancellationToken).ConfigureAwait(false);
+        var fill = SurfaceStroke.FallbackFill;
+        var fillOpacity = SurfaceStroke.FallbackFillOpacity;
+        var scallop = SurfaceStroke.FallbackScallop;
+        if (HasFill(kind))
         {
-            color = SurfaceStroke.FallbackColor;
+            fill = await SurfaceValue.LoadColorAsync(
+                store,
+                FillColorKey(kind),
+                SurfaceStroke.FallbackFill,
+                cancellationToken).ConfigureAwait(false);
+            fillOpacity = await SurfaceValue.LoadDoubleAsync(
+                store,
+                FillOpacityKey(kind),
+                SurfaceStroke.FallbackFillOpacity,
+                SurfaceCallout.IsOpacity,
+                cancellationToken).ConfigureAwait(false);
         }
 
-        var thickness = SurfaceStroke.FallbackThickness;
-        if (!thicknessMissing && !TryReadThickness(thicknessText, out thickness))
+        if (kind == SurfaceToolKind.Cloud)
         {
-            thickness = SurfaceStroke.FallbackThickness;
+            scallop = await SurfaceValue.LoadDoubleAsync(
+                store,
+                ScallopKey(kind),
+                SurfaceStroke.FallbackScallop,
+                SurfaceStroke.IsScallop,
+                cancellationToken).ConfigureAwait(false);
         }
 
-        if (colorMissing)
-        {
-            color = SurfaceStroke.FallbackColor;
-            await store.SaveAsync(colorKey, color.ToString(), cancellationToken).ConfigureAwait(false);
-        }
-
-        if (thicknessMissing)
-        {
-            thickness = SurfaceStroke.FallbackThickness;
-            await store.SaveAsync(thicknessKey, InvariantNumber.Text(thickness), cancellationToken).ConfigureAwait(false);
-        }
-
-        return new SurfaceStroke(color, thickness);
+        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop);
     }
 
     public static async Task SaveAsync(
@@ -56,30 +67,45 @@ internal static class SurfaceDefaults
         ArgumentNullException.ThrowIfNull(store);
         await store.SaveAsync(ColorKey(kind), stroke.Color.ToString(), cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(ThicknessKey(kind), InvariantNumber.Text(stroke.Thickness), cancellationToken).ConfigureAwait(false);
+        if (HasFill(kind))
+        {
+            await store.SaveAsync(FillColorKey(kind), stroke.Fill.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(FillOpacityKey(kind), InvariantNumber.Text(stroke.FillOpacity), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (kind == SurfaceToolKind.Cloud)
+        {
+            await store.SaveAsync(ScallopKey(kind), InvariantNumber.Text(stroke.Scallop), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     internal static string ColorKey(SurfaceToolKind kind)
     {
-        return Key(kind, ColorName);
+        return SurfaceValue.Key(kind, ColorName);
     }
 
     internal static string ThicknessKey(SurfaceToolKind kind)
     {
-        return Key(kind, ThicknessName);
+        return SurfaceValue.Key(kind, ThicknessName);
     }
 
-    private static string Key(SurfaceToolKind kind, string name)
+    internal static string FillColorKey(SurfaceToolKind kind)
     {
-        return "Surface." + kind.ToString() + "." + name;
+        return SurfaceValue.Key(kind, FillColorName);
     }
 
-    private static bool TryReadThickness(string stored, out double thickness)
+    internal static string FillOpacityKey(SurfaceToolKind kind)
     {
-        if (!InvariantNumber.TryRead(stored, out thickness))
-        {
-            return false;
-        }
+        return SurfaceValue.Key(kind, FillOpacityName);
+    }
 
-        return SurfaceStroke.IsThickness(thickness);
+    internal static string ScallopKey(SurfaceToolKind kind)
+    {
+        return SurfaceValue.Key(kind, ScallopName);
+    }
+
+    private static bool HasFill(SurfaceToolKind kind)
+    {
+        return kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud;
     }
 }

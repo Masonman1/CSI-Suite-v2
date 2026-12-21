@@ -30,7 +30,7 @@ internal abstract class StrokeMarkup : IMarkup
 
     public void ApplyStroke(Color color, double thickness)
     {
-        _stroke = new SurfaceStroke(color, thickness);
+        _stroke = new SurfaceStroke(color, thickness, _stroke.Fill, _stroke.FillOpacity, _stroke.Scallop);
     }
 
     protected Pen StrokePen()
