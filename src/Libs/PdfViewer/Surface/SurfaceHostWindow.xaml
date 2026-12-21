@@ -114,7 +114,11 @@
                                    HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock Text=" | "
+                <TextBlock Text=" "
+                           VerticalAlignment="Center" />
+                <Border Width="{StaticResource App.SeparatorWidth}"
+                        Background="{StaticResource App.Border}" />
+                <TextBlock Text=" "
                            VerticalAlignment="Center" />
                 <Button x:Name="LineButton"
                         Style="{StaticResource ToolButton}"
@@ -172,7 +176,11 @@
                                    HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock Text=" | "
+                <TextBlock Text=" "
+                           VerticalAlignment="Center" />
+                <Border Width="{StaticResource App.SeparatorWidth}"
+                        Background="{StaticResource App.Border}" />
+                <TextBlock Text=" "
                            VerticalAlignment="Center" />
                 <Button x:Name="HighlightButton"
                         Style="{StaticResource ToolButton}"

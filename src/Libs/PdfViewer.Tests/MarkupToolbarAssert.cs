@@ -37,4 +37,13 @@ internal static class MarkupToolbarAssert
         Assert.Equal(label, text.Text);
         Assert.Equal(fontSize, text.FontSize);
     }
+
+    internal static void GroupSeparator(Panel bar, int spaceIndex, double width, double buttonHeight)
+    {
+        Assert.Equal(" ", Assert.IsType<TextBlock>(bar.Children[spaceIndex]).Text);
+        var separator = Assert.IsType<Border>(bar.Children[spaceIndex + 1]);
+        Assert.Equal(width, separator.Width);
+        Assert.Equal(buttonHeight, separator.ActualHeight);
+        Assert.Equal(" ", Assert.IsType<TextBlock>(bar.Children[spaceIndex + 2]).Text);
+    }
 }
