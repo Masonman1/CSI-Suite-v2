@@ -9,7 +9,9 @@
         Height="{x:Static core:WindowSize.Height}"
         Background="{StaticResource App.Background}"
         Foreground="{StaticResource App.Foreground}"
-        FontSize="{StaticResource App.FontSize}">
+        FontSize="{StaticResource App.FontSize}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
     <Window.Resources>
         <Style x:Key="ToolButton" TargetType="Button">
             <Setter Property="Margin" Value="{StaticResource App.ItemMargin}" />
@@ -22,11 +24,47 @@
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource ToolButton}" />
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource NavButton}">
             <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="{StaticResource App.NavControlHeight}" />
+        </Style>
+        <Style x:Key="MarkupButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource App.ActiveTool}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="NavIcon" TargetType="Image">
+            <Setter Property="Width" Value="{StaticResource App.NavIconSize}" />
+            <Setter Property="Height" Value="{StaticResource App.NavIconSize}" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor" />
+        </Style>
+        <Style x:Key="MarkupIcon" TargetType="Image">
             <Setter Property="Width" Value="{StaticResource App.IconSize}" />
             <Setter Property="Height" Value="{StaticResource App.IconSize}" />
-            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor" />
         </Style>
     </Window.Resources>
     <DockPanel>
@@ -88,31 +126,43 @@
             <StackPanel x:Name="MarkupBar"
                         Orientation="Horizontal">
                 <Button x:Name="TypewriterButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnTypewriter">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/typewriter.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Typewriter"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/typewriter.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Typewriter"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="TextButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnTextBox">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/text-box.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Text Box"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/text-box.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Text Box"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <TextBlock Text=" "
@@ -123,59 +173,83 @@
                 <TextBlock Text=" "
                            VerticalAlignment="Center" />
                 <Button x:Name="LineButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnLine">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/line.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Line"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/line.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Line"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="ArrowButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnArrow">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/arrow.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Arrow"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/arrow.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Arrow"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="RectangleButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnRectangle">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/rectangle.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Rectangle"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/rectangle.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Rectangle"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CloudButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnCloud">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/cloud.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Cloud"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/cloud.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Cloud"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <TextBlock Text=" "
@@ -186,59 +260,83 @@
                 <TextBlock Text=" "
                            VerticalAlignment="Center" />
                 <Button x:Name="HighlightButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnHighlight">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/highlight.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Highlight"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/highlight.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Highlight"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="StrikeThroughButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnStrikeThrough">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/strike-through.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Strike-through"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/strike-through.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Strike-through"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CalloutButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnCallout">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/callout.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Callout"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/callout.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Callout"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
                 <Button x:Name="StampButton"
-                        Style="{StaticResource ToolButton}"
+                        Style="{StaticResource MarkupButton}"
                         Click="OnStamp">
                     <StackPanel>
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/stamp.png" />
-                            </Image.Source>
-                        </Image>
-                        <TextBlock Text="Stamp"
-                                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                                   HorizontalAlignment="Center" />
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/stamp.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                            <TextBlock Text="Stamp"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -573,6 +671,7 @@
                     </Button>
                     <TextBox x:Name="PageField"
                              Width="{StaticResource App.NumberWidth}"
+                             Height="{StaticResource App.NavControlHeight}"
                              Margin="{StaticResource App.ItemMargin}"
                              VerticalAlignment="Center"
                              TextAlignment="Center"

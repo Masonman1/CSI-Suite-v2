@@ -32,6 +32,13 @@ public sealed class ThemeManagerTests
             Assert.Equal(40d, Assert.IsType<double>(resources["App.NumericWidth"]));
             Assert.Equal(100d, Assert.IsType<double>(resources["App.FontFamilyWidth"]));
             Assert.Equal(24d, Assert.IsType<double>(resources["App.IconButtonSize"]));
+            Assert.Equal(22d, Assert.IsType<double>(resources["App.PropertyControlHeight"]));
+            Assert.Equal(22d, Assert.IsType<double>(resources["App.PropertyIconHeight"]));
+            Assert.Equal(22d, Assert.IsType<double>(resources["App.NavIconSize"]));
+            Assert.Equal(22d, Assert.IsType<double>(resources["App.NavControlHeight"]));
+            Assert.Equal(32d, Assert.IsType<double>(resources["App.IconSize"]));
+            Assert.Equal(new Thickness(1, 1, 1, 0), resources["App.MarkupIconBorder"]);
+            Assert.Equal(new Thickness(1, 0, 1, 1), resources["App.MarkupLabelBorder"]);
             Assert.Equal(70d, Assert.IsType<double>(resources["App.AlignWidth"]));
             Assert.Equal(new Thickness(0, 0, 2, 0), resources["App.AlignButtonMargin"]);
             Assert.Equal(new Thickness(16), resources["App.Padding"]);

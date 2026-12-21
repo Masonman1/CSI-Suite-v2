@@ -34,33 +34,33 @@
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Bold" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                <Image Source="/PdfViewer;component/Assets/Property/icon-bold.png"/>
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                <Image Source="/PdfViewer;component/Assets/Property/icon-bold.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Italic" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                <Image Source="/PdfViewer;component/Assets/Property/icon-italic.png"/>
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                <Image Source="/PdfViewer;component/Assets/Property/icon-italic.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Underline" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                <Image Source="/PdfViewer;component/Assets/Property/icon-underline.png"/>
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                <Image Source="/PdfViewer;component/Assets/Property/icon-underline.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Align" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
             <StackPanel Orientation="Horizontal">
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-left.png"/>
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-left.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                 </Button>
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-center.png"/>
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-center.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                 </Button>
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-right.png"/>
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}" Padding="0">
+                    <Image Source="/PdfViewer;component/Assets/Property/icon-align-right.png" Width="{StaticResource App.PropertyIconHeight}" Height="{StaticResource App.PropertyIconHeight}" Stretch="None" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                 </Button>
             </StackPanel>
         </StackPanel>

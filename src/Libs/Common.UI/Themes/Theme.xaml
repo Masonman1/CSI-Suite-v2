@@ -11,7 +11,9 @@
     <sys:Double x:Key="App.FontFamilyWidth">100</sys:Double>
     <sys:Double x:Key="App.IconButtonSize">24</sys:Double>
     <sys:Double x:Key="App.PropertyControlHeight">22</sys:Double>
-    <sys:Double x:Key="App.PropertyIconHeight">18</sys:Double>
+    <sys:Double x:Key="App.PropertyIconHeight">22</sys:Double>
+    <sys:Double x:Key="App.NavIconSize">22</sys:Double>
+    <sys:Double x:Key="App.NavControlHeight">22</sys:Double>
     <sys:Double x:Key="App.AlignWidth">70</sys:Double>
     <sys:Double x:Key="App.SwatchSize">20</sys:Double>
     <sys:Double x:Key="App.CloseButtonSize">16</sys:Double>
@@ -23,6 +25,8 @@
     <Thickness x:Key="App.AlignButtonMargin">0,0,2,0</Thickness>
     <Thickness x:Key="App.PropertySeparatorMargin">6,4,6,4</Thickness>
     <Thickness x:Key="App.SwatchBorder">1</Thickness>
+    <Thickness x:Key="App.MarkupIconBorder">1,1,1,0</Thickness>
+    <Thickness x:Key="App.MarkupLabelBorder">1,0,1,1</Thickness>
     <Thickness x:Key="App.PaneTabBorder">0,0,0,1</Thickness>
     <Thickness x:Key="App.TopRule">0,1,0,0</Thickness>
     <Thickness x:Key="App.RightRule">0,0,1,0</Thickness>

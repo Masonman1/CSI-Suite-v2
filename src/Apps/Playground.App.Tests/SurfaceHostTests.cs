@@ -81,6 +81,8 @@ public sealed class SurfaceHostTests
                     var fontSize = Assert.IsType<double>(window.FindResource("App.MarkupLabelFontSize"));
                     var margin = Assert.IsType<Thickness>(window.FindResource("App.ItemMargin"));
                     var separatorWidth = Assert.IsType<double>(window.FindResource("App.SeparatorWidth"));
+                    Assert.True(window.UseLayoutRounding);
+                    Assert.True(window.SnapsToDevicePixels);
                     var bar = Assert.IsType<StackPanel>(window.FindName("MarkupBar"));
                     Assert.Equal(Orientation.Horizontal, bar.Orientation);
                     Assert.Equal(16, bar.Children.Count);
@@ -110,6 +112,10 @@ public sealed class SurfaceHostTests
                     window.Show();
                     var typewriter = Assert.IsType<Button>(window.FindName("TypewriterButton"));
                     ViewerTestHost.Until(() => typewriter.ActualHeight > 0);
+                    MarkupToolbarAssert.Seamless(typewriter);
+                    MarkupToolbarAssert.Seamless(Assert.IsType<Button>(window.FindName("TextButton")));
+                    MarkupToolbarAssert.Seamless(Assert.IsType<Button>(window.FindName("LineButton")));
+                    MarkupToolbarAssert.Seamless(Assert.IsType<Button>(window.FindName("StampButton")));
                     MarkupToolbarAssert.GroupSeparator(bar, 2, separatorWidth, typewriter.ActualHeight);
                     MarkupToolbarAssert.GroupSeparator(bar, 9, separatorWidth, typewriter.ActualHeight);
                 }
@@ -2122,11 +2128,14 @@ public sealed class SurfaceHostTests
                 var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
                 try
                 {
-                    var size = Assert.IsType<double>(window.FindResource("App.IconSize"));
+                    var size = Assert.IsType<double>(window.FindResource("App.NavIconSize"));
+                    var controlHeight = Assert.IsType<double>(window.FindResource("App.NavControlHeight"));
                     var margin = Assert.IsType<Thickness>(window.FindResource("App.ItemMargin"));
                     var layout = Assert.IsType<StackPanel>(window.FindName("LayoutGroup"));
                     var navigation = Assert.IsType<StackPanel>(window.FindName("NavigationGroup"));
                     var bar = Assert.IsType<Border>(window.FindName("NavigationBar"));
+                    Assert.Equal(22d, size);
+                    Assert.Equal(22d, controlHeight);
                     Assert.Equal(Orientation.Horizontal, layout.Orientation);
                     Assert.Equal(Orientation.Horizontal, navigation.Orientation);
                     Assert.Equal(HorizontalAlignment.Left, layout.HorizontalAlignment);
@@ -2171,6 +2180,12 @@ public sealed class SurfaceHostTests
                     AssertIcon(navigation.Children[9], "LastPageButton", "last-page.png", false, size, margin);
                     AssertIcon(navigation.Children[10], "PreviousViewButton", "previous-view.png", false, size, margin);
                     AssertIcon(navigation.Children[11], "NextViewButton", "next-view.png", false, size, margin);
+                    Assert.Equal(controlHeight, field.Height);
+                    window.Show();
+                    ViewerTestHost.Until(() => field.ActualHeight > 0);
+                    Assert.Equal(controlHeight, field.ActualHeight);
+                    AssertNavControlHeight(layout, controlHeight);
+                    AssertNavControlHeight(navigation, controlHeight);
                 }
                 finally
                 {
@@ -4382,6 +4397,7 @@ public sealed class SurfaceHostTests
         var button = TextBoxChild<Button>(bar, index);
         var image = Assert.IsType<Image>(button.Content);
         Assert.EndsWith(file, image.Source.ToString(), StringComparison.OrdinalIgnoreCase);
+        AssertPropertyIcon(image);
     }
 
     private static TextBox TypewriterFontSize(TypewriterPropertyBar bar)
@@ -4394,6 +4410,22 @@ public sealed class SurfaceHostTests
         var button = Assert.IsType<Button>(bar.FindName(name));
         var image = Assert.IsType<Image>(button.Content);
         Assert.EndsWith(file, image.Source.ToString(), StringComparison.OrdinalIgnoreCase);
+        AssertPropertyIcon(image);
+    }
+
+    private static void AssertPropertyIcon(Image image)
+    {
+        var size = Assert.IsType<double>(image.FindResource("App.PropertyIconHeight"));
+        Assert.Equal(22d, size);
+        Assert.Equal(size, image.Width);
+        Assert.Equal(size, image.Height);
+        Assert.Equal(size, image.ActualWidth);
+        Assert.Equal(size, image.ActualHeight);
+        Assert.Equal(Stretch.None, image.Stretch);
+        Assert.Equal(BitmapScalingMode.NearestNeighbor, RenderOptions.GetBitmapScalingMode(image));
+        var pixels = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.Source);
+        Assert.Equal(22, pixels.PixelWidth);
+        Assert.Equal(22, pixels.PixelHeight);
     }
 
     private static TextBlock? FindTypewriterLabel(TypewriterPropertyBar bar, string text)
@@ -4708,11 +4740,26 @@ public sealed class SurfaceHostTests
         Assert.Equal(name, button.Name);
         Assert.Equal(enabled, button.IsEnabled);
         Assert.Equal(margin, button.Margin);
+        Assert.Equal(size, button.Height);
         var image = Assert.IsType<Image>(button.Content);
         Assert.Equal(size, image.Width);
         Assert.Equal(size, image.Height);
+        Assert.Equal(Stretch.None, image.Stretch);
         var bitmap = Assert.IsType<BitmapImage>(image.Source);
         Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(22, bitmap.PixelWidth);
+        Assert.Equal(22, bitmap.PixelHeight);
+    }
+
+    private static void AssertNavControlHeight(Panel panel, double height)
+    {
+        foreach (var child in panel.Children)
+        {
+            if (child is Button or TextBox)
+            {
+                Assert.Equal(height, Assert.IsAssignableFrom<FrameworkElement>(child).ActualHeight);
+            }
+        }
     }
 
     private static void AssertNoRectangles(DependencyObject node)
