@@ -2939,15 +2939,19 @@ public sealed class SurfaceTests
                     page.AddText("Next", 72, 400, "Helvetica", 12);
                 })
                 .Save(path);
-            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
             var markupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
+            var bandsSource = RepoFile("src/Libs/PdfViewer/Surface/BandList.cs");
             Assert.Contains("PageFragment", toolSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Cover(", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
+            Assert.Contains("BandList", markupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("Rect.Union", markupSource, StringComparison.Ordinal);
             AssertNoCharacterBoxApi(toolSource);
             AssertNoCharacterBoxApi(markupSource);
+            AssertNoCharacterBoxApi(bandsSource);
 
             var store = new UIPersistence(storePath);
             Assert.Equal(string.Empty, Read(store, SurfaceHighlightDefaults.ColorKey));
@@ -3231,7 +3235,7 @@ public sealed class SurfaceTests
                     page.AddText("Note", 72, 400, "Helvetica", 8);
                 })
                 .Save(path);
-            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
@@ -3308,7 +3312,7 @@ public sealed class SurfaceTests
                     page.AddText("End", 160, 400, "Helvetica", 24);
                 })
                 .Save(path);
-            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
@@ -3420,7 +3424,7 @@ public sealed class SurfaceTests
                     page.AddText("Next", 72, 400, "Helvetica", 12);
                 })
                 .Save(path);
-            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
             var showAt = toolSource.IndexOf("private void Show", StringComparison.Ordinal);
             Assert.True(showAt >= 0);
             Assert.Contains("HighlightBand.Lines", toolSource[..showAt], StringComparison.Ordinal);
@@ -3621,6 +3625,177 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Strike_through_drag_uses_highlight_bands_and_draws_on_the_marks_layer()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Hello", 72, 520, "Helvetica", 12);
+                    page.AddText("World", 160, 520, "Helvetica", 12);
+                    page.AddText("Next", 72, 400, "Helvetica", 12);
+                })
+                .Save(path);
+            var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
+            var strikeToolSource = RepoFile("src/Libs/PdfViewer/Surface/StrikeThroughTool.cs");
+            var strikeMarkupSource = RepoFile("src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs");
+            var highlightMarkupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
+            Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Lines", strikeToolSource, StringComparison.Ordinal);
+            Assert.Contains("BandList", strikeMarkupSource, StringComparison.Ordinal);
+            Assert.Contains("BandList", highlightMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("Rect.Union", strikeMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("class HighlightMarkup", strikeMarkupSource, StringComparison.Ordinal);
+
+            var store = new UIPersistence(storePath);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
+            Assert.True(defaults.ShowsStroke);
+            Assert.False(defaults.ShowsHighlight);
+            Assert.Equal(Colors.Red, defaults.Color);
+            Assert.Equal(SurfaceStroke.FallbackThickness, defaults.Thickness);
+            Assert.Equal(Colors.Red.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.StrikeThrough)));
+            Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackThickness), Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.StrikeThrough)));
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(3, fragments.Count);
+                var hello = fragments[0];
+                var world = fragments[1];
+                var next = fragments[2];
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
+                var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
+                var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
+                var drag = new Rect(start, end);
+                surface.PointerDown(start);
+                surface.PointerMove(end);
+                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
+                var previewLine = Assert.IsType<LineGeometry>(preview.Geometry);
+                Assert.Equal(drag.Left, previewLine.StartPoint.X, 3);
+                Assert.Equal(drag.Right, previewLine.EndPoint.X, 3);
+                Assert.Equal(drag.Top + (drag.Height / 2), previewLine.StartPoint.Y, 3);
+                Assert.Equal(previewLine.StartPoint.Y, previewLine.EndPoint.Y, 3);
+                Assert.Empty(layer.Items);
+                surface.PointerUp(end);
+                var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(layer.Items));
+                Assert.IsNotType<HighlightMarkup>(strike);
+                Assert.Same(strike, surface.Selected);
+                Assert.Equal(Colors.Red, strike.Color);
+                Assert.Equal(SurfaceStroke.FallbackThickness, strike.Thickness);
+                Assert.Equal(2, strike.Bands.Count);
+                AssertLineBand(strike.Bands[0], hello, world);
+                AssertLineBand(strike.Bands[1], next);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(layer.Highlights.Children);
+                Assert.Equal(2, layer.Marks.Children.Count);
+                Assert.Equal(2, layer.Drawing.Children.Count);
+                AssertStrokeBands(layer, strike);
+                Assert.True(strike.HitTest(Center(hello.Bounds)));
+                Assert.True(strike.HitTest(Center(next.Bounds)));
+                Assert.False(strike.HitsHandle(Center(hello.Bounds)));
+
+                surface.PointerDown(Center(strike.Bands[0]));
+                Assert.Same(strike, surface.Selected);
+                var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
+                Assert.Equal(strike.Bounds, Assert.IsType<RectangleGeometry>(adorners.Geometry).Rect);
+                var shifted = Center(strike.Bands[0]) + new Vector(36, 24);
+                surface.PointerMove(shifted);
+                surface.PointerUp(shifted);
+                AssertLineBand(strike.Bands[0], hello, world);
+                Assert.Single(layer.Items);
+
+                surface.UpdateStroke(strike, Colors.Blue, 5);
+                Assert.Equal(Colors.Blue, strike.Color);
+                Assert.Equal(5, strike.Thickness);
+                Assert.Equal(Colors.Red, defaults.Color);
+                AssertStrokeBands(layer, strike);
+
+                surface.Layer.Clear();
+                surface.Attach(new HighlightTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Highlight), fragments));
+                Draw(surface, Center(next.Bounds), new Point(next.Bounds.Right, Center(next.Bounds).Y));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
+                surface.ClearSelection();
+                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
+                Draw(surface, Center(hello.Bounds), Center(world.Bounds));
+                strike = Assert.IsType<StrikeThroughMarkup>(layer.Items[1]);
+                surface.UpdateStroke(strike, Colors.Blue, 5);
+                Assert.Single(layer.Highlights.Children);
+                Assert.Single(layer.Marks.Children);
+                Assert.Equal(2, layer.Drawing.Children.Count);
+
+                ViewerTestHost.Await(session.SaveAsync());
+                using var loaded = new DocumentSession();
+                ViewerTestHost.Open(loaded, path);
+                var loadedHighlight = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedStrike = Assert.IsType<StrikeThroughMarkup>(loaded.Page(1).Layer.Items[1]);
+                Assert.Equal<Rect>(strike.Bands, loadedStrike.Bands);
+                Assert.Equal(Colors.Blue, loadedStrike.Color);
+                Assert.Equal(5, loadedStrike.Thickness);
+                Assert.Equal<Rect>(highlight.Bands, loadedHighlight.Bands);
+                Assert.Single(loaded.Page(1).Layer.Highlights.Children);
+                Assert.Single(loaded.Page(1).Layer.Marks.Children);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Strike_through_stroke_covers_the_glyph_center()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                var hello = Assert.Single(fragments);
+                var surface = session.Page(1);
+                var view = new SurfacePageView();
+                view.Measure(new Size(820, 720));
+                view.Arrange(new Rect(0, 0, 820, 720));
+                view.Show(surface);
+                view.SetFragments(fragments);
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, defaults, fragments));
+                Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
+                var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
+                var band = Assert.Single(strike.Bands);
+                surface.ClearSelection();
+                view.SetFragments(fragments);
+
+                var bitmap = Render(view, 820, 720);
+                var ink = GlyphInk(surface.Content, hello);
+                var mid = new Rect(band.Left, band.Top + (band.Height / 2) - 1, band.Width, 2);
+                var stroke = StrokePixel(bitmap, mid);
+                Assert.True(stroke.R > 180 && stroke.G < 80 && stroke.B < 80, $"stroke pixel {stroke} is not the strike-through color");
+                Assert.True(ink.Width > 0 && ink.Height > 0);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
@@ -3775,6 +3950,46 @@ public sealed class SurfaceTests
                 visit(Color.FromRgb(pixels[index + 2], pixels[index + 1], pixels[index]));
             }
         }
+    }
+
+    private static void AssertStrokeBands(MarkupLayer layer, StrikeThroughMarkup strike)
+    {
+        Assert.Equal(strike.Bands.Count, layer.Marks.Children.Count);
+        for (var index = 0; index < strike.Bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(layer.Marks.Children[index]);
+            var line = Assert.IsType<LineGeometry>(drawing.Geometry);
+            var band = strike.Bands[index];
+            var y = band.Top + (band.Height / 2);
+            Assert.Equal(band.Left, line.StartPoint.X, 3);
+            Assert.Equal(band.Right, line.EndPoint.X, 3);
+            Assert.Equal(y, line.StartPoint.Y, 3);
+            Assert.Equal(y, line.EndPoint.Y, 3);
+            var pen = Assert.IsType<Pen>(drawing.Pen);
+            Assert.Equal(strike.Thickness, pen.Thickness);
+            var brush = Assert.IsType<SolidColorBrush>(pen.Brush);
+            Assert.Equal(strike.Color, brush.Color);
+            Assert.Null(drawing.Brush);
+        }
+    }
+
+    private static Color StrokePixel(RenderTargetBitmap bitmap, Rect area)
+    {
+        Color? found = null;
+        ForPixels(bitmap, area, color =>
+        {
+            if (found is not null)
+            {
+                return;
+            }
+
+            if (color.R > 180 && color.G < 80 && color.B < 80)
+            {
+                found = color;
+            }
+        });
+        Assert.True(found is Color, $"no strike-through stroke in {area}");
+        return found!.Value;
     }
 
     private static void AssertFilledBands(MarkupLayer layer, HighlightMarkup highlight)

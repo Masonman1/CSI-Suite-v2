@@ -3,105 +3,24 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class HighlightTool : ISurfaceTool
+internal sealed class HighlightTool : BandTool
 {
-    private readonly MarkupLayer _layer;
-    private readonly DrawingGroup _preview;
-    private readonly SurfaceToolDefaults _defaults;
-    private readonly IReadOnlyList<PageFragment> _fragments;
-    private Point? _origin;
-
-    public event Action<IMarkup>? Committed;
-
     public HighlightTool(
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
         IReadOnlyList<PageFragment> fragments)
+        : base(layer, preview, defaults, fragments)
     {
-        ArgumentNullException.ThrowIfNull(layer);
-        ArgumentNullException.ThrowIfNull(preview);
-        ArgumentNullException.ThrowIfNull(defaults);
-        ArgumentNullException.ThrowIfNull(fragments);
-        _layer = layer;
-        _preview = preview;
-        _defaults = defaults;
-        _fragments = fragments;
     }
 
-    public bool Pending => _origin is not null;
-
-    public void PointerDown(Point point)
+    protected override IMarkup Create(IReadOnlyList<Rect> bands)
     {
-        _origin = point;
+        return new HighlightMarkup(bands, Defaults.Color);
     }
 
-    public void PointerMove(Point point)
+    protected override void DrawPreview(DrawingContext context, Rect drag)
     {
-        if (_origin is not Point origin)
-        {
-            return;
-        }
-
-        Show(origin, point);
-    }
-
-    public void PointerUp(Point point)
-    {
-        if (_origin is not Point origin)
-        {
-            return;
-        }
-
-        _origin = null;
-        SurfaceTool.ClearPreview(_preview);
-        if (NearZero(origin, point))
-        {
-            return;
-        }
-
-        var bands = HighlightBand.Lines(_fragments, Drag(origin, point));
-        if (bands.Count == 0)
-        {
-            return;
-        }
-
-        var markup = new HighlightMarkup(bands, _defaults.Color);
-        _layer.Add(markup);
-        _layer.Rebuild();
-        Committed?.Invoke(markup);
-    }
-
-    public void Cancel()
-    {
-        _origin = null;
-        SurfaceTool.ClearPreview(_preview);
-    }
-
-    private void Show(Point origin, Point point)
-    {
-        using var context = _preview.Open();
-        var drag = Drag(origin, point);
-        if (drag.Width <= 0 || drag.Height <= 0)
-        {
-            return;
-        }
-
-        new HighlightMarkup(new[] { drag }, _defaults.Color).Draw(context);
-    }
-
-    private static Rect Drag(Point origin, Point point)
-    {
-        var left = Math.Min(origin.X, point.X);
-        var top = Math.Min(origin.Y, point.Y);
-        var right = Math.Max(origin.X, point.X);
-        var bottom = Math.Max(origin.Y, point.Y);
-        return new Rect(new Point(left, top), new Point(right, bottom));
-    }
-
-    private static bool NearZero(Point origin, Point point)
-    {
-        var drag = Drag(origin, point);
-        return drag.Width < SurfaceHandle.MinimumSize && drag.Height < SurfaceHandle.MinimumSize;
+        new HighlightMarkup(new[] { drag }, Defaults.Color).Draw(context);
     }
 }

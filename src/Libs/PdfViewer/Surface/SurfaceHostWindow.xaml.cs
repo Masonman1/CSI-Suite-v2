@@ -684,6 +684,11 @@ public partial class SurfaceHostWindow : Window
         await SwitchToolAsync(SurfaceToolKind.Highlight);
     }
 
+    private async void OnStrikeThrough(object sender, RoutedEventArgs e)
+    {
+        await SwitchToolAsync(SurfaceToolKind.StrikeThrough);
+    }
+
     private async void OnChooseStamp(StampEntry entry)
     {
         try
@@ -1066,7 +1071,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp() || KeepsCommittedHighlight())
+        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp() || KeepsCommittedBand())
         {
             ExitToIdle();
         }
@@ -1228,14 +1233,19 @@ public partial class SurfaceHostWindow : Window
         return SelectedMarkup() is Surface.StampMarkup markup && page.Layer.Items.Contains(markup);
     }
 
-    private bool KeepsCommittedHighlight()
+    private bool KeepsCommittedBand()
     {
-        if (_idle || _kind != SurfaceToolKind.Highlight)
+        if (_idle)
         {
             return false;
         }
 
-        return SelectedMarkup() is HighlightMarkup;
+        if (_kind == SurfaceToolKind.Highlight)
+        {
+            return SelectedMarkup() is HighlightMarkup;
+        }
+
+        return _kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
     }
 
     private static bool IsBoxedMarkup(IMarkup? markup)
@@ -1296,16 +1306,16 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (defaults.Kind == SurfaceToolKind.Highlight)
+        if (UsesBands(defaults.Kind))
         {
-            _ = AttachHighlightAsync(page, surface, defaults);
+            _ = AttachBandAsync(page, surface, defaults);
             return;
         }
 
         surface.Attach(CreateTool(surface, defaults, []));
     }
 
-    private async Task AttachHighlightAsync(int page, PageSurface surface, SurfaceToolDefaults defaults)
+    private async Task AttachBandAsync(int page, PageSurface surface, SurfaceToolDefaults defaults)
     {
         if (_session is not DocumentSession session)
         {
@@ -1315,17 +1325,17 @@ public partial class SurfaceHostWindow : Window
         var fragments = await session.FragmentsAsync(page);
         await Dispatcher.InvokeAsync(() =>
         {
-            if (_session != session || _active is not SurfaceToolDefaults active || active.Kind != SurfaceToolKind.Highlight)
+            if (_session != session || _active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
             {
                 return;
             }
 
             surface.Attach(CreateTool(surface, defaults, fragments));
-            ShowHighlightFragments(page, fragments);
+            ShowBandFragments(page, fragments);
         }).Task.ConfigureAwait(true);
     }
 
-    private void ShowHighlightFragments(int page, IReadOnlyList<PageFragment> fragments)
+    private void ShowBandFragments(int page, IReadOnlyList<PageFragment> fragments)
     {
         if (_primary is DocumentPane primary && primary.Number == page)
         {
@@ -1387,7 +1397,17 @@ public partial class SurfaceHostWindow : Window
             return new HighlightTool(layer, overlay, defaults, fragments);
         }
 
+        if (defaults.Kind == SurfaceToolKind.StrikeThrough)
+        {
+            return new StrikeThroughTool(layer, overlay, defaults, fragments);
+        }
+
         return new RectangleTool(layer, overlay, defaults);
+    }
+
+    private static bool UsesBands(SurfaceToolKind kind)
+    {
+        return kind is SurfaceToolKind.Highlight or SurfaceToolKind.StrikeThrough;
     }
 
     private void ShowProperties()
@@ -1603,6 +1623,7 @@ public partial class SurfaceHostWindow : Window
         Mark(SelectButton, SurfaceToolKind.Select);
         Mark(HandButton, SurfaceToolKind.Hand);
         Mark(HighlightButton, SurfaceToolKind.Highlight);
+        Mark(StrikeThroughButton, SurfaceToolKind.StrikeThrough);
         Mark(TextButton, SurfaceToolKind.TextBox);
         Mark(TypewriterButton, SurfaceToolKind.Typewriter);
         Mark(CalloutButton, SurfaceToolKind.Callout);

@@ -21,6 +21,7 @@ internal static class SurfaceMarkupFile
     private const string CalloutKind = "Callout";
     private const string StampKind = "Stamp";
     private const string HighlightKind = "Highlight";
+    private const string StrikeThroughKind = "StrikeThrough";
 
     public static byte[] Write(byte[] pdf, IReadOnlyList<PlacedSurfaceMarkup> markups)
     {
@@ -131,10 +132,20 @@ internal static class SurfaceMarkupFile
                 {
                     Kind = HighlightKind,
                     Page = page,
-                    Bands = WrittenBands(highlight)
+                    Bands = WrittenBands(highlight.Bands)
                 };
                 Paint(highlightRecord, highlight.Color);
                 return highlightRecord;
+            case StrikeThroughMarkup strike:
+                var strikeRecord = new ItemRecord
+                {
+                    Kind = StrikeThroughKind,
+                    Page = page,
+                    Bands = WrittenBands(strike.Bands),
+                    Thickness = strike.Thickness
+                };
+                Paint(strikeRecord, strike.Color);
+                return strikeRecord;
             default:
                 throw new InvalidOperationException("The markup cannot be saved.");
         }
@@ -163,6 +174,7 @@ internal static class SurfaceMarkupFile
                 record.Text ?? string.Empty),
             StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
             HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record)),
+            StrikeThroughKind => StrikeThroughMarkup.Restore(ReadBands(record), Stroke(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);
@@ -293,10 +305,10 @@ internal static class SurfaceMarkupFile
         return tips;
     }
 
-    private static List<BandRecord> WrittenBands(HighlightMarkup highlight)
+    private static List<BandRecord> WrittenBands(IReadOnlyList<Rect> source)
     {
-        var bands = new List<BandRecord>(highlight.Bands.Count);
-        foreach (var band in highlight.Bands)
+        var bands = new List<BandRecord>(source.Count);
+        foreach (var band in source)
         {
             bands.Add(new BandRecord
             {

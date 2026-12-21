@@ -32,6 +32,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Arrow", Assert.IsType<Button>(window.FindName("ArrowButton")).Content);
                     Assert.Equal("Cloud", Assert.IsType<Button>(window.FindName("CloudButton")).Content);
                     Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
+                    Assert.Equal("Strike-through", Assert.IsType<Button>(window.FindName("StrikeThroughButton")).Content);
                     Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
                     Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
                     Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
@@ -1108,6 +1109,47 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Surface_host_strike_through_tool_shows_color_and_thickness()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
+                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible
+                        && thickness.Text == InvariantNumber.Text(SurfaceStroke.FallbackThickness));
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(Visibility.Collapsed, text.Visibility);
+                    Assert.Equal(Visibility.Collapsed, callout.Visibility);
+                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("ColorButton")).Background);
+                    Assert.Equal(Colors.Red, swatch.Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Highlight_commit_exits_to_idle_without_selection()
     {
         var settings = TempFiles.NewPath();
@@ -1199,6 +1241,81 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => ReferenceEquals(highlightButton.Background, idleTool));
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     Assert.Equal(Colors.Yellow, markup.Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Strike_through_commit_exits_to_idle_without_selection()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Hello", 72, 520, "Helvetica", 12);
+                    page.AddText("World", 160, 520, "Helvetica", 12);
+                })
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var strikeButton = Assert.IsType<Button>(window.FindName("StrikeThroughButton"));
+                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
+
+                    strikeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible && session.FragmentReads > 0);
+                    var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                    var hello = fragments[0];
+                    var world = fragments[1];
+                    var start = ViewPoint(view, Center(hello.Bounds));
+                    var end = ViewPoint(view, Center(world.Bounds));
+                    ArmHighlight(view, session.Pages[1], start);
+                    view.Move(end);
+                    view.Release(end);
+                    var markup = Assert.IsType<StrikeThroughMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Single(markup.Bands);
+                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+                    Assert.Empty(session.Pages[1].Layer.Highlights.Children);
+                    Assert.Single(session.Pages[1].Layer.Marks.Children);
+                    ViewerTestHost.Until(() => ReferenceEquals(strikeButton.Background, idleTool));
+                    Assert.Equal(Visibility.Collapsed, stroke.Visibility);
+                    Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(Colors.Red, markup.Color);
+                    Assert.Equal(SurfaceStroke.FallbackThickness, markup.Thickness);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

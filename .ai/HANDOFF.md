@@ -1,7 +1,7 @@
-Success: Use the fragment box as the highlight band.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Add a strike-through tool that reuses the existing highlight band calculation.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/BandList.cs, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/HighlightMarkup.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs, src/Libs/PdfViewer/Surface/StrikeThroughTool.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs
 Deviation: none
 Notes for next session:
-- Pointer move still draws only the drag rectangle and does not group lines.
-- Pointer up includes every fragment on a line the drag crosses, even when a fragment sits outside the drag X span.
-- Each line band is the union of that line’s fragment bounds; the tool does not walk the page drawing.
+- BandTool owns the drag rectangle and calls HighlightBand.Lines; preview does not group lines.
+- BandList owns band storage, validation, Bounds, HitTest, Translate, and selection adorners for highlight and strike-through.
+- Strike-through is not HighlightMarkup, so it draws on Marks above text; highlight stays on Highlights behind text.

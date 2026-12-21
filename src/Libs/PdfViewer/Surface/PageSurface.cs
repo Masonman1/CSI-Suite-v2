@@ -553,7 +553,7 @@ internal sealed class PageSurface
                 return;
             }
 
-            if (hit is not HighlightMarkup && !hit.HitsHandle(point))
+            if (hit is not HighlightMarkup && hit is not StrikeThroughMarkup && !hit.HitsHandle(point))
             {
                 _move.Begin(hit, point);
             }

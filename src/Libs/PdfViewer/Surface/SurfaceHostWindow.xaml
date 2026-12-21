@@ -66,6 +66,7 @@
                     <MenuItem Header="Select" Click="OnSelect" />
                     <MenuItem Header="Hand" Click="OnHand" />
                     <MenuItem Header="Highlight" Click="OnHighlight" />
+                    <MenuItem Header="Strike-through" Click="OnStrikeThrough" />
                     <MenuItem Header="Text box" Click="OnTextBox" />
                     <MenuItem Header="Typewriter" Click="OnTypewriter" />
                     <MenuItem Header="Callout" Click="OnCallout" />
@@ -96,6 +97,10 @@
                         Content="Highlight"
                         Style="{StaticResource ToolButton}"
                         Click="OnHighlight" />
+                <Button x:Name="StrikeThroughButton"
+                        Content="Strike-through"
+                        Style="{StaticResource ToolButton}"
+                        Click="OnStrikeThrough" />
                 <Button x:Name="TextButton"
                         Content="Text box"
                         Style="{StaticResource ToolButton}"
