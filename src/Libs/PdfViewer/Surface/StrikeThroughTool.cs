@@ -18,9 +18,4 @@ internal sealed class StrikeThroughTool : BandTool
     {
         return new StrikeThroughMarkup(bands, Defaults.Stroke);
     }
-
-    protected override void DrawPreview(DrawingContext context, Rect drag)
-    {
-        new StrikeThroughMarkup(new[] { drag }, Defaults.Stroke).Draw(context);
-    }
 }

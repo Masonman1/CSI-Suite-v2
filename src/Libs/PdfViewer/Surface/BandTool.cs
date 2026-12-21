@@ -81,8 +81,6 @@ internal abstract class BandTool : ISurfaceTool
 
     protected abstract IMarkup Create(IReadOnlyList<Rect> bands);
 
-    protected abstract void DrawPreview(DrawingContext context, Rect drag);
-
     private void Show(Point origin, Point point)
     {
         using var context = _preview.Open();
@@ -92,7 +90,13 @@ internal abstract class BandTool : ISurfaceTool
             return;
         }
 
-        DrawPreview(context, drag);
+        var bands = HighlightBand.Lines(_fragments, drag);
+        if (bands.Count == 0)
+        {
+            return;
+        }
+
+        Create(bands).Draw(context);
     }
 
     private static Rect Drag(Point origin, Point point)

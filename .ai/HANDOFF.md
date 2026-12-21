@@ -1,7 +1,7 @@
-Success: Hardcode the vertical band offset and remove the temporary control.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/BandOffset.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/HighlightMarkup.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs, src/Libs/PdfViewer/Surface/StrikeThroughTool.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs
+Success: Replace the drag-rectangle preview with a live band preview for highlight and strike-through.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/StrikeThroughTool.cs
 Deviation: none
 Notes for next session:
-- HighlightMarkup and StrikeThroughMarkup draw at offset fraction 0.74.
-- BandOffset.Apply remains the shift owner; stored bands and HighlightBand.Lines stay unchanged.
-- The temporary Offset box and rebuild path are gone.
+- BandTool.Show calls HighlightBand.Lines and Create(bands).Draw on each PointerMove.
+- HighlightMarkup and StrikeThroughMarkup still draw at offset fraction 0.74; HighlightBand.Lines is unchanged.
+- PointerUp still commits the same Lines result the preview drew.

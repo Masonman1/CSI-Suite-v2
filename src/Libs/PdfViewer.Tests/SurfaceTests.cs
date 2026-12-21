@@ -3410,7 +3410,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Highlight_drag_shows_a_simple_preview_then_commits_line_bands()
+    public void Highlight_drag_shows_live_line_bands_then_commits_them()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3425,11 +3425,17 @@ public sealed class SurfaceTests
                 })
                 .Save(path);
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
+            var highlightToolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
+            var bandSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightBand.cs");
             var showAt = toolSource.IndexOf("private void Show", StringComparison.Ordinal);
             Assert.True(showAt >= 0);
             Assert.Contains("HighlightBand.Lines", toolSource[..showAt], StringComparison.Ordinal);
-            Assert.DoesNotContain("HighlightBand.Lines", toolSource[showAt..], StringComparison.Ordinal);
+            Assert.Contains("HighlightBand.Lines", toolSource[showAt..], StringComparison.Ordinal);
+            Assert.Contains("Create(bands).Draw", toolSource[showAt..], StringComparison.Ordinal);
+            Assert.DoesNotContain("DrawPreview", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("DrawPreview", highlightToolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("BandOffset", bandSource, StringComparison.Ordinal);
             var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
             ViewerTestHost.RunSta(() =>
             {
@@ -3445,19 +3451,23 @@ public sealed class SurfaceTests
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
+                var bands = HighlightBand.Lines(fragments, drag);
+                Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
-                Assert.Equal(DrawnBand(drag), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
+                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
+                Assert.NotEqual(DrawnBand(drag), Assert.IsType<RectangleGeometry>(Assert.IsType<GeometryDrawing>(surface.Overlay.Children[0]).Geometry).Rect);
                 Assert.Empty(surface.Layer.Items);
                 surface.PointerUp(end);
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal(2, highlight.Bands.Count);
+                Assert.Equal<Rect>(bands, highlight.Bands);
                 AssertLineBand(highlight.Bands[0], hello, world);
                 AssertLineBand(highlight.Bands[1], next);
                 Assert.NotEqual(drag, highlight.Bands[0]);
                 Assert.NotEqual(drag, highlight.Bands[1]);
                 Assert.Empty(surface.Overlay.Children);
+                AssertFilledBands(surface.Layer, highlight);
             });
         }
         finally
@@ -3499,17 +3509,21 @@ public sealed class SurfaceTests
                 var end = new Point(hello.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
                 Assert.False(world.Bounds.IntersectsWith(drag));
+                var bands = HighlightBand.Lines(fragments, drag);
+                Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
-                Assert.Equal(DrawnBand(drag), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
+                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
+                Assert.True(bands[0].Right > world.Bounds.Left);
                 surface.PointerUp(end);
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal(2, highlight.Bands.Count);
+                Assert.Equal<Rect>(bands, highlight.Bands);
                 AssertLineBand(highlight.Bands[0], hello, world);
                 AssertLineBand(highlight.Bands[1], next);
                 Assert.True(highlight.Bands[0].Right > world.Bounds.Left);
                 Assert.Empty(surface.Overlay.Children);
+                AssertFilledBands(surface.Layer, highlight);
             });
         }
         finally
@@ -3568,7 +3582,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Highlight_preview_and_commit_complete_without_walking_the_page()
+    public void Highlight_preview_and_commit_complete_on_a_dense_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3601,17 +3615,21 @@ public sealed class SurfaceTests
                 surface.PointerDown(start);
                 var mid = new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2);
                 surface.PointerMove(mid);
-                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
-                Assert.Equal(DrawnBand(new Rect(start, mid)), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
+                var midBands = HighlightBand.Lines(fragments, new Rect(start, mid));
+                Assert.NotEmpty(midBands);
+                AssertHighlightPreview(surface.Overlay, midBands, defaults.Color);
                 surface.PointerMove(end);
-                preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
-                Assert.Equal(DrawnBand(new Rect(start, end)), Assert.IsType<RectangleGeometry>(preview.Geometry).Rect);
+                var bands = HighlightBand.Lines(fragments, new Rect(start, end));
+                Assert.Equal(40, bands.Count);
+                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
                 surface.PointerUp(end);
                 clock.Stop();
                 Assert.True(clock.ElapsedMilliseconds < 1000, $"highlight drag took {clock.ElapsedMilliseconds} ms");
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal(40, highlight.Bands.Count);
+                Assert.Equal<Rect>(bands, highlight.Bands);
                 Assert.Empty(surface.Overlay.Children);
+                AssertFilledBands(surface.Layer, highlight);
                 foreach (var band in highlight.Bands)
                 {
                     Assert.True(band.Width > 0 && band.Height > 0);
@@ -3646,6 +3664,7 @@ public sealed class SurfaceTests
             var highlightMarkupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Lines", strikeToolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("DrawPreview", strikeToolSource, StringComparison.Ordinal);
             Assert.Contains("BandList", strikeMarkupSource, StringComparison.Ordinal);
             Assert.Contains("BandList", highlightMarkupSource, StringComparison.Ordinal);
             Assert.DoesNotContain("Rect.Union", strikeMarkupSource, StringComparison.Ordinal);
@@ -3675,14 +3694,11 @@ public sealed class SurfaceTests
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
+                var bands = HighlightBand.Lines(fragments, drag);
+                Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                var preview = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Overlay.Children));
-                var previewLine = Assert.IsType<LineGeometry>(preview.Geometry);
-                Assert.Equal(drag.Left, previewLine.StartPoint.X, 3);
-                Assert.Equal(drag.Right, previewLine.EndPoint.X, 3);
-                Assert.Equal(DrawnBand(drag).Top + (drag.Height / 2), previewLine.StartPoint.Y, 3);
-                Assert.Equal(previewLine.StartPoint.Y, previewLine.EndPoint.Y, 3);
+                AssertStrikePreview(surface.Overlay, bands, defaults.Color, defaults.Thickness);
                 Assert.Empty(layer.Items);
                 surface.PointerUp(end);
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(layer.Items));
@@ -3691,6 +3707,7 @@ public sealed class SurfaceTests
                 Assert.Equal(Colors.Red, strike.Color);
                 Assert.Equal(SurfaceStroke.FallbackThickness, strike.Thickness);
                 Assert.Equal(2, strike.Bands.Count);
+                Assert.Equal<Rect>(bands, strike.Bands);
                 AssertLineBand(strike.Bands[0], hello, world);
                 AssertLineBand(strike.Bands[1], next);
                 Assert.Empty(surface.Overlay.Children);
@@ -4078,6 +4095,42 @@ public sealed class SurfaceTests
             Assert.Equal(highlight.Color, brush.Color);
             Assert.Equal(opacity, brush.Opacity);
             Assert.Null(drawing.Pen);
+        }
+    }
+
+    private static void AssertHighlightPreview(DrawingGroup overlay, IReadOnlyList<Rect> bands, Color color)
+    {
+        Assert.Equal(bands.Count, overlay.Children.Count);
+        var opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
+        for (var index = 0; index < bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(overlay.Children[index]);
+            Assert.Equal(DrawnBand(bands[index]), Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
+            var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
+            Assert.Equal(color, brush.Color);
+            Assert.Equal(opacity, brush.Opacity);
+            Assert.Null(drawing.Pen);
+        }
+    }
+
+    private static void AssertStrikePreview(DrawingGroup overlay, IReadOnlyList<Rect> bands, Color color, double thickness)
+    {
+        Assert.Equal(bands.Count, overlay.Children.Count);
+        for (var index = 0; index < bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(overlay.Children[index]);
+            var line = Assert.IsType<LineGeometry>(drawing.Geometry);
+            var drawn = DrawnBand(bands[index]);
+            var y = drawn.Top + (drawn.Height / 2);
+            Assert.Equal(drawn.Left, line.StartPoint.X, 3);
+            Assert.Equal(drawn.Right, line.EndPoint.X, 3);
+            Assert.Equal(y, line.StartPoint.Y, 3);
+            Assert.Equal(y, line.EndPoint.Y, 3);
+            var pen = Assert.IsType<Pen>(drawing.Pen);
+            Assert.Equal(thickness, pen.Thickness);
+            var brush = Assert.IsType<SolidColorBrush>(pen.Brush);
+            Assert.Equal(color, brush.Color);
+            Assert.Null(drawing.Brush);
         }
     }
 

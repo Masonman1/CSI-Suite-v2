@@ -18,9 +18,4 @@ internal sealed class HighlightTool : BandTool
     {
         return new HighlightMarkup(bands, Defaults.Color);
     }
-
-    protected override void DrawPreview(DrawingContext context, Rect drag)
-    {
-        new HighlightMarkup(new[] { drag }, Defaults.Color).Draw(context);
-    }
 }
