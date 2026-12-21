@@ -142,7 +142,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        DocumentSession? session = new DocumentSession();
+        DocumentSession? session = new DocumentSession(_bandOffset);
         try
         {
             await session.LoadAsync(path);
@@ -965,14 +965,13 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        var delta = entered - _bandOffset.Value;
         if (!_bandOffset.TrySet(entered))
         {
             ShowProperties();
             return;
         }
 
-        _session?.ShiftBandOffset(delta);
+        _session?.RebuildBandOffset();
         ShowProperties();
         Fault.Text = string.Empty;
     }

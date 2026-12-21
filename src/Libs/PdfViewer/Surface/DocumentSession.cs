@@ -21,13 +21,27 @@ internal sealed class DocumentSession : IDisposable
     private readonly VectorPage _vector = new();
     private readonly StaScheduler _sta = new();
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly BandOffset _bandOffset;
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
     private bool _disposed;
 
+    internal DocumentSession()
+        : this(new BandOffset())
+    {
+    }
+
+    internal DocumentSession(BandOffset bandOffset)
+    {
+        ArgumentNullException.ThrowIfNull(bandOffset);
+        _bandOffset = bandOffset;
+    }
+
     public string? Path => _path;
+
+    internal BandOffset BandOffset => _bandOffset;
 
     public int PageCount => _pageCount;
 
@@ -82,28 +96,11 @@ internal sealed class DocumentSession : IDisposable
         return surface;
     }
 
-    internal void ShiftBandOffset(double offset)
+    internal void RebuildBandOffset()
     {
-        if (!BandOffset.IsValue(offset) || offset == 0)
-        {
-            return;
-        }
-
         foreach (var surface in _pages.Values)
         {
-            surface.ShiftBandOffset(offset);
-        }
-
-        var shift = new Vector(0, offset);
-        foreach (var items in _pending.Values)
-        {
-            foreach (var item in items)
-            {
-                if (item is HighlightMarkup or StrikeThroughMarkup)
-                {
-                    item.Translate(shift);
-                }
-            }
+            surface.RebuildBandOffset();
         }
     }
 
@@ -130,7 +127,7 @@ internal sealed class DocumentSession : IDisposable
             _vector.Open(pdf);
             var count = _vector.Document.PageCount;
             var bookmarks = PdfOutline.Read(_vector.Document);
-            var markups = SurfaceMarkupFile.Read(pdf);
+            var markups = SurfaceMarkupFile.Read(pdf, _bandOffset);
             Size first = default;
             if (count > 0)
             {

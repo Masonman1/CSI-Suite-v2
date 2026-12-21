@@ -3808,10 +3808,14 @@ public sealed class SurfaceTests
                 .Save(path);
             var bandSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightBand.cs");
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/BandTool.cs");
+            var highlightMarkupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
+            var strikeMarkupSource = RepoFile("src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs");
             var offsetSource = RepoFile("src/Libs/PdfViewer/Surface/BandOffset.cs");
             Assert.DoesNotContain("BandOffset", bandSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
-            Assert.Contains("_offset.Apply", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("_offset.Apply", toolSource, StringComparison.Ordinal);
+            Assert.Contains("_offset.Apply", highlightMarkupSource, StringComparison.Ordinal);
+            Assert.Contains("_offset.Apply", strikeMarkupSource, StringComparison.Ordinal);
             Assert.Contains("Rect.Offset", offsetSource, StringComparison.Ordinal);
 
             var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
@@ -3823,31 +3827,47 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
                 var surface = session.Page(1);
-                var offset = new BandOffset();
-                Assert.True(offset.TrySet(4));
+                var offset = session.BandOffset;
+                Assert.Equal(BandOffset.Center, offset.Value);
                 surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments, offset));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var highlightBand = Assert.Single(highlight.Bands);
                 Assert.Equal(hello.Bounds.Left, highlightBand.Left, 3);
                 Assert.Equal(hello.Bounds.Right, highlightBand.Right, 3);
-                Assert.Equal(hello.Bounds.Top + 4, highlightBand.Top, 3);
-                Assert.Equal(hello.Bounds.Bottom + 4, highlightBand.Bottom, 3);
+                Assert.Equal(hello.Bounds.Top, highlightBand.Top, 3);
+                Assert.Equal(hello.Bounds.Bottom, highlightBand.Bottom, 3);
                 AssertFilledBands(surface.Layer, highlight);
 
-                surface.Layer.Clear();
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments, offset));
-                Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
-                var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
-                var strikeBand = Assert.Single(strike.Bands);
-                Assert.Equal(hello.Bounds.Top + 4, strikeBand.Top, 3);
-                Assert.Equal(hello.Bounds.Bottom + 4, strikeBand.Bottom, 3);
-                AssertStrokeBands(surface.Layer, strike);
+                Assert.True(offset.TrySet(0));
+                session.RebuildBandOffset();
+                Assert.Equal(hello.Bounds.Top, Assert.Single(highlight.Bands).Top, 3);
+                AssertOffsetFill(surface.Layer, highlight, offset);
+                var topFill = Assert.IsType<RectangleGeometry>(Assert.IsType<GeometryDrawing>(Assert.Single(surface.Layer.Highlights.Children)).Geometry).Rect;
+                Assert.Equal(highlightBand.Top - (highlightBand.Height / 2), topFill.Top, 3);
 
-                session.ShiftBandOffset(3);
-                Assert.Equal(hello.Bounds.Top + 7, Assert.Single(strike.Bands).Top, 3);
-                AssertStrokeBands(surface.Layer, strike);
-                Assert.True(strike.HitTest(new Point(Center(hello.Bounds).X, Center(hello.Bounds).Y + 7)));
+                surface.ClearSelection();
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments, offset));
+                Draw(surface, new Point(hello.Bounds.Left - 8, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
+                var strike = Assert.IsType<StrikeThroughMarkup>(surface.Layer.Items[1]);
+                var strikeBand = Assert.Single(strike.Bands);
+                Assert.Equal(hello.Bounds.Top, strikeBand.Top, 3);
+                Assert.Equal(hello.Bounds.Bottom, strikeBand.Bottom, 3);
+                AssertOffsetStroke(surface.Layer, strike, offset);
+                var topLine = Assert.IsType<LineGeometry>(Assert.IsType<GeometryDrawing>(surface.Layer.Marks.Children[0]).Geometry);
+                Assert.Equal(strikeBand.Top, topLine.StartPoint.Y, 3);
+
+                Assert.True(offset.TrySet(1));
+                session.RebuildBandOffset();
+                Assert.Equal(hello.Bounds.Top, Assert.Single(highlight.Bands).Top, 3);
+                Assert.Equal(hello.Bounds.Top, Assert.Single(strike.Bands).Top, 3);
+                AssertOffsetFill(surface.Layer, highlight, offset);
+                AssertOffsetStroke(surface.Layer, strike, offset);
+                var bottomFill = Assert.IsType<RectangleGeometry>(Assert.IsType<GeometryDrawing>(Assert.Single(surface.Layer.Highlights.Children)).Geometry).Rect;
+                Assert.Equal(highlightBand.Top + (highlightBand.Height / 2), bottomFill.Top, 3);
+                var bottomLine = Assert.IsType<LineGeometry>(Assert.IsType<GeometryDrawing>(surface.Layer.Marks.Children[0]).Geometry);
+                Assert.Equal(strikeBand.Bottom, bottomLine.StartPoint.Y, 3);
+                Assert.True(strike.HitTest(Center(hello.Bounds)));
             });
         }
         finally
@@ -4031,6 +4051,32 @@ public sealed class SurfaceTests
             var brush = Assert.IsType<SolidColorBrush>(pen.Brush);
             Assert.Equal(strike.Color, brush.Color);
             Assert.Null(drawing.Brush);
+        }
+    }
+
+    private static void AssertOffsetFill(MarkupLayer layer, HighlightMarkup highlight, BandOffset offset)
+    {
+        Assert.Equal(highlight.Bands.Count, layer.Highlights.Children.Count);
+        for (var index = 0; index < highlight.Bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(layer.Highlights.Children[index]);
+            Assert.Equal(offset.Apply(highlight.Bands[index]), Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
+        }
+    }
+
+    private static void AssertOffsetStroke(MarkupLayer layer, StrikeThroughMarkup strike, BandOffset offset)
+    {
+        Assert.Equal(strike.Bands.Count, layer.Marks.Children.Count);
+        for (var index = 0; index < strike.Bands.Count; index++)
+        {
+            var drawing = Assert.IsType<GeometryDrawing>(layer.Marks.Children[index]);
+            var line = Assert.IsType<LineGeometry>(drawing.Geometry);
+            var drawn = offset.Apply(strike.Bands[index]);
+            var y = drawn.Top + (drawn.Height / 2);
+            Assert.Equal(drawn.Left, line.StartPoint.X, 3);
+            Assert.Equal(drawn.Right, line.EndPoint.X, 3);
+            Assert.Equal(y, line.StartPoint.Y, 3);
+            Assert.Equal(y, line.EndPoint.Y, 3);
         }
     }
 

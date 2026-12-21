@@ -30,9 +30,10 @@ internal static class SurfaceMarkupFile
         return PdfPayload.Write(pdf, EntryName, PayloadName, Payload(markups));
     }
 
-    public static IReadOnlyList<PlacedSurfaceMarkup> Read(byte[] pdf)
+    public static IReadOnlyList<PlacedSurfaceMarkup> Read(byte[] pdf, BandOffset offset)
     {
         ArgumentNullException.ThrowIfNull(pdf);
+        ArgumentNullException.ThrowIfNull(offset);
         var payload = PdfPayload.Read(pdf, EntryName, PayloadName);
         if (payload is null)
         {
@@ -57,7 +58,7 @@ internal static class SurfaceMarkupFile
         var markups = new List<PlacedSurfaceMarkup>(file.Items.Count);
         foreach (var item in file.Items)
         {
-            markups.Add(Placed(item));
+            markups.Add(Placed(item, offset));
         }
 
         return markups;
@@ -151,7 +152,7 @@ internal static class SurfaceMarkupFile
         }
     }
 
-    private static PlacedSurfaceMarkup Placed(ItemRecord record)
+    private static PlacedSurfaceMarkup Placed(ItemRecord record, BandOffset offset)
     {
         if (record.Page < 1)
         {
@@ -173,8 +174,8 @@ internal static class SurfaceMarkupFile
                 new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
                 record.Text ?? string.Empty),
             StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
-            HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record)),
-            StrikeThroughKind => StrikeThroughMarkup.Restore(ReadBands(record), Stroke(record)),
+            HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record), offset),
+            StrikeThroughKind => StrikeThroughMarkup.Restore(ReadBands(record), Stroke(record), offset),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
         return new PlacedSurfaceMarkup(record.Page, markup);

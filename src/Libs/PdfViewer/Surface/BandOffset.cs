@@ -4,7 +4,9 @@ namespace PdfViewer;
 
 internal sealed class BandOffset
 {
-    public double Value { get; private set; }
+    public const double Center = 0.5;
+
+    public double Value { get; private set; } = Center;
 
     public static bool IsValue(double value)
     {
@@ -22,16 +24,9 @@ internal sealed class BandOffset
         return true;
     }
 
-    public IReadOnlyList<Rect> Apply(IReadOnlyList<Rect> bands)
+    public Rect Apply(Rect band)
     {
-        ArgumentNullException.ThrowIfNull(bands);
-        var shifted = new Rect[bands.Count];
-        var offset = new Vector(0, Value);
-        for (var index = 0; index < bands.Count; index++)
-        {
-            shifted[index] = Rect.Offset(bands[index], offset);
-        }
-
-        return shifted;
+        var shift = (Value - Center) * band.Height;
+        return Rect.Offset(band, new Vector(0, shift));
     }
 }

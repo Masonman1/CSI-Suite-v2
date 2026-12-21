@@ -275,22 +275,8 @@ internal sealed class PageSurface
         }
     }
 
-    public void ShiftBandOffset(double offset)
+    public void RebuildBandOffset()
     {
-        if (!BandOffset.IsValue(offset) || offset == 0)
-        {
-            return;
-        }
-
-        var shift = new Vector(0, offset);
-        foreach (var item in _layer.Items)
-        {
-            if (item is HighlightMarkup or StrikeThroughMarkup)
-            {
-                item.Translate(shift);
-            }
-        }
-
         _layer.Rebuild();
         if (!IsEditing && Selected is HighlightMarkup or StrikeThroughMarkup)
         {

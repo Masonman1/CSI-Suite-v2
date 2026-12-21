@@ -1179,7 +1179,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Visible && session.FragmentReads > 0);
-                    Assert.Equal(InvariantNumber.Text(0), offsetBox.Text);
+                    Assert.Equal(InvariantNumber.Text(BandOffset.Center), offsetBox.Text);
                     var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                     var hello = Assert.Single(fragments);
                     var start = ViewPoint(view, new Point(hello.Bounds.Left, Center(hello.Bounds).Y));
@@ -1188,16 +1188,20 @@ public sealed class SurfaceHostTests
                     view.Move(end);
                     view.Release(end);
                     var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(session.Pages[1].Layer.Items));
-                    var originalTop = Assert.Single(highlight.Bands).Top;
-                    Assert.Equal(hello.Bounds.Top, originalTop, 3);
+                    var highlightBand = Assert.Single(highlight.Bands);
+                    Assert.Equal(hello.Bounds.Top, highlightBand.Top, 3);
+                    var fill = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Highlights.Children));
+                    Assert.Equal(highlightBand, Assert.IsType<RectangleGeometry>(fill.Geometry).Rect);
 
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Visible);
-                    offsetBox.Text = InvariantNumber.Text(4);
+                    offsetBox.Text = InvariantNumber.Text(0);
                     offsetBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    Assert.Equal(originalTop + 4, Assert.Single(highlight.Bands).Top, 3);
-                    var fill = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Highlights.Children));
-                    Assert.Equal(Assert.Single(highlight.Bands), Assert.IsType<RectangleGeometry>(fill.Geometry).Rect);
+                    Assert.Equal(hello.Bounds.Top, Assert.Single(highlight.Bands).Top, 3);
+                    fill = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Highlights.Children));
+                    var topFill = Assert.IsType<RectangleGeometry>(fill.Geometry).Rect;
+                    Assert.Equal(highlightBand.Top - (highlightBand.Height / 2), topFill.Top, 3);
+                    Assert.Equal(highlightBand.Height, topFill.Height, 3);
 
                     Assert.IsType<Button>(window.FindName("SelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Collapsed);
@@ -1209,24 +1213,29 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Visible
                         && Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
-                    Assert.Equal(InvariantNumber.Text(4), offsetBox.Text);
+                    Assert.Equal(InvariantNumber.Text(0), offsetBox.Text);
                     var strikeStart = ViewPoint(view, new Point(hello.Bounds.Left - 8, Center(hello.Bounds).Y));
                     ArmHighlight(view, session.Pages[1], strikeStart);
                     view.Move(end);
                     view.Release(end);
                     var strike = Assert.IsType<StrikeThroughMarkup>(session.Pages[1].Layer.Items[1]);
-                    Assert.Equal(hello.Bounds.Top + 4, Assert.Single(strike.Bands).Top, 3);
+                    var strikeBand = Assert.Single(strike.Bands);
+                    Assert.Equal(hello.Bounds.Top, strikeBand.Top, 3);
+                    var createdStroke = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Marks.Children));
+                    Assert.Equal(strikeBand.Top, Assert.IsType<LineGeometry>(createdStroke.Geometry).StartPoint.Y, 3);
 
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Visible);
-                    offsetBox.Text = InvariantNumber.Text(-2);
+                    offsetBox.Text = InvariantNumber.Text(1);
                     offsetBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    Assert.Equal(originalTop - 2, Assert.Single(highlight.Bands).Top, 3);
-                    Assert.Equal(hello.Bounds.Top - 2, Assert.Single(strike.Bands).Top, 3);
+                    Assert.Equal(hello.Bounds.Top, Assert.Single(highlight.Bands).Top, 3);
+                    Assert.Equal(hello.Bounds.Top, Assert.Single(strike.Bands).Top, 3);
+                    fill = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Highlights.Children));
+                    var bottomFill = Assert.IsType<RectangleGeometry>(fill.Geometry).Rect;
+                    Assert.Equal(highlightBand.Top + (highlightBand.Height / 2), bottomFill.Top, 3);
                     var stroke = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Marks.Children));
                     var line = Assert.IsType<LineGeometry>(stroke.Geometry);
-                    var band = Assert.Single(strike.Bands);
-                    Assert.Equal(band.Top + (band.Height / 2), line.StartPoint.Y, 3);
+                    Assert.Equal(strikeBand.Bottom, line.StartPoint.Y, 3);
 
                     Assert.IsType<Button>(window.FindName("SelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => offsetPanel.Visibility == Visibility.Collapsed);
