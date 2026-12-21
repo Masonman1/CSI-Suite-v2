@@ -2,31 +2,13 @@ using System.Windows;
 
 namespace PdfViewer;
 
-internal sealed class BandOffset
+internal static class BandOffset
 {
-    public const double Center = 0.5;
+    private const double Center = 0.5;
 
-    public double Value { get; private set; } = Center;
-
-    public static bool IsValue(double value)
+    internal static Rect Apply(Rect band, double fraction)
     {
-        return double.IsFinite(value);
-    }
-
-    public bool TrySet(double value)
-    {
-        if (!IsValue(value))
-        {
-            return false;
-        }
-
-        Value = value;
-        return true;
-    }
-
-    public Rect Apply(Rect band)
-    {
-        var shift = (Value - Center) * band.Height;
+        var shift = (fraction - Center) * band.Height;
         return Rect.Offset(band, new Vector(0, shift));
     }
 }

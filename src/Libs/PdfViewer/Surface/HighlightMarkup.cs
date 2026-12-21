@@ -5,16 +5,15 @@ namespace PdfViewer;
 
 internal sealed class HighlightMarkup : IMarkup
 {
+    private const double OffsetFraction = 0.74;
+
     private readonly BandList _bands;
-    private readonly BandOffset _offset;
     private Color _color;
 
-    public HighlightMarkup(IReadOnlyList<Rect> bands, Color color, BandOffset offset)
+    public HighlightMarkup(IReadOnlyList<Rect> bands, Color color)
     {
-        ArgumentNullException.ThrowIfNull(offset);
         _bands = new BandList(bands);
         _color = color;
-        _offset = offset;
     }
 
     public Color Color => _color;
@@ -53,7 +52,7 @@ internal sealed class HighlightMarkup : IMarkup
         brush.Freeze();
         foreach (var band in _bands.Bands)
         {
-            context.DrawRectangle(brush, null, _offset.Apply(band));
+            context.DrawRectangle(brush, null, BandOffset.Apply(band, OffsetFraction));
         }
     }
 
@@ -62,8 +61,8 @@ internal sealed class HighlightMarkup : IMarkup
         return _bands.Adorners();
     }
 
-    internal static HighlightMarkup Restore(IReadOnlyList<Rect> bands, Color color, BandOffset offset)
+    internal static HighlightMarkup Restore(IReadOnlyList<Rect> bands, Color color)
     {
-        return new HighlightMarkup(bands, color, offset);
+        return new HighlightMarkup(bands, color);
     }
 }

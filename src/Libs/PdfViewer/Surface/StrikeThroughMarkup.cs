@@ -5,15 +5,14 @@ namespace PdfViewer;
 
 internal sealed class StrikeThroughMarkup : StrokeMarkup
 {
-    private readonly BandList _bands;
-    private readonly BandOffset _offset;
+    private const double OffsetFraction = 0.74;
 
-    public StrikeThroughMarkup(IReadOnlyList<Rect> bands, SurfaceStroke stroke, BandOffset offset)
+    private readonly BandList _bands;
+
+    public StrikeThroughMarkup(IReadOnlyList<Rect> bands, SurfaceStroke stroke)
         : base(stroke)
     {
-        ArgumentNullException.ThrowIfNull(offset);
         _bands = new BandList(bands);
-        _offset = offset;
     }
 
     public IReadOnlyList<Rect> Bands => _bands.Bands;
@@ -41,7 +40,7 @@ internal sealed class StrikeThroughMarkup : StrokeMarkup
         var pen = StrokePen();
         foreach (var band in _bands.Bands)
         {
-            var drawn = _offset.Apply(band);
+            var drawn = BandOffset.Apply(band, OffsetFraction);
             var y = drawn.Top + (drawn.Height / 2);
             context.DrawLine(pen, new Point(drawn.Left, y), new Point(drawn.Right, y));
         }
@@ -52,8 +51,8 @@ internal sealed class StrikeThroughMarkup : StrokeMarkup
         return _bands.Adorners();
     }
 
-    internal static StrikeThroughMarkup Restore(IReadOnlyList<Rect> bands, SurfaceStroke stroke, BandOffset offset)
+    internal static StrikeThroughMarkup Restore(IReadOnlyList<Rect> bands, SurfaceStroke stroke)
     {
-        return new StrikeThroughMarkup(bands, stroke, offset);
+        return new StrikeThroughMarkup(bands, stroke);
     }
 }

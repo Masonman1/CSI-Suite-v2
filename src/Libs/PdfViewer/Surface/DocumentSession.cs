@@ -21,27 +21,13 @@ internal sealed class DocumentSession : IDisposable
     private readonly VectorPage _vector = new();
     private readonly StaScheduler _sta = new();
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
-    private readonly BandOffset _bandOffset;
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
     private bool _disposed;
 
-    internal DocumentSession()
-        : this(new BandOffset())
-    {
-    }
-
-    internal DocumentSession(BandOffset bandOffset)
-    {
-        ArgumentNullException.ThrowIfNull(bandOffset);
-        _bandOffset = bandOffset;
-    }
-
     public string? Path => _path;
-
-    internal BandOffset BandOffset => _bandOffset;
 
     public int PageCount => _pageCount;
 
@@ -96,14 +82,6 @@ internal sealed class DocumentSession : IDisposable
         return surface;
     }
 
-    internal void RebuildBandOffset()
-    {
-        foreach (var surface in _pages.Values)
-        {
-            surface.RebuildBandOffset();
-        }
-    }
-
     public async Task LoadAsync(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -127,7 +105,7 @@ internal sealed class DocumentSession : IDisposable
             _vector.Open(pdf);
             var count = _vector.Document.PageCount;
             var bookmarks = PdfOutline.Read(_vector.Document);
-            var markups = SurfaceMarkupFile.Read(pdf, _bandOffset);
+            var markups = SurfaceMarkupFile.Read(pdf);
             Size first = default;
             if (count > 0)
             {

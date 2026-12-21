@@ -5,27 +5,22 @@ namespace PdfViewer;
 
 internal sealed class StrikeThroughTool : BandTool
 {
-    private readonly BandOffset _offset;
-
     public StrikeThroughTool(
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
-        IReadOnlyList<PageFragment> fragments,
-        BandOffset offset)
+        IReadOnlyList<PageFragment> fragments)
         : base(layer, preview, defaults, fragments)
     {
-        ArgumentNullException.ThrowIfNull(offset);
-        _offset = offset;
     }
 
     protected override IMarkup Create(IReadOnlyList<Rect> bands)
     {
-        return new StrikeThroughMarkup(bands, Defaults.Stroke, _offset);
+        return new StrikeThroughMarkup(bands, Defaults.Stroke);
     }
 
     protected override void DrawPreview(DrawingContext context, Rect drag)
     {
-        new StrikeThroughMarkup(new[] { drag }, Defaults.Stroke, _offset).Draw(context);
+        new StrikeThroughMarkup(new[] { drag }, Defaults.Stroke).Draw(context);
     }
 }

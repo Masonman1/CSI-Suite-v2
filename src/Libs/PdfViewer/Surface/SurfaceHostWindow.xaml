@@ -261,19 +261,6 @@
                              VerticalAlignment="Center"
                              LostFocus="OnFillOpacity" />
                 </StackPanel>
-                <StackPanel x:Name="BandOffsetProperties"
-                            Grid.Row="1"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Left"
-                            Visibility="Collapsed">
-                    <TextBlock Text="Offset"
-                               VerticalAlignment="Center" />
-                    <TextBox x:Name="BandOffsetBox"
-                             Width="{StaticResource App.NumberWidth}"
-                             Margin="{StaticResource App.ItemMargin}"
-                             VerticalAlignment="Center"
-                             LostFocus="OnBandOffset" />
-                </StackPanel>
             </Grid>
         </Border>
         <TextBlock x:Name="Fault"

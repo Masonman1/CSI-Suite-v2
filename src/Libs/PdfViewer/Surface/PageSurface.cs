@@ -275,15 +275,6 @@ internal sealed class PageSurface
         }
     }
 
-    public void RebuildBandOffset()
-    {
-        _layer.Rebuild();
-        if (!IsEditing && Selected is HighlightMarkup or StrikeThroughMarkup)
-        {
-            _selection.Show(Adorners);
-        }
-    }
-
     public bool TryDisplayedHighlight(SurfaceToolDefaults defaults, out Color color)
     {
         ArgumentNullException.ThrowIfNull(defaults);
