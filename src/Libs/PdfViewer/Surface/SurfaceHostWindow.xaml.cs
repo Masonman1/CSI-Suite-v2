@@ -1206,8 +1206,6 @@ public partial class SurfaceHostWindow : Window
         var select = !_idle && !_textMode && !_zoomMode && _kind == SurfaceToolKind.Select;
         _primary?.ApplyTools(hand, select, _textMode, _zoomMode);
         _second?.ApplyTools(hand, select, _textMode, _zoomMode);
-        Mark(SelectButton, SurfaceToolKind.Select);
-        Mark(HandButton, SurfaceToolKind.Hand);
         Mark(HighlightButton, SurfaceToolKind.Highlight);
         Mark(StrikeThroughButton, SurfaceToolKind.StrikeThrough);
         Mark(TextButton, SurfaceToolKind.TextBox);

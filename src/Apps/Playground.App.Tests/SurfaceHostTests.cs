@@ -27,16 +27,18 @@ public sealed class SurfaceHostTests
                 {
                     Assert.Equal("Playground", window.Title);
                     Assert.IsType<SurfacePageView>(window.FindName("PageView"));
-                    Assert.Equal("Rectangle", Assert.IsType<Button>(window.FindName("RectangleButton")).Content);
-                    Assert.Equal("Line", Assert.IsType<Button>(window.FindName("LineButton")).Content);
-                    Assert.Equal("Arrow", Assert.IsType<Button>(window.FindName("ArrowButton")).Content);
-                    Assert.Equal("Cloud", Assert.IsType<Button>(window.FindName("CloudButton")).Content);
-                    Assert.Equal("Highlight", Assert.IsType<Button>(window.FindName("HighlightButton")).Content);
-                    Assert.Equal("Strike-through", Assert.IsType<Button>(window.FindName("StrikeThroughButton")).Content);
-                    Assert.Equal("Text box", Assert.IsType<Button>(window.FindName("TextButton")).Content);
-                    Assert.Equal("Typewriter", Assert.IsType<Button>(window.FindName("TypewriterButton")).Content);
-                    Assert.Equal("Callout", Assert.IsType<Button>(window.FindName("CalloutButton")).Content);
-                    Assert.Equal("Stamp", Assert.IsType<Button>(window.FindName("StampButton")).Content);
+                    Assert.Equal("Rectangle", MarkupToolbarAssert.Label(window, "RectangleButton"));
+                    Assert.Equal("Line", MarkupToolbarAssert.Label(window, "LineButton"));
+                    Assert.Equal("Arrow", MarkupToolbarAssert.Label(window, "ArrowButton"));
+                    Assert.Equal("Cloud", MarkupToolbarAssert.Label(window, "CloudButton"));
+                    Assert.Equal("Highlight", MarkupToolbarAssert.Label(window, "HighlightButton"));
+                    Assert.Equal("Strike-through", MarkupToolbarAssert.Label(window, "StrikeThroughButton"));
+                    Assert.Equal("Text Box", MarkupToolbarAssert.Label(window, "TextButton"));
+                    Assert.Equal("Typewriter", MarkupToolbarAssert.Label(window, "TypewriterButton"));
+                    Assert.Equal("Callout", MarkupToolbarAssert.Label(window, "CalloutButton"));
+                    Assert.Equal("Stamp", MarkupToolbarAssert.Label(window, "StampButton"));
+                    Assert.Null(window.FindName("SelectButton"));
+                    Assert.Null(window.FindName("HandButton"));
                     Assert.Null(window.FindName("ImportStampButton"));
                     var color = Assert.IsType<Button>(window.FindName("ColorButton"));
                     var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
@@ -48,6 +50,62 @@ public sealed class SurfaceHostTests
                     var brush = Assert.IsType<SolidColorBrush>(color.Background);
                     Assert.Equal(Colors.Red, brush.Color);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_markup_toolbar_shows_the_locked_set()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    var size = Assert.IsType<double>(window.FindResource("App.IconSize"));
+                    var fontSize = Assert.IsType<double>(window.FindResource("App.MarkupLabelFontSize"));
+                    var margin = Assert.IsType<Thickness>(window.FindResource("App.ItemMargin"));
+                    var bar = Assert.IsType<StackPanel>(window.FindName("MarkupBar"));
+                    Assert.Equal(Orientation.Horizontal, bar.Orientation);
+                    Assert.Equal(12, bar.Children.Count);
+                    Assert.Null(window.FindName("SelectButton"));
+                    Assert.Null(window.FindName("HandButton"));
+                    MarkupToolbarAssert.Tool(window, "TypewriterButton", "Typewriter", "typewriter.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "TextButton", "Text Box", "text-box.png", size, fontSize, margin);
+                    Assert.Same(bar.Children[0], window.FindName("TypewriterButton"));
+                    Assert.Same(bar.Children[1], window.FindName("TextButton"));
+                    Assert.Equal(" | ", Assert.IsType<TextBlock>(bar.Children[2]).Text);
+                    MarkupToolbarAssert.Tool(window, "LineButton", "Line", "line.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "ArrowButton", "Arrow", "arrow.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "RectangleButton", "Rectangle", "rectangle.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "CloudButton", "Cloud", "cloud.png", size, fontSize, margin);
+                    Assert.Same(bar.Children[3], window.FindName("LineButton"));
+                    Assert.Same(bar.Children[4], window.FindName("ArrowButton"));
+                    Assert.Same(bar.Children[5], window.FindName("RectangleButton"));
+                    Assert.Same(bar.Children[6], window.FindName("CloudButton"));
+                    Assert.Equal(" | ", Assert.IsType<TextBlock>(bar.Children[7]).Text);
+                    MarkupToolbarAssert.Tool(window, "HighlightButton", "Highlight", "highlight.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "StrikeThroughButton", "Strike-through", "strike-through.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "CalloutButton", "Callout", "callout.png", size, fontSize, margin);
+                    MarkupToolbarAssert.Tool(window, "StampButton", "Stamp", "stamp.png", size, fontSize, margin);
+                    Assert.Same(bar.Children[8], window.FindName("HighlightButton"));
+                    Assert.Same(bar.Children[9], window.FindName("StrikeThroughButton"));
+                    Assert.Same(bar.Children[10], window.FindName("CalloutButton"));
+                    Assert.Same(bar.Children[11], window.FindName("StampButton"));
+                    Assert.Equal(10d, fontSize);
                 }
                 finally
                 {
@@ -1689,7 +1747,7 @@ public sealed class SurfaceHostTests
                         Assert.Equal(markupOrigin, view.TranslatePoint(markup.Bounds.TopLeft, window));
                     }
 
-                    Assert.IsType<Button>(window.FindName("SelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.IsType<Button>(window.FindName("NavSelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     AssertFixed();
                     var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
@@ -1721,7 +1779,7 @@ public sealed class SurfaceHostTests
                         && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Collapsed);
                     AssertFixed();
 
-                    Assert.IsType<Button>(window.FindName("HandButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.IsType<Button>(window.FindName("PanButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     AssertFixed();
 

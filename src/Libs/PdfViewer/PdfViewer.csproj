@@ -41,6 +41,17 @@
     <Resource Include="Assets\Navigation\unsplit.png" />
     <Resource Include="Assets\Navigation\zoom.png" />
     <None Remove="Assets\Navigation\*.png" />
+    <Resource Include="Assets\Markup\arrow.png" />
+    <Resource Include="Assets\Markup\callout.png" />
+    <Resource Include="Assets\Markup\cloud.png" />
+    <Resource Include="Assets\Markup\highlight.png" />
+    <Resource Include="Assets\Markup\line.png" />
+    <Resource Include="Assets\Markup\rectangle.png" />
+    <Resource Include="Assets\Markup\stamp.png" />
+    <Resource Include="Assets\Markup\strike-through.png" />
+    <Resource Include="Assets\Markup\text-box.png" />
+    <Resource Include="Assets\Markup\typewriter.png" />
+    <None Remove="Assets\Markup\*.png" />
   </ItemGroup>
 
   <ItemGroup>

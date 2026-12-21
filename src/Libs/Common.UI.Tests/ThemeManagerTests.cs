@@ -27,6 +27,7 @@ public sealed class ThemeManagerTests
             Assert.Equal(Color.FromRgb(0xF3, 0xF0, 0xE8), background.Color);
             Assert.Equal(Color.FromRgb(0x1A, 0x1A, 0x1A), foreground.Color);
             Assert.Equal(16d, Assert.IsType<double>(resources["App.FontSize"]));
+            Assert.Equal(10d, Assert.IsType<double>(resources["App.MarkupLabelFontSize"]));
             Assert.Equal(280d, Assert.IsType<double>(resources["App.FieldWidth"]));
             Assert.Equal(new Thickness(16), resources["App.Padding"]);
         });
