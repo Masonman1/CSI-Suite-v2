@@ -35,7 +35,8 @@ internal readonly struct SurfaceText
             FallbackVerticalAlignment,
             FallbackFill,
             FallbackFillOpacity,
-            FallbackThickness)
+            FallbackThickness,
+            color)
     {
     }
 
@@ -59,33 +60,8 @@ internal readonly struct SurfaceText
             verticalAlignment,
             FallbackFill,
             FallbackFillOpacity,
-            FallbackThickness)
-    {
-    }
-
-    public SurfaceText(
-        string fontFamily,
-        double fontSize,
-        Color color,
-        bool bold,
-        bool italic,
-        bool underline,
-        HorizontalAlignment horizontalAlignment,
-        VerticalAlignment verticalAlignment,
-        Color fill,
-        double fillOpacity)
-        : this(
-            fontFamily,
-            fontSize,
-            color,
-            bold,
-            italic,
-            underline,
-            horizontalAlignment,
-            verticalAlignment,
-            fill,
-            fillOpacity,
-            FallbackThickness)
+            FallbackThickness,
+            color)
     {
     }
 
@@ -100,7 +76,36 @@ internal readonly struct SurfaceText
         VerticalAlignment verticalAlignment,
         Color fill,
         double fillOpacity,
-        double thickness)
+        Color border)
+        : this(
+            fontFamily,
+            fontSize,
+            color,
+            bold,
+            italic,
+            underline,
+            horizontalAlignment,
+            verticalAlignment,
+            fill,
+            fillOpacity,
+            FallbackThickness,
+            border)
+    {
+    }
+
+    public SurfaceText(
+        string fontFamily,
+        double fontSize,
+        Color color,
+        bool bold,
+        bool italic,
+        bool underline,
+        HorizontalAlignment horizontalAlignment,
+        VerticalAlignment verticalAlignment,
+        Color fill,
+        double fillOpacity,
+        double thickness,
+        Color border)
     {
         if (string.IsNullOrWhiteSpace(fontFamily))
         {
@@ -143,6 +148,7 @@ internal readonly struct SurfaceText
         Fill = fill;
         FillOpacity = fillOpacity;
         Thickness = thickness;
+        Border = border;
     }
 
     public static Color FallbackColor => Colors.Black;
@@ -170,6 +176,8 @@ internal readonly struct SurfaceText
     public double FillOpacity { get; }
 
     public double Thickness { get; }
+
+    public Color Border { get; }
 
     public static bool IsFontSize(double fontSize)
     {

@@ -53,7 +53,10 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="FillOpacityBox" Width="{StaticResource App.NumericWidth}" Text="0" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            <Grid Width="{StaticResource App.NumericWidth}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
+                <TextBox x:Name="FillOpacityBox" Text="0" HorizontalContentAlignment="Center" Padding="{StaticResource App.PropertyLabelMargin}" Height="{StaticResource App.PropertyControlHeight}"/>
+                <TextBlock Text="%" IsHitTestVisible="False" Foreground="#FF555555" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="{StaticResource App.AlignButtonMargin}"/>
+            </Grid>
         </StackPanel>
         <Border x:Name="ScallopSeparator" BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}" Visibility="Collapsed"/>
         <StackPanel x:Name="ScallopGroup" Orientation="Horizontal" Visibility="Collapsed">

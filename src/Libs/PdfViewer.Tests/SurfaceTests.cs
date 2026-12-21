@@ -4643,6 +4643,103 @@ public sealed class SurfaceTests
         }
     }
 
+    [Fact]
+    public void Fill_paints_each_filled_control_and_border_color_leaves_text_alone()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            var cloudDefaults = LoadDefaults(storePath, SurfaceToolKind.Cloud);
+            var textDefaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            var calloutDefaults = LoadDefaults(storePath, SurfaceToolKind.Callout);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+                var commit = new SurfacePropertyCommit();
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
+                Draw(surface, new Point(20, 20), new Point(140, 100));
+                var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
+                Assert.Same(rectangle, surface.Selected);
+                var stroke = rectangle.Color;
+                ViewerTestHost.Await(commit.FillAsync(surface, rectangleDefaults, Colors.Yellow, 100));
+                Assert.Equal(Colors.Yellow, rectangle.Fill);
+                Assert.Equal(100, rectangle.FillOpacity);
+                Assert.Equal(stroke, rectangle.Color);
+                AssertFill(layer.Marks, 0, Colors.Yellow, 100);
+
+                surface.Attach(new CloudTool(layer, surface.Overlay, cloudDefaults));
+                PlaceCloud(surface, new Point(180, 20), new Point(280, 30), new Point(220, 120));
+                var cloud = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                Assert.Same(cloud, surface.Selected);
+                ViewerTestHost.Await(commit.FillAsync(surface, cloudDefaults, Colors.Lime, 50));
+                Assert.Equal(Colors.Lime, cloud.Fill);
+                Assert.Equal(50, cloud.FillOpacity);
+                Assert.Equal(SurfaceStroke.FallbackColor, cloud.Color);
+                Assert.True(HasFill(layer.Marks, Colors.Lime, 50));
+
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, textDefaults));
+                Draw(surface, new Point(20, 160), new Point(180, 240));
+                var box = Assert.IsType<TextBoxMarkup>(layer.Items[2]);
+                Assert.Same(box, surface.Selected);
+                var textColor = box.Color;
+                ViewerTestHost.Await(commit.TextBorderAsync(surface, textDefaults, Colors.Blue));
+                Assert.Equal(textColor, box.Color);
+                Assert.Equal(Colors.Blue, box.Border);
+                Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(DrawnPen(layer, box).Brush).Color);
+                ViewerTestHost.Await(commit.FillAsync(surface, textDefaults, Colors.Aqua, 30));
+                Assert.Equal(Colors.Aqua, box.Fill);
+                Assert.Equal(30, box.FillOpacity);
+                Assert.Equal(textColor, box.Color);
+                Assert.Equal(Colors.Blue, box.Border);
+                Assert.True(HasFill(layer.Marks, Colors.Aqua, 30));
+                ViewerTestHost.Await(commit.TextAsync(surface, textDefaults, box.FontSize, Colors.Green));
+                Assert.Equal(Colors.Green, box.Color);
+                Assert.Equal(Colors.Blue, box.Border);
+                Assert.Equal(Colors.Aqua, box.Fill);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, calloutDefaults));
+                PlaceCallout(surface, new Point(40, 400), new Point(200, 280));
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[3]);
+                Assert.Same(callout, surface.Selected);
+                var calloutText = callout.Color;
+                ViewerTestHost.Await(commit.CalloutAsync(surface, calloutDefaults, callout.Appearance.WithBorder(Colors.Orange)));
+                Assert.Equal(calloutText, callout.Color);
+                Assert.Equal(Colors.Orange, callout.BorderColor);
+                ViewerTestHost.Await(commit.CalloutAsync(surface, calloutDefaults, callout.Appearance.WithFill(Colors.Pink, 60)));
+                Assert.Equal(calloutText, callout.Color);
+                Assert.Equal(Colors.Orange, callout.BorderColor);
+                Assert.Equal(Colors.Pink, callout.FillColor);
+                Assert.Equal(60, callout.FillOpacity);
+                Assert.True(HasFill(layer.Marks, Colors.Pink, 60));
+
+                ViewerTestHost.Await(session.SaveAsync());
+                using var loaded = new DocumentSession();
+                ViewerTestHost.Open(loaded, path);
+                var loadedBox = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[3]);
+                Assert.Equal(Colors.Green, loadedBox.Color);
+                Assert.Equal(Colors.Blue, loadedBox.Border);
+                Assert.Equal(Colors.Aqua, loadedBox.Fill);
+                Assert.Equal(30, loadedBox.FillOpacity);
+                Assert.Equal(calloutText, loadedCallout.Color);
+                Assert.Equal(Colors.Orange, loadedCallout.BorderColor);
+                Assert.Equal(Colors.Pink, loadedCallout.FillColor);
+                Assert.Equal(60, loadedCallout.FillOpacity);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
     private static DocumentPane Pane()
     {
         return new DocumentPane(new Grid(), new SurfacePageView());

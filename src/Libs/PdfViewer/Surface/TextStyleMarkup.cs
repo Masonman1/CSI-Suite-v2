@@ -58,7 +58,8 @@ internal abstract class TextStyleMarkup
             verticalAlignment,
             Style.Fill,
             Style.FillOpacity,
-            Style.Thickness);
+            Style.Thickness,
+            Style.Border);
     }
 
     public virtual void BeginEdit()

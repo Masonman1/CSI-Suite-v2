@@ -15,6 +15,7 @@ internal static class SurfaceTextDefaults
     private const string FillColorName = "FillColor";
     private const string FillOpacityName = "FillOpacity";
     private const string ThicknessName = "Thickness";
+    private const string BorderColorName = "BorderColor";
 
     internal static string FontFamilyKey(SurfaceToolKind kind) => Key(kind, FontFamilyName);
 
@@ -37,6 +38,8 @@ internal static class SurfaceTextDefaults
     internal static string FillOpacityKey => Key(SurfaceToolKind.TextBox, FillOpacityName);
 
     internal static string ThicknessKey => Key(SurfaceToolKind.TextBox, ThicknessName);
+
+    internal static string BorderColorKey => Key(SurfaceToolKind.TextBox, BorderColorName);
 
     internal static async Task<SurfaceText> LoadAsync(
         UIPersistence store,
@@ -90,6 +93,7 @@ internal static class SurfaceTextDefaults
         var fill = SurfaceText.FallbackFill;
         var fillOpacity = SurfaceText.FallbackFillOpacity;
         var thickness = SurfaceText.FallbackThickness;
+        var border = color;
         if (kind == SurfaceToolKind.TextBox)
         {
             fill = await SurfaceValue.LoadColorAsync(
@@ -109,6 +113,11 @@ internal static class SurfaceTextDefaults
                 SurfaceText.FallbackThickness,
                 SurfaceStroke.IsThickness,
                 cancellationToken).ConfigureAwait(false);
+            border = await SurfaceValue.LoadColorAsync(
+                store,
+                BorderColorKey,
+                color,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return new SurfaceText(
@@ -122,7 +131,8 @@ internal static class SurfaceTextDefaults
             vertical,
             fill,
             fillOpacity,
-            thickness);
+            thickness,
+            border);
     }
 
     internal static async Task SaveAsync(
@@ -145,6 +155,7 @@ internal static class SurfaceTextDefaults
             await store.SaveAsync(FillColorKey, text.Fill.ToString(), cancellationToken).ConfigureAwait(false);
             await store.SaveAsync(FillOpacityKey, InvariantNumber.Text(text.FillOpacity), cancellationToken).ConfigureAwait(false);
             await store.SaveAsync(ThicknessKey, InvariantNumber.Text(text.Thickness), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(BorderColorKey, text.Border.ToString(), cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -151,7 +151,8 @@ internal sealed class SurfaceToolDefaults
                 Text.VerticalAlignment,
                 Text.Fill,
                 Text.FillOpacity,
-                Text.Thickness),
+                Text.Thickness,
+                Text.Border),
             cancellationToken);
     }
 
@@ -178,7 +179,8 @@ internal sealed class SurfaceToolDefaults
                     text.VerticalAlignment,
                     fill,
                     fillOpacity,
-                    text.Thickness),
+                    text.Thickness,
+                    text.Border),
                 cancellationToken);
         }
 
@@ -222,7 +224,27 @@ internal sealed class SurfaceToolDefaults
                 Text.VerticalAlignment,
                 Text.Fill,
                 Text.FillOpacity,
-                thickness),
+                thickness,
+                Text.Border),
+            cancellationToken);
+    }
+
+    public Task SetTextBorderAsync(Color border, CancellationToken cancellationToken = default)
+    {
+        return SaveTextAsync(
+            new SurfaceText(
+                Text.FontFamily,
+                Text.FontSize,
+                Text.Color,
+                Text.Bold,
+                Text.Italic,
+                Text.Underline,
+                Text.HorizontalAlignment,
+                Text.VerticalAlignment,
+                Text.Fill,
+                Text.FillOpacity,
+                Text.Thickness,
+                border),
             cancellationToken);
     }
 
@@ -246,7 +268,8 @@ internal sealed class SurfaceToolDefaults
                 verticalAlignment,
                 Text.Fill,
                 Text.FillOpacity,
-                Text.Thickness),
+                Text.Thickness,
+                Text.Border),
             cancellationToken);
     }
 

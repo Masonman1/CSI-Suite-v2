@@ -165,6 +165,29 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    public bool TryViewTextBorder(PageSurface? page, SurfaceToolDefaults? active, out Color border)
+    {
+        border = default;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not TextBoxMarkup box)
+            {
+                return false;
+            }
+
+            border = box.Border;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.TextBox)
+        {
+            return false;
+        }
+
+        border = defaults.Text.Border;
+        return true;
+    }
+
     public bool TryViewBorderThickness(PageSurface? page, SurfaceToolDefaults? active, out double thickness)
     {
         thickness = 0;

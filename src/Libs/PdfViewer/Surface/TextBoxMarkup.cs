@@ -31,6 +31,8 @@ internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFill
 
     public double FillOpacity => Style.FillOpacity;
 
+    public Color Border => Style.Border;
+
     public double Thickness => Style.Thickness;
 
     public Rect Bounds => _bounds;
@@ -103,7 +105,25 @@ internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFill
             Content.VerticalAlignment,
             fill,
             fillOpacity,
-            Style.Thickness);
+            Style.Thickness,
+            Style.Border);
+    }
+
+    public void ApplyBorder(Color border)
+    {
+        Style = new SurfaceText(
+            Style.FontFamily,
+            Content.FontSize,
+            Content.Color,
+            Content.Bold,
+            Content.Italic,
+            Content.Underline,
+            Content.HorizontalAlignment,
+            Content.VerticalAlignment,
+            Style.Fill,
+            Style.FillOpacity,
+            Style.Thickness,
+            border);
     }
 
     public void ApplyThickness(double thickness)
@@ -119,7 +139,8 @@ internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFill
             Content.VerticalAlignment,
             Style.Fill,
             Style.FillOpacity,
-            thickness);
+            thickness,
+            Style.Border);
     }
 
     public override void BeginEdit()
@@ -142,7 +163,7 @@ internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFill
 
     private Pen BorderPen()
     {
-        return new SurfaceStroke(Color, Style.Thickness).CreatePen();
+        return new SurfaceStroke(Style.Border, Style.Thickness).CreatePen();
     }
 
     private static Rect Frame(Point start, Point end, TextContent content)

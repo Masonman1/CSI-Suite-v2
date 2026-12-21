@@ -92,7 +92,8 @@ internal sealed class TypewriterMarkup : TextStyleMarkup, IMarkup, ITextEdit
             Style.VerticalAlignment,
             Style.Fill,
             Style.FillOpacity,
-            Style.Thickness);
+            Style.Thickness,
+            Style.Border);
         Content.Apply(fontSize, color);
     }
 

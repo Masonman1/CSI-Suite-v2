@@ -98,6 +98,8 @@ internal static class SurfaceMarkupFile
                 textBoxRecord.Thickness = box.Thickness;
                 PaintFill(textBoxRecord, box.Fill);
                 textBoxRecord.FillOpacity = box.FillOpacity;
+                PaintBorder(textBoxRecord, box.Border);
+                textBoxRecord.BorderSet = true;
                 return textBoxRecord;
             case TypewriterMarkup typewriter:
                 var typewriterRecord = TextRecord(
@@ -282,7 +284,8 @@ internal static class SurfaceMarkupFile
             content.VerticalAlignment,
             fill,
             fillOpacity,
-            thickness);
+            thickness,
+            content.Color);
     }
 
     private static List<PointRecord> Tips(Surface.CalloutMarkup callout)
@@ -468,6 +471,7 @@ internal static class SurfaceMarkupFile
     {
         var text = Text(record);
         var thickness = SurfaceStroke.IsThickness(record.Thickness) ? record.Thickness : SurfaceText.FallbackThickness;
+        var border = record.BorderSet == true ? Border(record) : text.Color;
         return new SurfaceText(
             text.FontFamily,
             text.FontSize,
@@ -479,7 +483,8 @@ internal static class SurfaceMarkupFile
             text.VerticalAlignment,
             Fill(record),
             FillOpacity(record),
-            thickness);
+            thickness,
+            border);
     }
 
     private static double CalloutThickness(ItemRecord record)
@@ -642,6 +647,8 @@ internal static class SurfaceMarkupFile
         public string? VerticalAlignment { get; set; }
 
         public double Rotation { get; set; }
+
+        public bool? BorderSet { get; set; }
 
         public byte BorderA { get; set; }
 

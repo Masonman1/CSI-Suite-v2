@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Common.Core;
@@ -246,6 +247,26 @@ internal sealed class SurfacePropertyBar
         _calloutAlignCenterButton.Click += OnCalloutAlign;
         _calloutAlignRightButton.Click += OnCalloutAlign;
         _calloutVerticalAlignmentBox.SelectionChanged += OnCalloutVerticalAlignment;
+        foreach (var box in new[]
+        {
+            _textBoxFontSizeBox,
+            _typewriterFontSizeBox,
+            _calloutFontSizeBox,
+            _shapeThicknessBox,
+            _rectCloudThicknessBox,
+            _strikeThicknessBox,
+            _highlightOpacityBox,
+            _textBoxFillOpacityBox,
+            _rectCloudFillOpacityBox,
+            _calloutFillOpacityBox,
+            _rectCloudScallopBox,
+            _shapeArrowSizeBox,
+            _textBoxBorderThicknessBox,
+            _calloutBorderThicknessBox
+        })
+        {
+            box.PreviewKeyDown += OnNumericEnter;
+        }
     }
 
     public void Show()
@@ -259,7 +280,11 @@ internal sealed class SurfacePropertyBar
             {
                 _textBoxBar.Visibility = Visibility.Visible;
                 ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, textBoxColor);
-                ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, textBoxColor);
+                if (_view.TryViewTextBorder(_page(), _active(), out var textBoxBorder))
+                {
+                    ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, textBoxBorder);
+                }
+
                 _textBoxFontSizeBox.Text = InvariantNumber.Text(textBoxSize);
                 ShowVertical(_textBoxVerticalAlignmentBox);
                 if (_view.TryViewFill(_page(), _active(), out var textBoxFill, out var textBoxFillOpacity))
@@ -402,12 +427,16 @@ internal sealed class SurfacePropertyBar
 
     private void OnTextBoxBorderColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
+        if (_refreshing || !_view.TryViewTextBorder(_page(), _active(), out var border))
         {
             return;
         }
 
-        MarkupColorPalette.Open(_textBoxBorderColor, color, chosen => CommitTextColor(fontSize, chosen));
+        MarkupColorPalette.Open(_textBoxBorderColor, border, chosen =>
+        {
+            ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, chosen);
+            _ = _persist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
+        });
     }
 
     private void OnTypewriterTextColor(object sender, RoutedEventArgs e)
@@ -459,7 +488,7 @@ internal sealed class SurfacePropertyBar
         MarkupColorPalette.Open(button, fill, chosen =>
         {
             ShowFillColor(chosen);
-            _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
+            _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
         });
     }
 
@@ -470,7 +499,21 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        MarkupColorPalette.Open(_textBoxFillColor, fill, chosen => CommitTextBoxFill(chosen, opacity));
+        MarkupColorPalette.Open(_textBoxFillColor, fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
+    }
+
+    private void OnNumericEnter(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox box)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)))
+        {
+            box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+        }
     }
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
@@ -908,7 +951,6 @@ internal sealed class SurfacePropertyBar
     private void CommitTextColor(double fontSize, Color chosen)
     {
         ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, chosen);
-        ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, chosen);
         _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
@@ -922,6 +964,16 @@ internal sealed class SurfacePropertyBar
     {
         ShowColor(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, chosen);
         _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
+    }
+
+    private static double ShownFillOpacity(Color chosen, double opacity)
+    {
+        if (chosen.A == 0 || opacity > 0)
+        {
+            return opacity;
+        }
+
+        return SurfaceCallout.MaximumOpacity;
     }
 
     private static void ShowColor(Button button, Line mark, Brush solidBorder, Color color)

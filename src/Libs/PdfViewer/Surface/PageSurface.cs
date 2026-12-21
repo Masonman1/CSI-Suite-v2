@@ -206,6 +206,13 @@ internal sealed class PageSurface
         RefreshMarkup();
     }
 
+    public void UpdateTextBoxBorder(TextBoxMarkup markup, Color border)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyBorder(border);
+        RefreshMarkup();
+    }
+
     public bool TryDisplayedText(SurfaceToolDefaults defaults, out double fontSize, out Color color)
     {
         ArgumentNullException.ThrowIfNull(defaults);

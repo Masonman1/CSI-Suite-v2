@@ -1834,6 +1834,134 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Property_bar_shows_fill_percent_commits_on_enter_and_keeps_border_off_text()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    AssertFillPercent(rectCloudBar);
+
+                    var fill = Assert.IsType<Button>(rectCloudBar.FindName("FillColorSwatch"));
+                    fill.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Yellow;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Rectangle.FillColor", Colors.Yellow.ToString())
+                        && SavedThickness(path, "Surface.Rectangle.FillOpacity", InvariantNumber.Text(SurfaceCallout.MaximumOpacity)), 10000);
+                    Assert.Equal(Colors.Red.ToString(), ReadSaved(path, "Surface.Rectangle.Color"));
+
+                    thickness.Focus();
+                    Assert.True(thickness.IsKeyboardFocused);
+                    thickness.Text = InvariantNumber.Text(8);
+                    RaiseKey(thickness, Key.Enter);
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Rectangle.Thickness", InvariantNumber.Text(8)), 10000);
+
+                    var fillOpacity = Assert.IsType<TextBox>(rectCloudBar.FindName("FillOpacityBox"));
+                    fillOpacity.Focus();
+                    Assert.True(fillOpacity.IsKeyboardFocused);
+                    fillOpacity.Text = InvariantNumber.Text(55);
+                    RaiseKey(fillOpacity, Key.Enter);
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Rectangle.FillOpacity", InvariantNumber.Text(55)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("CloudButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible
+                        && Assert.IsType<StackPanel>(rectCloudBar.FindName("ScallopGroup")).Visibility == Visibility.Visible);
+                    AssertFillPercent(rectCloudBar);
+                    Assert.IsType<Button>(rectCloudBar.FindName("FillColorSwatch")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Lime;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Cloud.FillColor", Colors.Lime.ToString())
+                        && SavedThickness(path, "Surface.Cloud.FillOpacity", InvariantNumber.Text(SurfaceCallout.MaximumOpacity)), 10000);
+                    Assert.Equal(Colors.Red.ToString(), ReadSaved(path, "Surface.Cloud.Color"));
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    AssertFillPercent(textBoxBar);
+                    var textColor = Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch"));
+                    var border = Assert.IsType<Button>(textBoxBar.FindName("BorderColorSwatch"));
+                    border.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Blue;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.BorderColor", Colors.Blue.ToString()), 10000);
+                    Assert.Equal(Colors.Black.ToString(), ReadSaved(path, "Surface.TextBox.Color"));
+                    Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(textColor.Background).Color);
+                    Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(border.Background).Color);
+
+                    Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Aqua;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FillColor", Colors.Aqua.ToString())
+                        && SavedThickness(path, "Surface.TextBox.FillOpacity", InvariantNumber.Text(SurfaceCallout.MaximumOpacity)), 10000);
+                    Assert.Equal(Colors.Black.ToString(), ReadSaved(path, "Surface.TextBox.Color"));
+                    Assert.Equal(Colors.Blue.ToString(), ReadSaved(path, "Surface.TextBox.BorderColor"));
+
+                    var fontSize = Assert.IsType<TextBox>(textBoxBar.FindName("FontSizeBox"));
+                    fontSize.Focus();
+                    Assert.True(fontSize.IsKeyboardFocused);
+                    fontSize.Text = InvariantNumber.Text(18);
+                    RaiseKey(fontSize, Key.Enter);
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
+                    Assert.Equal(Colors.Black.ToString(), ReadSaved(path, "Surface.TextBox.Color"));
+
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var calloutBar = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    ViewerTestHost.Until(() => calloutBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    AssertFillPercent(calloutBar);
+                    var calloutText = Assert.IsType<Button>(calloutBar.FindName("TextColorSwatch"));
+                    var calloutBorder = Assert.IsType<Button>(calloutBar.FindName("BorderColorSwatch"));
+                    calloutBorder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Green;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Callout.BorderColor", Colors.Green.ToString()), 10000);
+                    Assert.Equal(Colors.Black.ToString(), ReadSaved(path, "Surface.Callout.TextColor"));
+                    Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(calloutText.Background).Color);
+                    Assert.Equal(Colors.Green, Assert.IsType<SolidColorBrush>(calloutBorder.Background).Color);
+
+                    Assert.IsType<Button>(calloutBar.FindName("FillColorSwatch")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    OpenColorPalette().Color = Colors.Orange;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Callout.FillColor", Colors.Orange.ToString())
+                        && SavedThickness(path, "Surface.Callout.FillOpacity", InvariantNumber.Text(SurfaceCallout.MaximumOpacity)), 10000);
+                    Assert.Equal(Colors.Black.ToString(), ReadSaved(path, "Surface.Callout.TextColor"));
+                    Assert.Equal(Colors.Green.ToString(), ReadSaved(path, "Surface.Callout.BorderColor"));
+
+                    var calloutThickness = Assert.IsType<TextBox>(calloutBar.FindName("BorderThicknessBox"));
+                    calloutThickness.Focus();
+                    Assert.True(calloutThickness.IsKeyboardFocused);
+                    calloutThickness.Text = InvariantNumber.Text(7);
+                    RaiseKey(calloutThickness, Key.Enter);
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Callout.Thickness", InvariantNumber.Text(7)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var highlightBar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    var highlightOpacity = Assert.IsType<TextBox>(highlightBar.FindName("OpacityBox"));
+                    ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible);
+                    highlightOpacity.Focus();
+                    Assert.True(highlightOpacity.IsKeyboardFocused);
+                    highlightOpacity.Text = InvariantNumber.Text(0.5);
+                    RaiseKey(highlightOpacity, Key.Enter);
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Highlight.Opacity", InvariantNumber.Text(0.5)), 10000);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Property_bar_updates_the_live_editor_while_it_stays_open()
     {
         var settings = TempFiles.NewPath();
@@ -4656,6 +4784,41 @@ public sealed class SurfaceHostTests
         }
 
         return null;
+    }
+
+    private static void AssertFillPercent(FrameworkElement bar)
+    {
+        var box = Assert.IsType<TextBox>(bar.FindName("FillOpacityBox"));
+        var grid = Assert.IsType<Grid>(box.Parent);
+        var percent = Assert.Single(grid.Children.OfType<TextBlock>());
+        Assert.Equal("%", percent.Text);
+        Assert.False(percent.IsHitTestVisible);
+        Assert.Equal(HorizontalAlignment.Right, percent.HorizontalAlignment);
+        Assert.Equal(VerticalAlignment.Center, percent.VerticalAlignment);
+        Assert.Equal(Color.FromRgb(0x55, 0x55, 0x55), Assert.IsType<SolidColorBrush>(percent.Foreground).Color);
+        Assert.DoesNotContain("%", box.Text);
+        bar.UpdateLayout();
+        var host = Window.GetWindow(bar) ?? bar;
+        var boxStart = box.TranslatePoint(new Point(0, 0), host);
+        var percentStart = percent.TranslatePoint(new Point(0, 0), host);
+        var percentEnd = percent.TranslatePoint(new Point(percent.ActualWidth, percent.ActualHeight), host);
+        Assert.True(percent.ActualWidth > 0);
+        Assert.InRange(percentStart.X, boxStart.X, boxStart.X + box.ActualWidth);
+        Assert.InRange(percentEnd.X, boxStart.X, boxStart.X + box.ActualWidth + 0.5);
+        Assert.InRange(percentStart.Y, boxStart.Y, boxStart.Y + box.ActualHeight);
+        Assert.InRange(percentEnd.Y, boxStart.Y, boxStart.Y + box.ActualHeight + 0.5);
+    }
+
+    private static string ReadSaved(string settings, string key)
+    {
+        var text = File.ReadAllText(settings);
+        var marker = "\"" + key + "\":\"";
+        var start = text.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(start >= 0, key);
+        start += marker.Length;
+        var end = text.IndexOf('"', start);
+        Assert.True(end > start, key);
+        return text[start..end];
     }
 
     private static bool SavedThickness(string settings, string key, string thickness)

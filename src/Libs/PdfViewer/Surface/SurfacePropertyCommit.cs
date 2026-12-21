@@ -94,6 +94,19 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetInvertAsync(invert);
     }
 
+    public Task TextBorderAsync(PageSurface? page, SurfaceToolDefaults? active, Color border)
+    {
+        if (page?.Selected is TextBoxMarkup box)
+        {
+            page.UpdateTextBoxBorder(box, border);
+            return Task.CompletedTask;
+        }
+
+        return active is null || active.Kind != SurfaceToolKind.TextBox
+            ? Task.CompletedTask
+            : active.SetTextBorderAsync(border);
+    }
+
     public Task BorderThicknessAsync(PageSurface? page, SurfaceToolDefaults? active, double thickness)
     {
         if (page?.Selected is IMarkup selected)
