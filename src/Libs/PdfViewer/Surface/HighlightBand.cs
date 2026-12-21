@@ -69,7 +69,7 @@ internal static class HighlightBand
             lineTaken[index] = true;
             var left = fragments[index].Bounds.Left;
             var right = fragments[index].Bounds.Right;
-            var bottom = covers[index].Bottom;
+            var bottom = fragments[index].Bounds.Bottom;
             var fontSize = PdfUnits.ToDips(fragments[index].FontSize);
             var joined = true;
             while (joined)
@@ -77,7 +77,7 @@ internal static class HighlightBand
                 joined = false;
                 for (var other = 0; other < fragments.Count; other++)
                 {
-                    if (taken[other] || !Hits(covers[other], drag) || !SameLineAs(fragments, lineTaken, other))
+                    if (taken[other] || !SameLineAs(fragments, lineTaken, other))
                     {
                         continue;
                     }
@@ -87,7 +87,7 @@ internal static class HighlightBand
                     joined = true;
                     left = Math.Min(left, fragments[other].Bounds.Left);
                     right = Math.Max(right, fragments[other].Bounds.Right);
-                    bottom = Math.Max(bottom, covers[other].Bottom);
+                    bottom = Math.Max(bottom, fragments[other].Bounds.Bottom);
                     fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragments[other].FontSize));
                 }
             }
