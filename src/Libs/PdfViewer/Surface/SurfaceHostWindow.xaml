@@ -27,6 +27,11 @@
             <Setter Property="Height" Value="{StaticResource App.IconSize}" />
             <Setter Property="Stretch" Value="Uniform" />
         </Style>
+        <Style x:Key="PropertyIcon" TargetType="Image">
+            <Setter Property="Width" Value="{StaticResource App.SwatchSize}" />
+            <Setter Property="Height" Value="{StaticResource App.SwatchSize}" />
+            <Setter Property="Stretch" Value="Uniform" />
+        </Style>
     </Window.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Top"
@@ -433,6 +438,83 @@
                             <ComboBoxItem Content="Center" />
                             <ComboBoxItem Content="Bottom" />
                         </ComboBox>
+                    </StackPanel>
+                    <StackPanel x:Name="TypewriterStyleProperties"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Visibility="Collapsed">
+                        <ToggleButton x:Name="TypewriterBoldButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-bold.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
+                        <ToggleButton x:Name="TypewriterItalicButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-italic.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
+                        <ToggleButton x:Name="TypewriterUnderlineButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-underline.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
+                        <ToggleButton x:Name="AlignLeftButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-align-left.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
+                        <ToggleButton x:Name="AlignCenterButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-align-center.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
+                        <ToggleButton x:Name="AlignRightButton"
+                                      Width="{StaticResource App.SwatchSize}"
+                                      Height="{StaticResource App.SwatchSize}"
+                                      Padding="0"
+                                      Margin="{StaticResource App.ItemMargin}"
+                                      VerticalAlignment="Center">
+                            <Image Style="{StaticResource PropertyIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Properties/icon-align-right.png" />
+                                </Image.Source>
+                            </Image>
+                        </ToggleButton>
                     </StackPanel>
                 </StackPanel>
             </Grid>

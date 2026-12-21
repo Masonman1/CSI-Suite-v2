@@ -1,4 +1,4 @@
-Last completed: Both markup toolbar group separators have equal space before and after the vertical line, and the line height equals the tool button height.
+Last completed: Typewriter property bar uses the property icons for Bold, Italic, Underline, Align Left, Align Center, and Align Right.
 Next allowed: stay on rewrite/viewer-surface for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Assets/Properties/icon-align-center.png, src/Libs/PdfViewer/Assets/Properties/icon-align-left.png, src/Libs/PdfViewer/Assets/Properties/icon-align-right.png, src/Libs/PdfViewer/Assets/Properties/icon-bold.png, src/Libs/PdfViewer/Assets/Properties/icon-italic.png, src/Libs/PdfViewer/Assets/Properties/icon-underline.png, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs
 Deviation: none

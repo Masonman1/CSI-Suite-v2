@@ -159,6 +159,16 @@ internal sealed class SurfacePropertyView
         return false;
     }
 
+    public bool ShowsTypewriterIcons(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is TypewriterMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.Typewriter;
+    }
+
     public bool TryViewTextStyle(
         PageSurface? page,
         SurfaceToolDefaults? active,

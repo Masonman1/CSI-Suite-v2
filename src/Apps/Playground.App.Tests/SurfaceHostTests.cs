@@ -907,6 +907,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("ScallopProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TypewriterStyleProperties")).Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -1259,7 +1260,9 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.VerticalAlignment", VerticalAlignment.Bottom.ToString()), 10000);
 
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => style.Visibility == Visibility.Visible
+                    var typewriterStyle = Assert.IsType<StackPanel>(window.FindName("TypewriterStyleProperties"));
+                    ViewerTestHost.Until(() => typewriterStyle.Visibility == Visibility.Visible
+                        && style.Visibility == Visibility.Collapsed
                         && fill.Visibility == Visibility.Collapsed
                         && borderThickness.Visibility == Visibility.Collapsed);
 
@@ -1287,6 +1290,69 @@ public sealed class SurfaceHostTests
 
                     window.UpdateLayout();
                     Assert.Equal(height, bar.ActualHeight);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Typewriter_property_bar_uses_icons_for_style_and_horizontal_alignment()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var typewriterStyle = Assert.IsType<StackPanel>(window.FindName("TypewriterStyleProperties"));
+                    ViewerTestHost.Until(() => typewriterStyle.Visibility == Visibility.Visible
+                        && Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility == Visibility.Visible
+                        && Assert.IsType<StackPanel>(window.FindName("TextColorProperties")).Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility);
+                    Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), Assert.IsType<TextBox>(window.FindName("FontSizeBox")).Text);
+                    AssertPropertyIcon(window, "TypewriterBoldButton", "icon-bold.png");
+                    AssertPropertyIcon(window, "TypewriterItalicButton", "icon-italic.png");
+                    AssertPropertyIcon(window, "TypewriterUnderlineButton", "icon-underline.png");
+                    AssertPropertyIcon(window, "AlignLeftButton", "icon-align-left.png");
+                    AssertPropertyIcon(window, "AlignCenterButton", "icon-align-center.png");
+                    AssertPropertyIcon(window, "AlignRightButton", "icon-align-right.png");
+                    Assert.True(Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("AlignLeftButton")).IsChecked);
+
+                    var bold = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("TypewriterBoldButton"));
+                    bold.IsChecked = true;
+                    bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.Bold", true.ToString()), 10000);
+                    var center = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("AlignCenterButton"));
+                    center.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.HorizontalAlignment", HorizontalAlignment.Center.ToString()), 10000);
+                    Assert.False(Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("AlignLeftButton")).IsChecked);
+                    Assert.True(center.IsChecked);
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility == Visibility.Visible
+                        && typewriterStyle.Visibility == Visibility.Collapsed);
+                    Assert.Equal("Bold", Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("BoldButton")).Content);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<ComboBox>(window.FindName("HorizontalAlignmentBox")).Visibility);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<ComboBox>(window.FindName("VerticalAlignmentBox")).Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -4060,6 +4126,14 @@ public sealed class SurfaceHostTests
                 File.Delete(path);
             }
         }
+    }
+
+    private static void AssertPropertyIcon(FrameworkElement root, string name, string file)
+    {
+        var button = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(root.FindName(name));
+        var image = Assert.IsType<Image>(button.Content);
+        var bitmap = Assert.IsType<BitmapImage>(image.Source);
+        Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool SavedThickness(string settings, string key, string thickness)
