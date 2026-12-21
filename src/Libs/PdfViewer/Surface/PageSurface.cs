@@ -77,8 +77,6 @@ internal sealed class PageSurface
 
     internal bool IsBoxedEdit => _editing is TextBoxMarkup or Surface.CalloutMarkup;
 
-    internal bool IsTextBoxEdit => _editing is TextBoxMarkup;
-
     public Transform Transform
     {
         get => _visual.Transform;
@@ -185,11 +183,7 @@ internal sealed class PageSurface
     {
         ArgumentNullException.ThrowIfNull(markup);
         markup.Apply(fontSize, color);
-        _layer.Rebuild();
-        if (!IsEditing)
-        {
-            _selection.Show(Adorners);
-        }
+        RefreshMarkup();
     }
 
     public void UpdateTextStyle(
@@ -736,6 +730,10 @@ internal sealed class PageSurface
     {
         _layer.Rebuild();
         ShowHandles();
+        if (IsEditing)
+        {
+            EditChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private static bool LeaderAt(Surface.CalloutMarkup callout, Point point, out int index)

@@ -12,7 +12,7 @@ internal sealed class SurfaceTextEditor
     private readonly Action? _escape;
     private readonly bool _typewriter;
     private readonly bool _textBox;
-    private readonly double _fontSize;
+    private double _fontSize;
     private TextBox? _box;
     private double _minWidth;
     private double _minHeight;
@@ -24,8 +24,7 @@ internal sealed class SurfaceTextEditor
         Action cancel,
         bool typewriter = false,
         Action? escape = null,
-        bool textBox = false,
-        bool textBoxFill = false)
+        bool textBox = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement.Text);
@@ -36,43 +35,24 @@ internal sealed class SurfaceTextEditor
         _escape = escape;
         _typewriter = typewriter;
         _textBox = textBox;
-        _fontSize = placement.FontSize;
-        var brush = new SolidColorBrush(placement.Color);
-        brush.Freeze();
         var box = new TextBox
         {
             Text = placement.Text,
             AcceptsReturn = typewriter || textBox,
-            Background = textBoxFill ? Brushes.Transparent : Brushes.White,
+            Background = textBox ? Brushes.Transparent : Brushes.White,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
-            FontFamily = new FontFamily(placement.FontFamily),
-            FontSize = placement.FontSize,
-            FontWeight = placement.Bold ? FontWeights.Bold : FontWeights.Normal,
-            FontStyle = placement.Italic ? FontStyles.Italic : FontStyles.Normal,
-            Foreground = brush,
-            CaretBrush = brush,
             TextWrapping = TextWrapping.Wrap,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            VerticalContentAlignment = placement.VerticalAlignment,
-            TextAlignment = placement.HorizontalAlignment switch
-            {
-                HorizontalAlignment.Center => TextAlignment.Center,
-                HorizontalAlignment.Right => TextAlignment.Right,
-                _ => TextAlignment.Left
-            }
+            HorizontalContentAlignment = HorizontalAlignment.Left
         };
-        if (placement.Underline)
-        {
-            box.TextDecorations = TextDecorations.Underline;
-        }
         box.PreviewKeyDown += OnPreviewKeyDown;
         box.LostKeyboardFocus += OnLostFocus;
         box.TextChanged += OnTextChanged;
         _box = box;
         host.Children.Add(box);
+        Apply(placement);
         Move(placement.Bounds, 1);
     }
 
@@ -108,6 +88,32 @@ internal sealed class SurfaceTextEditor
     internal bool Focus()
     {
         return _box?.Focus() ?? false;
+    }
+
+    internal void Apply(TextPlacement placement)
+    {
+        ArgumentNullException.ThrowIfNull(placement.Text);
+        if (_box is not TextBox box)
+        {
+            return;
+        }
+
+        _fontSize = placement.FontSize;
+        var brush = new SolidColorBrush(placement.Color);
+        brush.Freeze();
+        box.FontFamily = new FontFamily(placement.FontFamily);
+        box.FontWeight = placement.Bold ? FontWeights.Bold : FontWeights.Normal;
+        box.FontStyle = placement.Italic ? FontStyles.Italic : FontStyles.Normal;
+        box.Foreground = brush;
+        box.CaretBrush = brush;
+        box.VerticalContentAlignment = placement.VerticalAlignment;
+        box.TextAlignment = placement.HorizontalAlignment switch
+        {
+            HorizontalAlignment.Center => TextAlignment.Center,
+            HorizontalAlignment.Right => TextAlignment.Right,
+            _ => TextAlignment.Left
+        };
+        box.TextDecorations = placement.Underline ? TextDecorations.Underline : null;
     }
 
     internal void Move(Rect viewBounds, double zoom)
@@ -215,7 +221,7 @@ internal sealed class SurfaceTextEditor
 
     private void OnLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (_typewriter)
+        if (_typewriter || _textBox)
         {
             return;
         }

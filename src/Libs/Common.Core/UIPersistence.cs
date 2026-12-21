@@ -2,6 +2,12 @@ using System.Text.Json;
 
 namespace Common.Core;
 
+/// <summary>
+/// Reads and writes the UI settings file.
+/// LoadAsync and SaveAsync retry IOException while another reader or writer holds the file,
+/// then rethrow if the file stays locked. UIPersistence is the single owner of that retry.
+/// A successful first attempt is unchanged for every caller.
+/// </summary>
 public sealed class UIPersistence
 {
     private const int Attempts = 12;

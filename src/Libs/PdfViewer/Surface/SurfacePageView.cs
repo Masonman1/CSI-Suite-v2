@@ -896,14 +896,14 @@ public sealed class SurfacePageView : FrameworkElement
                 CancelEditor,
                 _page.IsTypewriterEdit,
                 OnEditorEscape,
-                _page.IsBoxedEdit,
-                _page.IsTextBoxEdit);
+                _page.IsBoxedEdit);
             layer.Add(_adorner);
             _adorner.Move(ViewBounds(placement.Bounds), Zoom());
             _adorner.FocusEditor();
             return;
         }
 
+        _adorner.Apply(placement);
         _adorner.Move(ViewBounds(placement.Bounds), Zoom());
     }
 

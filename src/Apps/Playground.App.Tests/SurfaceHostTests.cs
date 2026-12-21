@@ -411,6 +411,7 @@ public sealed class SurfaceHostTests
                     Assert.True(editor.IsVisible);
                     Assert.NotNull(editor.CaretBrush);
                     Assert.Equal(TextWrapping.Wrap, editor.TextWrapping);
+                    Assert.Equal(Brushes.Transparent, editor.Background);
                     ViewerTestHost.Until(() => editor.IsKeyboardFocused);
                     editor.Text = "Hi";
                     Assert.Equal("Hi", editor.Text);
@@ -1236,6 +1237,97 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Property_bar_updates_the_live_editor_while_it_stays_open()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility == Visibility.Visible);
+                    view.Press(new Point(40, 50), 1);
+                    view.Move(new Point(120, 110));
+                    view.Release(new Point(220, 160));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    var box = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
+                    var editor = FindTypewriterEditor(window);
+                    editor.Text = "Live";
+                    Assert.Equal(Brushes.Transparent, editor.Background);
+
+                    var bold = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("BoldButton"));
+                    bold.Focus();
+                    bold.IsChecked = true;
+                    bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => box.Bold && editor.FontWeight == FontWeights.Bold && session.Pages[1].IsEditing);
+
+                    var italic = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("ItalicButton"));
+                    italic.IsChecked = true;
+                    italic.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => box.Italic && editor.FontStyle == FontStyles.Italic && session.Pages[1].IsEditing);
+
+                    var underline = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("UnderlineButton"));
+                    underline.IsChecked = true;
+                    underline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => box.Underline
+                        && editor.TextDecorations == TextDecorations.Underline
+                        && session.Pages[1].IsEditing);
+
+                    var horizontal = Assert.IsType<ComboBox>(window.FindName("HorizontalAlignmentBox"));
+                    horizontal.SelectedIndex = 1;
+                    ViewerTestHost.Until(() => box.HorizontalAlignment == HorizontalAlignment.Center
+                        && editor.TextAlignment == TextAlignment.Center
+                        && session.Pages[1].IsEditing);
+
+                    var fillOpacity = Assert.IsType<TextBox>(window.FindName("FillOpacityBox"));
+                    fillOpacity.Text = InvariantNumber.Text(40);
+                    fillOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => box.FillOpacity == 40 && session.Pages[1].IsEditing);
+                    Assert.Equal(Brushes.Transparent, editor.Background);
+
+                    var borderThickness = Assert.IsType<TextBox>(window.FindName("BorderThicknessBox"));
+                    borderThickness.Text = InvariantNumber.Text(5);
+                    borderThickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => box.Thickness == 5 && session.Pages[1].IsEditing);
+                    Assert.True(session.Pages[1].IsEditing);
+                    Assert.Equal("Live", editor.Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 

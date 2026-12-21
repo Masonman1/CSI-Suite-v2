@@ -1,0 +1,155 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+internal sealed class SurfacePropertyCommit
+{
+    public Task HighlightAsync(PageSurface? page, SurfaceToolDefaults? active, Color color)
+    {
+        if (page?.Selected is HighlightMarkup markup)
+        {
+            page.UpdateHighlight(markup, color);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetColorAsync(color);
+    }
+
+    public Task HighlightOpacityAsync(PageSurface? page, SurfaceToolDefaults? active, double opacity)
+    {
+        if (page?.Selected is HighlightMarkup markup)
+        {
+            page.UpdateHighlightOpacity(markup, opacity);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetHighlightOpacityAsync(opacity);
+    }
+
+    public Task FillAsync(PageSurface? page, SurfaceToolDefaults? active, Color fill, double opacity)
+    {
+        if (page?.Selected is IMarkup selected)
+        {
+            if (selected is Surface.CalloutMarkup callout)
+            {
+                page.UpdateCallout(callout, callout.Appearance.WithFill(fill, opacity));
+                return Task.CompletedTask;
+            }
+
+            if (selected is TextBoxMarkup box)
+            {
+                page.UpdateFill(box, fill, opacity);
+                return Task.CompletedTask;
+            }
+
+            if (selected is RectangleMarkup or CloudMarkup)
+            {
+                page.UpdateFill((StrokeMarkup)selected, fill, opacity);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        if (active is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return active.ShowsCallout
+            ? active.SetCalloutAsync(active.Callout.WithFill(fill, opacity))
+            : active.SetFillAsync(fill, opacity);
+    }
+
+    public Task ScallopAsync(PageSurface? page, SurfaceToolDefaults? active, double scallop)
+    {
+        if (page?.Selected is CloudMarkup markup)
+        {
+            page.UpdateScallop(markup, scallop);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetScallopAsync(scallop);
+    }
+
+    public Task BorderThicknessAsync(PageSurface? page, SurfaceToolDefaults? active, double thickness)
+    {
+        if (page?.Selected is IMarkup selected)
+        {
+            if (selected is Surface.CalloutMarkup callout)
+            {
+                page.UpdateCallout(callout, callout.Appearance.WithThickness(thickness));
+                return Task.CompletedTask;
+            }
+
+            if (selected is TextBoxMarkup box)
+            {
+                page.UpdateTextBoxThickness(box, thickness);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        if (active is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return active.ShowsCallout
+            ? active.SetCalloutAsync(active.Callout.WithThickness(thickness))
+            : active.SetTextThicknessAsync(thickness);
+    }
+
+    public Task TextStyleAsync(
+        PageSurface? page,
+        SurfaceToolDefaults? active,
+        bool bold,
+        bool italic,
+        bool underline,
+        HorizontalAlignment horizontal,
+        VerticalAlignment vertical)
+    {
+        if (page?.Selected is ITextEdit markup)
+        {
+            page.UpdateTextStyle(markup, bold, italic, underline, horizontal, vertical);
+            return Task.CompletedTask;
+        }
+
+        return active is null
+            ? Task.CompletedTask
+            : active.SetTextStyleAsync(bold, italic, underline, horizontal, vertical);
+    }
+
+    public Task StrokeAsync(PageSurface? page, SurfaceToolDefaults? active, Color color, double thickness)
+    {
+        if (page?.Selected is StrokeMarkup markup)
+        {
+            page.UpdateStroke(markup, color, thickness);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetStrokeAsync(color, thickness);
+    }
+
+    public Task TextAsync(PageSurface? page, SurfaceToolDefaults? active, double fontSize, Color color)
+    {
+        if (page?.Selected is ITextEdit markup)
+        {
+            page.UpdateText(markup, fontSize, color);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetTextAsync(fontSize, color);
+    }
+
+    public Task CalloutAsync(PageSurface? page, SurfaceToolDefaults? active, SurfaceCallout appearance)
+    {
+        if (page?.Selected is Surface.CalloutMarkup markup)
+        {
+            page.UpdateCallout(markup, appearance);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetCalloutAsync(appearance);
+    }
+}

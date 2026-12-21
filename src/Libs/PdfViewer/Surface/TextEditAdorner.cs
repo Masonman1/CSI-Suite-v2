@@ -17,13 +17,12 @@ internal sealed class TextEditAdorner : System.Windows.Documents.Adorner
         Action cancel,
         bool typewriter = false,
         Action? escape = null,
-        bool textBox = false,
-        bool textBoxFill = false)
+        bool textBox = false)
         : base(adorned)
     {
         ArgumentNullException.ThrowIfNull(commit);
         ArgumentNullException.ThrowIfNull(cancel);
-        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel, typewriter, escape, textBox, textBoxFill);
+        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel, typewriter, escape, textBox);
         AddVisualChild(_canvas);
         AddLogicalChild(_canvas);
         Focusable = false;
@@ -42,6 +41,11 @@ internal sealed class TextEditAdorner : System.Windows.Documents.Adorner
     internal void FocusEditor()
     {
         _editor.Focus();
+    }
+
+    internal void Apply(TextPlacement placement)
+    {
+        _editor.Apply(placement);
     }
 
     internal void Move(Rect viewBounds, double zoom)

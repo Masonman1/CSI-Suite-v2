@@ -163,16 +163,14 @@
                                 Margin="{StaticResource App.ItemMargin}"
                                 VerticalAlignment="Center"
                                 BorderBrush="{StaticResource App.Foreground}"
-                                BorderThickness="{StaticResource App.SwatchBorder}"
-                                Click="OnColor" />
+                                BorderThickness="{StaticResource App.SwatchBorder}" />
                         <TextBlock Text="Thickness"
                                    VerticalAlignment="Center"
                                    Margin="{StaticResource App.ItemMargin}" />
                         <TextBox x:Name="ThicknessBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnThickness" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel x:Name="HighlightProperties"
                                 Orientation="Horizontal"
@@ -186,16 +184,14 @@
                                 Margin="{StaticResource App.ItemMargin}"
                                 VerticalAlignment="Center"
                                 BorderBrush="{StaticResource App.Foreground}"
-                                BorderThickness="{StaticResource App.SwatchBorder}"
-                                Click="OnHighlightColor" />
+                                BorderThickness="{StaticResource App.SwatchBorder}" />
                         <TextBlock Text="Opacity"
                                    VerticalAlignment="Center"
                                    Margin="{StaticResource App.ItemMargin}" />
                         <TextBox x:Name="HighlightOpacityBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnHighlightOpacity" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel x:Name="TextProperties"
                                 Orientation="Horizontal"
@@ -211,8 +207,7 @@
                                     Margin="{StaticResource App.ItemMargin}"
                                     VerticalAlignment="Center"
                                     BorderBrush="{StaticResource App.Foreground}"
-                                    BorderThickness="{StaticResource App.SwatchBorder}"
-                                    Click="OnTextColor" />
+                                    BorderThickness="{StaticResource App.SwatchBorder}" />
                         </StackPanel>
                         <TextBlock Text="Font size"
                                    VerticalAlignment="Center"
@@ -220,8 +215,7 @@
                         <TextBox x:Name="FontSizeBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnFontSize" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel x:Name="FillProperties"
                                 Orientation="Horizontal"
@@ -236,16 +230,14 @@
                                 Margin="{StaticResource App.ItemMargin}"
                                 VerticalAlignment="Center"
                                 BorderBrush="{StaticResource App.Foreground}"
-                                BorderThickness="{StaticResource App.SwatchBorder}"
-                                Click="OnFillColor" />
+                                BorderThickness="{StaticResource App.SwatchBorder}" />
                         <TextBlock Text="Fill opacity"
                                    VerticalAlignment="Center"
                                    Margin="{StaticResource App.ItemMargin}" />
                         <TextBox x:Name="FillOpacityBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnFillOpacity" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel x:Name="ScallopProperties"
                                 Orientation="Horizontal"
@@ -257,8 +249,7 @@
                         <TextBox x:Name="ScallopBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnScallop" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel x:Name="BorderThicknessProperties"
                                 Orientation="Horizontal"
@@ -270,8 +261,7 @@
                         <TextBox x:Name="BorderThicknessBox"
                                  Width="{StaticResource App.NumberWidth}"
                                  Margin="{StaticResource App.ItemMargin}"
-                                 VerticalAlignment="Center"
-                                 LostFocus="OnBorderThickness" />
+                                 VerticalAlignment="Center" />
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Row="1"
@@ -289,8 +279,7 @@
                                 Margin="{StaticResource App.ItemMargin}"
                                 VerticalAlignment="Center"
                                 BorderBrush="{StaticResource App.Foreground}"
-                                BorderThickness="{StaticResource App.SwatchBorder}"
-                                Click="OnBorderColor" />
+                                BorderThickness="{StaticResource App.SwatchBorder}" />
                         <TextBlock Text="Text"
                                    VerticalAlignment="Center"
                                    Margin="{StaticResource App.ItemMargin}" />
@@ -300,8 +289,7 @@
                                 Margin="{StaticResource App.ItemMargin}"
                                 VerticalAlignment="Center"
                                 BorderBrush="{StaticResource App.Foreground}"
-                                BorderThickness="{StaticResource App.SwatchBorder}"
-                                Click="OnCalloutTextColor" />
+                                BorderThickness="{StaticResource App.SwatchBorder}" />
                     </StackPanel>
                     <StackPanel x:Name="TextStyleProperties"
                                 Orientation="Horizontal"
@@ -311,25 +299,21 @@
                                       Content="Bold"
                                       Height="{StaticResource App.SwatchSize}"
                                       Margin="{StaticResource App.ItemMargin}"
-                                      VerticalAlignment="Center"
-                                      Click="OnBold" />
+                                      VerticalAlignment="Center" />
                         <ToggleButton x:Name="ItalicButton"
                                       Content="Italic"
                                       Height="{StaticResource App.SwatchSize}"
                                       Margin="{StaticResource App.ItemMargin}"
-                                      VerticalAlignment="Center"
-                                      Click="OnItalic" />
+                                      VerticalAlignment="Center" />
                         <ToggleButton x:Name="UnderlineButton"
                                       Content="Underline"
                                       Height="{StaticResource App.SwatchSize}"
                                       Margin="{StaticResource App.ItemMargin}"
-                                      VerticalAlignment="Center"
-                                      Click="OnUnderline" />
+                                      VerticalAlignment="Center" />
                         <ComboBox x:Name="HorizontalAlignmentBox"
                                   Height="{StaticResource App.SwatchSize}"
                                   Margin="{StaticResource App.ItemMargin}"
-                                  VerticalAlignment="Center"
-                                  SelectionChanged="OnAlignment">
+                                  VerticalAlignment="Center">
                             <ComboBoxItem Content="Left" />
                             <ComboBoxItem Content="Center" />
                             <ComboBoxItem Content="Right" />
@@ -337,8 +321,7 @@
                         <ComboBox x:Name="VerticalAlignmentBox"
                                   Height="{StaticResource App.SwatchSize}"
                                   Margin="{StaticResource App.ItemMargin}"
-                                  VerticalAlignment="Center"
-                                  SelectionChanged="OnAlignment">
+                                  VerticalAlignment="Center">
                             <ComboBoxItem Content="Top" />
                             <ComboBoxItem Content="Center" />
                             <ComboBoxItem Content="Bottom" />

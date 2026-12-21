@@ -1798,9 +1798,16 @@ public sealed class SurfaceTests
                     },
                     boxed.Cancel,
                     escape: () => boxEscaped++,
-                    textBox: true,
-                    textBoxFill: true);
+                    textBox: true);
                 Assert.Equal(Brushes.Transparent, Assert.IsType<TextBox>(canvas.Children[0]).Background);
+                boxed.ApplyStyle(true, true, true, HorizontalAlignment.Center, VerticalAlignment.Bottom);
+                editor.Apply(boxed.Placement(new Rect(12, 16, 220, 90)));
+                var live = Assert.IsType<TextBox>(canvas.Children[0]);
+                Assert.Equal(FontWeights.Bold, live.FontWeight);
+                Assert.Equal(FontStyles.Italic, live.FontStyle);
+                Assert.Equal(TextDecorations.Underline, live.TextDecorations);
+                Assert.Equal(TextAlignment.Center, live.TextAlignment);
+                Assert.Equal(VerticalAlignment.Bottom, live.VerticalContentAlignment);
                 editor.Draft = "ab";
                 editor.Caret = 1;
                 editor.HandleKey(Key.Enter, ModifierKeys.None);
@@ -2103,6 +2110,7 @@ public sealed class SurfaceTests
                 Assert.Equal(SurfaceText.FallbackSize, callout.FontSize);
                 Assert.True(surface.IsEditing);
                 Assert.True(surface.IsBoxedEdit);
+                Assert.False(ContainsGlyph(layer.Marks));
                 Assert.Empty(surface.Adorners.Children);
                 Assert.Empty(surface.Overlay.Children);
                 var defaultSize = callout.Box.Size;
@@ -2114,6 +2122,13 @@ public sealed class SurfaceTests
                 surface.CommitEdit("Note");
                 Assert.False(surface.IsEditing);
                 Assert.Equal("Note", callout.Text);
+                Assert.True(ContainsGlyph(layer.Marks));
+                Assert.NotEmpty(surface.Adorners.Children);
+                Assert.True(surface.TryBeginEdit(new Point(callout.Box.Left + 8, callout.Box.Top + 8)));
+                Assert.True(surface.IsEditing);
+                Assert.False(ContainsGlyph(layer.Marks));
+                surface.CancelEdit();
+                Assert.False(surface.IsEditing);
                 Assert.True(ContainsGlyph(layer.Marks));
                 Assert.NotEmpty(surface.Adorners.Children);
 
@@ -2682,6 +2697,16 @@ public sealed class SurfaceTests
                 var border = first.BorderColor;
                 var textColor = first.Color;
                 var select = new Point(first.Box.Left + 20, first.Box.Top + 16);
+                surface.PointerDown(select);
+                surface.PointerUp(select);
+                Assert.Same(first, surface.Selected);
+                Assert.True(surface.TryBeginEdit(select));
+                Assert.True(surface.IsEditing);
+                surface.UpdateCallout(first, first.Appearance.WithFill(Colors.Blue, 40));
+                Assert.True(surface.IsEditing);
+                Assert.True(HasFill(layer.Marks, Colors.Blue, 40));
+                surface.CommitEdit("One");
+                Assert.False(surface.IsEditing);
                 surface.PointerDown(select);
                 surface.PointerUp(select);
                 Assert.Same(first, surface.Selected);

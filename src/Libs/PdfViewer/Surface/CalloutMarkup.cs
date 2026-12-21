@@ -16,6 +16,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
     private Color _fill;
     private double _fillOpacity;
     private double _thickness;
+    private bool _editing;
 
     private CalloutMarkup(Rect box, IReadOnlyList<Point> tips, SurfaceText style, SurfaceCallout appearance)
     {
@@ -194,7 +195,10 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         }
 
         context.DrawRectangle(FillBrush(), pen, _box);
-        _content.Draw(context, _box);
+        if (!_editing)
+        {
+            _content.Draw(context, _box);
+        }
     }
 
     public DrawingGroup Adorners()
@@ -229,16 +233,19 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
     public void BeginEdit()
     {
+        _editing = true;
         _content.BeginEdit();
     }
 
     public void Commit(string text)
     {
+        _editing = false;
         _content.Commit(text);
     }
 
     public void Cancel()
     {
+        _editing = false;
         _content.Cancel();
     }
 
