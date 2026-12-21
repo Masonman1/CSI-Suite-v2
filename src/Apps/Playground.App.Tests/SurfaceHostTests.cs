@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Syncfusion.Windows.Tools.Controls;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
@@ -146,7 +147,7 @@ public sealed class SurfaceHostTests
                         && fontSize.Text == InvariantNumber.Text(12));
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
-                    var swatch = Assert.IsType<SolidColorBrush>(TextBoxChild<Border>(textBoxBar, 0).Background);
+                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch")).Background);
                     Assert.Equal(Colors.Black, swatch.Color);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterReady = false;
@@ -1367,9 +1368,14 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
                     Assert.Equal(12, Assert.IsType<StackPanel>(textBoxBar.Content).Children.Count);
+                    Assert.Null(FindLabel(textBoxBar, "Text color"));
+                    Assert.Null(FindLabel(textBoxBar, "Border color"));
+                    Assert.Null(FindLabel(textBoxBar, "Fill color"));
+                    AssertTextBoxColorButton(textBoxBar, "TextColorSwatch");
+                    AssertTextBoxColorButton(textBoxBar, "BorderColorSwatch");
+                    AssertTextBoxColorButton(textBoxBar, "FillColorSwatch");
                     AssertPropertyBarLabels(
                         textBoxBar,
-                        "Text color",
                         "Font",
                         "Size",
                         "Bold",
@@ -1377,9 +1383,7 @@ public sealed class SurfaceHostTests
                         "Underline",
                         "Align",
                         "Vertical",
-                        "Border color",
                         "Border thickness",
-                        "Fill color",
                         "Fill opacity");
                     AssertTextBoxIcon(textBoxBar, 3, "icon-bold.png");
                     Assert.Equal(3, TextBoxChild<ComboBox>(textBoxBar, 9).Items.Count);
@@ -1424,6 +1428,144 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Brushes.Transparent, colorButton.Background);
                     Assert.Equal(Brushes.Black, colorButton.BorderBrush);
                     Assert.Equal(Colors.Red, Assert.IsType<SolidColorBrush>(mark.Stroke).Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Text_box_fill_color_button_shows_transparent_with_a_black_border_and_diagonal_red_line()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    var colorButton = Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch"));
+                    var mark = Assert.IsType<System.Windows.Shapes.Line>(textBoxBar.FindName("FillColorSwatchTransparentMark"));
+                    ViewerTestHost.Until(() => mark.Visibility == Visibility.Visible);
+                    Assert.Equal(Brushes.Transparent, colorButton.Background);
+                    Assert.Equal(Brushes.Black, colorButton.BorderBrush);
+                    Assert.Equal(Colors.Red, Assert.IsType<SolidColorBrush>(mark.Stroke).Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Typewriter_color_button_opens_the_palette_and_commits_the_chosen_color()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
+                    ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
+                    var colorButton = Assert.IsType<Button>(typewriterBar.FindName("ColorSwatch"));
+                    colorButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var palette = OpenColorPalette();
+                    Assert.Equal(Visibility.Visible, palette.NoColorVisibility);
+                    palette.Color = Colors.Red;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.Color", Colors.Red.ToString()), 10000);
+                    Assert.Equal(Colors.Red, Assert.IsType<SolidColorBrush>(colorButton.Background).Color);
+                    colorButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    palette = OpenColorPalette();
+                    palette.Color = Colors.Transparent;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.Color", Colors.Transparent.ToString()), 10000);
+                    var mark = Assert.IsType<System.Windows.Shapes.Line>(typewriterBar.FindName("ColorSwatchTransparentMark"));
+                    ViewerTestHost.Until(() => mark.Visibility == Visibility.Visible);
+                    Assert.Equal(Brushes.Transparent, colorButton.Background);
+                    Assert.Equal(Brushes.Black, colorButton.BorderBrush);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Text_box_color_buttons_open_the_palette_and_commit_the_chosen_color()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
+                    var textColor = Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch"));
+                    textColor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var palette = OpenColorPalette();
+                    Assert.Equal(Visibility.Visible, palette.NoColorVisibility);
+                    palette.Color = Colors.Blue;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.Color", Colors.Blue.ToString()), 10000);
+                    Assert.Equal(Colors.Blue, Assert.IsType<SolidColorBrush>(textColor.Background).Color);
+                    var fillColor = Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch"));
+                    fillColor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    palette = OpenColorPalette();
+                    palette.Color = Colors.Yellow;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FillColor", Colors.Yellow.ToString()), 10000);
+                    Assert.Equal(Colors.Yellow, Assert.IsType<SolidColorBrush>(fillColor.Background).Color);
+                    fillColor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    palette = OpenColorPalette();
+                    palette.Color = Colors.Transparent;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FillColor", Colors.Transparent.ToString()), 10000);
+                    var mark = Assert.IsType<System.Windows.Shapes.Line>(textBoxBar.FindName("FillColorSwatchTransparentMark"));
+                    ViewerTestHost.Until(() => mark.Visibility == Visibility.Visible);
+                    Assert.Equal(Brushes.Transparent, fillColor.Background);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -4267,15 +4409,74 @@ public sealed class SurfaceHostTests
         return Assert.IsType<StackPanel>(panel.Children[group]).Children[1];
     }
 
+    private static void AssertTextBoxColorButton(TextBoxPropertyBar bar, string name)
+    {
+        var fontBox = Assert.IsType<ComboBox>(bar.FindName("FontBox"));
+        var colorButton = Assert.IsType<Button>(bar.FindName(name));
+        Assert.Equal(fontBox.ActualHeight, colorButton.Height);
+        Assert.Equal(colorButton.Height, colorButton.Width);
+        Assert.IsType<System.Windows.Shapes.Line>(bar.FindName(name + "TransparentMark"));
+    }
+
+    private static ColorPickerPalette OpenColorPalette()
+    {
+        ColorPickerPalette? palette = null;
+        ViewerTestHost.Until(() =>
+        {
+            palette = FindColorPalette();
+            return palette is not null;
+        });
+        return Assert.IsType<ColorPickerPalette>(palette);
+    }
+
+    private static ColorPickerPalette? FindColorPalette()
+    {
+        foreach (PresentationSource source in PresentationSource.CurrentSources)
+        {
+            var found = FindColorPalette(source.RootVisual);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static ColorPickerPalette? FindColorPalette(DependencyObject root)
+    {
+        if (root is ColorPickerPalette palette)
+        {
+            return palette;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindColorPalette(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     private static void AssertPropertyBarLabels(UserControl bar, params string[] labels)
     {
         var panel = Assert.IsType<StackPanel>(bar.Content);
-        Assert.Equal(labels.Length, panel.Children.Count);
-        for (var index = 0; index < labels.Length; index++)
+        var found = new List<string>();
+        for (var index = 0; index < panel.Children.Count; index++)
         {
             var group = Assert.IsType<StackPanel>(panel.Children[index]);
-            Assert.Equal(labels[index], Assert.IsType<TextBlock>(group.Children[0]).Text);
+            if (group.Children[0] is TextBlock label)
+            {
+                found.Add(label.Text);
+            }
         }
+
+        Assert.Equal(labels, found);
     }
 
     private static bool SavedThickness(string settings, string key, string thickness)

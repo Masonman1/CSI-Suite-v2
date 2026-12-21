@@ -3,13 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <StackPanel Margin="{StaticResource App.ItemMargin}">
-            <TextBlock Text="Text color" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Border Width="{StaticResource App.SwatchSize}" Height="{StaticResource App.SwatchSize}"
-                    Background="Black" BorderBrush="{StaticResource App.Border}" BorderThickness="{StaticResource App.SwatchBorder}"/>
+            <Button x:Name="TextColorSwatch"
+                    Width="{Binding ActualHeight, ElementName=FontBox}"
+                    Height="{Binding ActualHeight, ElementName=FontBox}"
+                    Padding="0"
+                    Background="Black"
+                    BorderBrush="{StaticResource App.Border}"
+                    BorderThickness="{StaticResource App.SwatchBorder}">
+                <Line x:Name="TextColorSwatchTransparentMark"
+                      X1="0"
+                      Y1="1"
+                      X2="1"
+                      Y2="0"
+                      Stretch="Fill"
+                      Stroke="Red"
+                      StrokeThickness="1"
+                      Visibility="Collapsed"/>
+            </Button>
         </StackPanel>
         <StackPanel Margin="{StaticResource App.ItemMargin}">
             <TextBlock Text="Font" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <ComboBox Width="{StaticResource App.FontFamilyWidth}" SelectedIndex="0">
+            <ComboBox x:Name="FontBox" Width="{StaticResource App.FontFamilyWidth}" SelectedIndex="0">
                 <ComboBoxItem Content="Helvetica"/>
             </ComboBox>
         </StackPanel>
@@ -58,18 +72,46 @@
             </ComboBox>
         </StackPanel>
         <StackPanel Margin="{StaticResource App.ItemMargin}">
-            <TextBlock Text="Border color" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Border Width="{StaticResource App.SwatchSize}" Height="{StaticResource App.SwatchSize}"
-                    Background="Black" BorderBrush="{StaticResource App.Border}" BorderThickness="{StaticResource App.SwatchBorder}"/>
+            <Button x:Name="BorderColorSwatch"
+                    Width="{Binding ActualHeight, ElementName=FontBox}"
+                    Height="{Binding ActualHeight, ElementName=FontBox}"
+                    Padding="0"
+                    Background="Black"
+                    BorderBrush="{StaticResource App.Border}"
+                    BorderThickness="{StaticResource App.SwatchBorder}">
+                <Line x:Name="BorderColorSwatchTransparentMark"
+                      X1="0"
+                      Y1="1"
+                      X2="1"
+                      Y2="0"
+                      Stretch="Fill"
+                      Stroke="Red"
+                      StrokeThickness="1"
+                      Visibility="Collapsed"/>
+            </Button>
         </StackPanel>
         <StackPanel Margin="{StaticResource App.ItemMargin}">
             <TextBlock Text="Border thickness" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
             <TextBox Width="{StaticResource App.NumericWidth}" Text="1" HorizontalContentAlignment="Center"/>
         </StackPanel>
         <StackPanel Margin="{StaticResource App.ItemMargin}">
-            <TextBlock Text="Fill color" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Border Width="{StaticResource App.SwatchSize}" Height="{StaticResource App.SwatchSize}"
-                    Background="Transparent" BorderBrush="{StaticResource App.Border}" BorderThickness="{StaticResource App.SwatchBorder}"/>
+            <Button x:Name="FillColorSwatch"
+                    Width="{Binding ActualHeight, ElementName=FontBox}"
+                    Height="{Binding ActualHeight, ElementName=FontBox}"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderBrush="{StaticResource App.Border}"
+                    BorderThickness="{StaticResource App.SwatchBorder}">
+                <Line x:Name="FillColorSwatchTransparentMark"
+                      X1="0"
+                      Y1="1"
+                      X2="1"
+                      Y2="0"
+                      Stretch="Fill"
+                      Stroke="Red"
+                      StrokeThickness="1"
+                      Visibility="Collapsed"/>
+            </Button>
         </StackPanel>
         <StackPanel Margin="{StaticResource App.ItemMargin}">
             <TextBlock Text="Fill opacity" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>

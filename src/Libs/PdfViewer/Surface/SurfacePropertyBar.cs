@@ -45,9 +45,15 @@ internal sealed class SurfacePropertyBar
     private readonly ToggleButton _underlineButton;
     private readonly ComboBox _horizontalAlignmentBox;
     private readonly ComboBox _verticalAlignmentBox;
-    private readonly Border _textBoxColor;
-    private readonly Border _textBoxBorderColor;
-    private readonly Border _textBoxFillColor;
+    private readonly Button _textBoxColor;
+    private readonly Line _textBoxColorMark;
+    private readonly Brush _textBoxColorBorder;
+    private readonly Button _textBoxBorderColor;
+    private readonly Line _textBoxBorderColorMark;
+    private readonly Brush _textBoxBorderColorBorder;
+    private readonly Button _textBoxFillColor;
+    private readonly Line _textBoxFillColorMark;
+    private readonly Brush _textBoxFillColorBorder;
     private readonly Button _textBoxBoldButton;
     private readonly Button _textBoxItalicButton;
     private readonly Button _textBoxUnderlineButton;
@@ -108,6 +114,8 @@ internal sealed class SurfacePropertyBar
         _borderThicknessBox = Required<TextBox>(root, "BorderThicknessBox");
         var textBoxControls = TextBoxControls(_textBoxBar);
         _textBoxColor = textBoxControls.Color;
+        _textBoxColorMark = textBoxControls.ColorMark;
+        _textBoxColorBorder = _textBoxColor.BorderBrush;
         _textBoxFontSizeBox = textBoxControls.FontSize;
         _textBoxBoldButton = textBoxControls.Bold;
         _textBoxItalicButton = textBoxControls.Italic;
@@ -117,8 +125,12 @@ internal sealed class SurfacePropertyBar
         _textBoxAlignRightButton = textBoxControls.AlignRight;
         _textBoxVerticalAlignmentBox = textBoxControls.VerticalAlignment;
         _textBoxBorderColor = textBoxControls.BorderColor;
+        _textBoxBorderColorMark = textBoxControls.BorderColorMark;
+        _textBoxBorderColorBorder = _textBoxBorderColor.BorderBrush;
         _textBoxBorderThicknessBox = textBoxControls.BorderThickness;
         _textBoxFillColor = textBoxControls.FillColor;
+        _textBoxFillColorMark = textBoxControls.FillColorMark;
+        _textBoxFillColorBorder = _textBoxFillColor.BorderBrush;
         _textBoxFillOpacityBox = textBoxControls.FillOpacity;
         var typewriterControls = TypewriterControls(_typewriterBar);
         _typewriterColor = typewriterControls.Color;
@@ -146,11 +158,12 @@ internal sealed class SurfacePropertyBar
         _fontSizeBox.LostFocus += OnFontSize;
         _textBoxFontSizeBox.LostFocus += OnFontSize;
         _typewriterFontSizeBox.LostFocus += OnFontSize;
-        _textBoxColor.MouseLeftButtonDown += (sender, e) => OnTextColor(sender, e);
+        _textBoxColor.Click += OnTextColor;
+        _textBoxBorderColor.Click += OnTextBoxBorderColor;
+        _textBoxFillColor.Click += OnTextBoxFillColor;
         _typewriterColor.Click += OnTypewriterTextColor;
         _fillOpacityBox.LostFocus += OnFillOpacity;
         _textBoxFillOpacityBox.LostFocus += OnFillOpacity;
-        _textBoxFillColor.MouseLeftButtonDown += (sender, e) => OnFillColor(sender, e);
         _scallopBox.LostFocus += OnScallop;
         _borderThicknessBox.LostFocus += OnBorderThickness;
         _textBoxBorderThicknessBox.LostFocus += OnBorderThickness;
@@ -184,13 +197,13 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewText(_page(), _active(), out var textBoxSize, out var textBoxColor))
             {
                 _textBoxBar.Visibility = Visibility.Visible;
-                _textBoxColor.Background = new SolidColorBrush(textBoxColor);
-                _textBoxBorderColor.Background = new SolidColorBrush(textBoxColor);
+                ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, textBoxColor);
+                ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, textBoxColor);
                 _textBoxFontSizeBox.Text = InvariantNumber.Text(textBoxSize);
                 ShowTextBoxStyle();
                 if (_view.TryViewFill(_page(), _active(), out var textBoxFill, out var textBoxFillOpacity))
                 {
-                    _textBoxFillColor.Background = new SolidColorBrush(textBoxFill);
+                    ShowColor(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, textBoxFill);
                     _textBoxFillOpacityBox.Text = InvariantNumber.Text(textBoxFillOpacity);
                 }
 
@@ -206,7 +219,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
             {
                 _typewriterBar.Visibility = Visibility.Visible;
-                ShowTypewriterColor(typewriterColor);
+                ShowColor(_typewriterColor, _typewriterTransparentMark, _typewriterSolidBorder, typewriterColor);
                 _typewriterFontSizeBox.Text = InvariantNumber.Text(typewriterSize);
                 return;
             }
@@ -300,35 +313,34 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
     }
 
-    private async void OnTextColor(object sender, RoutedEventArgs e)
+    private void OnTextColor(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
 
-        using var dialog = MarkupColorDialog.Create(color);
-        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-        {
-            return;
-        }
-
-        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, MarkupColorDialog.Read(dialog)));
+        MarkupColorPalette.Open(_textBoxColor, color, chosen => CommitTextColor(fontSize, chosen));
     }
 
-    private async void OnTypewriterTextColor(object sender, RoutedEventArgs e)
+    private void OnTextBoxBorderColor(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
 
-        if (!MarkupColorDialog.TryPick(color, out var chosen))
+        MarkupColorPalette.Open(_textBoxBorderColor, color, chosen => CommitTextColor(fontSize, chosen));
+    }
+
+    private void OnTypewriterTextColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
 
-        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
+        MarkupColorPalette.Open(_typewriterColor, color, chosen => CommitTypewriterColor(fontSize, chosen));
     }
 
     private async void OnBorderColor(object sender, RoutedEventArgs e)
@@ -377,6 +389,16 @@ internal sealed class SurfacePropertyBar
         }
 
         await _persist(() => _commit.FillAsync(_page(), _active(), MarkupColorDialog.Read(dialog), opacity));
+    }
+
+    private void OnTextBoxFillColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
+        {
+            return;
+        }
+
+        MarkupColorPalette.Open(_textBoxFillColor, fill, chosen => CommitTextBoxFill(chosen, opacity));
     }
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
@@ -738,19 +760,38 @@ internal sealed class SurfacePropertyBar
         SelectAlignment(_textBoxVerticalAlignmentBox, vertical.ToString());
     }
 
-    private void ShowTypewriterColor(Color color)
+    private void CommitTextColor(double fontSize, Color chosen)
+    {
+        ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, chosen);
+        ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, chosen);
+        _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
+    }
+
+    private void CommitTypewriterColor(double fontSize, Color chosen)
+    {
+        ShowColor(_typewriterColor, _typewriterTransparentMark, _typewriterSolidBorder, chosen);
+        _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
+    }
+
+    private void CommitTextBoxFill(Color chosen, double opacity)
+    {
+        ShowColor(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, chosen);
+        _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
+    }
+
+    private static void ShowColor(Button button, Line mark, Brush solidBorder, Color color)
     {
         if (color.A == 0)
         {
-            _typewriterColor.Background = Brushes.Transparent;
-            _typewriterColor.BorderBrush = Brushes.Black;
-            _typewriterTransparentMark.Visibility = Visibility.Visible;
+            button.Background = Brushes.Transparent;
+            button.BorderBrush = Brushes.Black;
+            mark.Visibility = Visibility.Visible;
             return;
         }
 
-        _typewriterColor.Background = new SolidColorBrush(color);
-        _typewriterColor.BorderBrush = _typewriterSolidBorder;
-        _typewriterTransparentMark.Visibility = Visibility.Collapsed;
+        button.Background = new SolidColorBrush(color);
+        button.BorderBrush = solidBorder;
+        mark.Visibility = Visibility.Collapsed;
     }
 
     private async void OnTypewriterBold(object sender, RoutedEventArgs e)
@@ -832,7 +873,8 @@ internal sealed class SurfacePropertyBar
     }
 
     private static (
-        Border Color,
+        Button Color,
+        Line ColorMark,
         TextBox FontSize,
         Button Bold,
         Button Italic,
@@ -841,9 +883,11 @@ internal sealed class SurfacePropertyBar
         Button AlignCenter,
         Button AlignRight,
         ComboBox VerticalAlignment,
-        Border BorderColor,
+        Button BorderColor,
+        Line BorderColorMark,
         TextBox BorderThickness,
-        Border FillColor,
+        Button FillColor,
+        Line FillColorMark,
         TextBox FillOpacity) TextBoxControls(TextBoxPropertyBar bar)
     {
         if (bar.Content is not StackPanel panel || panel.Children.Count != 12)
@@ -852,7 +896,8 @@ internal sealed class SurfacePropertyBar
         }
 
         return (
-            LabeledControl<Border>(panel, 0, "TextBoxPropertyBar"),
+            Required<Button>(bar, "TextColorSwatch"),
+            Required<Line>(bar, "TextColorSwatchTransparentMark"),
             LabeledControl<TextBox>(panel, 2, "TextBoxPropertyBar"),
             LabeledControl<Button>(panel, 3, "TextBoxPropertyBar"),
             LabeledControl<Button>(panel, 4, "TextBoxPropertyBar"),
@@ -861,9 +906,11 @@ internal sealed class SurfacePropertyBar
             AlignButton(panel, 6, 1, "TextBoxPropertyBar"),
             AlignButton(panel, 6, 2, "TextBoxPropertyBar"),
             LabeledControl<ComboBox>(panel, 7, "TextBoxPropertyBar"),
-            LabeledControl<Border>(panel, 8, "TextBoxPropertyBar"),
+            Required<Button>(bar, "BorderColorSwatch"),
+            Required<Line>(bar, "BorderColorSwatchTransparentMark"),
             LabeledControl<TextBox>(panel, 9, "TextBoxPropertyBar"),
-            LabeledControl<Border>(panel, 10, "TextBoxPropertyBar"),
+            Required<Button>(bar, "FillColorSwatch"),
+            Required<Line>(bar, "FillColorSwatchTransparentMark"),
             LabeledControl<TextBox>(panel, 11, "TextBoxPropertyBar"));
     }
 

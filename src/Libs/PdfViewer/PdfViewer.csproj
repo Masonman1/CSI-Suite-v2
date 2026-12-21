@@ -65,6 +65,7 @@
     <PackageReference Include="Lxman.PdfLibrary" Version="2.6.9" />
     <PackageReference Include="Lxman.PdfLibrary.Rendering.Wpf" Version="2.6.9" />
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />
+    <PackageReference Include="Syncfusion.Shared.WPF" Version="35.1.43" />
   </ItemGroup>
 
 </Project>
