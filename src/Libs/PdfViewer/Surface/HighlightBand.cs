@@ -1,65 +1,17 @@
 using System.Windows;
-using System.Windows.Media;
 
 namespace PdfViewer;
 
 internal static class HighlightBand
 {
-    internal static IReadOnlyList<Rect> Covers(IReadOnlyList<PageFragment> fragments, Drawing content)
+    internal static IReadOnlyList<Rect> Lines(IReadOnlyList<PageFragment> fragments, Rect drag)
     {
         ArgumentNullException.ThrowIfNull(fragments);
-        ArgumentNullException.ThrowIfNull(content);
-        var ink = new Rect[fragments.Count];
-        for (var index = 0; index < ink.Length; index++)
-        {
-            ink[index] = Rect.Empty;
-        }
-
-        PageDrawing.Visit(content, (drawing, transform) =>
-        {
-            if (drawing is not GeometryDrawing && drawing is not GlyphRunDrawing)
-            {
-                return;
-            }
-
-            var bounds = PageDrawing.Map(drawing.Bounds, transform);
-            for (var index = 0; index < fragments.Count; index++)
-            {
-                if (!HitsGlyph(bounds, fragments[index]))
-                {
-                    continue;
-                }
-
-                ink[index] = ink[index].IsEmpty ? bounds : Rect.Union(ink[index], bounds);
-            }
-        });
-
-        var covers = new Rect[fragments.Count];
-        for (var index = 0; index < fragments.Count; index++)
-        {
-            covers[index] = Cover(fragments[index], ink[index]);
-        }
-
-        return covers;
-    }
-
-    internal static IReadOnlyList<Rect> Lines(
-        IReadOnlyList<PageFragment> fragments,
-        IReadOnlyList<Rect> covers,
-        Rect drag)
-    {
-        ArgumentNullException.ThrowIfNull(fragments);
-        ArgumentNullException.ThrowIfNull(covers);
-        if (fragments.Count != covers.Count)
-        {
-            throw new ArgumentException("Highlight covers must match the page fragments.", nameof(covers));
-        }
-
         var bands = new List<Rect>();
         var taken = new bool[fragments.Count];
         for (var index = 0; index < fragments.Count; index++)
         {
-            if (taken[index] || !Hits(covers[index], drag))
+            if (taken[index] || !Hits(fragments[index].Bounds, drag))
             {
                 continue;
             }
@@ -67,10 +19,7 @@ internal static class HighlightBand
             taken[index] = true;
             var lineTaken = new bool[fragments.Count];
             lineTaken[index] = true;
-            var left = fragments[index].Bounds.Left;
-            var right = fragments[index].Bounds.Right;
-            var bottom = fragments[index].Bounds.Bottom;
-            var fontSize = PdfUnits.ToDips(fragments[index].FontSize);
+            var band = fragments[index].Bounds;
             var joined = true;
             while (joined)
             {
@@ -85,17 +34,13 @@ internal static class HighlightBand
                     taken[other] = true;
                     lineTaken[other] = true;
                     joined = true;
-                    left = Math.Min(left, fragments[other].Bounds.Left);
-                    right = Math.Max(right, fragments[other].Bounds.Right);
-                    bottom = Math.Max(bottom, fragments[other].Bounds.Bottom);
-                    fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragments[other].FontSize));
+                    band = Rect.Union(band, fragments[other].Bounds);
                 }
             }
 
-            var top = bottom - fontSize;
-            if (right > left && fontSize > 0)
+            if (band.Width > 0 && band.Height > 0)
             {
-                bands.Add(new Rect(left, top, right - left, fontSize));
+                bands.Add(band);
             }
         }
 
@@ -119,41 +64,9 @@ internal static class HighlightBand
         return bounds.Height <= fragment.Bounds.Height * 2 && bounds.Width <= Math.Max(fragment.Bounds.Width, fragment.Bounds.Height) * 2;
     }
 
-    private static Rect Cover(PageFragment fragment, Rect ink)
+    private static bool Hits(Rect bounds, Rect drag)
     {
-        if (ink.IsEmpty || ink.Height <= 0)
-        {
-            return fragment.Bounds;
-        }
-
-        return new Rect(fragment.Bounds.X, ink.Top, fragment.Bounds.Width, ink.Height);
-    }
-
-    private static bool HitsGlyph(Rect bounds, PageFragment fragment)
-    {
-        var area = fragment.Bounds;
-        if (area.IsEmpty || bounds.IsEmpty || bounds.Height <= 0 || bounds.Width <= 0)
-        {
-            return false;
-        }
-
-        if (bounds.Height > area.Height * 2)
-        {
-            return false;
-        }
-
-        if (bounds.Right <= area.Left || bounds.Left >= area.Right)
-        {
-            return false;
-        }
-
-        var center = bounds.Top + (bounds.Height / 2);
-        return center >= area.Top && center <= area.Bottom;
-    }
-
-    private static bool Hits(Rect cover, Rect drag)
-    {
-        return !cover.IsEmpty && cover.Width > 0 && cover.Height > 0 && cover.IntersectsWith(drag);
+        return !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0 && bounds.IntersectsWith(drag);
     }
 
     private static bool SameLineAs(IReadOnlyList<PageFragment> fragments, bool[] lineTaken, int other)

@@ -2942,8 +2942,8 @@ public sealed class SurfaceTests
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
             var markupSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightMarkup.cs");
             Assert.Contains("PageFragment", toolSource, StringComparison.Ordinal);
-            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("HighlightBand.Cover(", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
             AssertNoCharacterBoxApi(toolSource);
@@ -2979,7 +2979,7 @@ public sealed class SurfaceTests
 
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
                 Assert.Same(highlight, surface.Selected);
@@ -3047,7 +3047,7 @@ public sealed class SurfaceTests
                 var loadedHello = loadedFragments[0];
                 var loadedWorld = loadedFragments[1];
                 var loadedNext = loadedFragments[2];
-                loaded.Page(1).Attach(new HighlightTool(loaded.Page(1).Layer, loaded.Page(1).Overlay, defaults, loadedFragments, loaded.Page(1).Content));
+                loaded.Page(1).Attach(new HighlightTool(loaded.Page(1).Layer, loaded.Page(1).Overlay, defaults, loadedFragments));
                 Draw(loaded.Page(1), new Point(loadedHello.Bounds.Left, Center(loadedHello.Bounds).Y), new Point(loadedWorld.Bounds.Right, Center(loadedNext.Bounds).Y));
                 var across = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[1]);
                 Assert.Equal(2, across.Bands.Count);
@@ -3081,7 +3081,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
 
                 var click = Center(hello.Bounds);
                 surface.PointerDown(click);
@@ -3116,7 +3116,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Committed_highlight_draws_behind_page_text_on_font_size()
+    public void Committed_highlight_draws_behind_page_text()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3144,7 +3144,7 @@ public sealed class SurfaceTests
                 view.Arrange(new Rect(0, 0, 820, 720));
                 view.Show(surface);
                 view.SetFragments(fragments);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(highlight.Bands);
@@ -3197,11 +3197,11 @@ public sealed class SurfaceTests
                 Assert.Equal("TightA", first.Text);
                 Assert.Equal("TightB", second.Text);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var ink = GlyphInk(surface.Content, first);
                 Assert.False(ink.IsEmpty);
                 Assert.True(ink.Bottom > second.Bounds.Top, $"ink {ink} does not reach the next fragment {second.Bounds}");
-                Draw(surface, new Point(first.Bounds.Left, ink.Top), new Point(first.Bounds.Right, ink.Bottom));
+                Draw(surface, new Point(first.Bounds.Left, Center(first.Bounds).Y), new Point(first.Bounds.Right, Center(first.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(highlight.Bands);
                 AssertGlyphBand(first, band);
@@ -3216,7 +3216,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Highlight_each_line_uses_its_own_bottom_and_font_size()
+    public void Highlight_each_line_uses_the_union_of_its_fragment_bounds()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3232,8 +3232,8 @@ public sealed class SurfaceTests
                 })
                 .Save(path);
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
-            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
             var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
             ViewerTestHost.RunSta(() =>
@@ -3259,16 +3259,16 @@ public sealed class SurfaceTests
                 Assert.NotEqual(body.LineBox, note.LineBox);
 
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 Draw(surface, new Point(title.Bounds.Left, Center(title.Bounds).Y), new Point(more.Bounds.Right, Center(note.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal(3, highlight.Bands.Count);
                 AssertGlyphBand(title, highlight.Bands[0]);
                 AssertLineBand(highlight.Bands[1], body, more);
                 AssertGlyphBand(note, highlight.Bands[2]);
-                Assert.Equal(PdfUnits.ToDips(title.FontSize), highlight.Bands[0].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(body.FontSize), highlight.Bands[1].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(note.FontSize), highlight.Bands[2].Height, 3);
+                Assert.Equal(title.Bounds.Height, highlight.Bands[0].Height, 3);
+                Assert.Equal(Math.Max(body.Bounds.Bottom, more.Bounds.Bottom) - Math.Min(body.Bounds.Top, more.Bounds.Top), highlight.Bands[1].Height, 3);
+                Assert.Equal(note.Bounds.Height, highlight.Bands[2].Height, 3);
                 Assert.NotEqual(highlight.Bands[0].Height, highlight.Bands[1].Height);
                 Assert.NotEqual(highlight.Bands[1].Height, highlight.Bands[2].Height);
                 Assert.NotEqual(highlight.Bands[0].Bottom, highlight.Bands[1].Bottom);
@@ -3309,8 +3309,8 @@ public sealed class SurfaceTests
                 })
                 .Save(path);
             var toolSource = RepoFile("src/Libs/PdfViewer/Surface/HighlightTool.cs");
-            Assert.Contains("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("HighlightBand.Covers", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("PageDrawing", toolSource, StringComparison.Ordinal);
             var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
             ViewerTestHost.RunSta(() =>
@@ -3352,7 +3352,7 @@ public sealed class SurfaceTests
                 Assert.False(PageFragments.SameTextLine(laterLeft.Bounds, endLeft.Bounds));
 
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var right = Math.Max(titleRight.Bounds.Right, endRight.Bounds.Right);
                 Draw(surface, new Point(titleLeft.Bounds.Left, Center(titleLeft.Bounds).Y), new Point(right, Center(endLeft.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
@@ -3362,16 +3362,16 @@ public sealed class SurfaceTests
                 AssertLineBand(highlight.Bands[2], nextLeft, nextRight);
                 AssertLineBand(highlight.Bands[3], laterLeft, laterRight);
                 AssertLineBand(highlight.Bands[4], endLeft, endRight);
-                Assert.Equal(PdfUnits.ToDips(titleLeft.FontSize), highlight.Bands[0].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(midLeft.FontSize), highlight.Bands[1].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(nextLeft.FontSize), highlight.Bands[2].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(laterLeft.FontSize), highlight.Bands[3].Height, 3);
-                Assert.Equal(PdfUnits.ToDips(endLeft.FontSize), highlight.Bands[4].Height, 3);
-                Assert.Equal(highlight.Bands[0].Bottom - highlight.Bands[0].Height, highlight.Bands[0].Top, 3);
-                Assert.Equal(highlight.Bands[1].Bottom - highlight.Bands[1].Height, highlight.Bands[1].Top, 3);
-                Assert.Equal(highlight.Bands[2].Bottom - highlight.Bands[2].Height, highlight.Bands[2].Top, 3);
-                Assert.Equal(highlight.Bands[3].Bottom - highlight.Bands[3].Height, highlight.Bands[3].Top, 3);
-                Assert.Equal(highlight.Bands[4].Bottom - highlight.Bands[4].Height, highlight.Bands[4].Top, 3);
+                Assert.Equal(Math.Min(titleLeft.Bounds.Top, titleRight.Bounds.Top), highlight.Bands[0].Top, 3);
+                Assert.Equal(Math.Min(midLeft.Bounds.Top, midRight.Bounds.Top), highlight.Bands[1].Top, 3);
+                Assert.Equal(Math.Min(nextLeft.Bounds.Top, nextRight.Bounds.Top), highlight.Bands[2].Top, 3);
+                Assert.Equal(Math.Min(laterLeft.Bounds.Top, laterRight.Bounds.Top), highlight.Bands[3].Top, 3);
+                Assert.Equal(Math.Min(endLeft.Bounds.Top, endRight.Bounds.Top), highlight.Bands[4].Top, 3);
+                Assert.Equal(Math.Max(titleLeft.Bounds.Bottom, titleRight.Bounds.Bottom), highlight.Bands[0].Bottom, 3);
+                Assert.Equal(Math.Max(midLeft.Bounds.Bottom, midRight.Bounds.Bottom), highlight.Bands[1].Bottom, 3);
+                Assert.Equal(Math.Max(nextLeft.Bounds.Bottom, nextRight.Bounds.Bottom), highlight.Bands[2].Bottom, 3);
+                Assert.Equal(Math.Max(laterLeft.Bounds.Bottom, laterRight.Bounds.Bottom), highlight.Bands[3].Bottom, 3);
+                Assert.Equal(Math.Max(endLeft.Bounds.Bottom, endRight.Bounds.Bottom), highlight.Bands[4].Bottom, 3);
                 for (var band = 0; band < highlight.Bands.Count; band++)
                 {
                     for (var other = band + 1; other < highlight.Bands.Count; other++)
@@ -3437,7 +3437,7 @@ public sealed class SurfaceTests
                 var world = fragments[1];
                 var next = fragments[2];
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -3490,7 +3490,7 @@ public sealed class SurfaceTests
                 var next = fragments[2];
                 Assert.Equal(hello.LineBox, world.LineBox);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(hello.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -3539,7 +3539,7 @@ public sealed class SurfaceTests
                 var hello = fragments[0];
                 var descenders = fragments[1];
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var helloInk = GlyphInk(surface.Content, hello);
                 var descenderInk = GlyphInk(surface.Content, descenders);
                 Assert.True(descenderInk.Bottom - descenders.Bounds.Bottom > helloInk.Bottom - hello.Bounds.Bottom + 1);
@@ -3590,7 +3590,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 Assert.Equal(320, fragments.Count);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments, surface.Content));
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
                 var start = Center(fragments[0].Bounds);
                 var end = Center(fragments[fragments.Count - 1].Bounds);
                 var clock = Stopwatch.StartNew();
@@ -3628,34 +3628,25 @@ public sealed class SurfaceTests
 
     private static void AssertGlyphBand(PageFragment fragment, Rect band)
     {
-        Assert.Equal(fragment.Bounds.X, band.X, 3);
-        Assert.Equal(fragment.Bounds.Width, band.Width, 3);
-        var fontSize = PdfUnits.ToDips(fragment.FontSize);
+        Assert.Equal(fragment.Bounds.Left, band.Left, 3);
+        Assert.Equal(fragment.Bounds.Right, band.Right, 3);
+        Assert.Equal(fragment.Bounds.Top, band.Top, 3);
         Assert.Equal(fragment.Bounds.Bottom, band.Bottom, 3);
-        Assert.Equal(fontSize, band.Height, 3);
-        Assert.Equal(band.Bottom - fontSize, band.Top, 3);
     }
 
     private static void AssertLineBand(Rect band, params PageFragment[] fragments)
     {
         Assert.NotEmpty(fragments);
-        var left = fragments[0].Bounds.Left;
-        var right = fragments[0].Bounds.Right;
-        var bottom = fragments[0].Bounds.Bottom;
-        var fontSize = 0d;
+        var union = fragments[0].Bounds;
         foreach (var fragment in fragments)
         {
-            left = Math.Min(left, fragment.Bounds.Left);
-            right = Math.Max(right, fragment.Bounds.Right);
-            bottom = Math.Max(bottom, fragment.Bounds.Bottom);
-            fontSize = Math.Max(fontSize, PdfUnits.ToDips(fragment.FontSize));
+            union = Rect.Union(union, fragment.Bounds);
         }
 
-        Assert.Equal(left, band.Left, 3);
-        Assert.Equal(right, band.Right, 3);
-        Assert.Equal(bottom, band.Bottom, 3);
-        Assert.Equal(fontSize, band.Height, 3);
-        Assert.Equal(bottom - fontSize, band.Top, 3);
+        Assert.Equal(union.Left, band.Left, 3);
+        Assert.Equal(union.Right, band.Right, 3);
+        Assert.Equal(union.Top, band.Top, 3);
+        Assert.Equal(union.Bottom, band.Bottom, 3);
     }
 
     private static Rect GlyphInk(Drawing content, PageFragment fragment)
