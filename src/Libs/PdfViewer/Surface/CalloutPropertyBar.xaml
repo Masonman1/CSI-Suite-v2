@@ -63,6 +63,10 @@
             </ComboBox>
         </StackPanel>
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
+        <TextBlock Text="Border"
+                   FontSize="{StaticResource App.MarkupLabelFontSize}"
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource App.PropertyLabelMargin}"/>
         <StackPanel>
             <Button x:Name="BorderColorSwatch"
                     Width="{Binding ActualHeight, ElementName=FontSizeBox}"
@@ -86,6 +90,10 @@
             <TextBox x:Name="BorderThicknessBox" Width="{StaticResource App.NumericWidth}" Text="3" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
         </StackPanel>
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
+        <TextBlock Text="Fill"
+                   FontSize="{StaticResource App.MarkupLabelFontSize}"
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource App.PropertyLabelMargin}"/>
         <StackPanel>
             <Button x:Name="FillColorSwatch"
                     Width="{Binding ActualHeight, ElementName=FontSizeBox}"

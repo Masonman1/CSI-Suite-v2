@@ -1467,8 +1467,6 @@ public sealed class SurfaceHostTests
                         1);
                     Assert.Null(FindLabel(typewriterBar, "Border"));
                     Assert.Null(FindLabel(typewriterBar, "Fill"));
-                    Assert.Null(FindLabel(Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar")), "Border"));
-                    Assert.Null(FindLabel(Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar")), "Fill"));
                     Assert.Null(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Border"));
                     Assert.Null(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Fill"));
                     Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("FontBox")).ActualHeight);
@@ -1490,6 +1488,50 @@ public sealed class SurfaceHostTests
                     AssertTextBoxColorButton(textBoxBar, "FillColorSwatch");
                     AssertTypewriterIcon(textBoxBar, "BoldButton", "icon-bold.png");
                     Assert.Equal(3, Assert.IsType<ComboBox>(textBoxBar.FindName("VerticalAlignmentBox")).Items.Count);
+
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var calloutBar = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    ViewerTestHost.Until(() => calloutBar.Visibility == Visibility.Visible
+                        && textBoxBar.Visibility == Visibility.Collapsed);
+                    window.UpdateLayout();
+                    var calloutBorderLabel = Assert.IsType<TextBlock>(FindLabel(calloutBar, "Border"));
+                    var calloutFillLabel = Assert.IsType<TextBlock>(FindLabel(calloutBar, "Fill"));
+                    Assert.Equal(labelFontSize, calloutBorderLabel.FontSize);
+                    Assert.Equal(labelFontSize, calloutFillLabel.FontSize);
+                    Assert.Equal(VerticalAlignment.Center, calloutBorderLabel.VerticalAlignment);
+                    Assert.Equal(VerticalAlignment.Center, calloutFillLabel.VerticalAlignment);
+                    Assert.Equal(labelMargin, calloutBorderLabel.Margin);
+                    Assert.Equal(labelMargin, calloutFillLabel.Margin);
+                    var calloutBorderSwatch = Assert.IsType<Button>(calloutBar.FindName("BorderColorSwatch"));
+                    var calloutFillSwatch = Assert.IsType<Button>(calloutBar.FindName("FillColorSwatch"));
+                    Assert.True(calloutBorderLabel.TranslatePoint(new Point(0, 0), calloutBar).X < calloutBorderSwatch.TranslatePoint(new Point(0, 0), calloutBar).X);
+                    Assert.True(calloutFillLabel.TranslatePoint(new Point(0, 0), calloutBar).X < calloutFillSwatch.TranslatePoint(new Point(0, 0), calloutBar).X);
+                    Assert.InRange(
+                        Math.Abs(
+                            calloutBorderSwatch.TranslatePoint(new Point(0, 0), calloutBar).X
+                                - (calloutBorderLabel.TranslatePoint(new Point(0, 0), calloutBar).X + calloutBorderLabel.ActualWidth)
+                                - labelMargin.Right),
+                        0,
+                        1);
+                    Assert.InRange(
+                        Math.Abs(
+                            calloutFillSwatch.TranslatePoint(new Point(0, 0), calloutBar).X
+                                - (calloutFillLabel.TranslatePoint(new Point(0, 0), calloutBar).X + calloutFillLabel.ActualWidth)
+                                - labelMargin.Right),
+                        0,
+                        1);
+                    Assert.InRange(
+                        Math.Abs(
+                            calloutBorderSwatch.TranslatePoint(new Point(0, calloutBorderSwatch.ActualHeight / 2), calloutBar).Y
+                            - calloutBorderLabel.TranslatePoint(new Point(0, calloutBorderLabel.ActualHeight / 2), calloutBar).Y),
+                        0,
+                        1);
+                    Assert.InRange(
+                        Math.Abs(
+                            calloutFillSwatch.TranslatePoint(new Point(0, calloutFillSwatch.ActualHeight / 2), calloutBar).Y
+                            - calloutFillLabel.TranslatePoint(new Point(0, calloutFillLabel.ActualHeight / 2), calloutBar).Y),
+                        0,
+                        1);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
