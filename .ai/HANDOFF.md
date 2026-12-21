@@ -1,7 +1,7 @@
-Success: TypewriterPropertyBar and TextBoxPropertyBar controls use App.ItemMargin for left spacing; wrapping StackPanels stay without that margin; separator margins stay symmetric.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
-Deviation: Alignment buttons use App.ItemMargin, so App.AlignButtonMargin is no longer applied on the property bars.
+Success: In TypewriterPropertyBar.xaml and TextBoxPropertyBar.xaml, remove the left margin from any control that sits immediately to the right of a separator Border.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
+Deviation: none
 Notes for next session:
-- Color buttons, ComboBoxes, TextBoxes, Bold/Italic/Underline buttons, and alignment buttons on both property bars set Margin to App.ItemMargin.
-- Wrapping StackPanels in TypewriterPropertyBar.xaml and TextBoxPropertyBar.xaml still have no Margin.
-- Typewriter separators still use App.PropertySeparatorMargin 6,4,6,4.
+- Typewriter BoldButton and AlignLeftButton sit immediately to the right of separator Borders and no longer set App.ItemMargin.
+- Other Typewriter and TextBox property-bar controls still set Margin to App.ItemMargin.
+- TextBoxPropertyBar has no separator Borders, so no control margins changed there.

@@ -32,7 +32,7 @@
         </StackPanel>
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
         <StackPanel>
-            <Button x:Name="BoldButton" Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Button x:Name="BoldButton" Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}">
                 <Image Source="/PdfViewer;component/Assets/Property/icon-bold.png" Height="{StaticResource App.PropertyIconHeight}"/>
             </Button>
         </StackPanel>
@@ -49,7 +49,7 @@
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
         <StackPanel>
             <StackPanel Orientation="Horizontal">
-                <Button x:Name="AlignLeftButton" Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+                <Button x:Name="AlignLeftButton" Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}">
                     <Image Source="/PdfViewer;component/Assets/Property/icon-align-left.png" Height="{StaticResource App.PropertyIconHeight}" RenderTransformOrigin="0.5,0.5">
                         <Image.RenderTransform>
                             <TransformGroup>
