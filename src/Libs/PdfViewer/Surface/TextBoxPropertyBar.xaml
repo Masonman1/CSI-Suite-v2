@@ -24,49 +24,49 @@
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Font" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <ComboBox x:Name="FontBox" Width="{StaticResource App.FontFamilyWidth}" SelectedIndex="0" Margin="{StaticResource App.ItemMargin}">
+            <ComboBox x:Name="FontBox" Width="{StaticResource App.FontFamilyWidth}" Height="{StaticResource App.PropertyControlHeight}" SelectedIndex="0" Margin="{StaticResource App.ItemMargin}">
                 <ComboBoxItem Content="Helvetica"/>
             </ComboBox>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Size" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <TextBox Width="{StaticResource App.NumericWidth}" Text="12" HorizontalContentAlignment="Center" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox Width="{StaticResource App.NumericWidth}" Text="12" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Bold" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                 <Image Source="/PdfViewer;component/Assets/Property/icon-bold.png"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Italic" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                 <Image Source="/PdfViewer;component/Assets/Property/icon-italic.png"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Underline" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                 <Image Source="/PdfViewer;component/Assets/Property/icon-underline.png"/>
             </Button>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Align" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
             <StackPanel Orientation="Horizontal">
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                     <Image Source="/PdfViewer;component/Assets/Property/icon-align-left.png"/>
                 </Button>
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                     <Image Source="/PdfViewer;component/Assets/Property/icon-align-center.png"/>
                 </Button>
-                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+                <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
                     <Image Source="/PdfViewer;component/Assets/Property/icon-align-right.png"/>
                 </Button>
             </StackPanel>
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Vertical" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <ComboBox Width="{StaticResource App.AlignWidth}" SelectedIndex="0" Margin="{StaticResource App.ItemMargin}">
+            <ComboBox Width="{StaticResource App.AlignWidth}" Height="{StaticResource App.PropertyControlHeight}" SelectedIndex="0" Margin="{StaticResource App.ItemMargin}">
                 <ComboBoxItem Content="Top"/>
                 <ComboBoxItem Content="Center"/>
                 <ComboBoxItem Content="Bottom"/>
@@ -94,7 +94,7 @@
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Border thickness" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <TextBox Width="{StaticResource App.NumericWidth}" Text="1" HorizontalContentAlignment="Center" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox Width="{StaticResource App.NumericWidth}" Text="1" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
         </StackPanel>
         <StackPanel>
             <Button x:Name="FillColorSwatch"
@@ -118,7 +118,7 @@
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Fill opacity" FontSize="{StaticResource App.MarkupLabelFontSize}" HorizontalAlignment="Center"/>
-            <TextBox Width="{StaticResource App.NumericWidth}" Text="0" HorizontalContentAlignment="Center" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox Width="{StaticResource App.NumericWidth}" Text="0" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

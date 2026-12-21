@@ -1,7 +1,7 @@
-Success: In TypewriterPropertyBar.xaml and TextBoxPropertyBar.xaml, remove the left margin from any control that sits immediately to the right of a separator Border.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
+Success: Set the height of all controls in TypewriterPropertyBar and TextBoxPropertyBar to 22 px.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
 Deviation: none
 Notes for next session:
-- Typewriter BoldButton and AlignLeftButton sit immediately to the right of separator Borders and no longer set App.ItemMargin.
-- Other Typewriter and TextBox property-bar controls still set Margin to App.ItemMargin.
-- TextBoxPropertyBar has no separator Borders, so no control margins changed there.
+- Icon buttons keep App.IconButtonSize for width and use App.PropertyControlHeight for height.
+- Color buttons still bind square size to FontBox ActualHeight, which is now App.PropertyControlHeight.
+- App.IconButtonSize remains 24.

@@ -1342,9 +1342,13 @@ public sealed class SurfaceHostTests
                     Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), TypewriterFontSize(typewriterBar).Text);
                     var colorButton = Assert.IsType<Button>(typewriterBar.FindName("ColorSwatch"));
                     window.UpdateLayout();
+                    var controlHeight = Assert.IsType<double>(window.FindResource("App.PropertyControlHeight"));
                     Assert.Null(FindTypewriterLabel(typewriterBar, "Text color"));
                     Assert.Equal(fontBox.ActualHeight, colorButton.Height);
                     Assert.Equal(colorButton.Height, colorButton.Width);
+                    Assert.Equal(controlHeight, fontBox.ActualHeight);
+                    Assert.Equal(controlHeight, TypewriterFontSize(typewriterBar).ActualHeight);
+                    Assert.Equal(controlHeight, colorButton.ActualHeight);
                     Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(colorButton.Background).Color);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<System.Windows.Shapes.Line>(typewriterBar.FindName("ColorSwatchTransparentMark")).Visibility);
                     AssertTypewriterIcon(typewriterBar, "BoldButton", "icon-bold.png");
@@ -1353,6 +1357,12 @@ public sealed class SurfaceHostTests
                     AssertTypewriterIcon(typewriterBar, "AlignLeftButton", "icon-align-left.png");
                     AssertTypewriterIcon(typewriterBar, "AlignCenterButton", "icon-align-center.png");
                     AssertTypewriterIcon(typewriterBar, "AlignRightButton", "icon-align-right.png");
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("BoldButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("ItalicButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("UnderlineButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("AlignLeftButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("AlignCenterButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(typewriterBar.FindName("AlignRightButton")).ActualHeight);
 
                     var bold = Assert.IsType<Button>(typewriterBar.FindName("BoldButton"));
                     bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1371,6 +1381,21 @@ public sealed class SurfaceHostTests
                     Assert.Null(FindLabel(textBoxBar, "Text color"));
                     Assert.Null(FindLabel(textBoxBar, "Border color"));
                     Assert.Null(FindLabel(textBoxBar, "Fill color"));
+                    window.UpdateLayout();
+                    Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("FontBox")).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxFontSize(textBoxBar).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 3).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 4).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 5).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 6).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 7).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 8).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<ComboBox>(textBoxBar, 9).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<TextBox>(textBoxBar, 11).ActualHeight);
+                    Assert.Equal(controlHeight, TextBoxChild<TextBox>(textBoxBar, 13).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("BorderColorSwatch")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch")).ActualHeight);
                     AssertTextBoxColorButton(textBoxBar, "TextColorSwatch");
                     AssertTextBoxColorButton(textBoxBar, "BorderColorSwatch");
                     AssertTextBoxColorButton(textBoxBar, "FillColorSwatch");
