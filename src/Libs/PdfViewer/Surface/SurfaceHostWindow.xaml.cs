@@ -54,7 +54,7 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _properties = new SurfacePropertyBar(this, new SurfacePropertyCommit(), PersistAsync, CurrentPage, () => _active);
+        _properties = new SurfacePropertyBar(this, new SurfacePropertyCommit(), new SurfacePropertyView(), PersistAsync, CurrentPage, () => _active);
         WindowBounds.Apply(this, placement);
         _primary = new DocumentPane(PrimaryPane, PageView);
         _primary.Attach = AttachShown;

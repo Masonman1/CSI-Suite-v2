@@ -9,6 +9,7 @@ namespace PdfViewer;
 internal sealed class SurfacePropertyBar
 {
     private readonly SurfacePropertyCommit _commit;
+    private readonly SurfacePropertyView _view;
     private readonly Func<Func<Task>, Task> _persist;
     private readonly Func<PageSurface?> _page;
     private readonly Func<SurfaceToolDefaults?> _active;
@@ -43,16 +44,19 @@ internal sealed class SurfacePropertyBar
     public SurfacePropertyBar(
         FrameworkElement root,
         SurfacePropertyCommit commit,
+        SurfacePropertyView view,
         Func<Func<Task>, Task> persist,
         Func<PageSurface?> page,
         Func<SurfaceToolDefaults?> active)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(commit);
+        ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(persist);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(active);
         _commit = commit;
+        _view = view;
         _persist = persist;
         _page = page;
         _active = active;
@@ -107,7 +111,7 @@ internal sealed class SurfacePropertyBar
         try
         {
             HidePropertyPanels();
-            if (TryViewHighlight(out var highlightColor, out var highlightOpacity))
+            if (_view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
                 _highlightProperties.Visibility = Visibility.Visible;
                 _highlightColorButton.Background = new SolidColorBrush(highlightColor);
@@ -115,7 +119,7 @@ internal sealed class SurfacePropertyBar
                 return;
             }
 
-            if (TryViewCallout(out var calloutSize, out var callout))
+            if (_view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
             {
                 _textProperties.Visibility = Visibility.Visible;
                 _textColorProperties.Visibility = Visibility.Collapsed;
@@ -134,21 +138,21 @@ internal sealed class SurfacePropertyBar
             }
 
             _textColorProperties.Visibility = Visibility.Visible;
-            if (TryViewText(out var fontSize, out var textColor))
+            if (_view.TryViewText(_page(), _active(), out var fontSize, out var textColor))
             {
                 _textProperties.Visibility = Visibility.Visible;
                 _textColorButton.Background = new SolidColorBrush(textColor);
                 _fontSizeBox.Text = InvariantNumber.Text(fontSize);
                 _textStyleProperties.Visibility = Visibility.Visible;
                 ShowTextStyle();
-                if (TryViewFill(out var textFill, out var textFillOpacity))
+                if (_view.TryViewFill(_page(), _active(), out var textFill, out var textFillOpacity))
                 {
                     _fillProperties.Visibility = Visibility.Visible;
                     _fillColorButton.Background = new SolidColorBrush(textFill);
                     _fillOpacityBox.Text = InvariantNumber.Text(textFillOpacity);
                 }
 
-                if (TryViewBorderThickness(out var textThickness))
+                if (_view.TryViewBorderThickness(_page(), _active(), out var textThickness))
                 {
                     _borderThicknessProperties.Visibility = Visibility.Visible;
                     _borderThicknessBox.Text = InvariantNumber.Text(textThickness);
@@ -157,7 +161,7 @@ internal sealed class SurfacePropertyBar
                 return;
             }
 
-            if (!TryViewStroke(out var color, out var thickness))
+            if (!_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
             {
                 return;
             }
@@ -165,14 +169,14 @@ internal sealed class SurfacePropertyBar
             _strokeProperties.Visibility = Visibility.Visible;
             _colorButton.Background = new SolidColorBrush(color);
             _thicknessBox.Text = InvariantNumber.Text(thickness);
-            if (TryViewFill(out var fill, out var fillOpacity))
+            if (_view.TryViewFill(_page(), _active(), out var fill, out var fillOpacity))
             {
                 _fillProperties.Visibility = Visibility.Visible;
                 _fillColorButton.Background = new SolidColorBrush(fill);
                 _fillOpacityBox.Text = InvariantNumber.Text(fillOpacity);
             }
 
-            if (TryViewScallop(out var scallop))
+            if (_view.TryViewScallop(_page(), _active(), out var scallop))
             {
                 _scallopProperties.Visibility = Visibility.Visible;
                 _scallopBox.Text = InvariantNumber.Text(scallop);
@@ -186,7 +190,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnHighlightColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewHighlight(out var color, out _))
+        if (_refreshing || !_view.TryViewHighlight(_page(), _active(), out var color, out _))
         {
             return;
         }
@@ -202,7 +206,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewStroke(out var color, out _))
+        if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out _))
         {
             return;
         }
@@ -214,7 +218,7 @@ internal sealed class SurfacePropertyBar
         }
 
         var chosen = MarkupColorDialog.Read(dialog);
-        if (!TryViewStroke(out _, out var thickness))
+        if (!_view.TryViewStroke(_page(), _active(), out _, out var thickness))
         {
             return;
         }
@@ -224,7 +228,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnTextColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewText(out var fontSize, out var color))
+        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
@@ -240,7 +244,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnBorderColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewCallout(out _, out var callout))
+        if (_refreshing || !_view.TryViewCallout(_page(), _active(), out _, out var callout))
         {
             return;
         }
@@ -256,7 +260,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnCalloutTextColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewCallout(out _, out var callout))
+        if (_refreshing || !_view.TryViewCallout(_page(), _active(), out _, out var callout))
         {
             return;
         }
@@ -272,7 +276,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnFillColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewFill(out var fill, out var opacity))
+        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
         {
             return;
         }
@@ -288,7 +292,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewFill(out var fill, out var opacity))
+        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
         {
             return;
         }
@@ -309,7 +313,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnScallop(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewScallop(out var scallop))
+        if (_refreshing || !_view.TryViewScallop(_page(), _active(), out var scallop))
         {
             return;
         }
@@ -330,7 +334,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnBorderThickness(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewBorderThickness(out var thickness))
+        if (_refreshing || !_view.TryViewBorderThickness(_page(), _active(), out var thickness))
         {
             return;
         }
@@ -351,7 +355,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnHighlightOpacity(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewHighlight(out _, out var opacity))
+        if (_refreshing || !_view.TryViewHighlight(_page(), _active(), out _, out var opacity))
         {
             return;
         }
@@ -397,7 +401,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnFontSize(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewText(out var fontSize, out var color))
+        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
@@ -418,7 +422,7 @@ internal sealed class SurfacePropertyBar
 
     private async void OnThickness(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewStroke(out var color, out var thickness))
+        if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
         {
             return;
         }
@@ -439,7 +443,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitTextStyleAsync()
     {
-        if (_refreshing || !TryViewTextStyle(out var bold, out var italic, out var underline, out var horizontal, out var vertical))
+        if (_refreshing || !_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var horizontal, out var vertical))
         {
             return;
         }
@@ -476,10 +480,9 @@ internal sealed class SurfacePropertyBar
             nextVertical));
     }
 
-    private async Task PersistAsync(Func<Task> work)
+    private Task PersistAsync(Func<Task> work)
     {
-        await _persist(work);
-        Show();
+        return _persist(work);
     }
 
     private void HidePropertyPanels()
@@ -497,7 +500,7 @@ internal sealed class SurfacePropertyBar
 
     private void ShowTextStyle()
     {
-        if (!TryViewTextStyle(out var bold, out var italic, out var underline, out var horizontal, out var vertical))
+        if (!_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var horizontal, out var vertical))
         {
             return;
         }
@@ -531,328 +534,6 @@ internal sealed class SurfacePropertyBar
         }
 
         return Enum.TryParse(text, ignoreCase: true, out alignment);
-    }
-
-    private bool TryViewHighlight(out Color color, out double opacity)
-    {
-        color = default;
-        opacity = 0;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is not HighlightMarkup highlight)
-            {
-                return false;
-            }
-
-            color = highlight.Color;
-            opacity = highlight.Opacity;
-            return true;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults || !defaults.ShowsHighlight)
-        {
-            return false;
-        }
-
-        if (_page() is PageSurface page)
-        {
-            return page.TryDisplayedHighlight(defaults, out color, out opacity);
-        }
-
-        color = defaults.Color;
-        opacity = defaults.HighlightOpacity;
-        return true;
-    }
-
-    private bool TryViewFill(out Color fill, out double opacity)
-    {
-        fill = default;
-        opacity = 0;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is RectangleMarkup or CloudMarkup)
-            {
-                var stroke = (StrokeMarkup)selected;
-                fill = stroke.Fill;
-                opacity = stroke.FillOpacity;
-                return true;
-            }
-
-            if (selected is TextBoxMarkup box)
-            {
-                fill = box.Fill;
-                opacity = box.FillOpacity;
-                return true;
-            }
-
-            if (selected is Surface.CalloutMarkup callout)
-            {
-                fill = callout.FillColor;
-                opacity = callout.FillOpacity;
-                return true;
-            }
-
-            return false;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults)
-        {
-            return false;
-        }
-
-        if (defaults.Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud)
-        {
-            fill = defaults.Stroke.Fill;
-            opacity = defaults.Stroke.FillOpacity;
-            return true;
-        }
-
-        if (defaults.Kind == SurfaceToolKind.TextBox)
-        {
-            fill = defaults.Text.Fill;
-            opacity = defaults.Text.FillOpacity;
-            return true;
-        }
-
-        if (defaults.ShowsCallout)
-        {
-            fill = defaults.Callout.Fill;
-            opacity = defaults.Callout.FillOpacity;
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool TryViewScallop(out double scallop)
-    {
-        scallop = 0;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is not CloudMarkup cloud)
-            {
-                return false;
-            }
-
-            scallop = cloud.Scallop;
-            return true;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Cloud)
-        {
-            return false;
-        }
-
-        scallop = defaults.Stroke.Scallop;
-        return true;
-    }
-
-    private bool TryViewBorderThickness(out double thickness)
-    {
-        thickness = 0;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is TextBoxMarkup box)
-            {
-                thickness = box.Thickness;
-                return true;
-            }
-
-            if (selected is Surface.CalloutMarkup callout)
-            {
-                thickness = callout.Thickness;
-                return true;
-            }
-
-            return false;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults)
-        {
-            return false;
-        }
-
-        if (defaults.Kind == SurfaceToolKind.TextBox)
-        {
-            thickness = defaults.Text.Thickness;
-            return true;
-        }
-
-        if (defaults.ShowsCallout)
-        {
-            thickness = defaults.Callout.Thickness;
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool TryViewTextStyle(
-        out bool bold,
-        out bool italic,
-        out bool underline,
-        out HorizontalAlignment horizontal,
-        out VerticalAlignment vertical)
-    {
-        bold = false;
-        italic = false;
-        underline = false;
-        horizontal = SurfaceText.FallbackHorizontalAlignment;
-        vertical = SurfaceText.FallbackVerticalAlignment;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is TextBoxMarkup box)
-            {
-                bold = box.Bold;
-                italic = box.Italic;
-                underline = box.Underline;
-                horizontal = box.HorizontalAlignment;
-                vertical = box.VerticalAlignment;
-                return true;
-            }
-
-            if (selected is TypewriterMarkup typewriter)
-            {
-                bold = typewriter.Content.Bold;
-                italic = typewriter.Content.Italic;
-                underline = typewriter.Content.Underline;
-                horizontal = typewriter.Content.HorizontalAlignment;
-                vertical = typewriter.Content.VerticalAlignment;
-                return true;
-            }
-
-            if (selected is Surface.CalloutMarkup callout)
-            {
-                bold = callout.Content.Bold;
-                italic = callout.Content.Italic;
-                underline = callout.Content.Underline;
-                horizontal = callout.Content.HorizontalAlignment;
-                vertical = callout.Content.VerticalAlignment;
-                return true;
-            }
-
-            return false;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults || !defaults.ShowsText)
-        {
-            return false;
-        }
-
-        bold = defaults.Text.Bold;
-        italic = defaults.Text.Italic;
-        underline = defaults.Text.Underline;
-        horizontal = defaults.Text.HorizontalAlignment;
-        vertical = defaults.Text.VerticalAlignment;
-        return true;
-    }
-
-    private bool TryViewText(out double fontSize, out Color color)
-    {
-        fontSize = 0;
-        color = default;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is not ITextEdit text)
-            {
-                return false;
-            }
-
-            fontSize = text.FontSize;
-            color = text.Color;
-            return true;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults)
-        {
-            return false;
-        }
-
-        if (_page() is PageSurface page)
-        {
-            return page.TryDisplayedText(defaults, out fontSize, out color);
-        }
-
-        if (!defaults.ShowsText)
-        {
-            return false;
-        }
-
-        fontSize = defaults.FontSize;
-        color = defaults.Color;
-        return true;
-    }
-
-    private bool TryViewCallout(out double fontSize, out SurfaceCallout callout)
-    {
-        fontSize = 0;
-        callout = default;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is not Surface.CalloutMarkup markup)
-            {
-                return false;
-            }
-
-            fontSize = markup.FontSize;
-            callout = markup.Appearance;
-            return true;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults || !defaults.ShowsCallout)
-        {
-            return false;
-        }
-
-        if (_page() is PageSurface page)
-        {
-            return page.TryDisplayedCallout(defaults, out fontSize, out callout);
-        }
-
-        fontSize = defaults.FontSize;
-        callout = defaults.Callout;
-        return true;
-    }
-
-    private bool TryViewStroke(out Color color, out double thickness)
-    {
-        color = default;
-        thickness = 0;
-        if (SelectedMarkup() is IMarkup selected)
-        {
-            if (selected is not StrokeMarkup markup)
-            {
-                return false;
-            }
-
-            color = markup.Color;
-            thickness = markup.Thickness;
-            return true;
-        }
-
-        if (_active() is not SurfaceToolDefaults defaults)
-        {
-            return false;
-        }
-
-        if (_page() is PageSurface page)
-        {
-            return page.TryDisplayedStroke(defaults, out color, out thickness);
-        }
-
-        if (!defaults.ShowsStroke)
-        {
-            return false;
-        }
-
-        color = defaults.Color;
-        thickness = defaults.Thickness;
-        return true;
-    }
-
-    private IMarkup? SelectedMarkup()
-    {
-        return _page()?.Selected;
     }
 
     private static T Required<T>(FrameworkElement root, string name)

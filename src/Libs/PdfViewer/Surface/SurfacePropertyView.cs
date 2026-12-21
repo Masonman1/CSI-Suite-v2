@@ -1,0 +1,331 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace PdfViewer;
+
+internal sealed class SurfacePropertyView
+{
+    public bool TryViewHighlight(PageSurface? page, SurfaceToolDefaults? active, out Color color, out double opacity)
+    {
+        color = default;
+        opacity = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not HighlightMarkup highlight)
+            {
+                return false;
+            }
+
+            color = highlight.Color;
+            opacity = highlight.Opacity;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || !defaults.ShowsHighlight)
+        {
+            return false;
+        }
+
+        if (page is PageSurface surface)
+        {
+            return surface.TryDisplayedHighlight(defaults, out color, out opacity);
+        }
+
+        color = defaults.Color;
+        opacity = defaults.HighlightOpacity;
+        return true;
+    }
+
+    public bool TryViewFill(PageSurface? page, SurfaceToolDefaults? active, out Color fill, out double opacity)
+    {
+        fill = default;
+        opacity = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is RectangleMarkup or CloudMarkup)
+            {
+                var stroke = (StrokeMarkup)selected;
+                fill = stroke.Fill;
+                opacity = stroke.FillOpacity;
+                return true;
+            }
+
+            if (selected is TextBoxMarkup box)
+            {
+                fill = box.Fill;
+                opacity = box.FillOpacity;
+                return true;
+            }
+
+            if (selected is Surface.CalloutMarkup callout)
+            {
+                fill = callout.FillColor;
+                opacity = callout.FillOpacity;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (defaults.Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud)
+        {
+            fill = defaults.Stroke.Fill;
+            opacity = defaults.Stroke.FillOpacity;
+            return true;
+        }
+
+        if (defaults.Kind == SurfaceToolKind.TextBox)
+        {
+            fill = defaults.Text.Fill;
+            opacity = defaults.Text.FillOpacity;
+            return true;
+        }
+
+        if (defaults.ShowsCallout)
+        {
+            fill = defaults.Callout.Fill;
+            opacity = defaults.Callout.FillOpacity;
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool TryViewScallop(PageSurface? page, SurfaceToolDefaults? active, out double scallop)
+    {
+        scallop = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not CloudMarkup cloud)
+            {
+                return false;
+            }
+
+            scallop = cloud.Scallop;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Cloud)
+        {
+            return false;
+        }
+
+        scallop = defaults.Stroke.Scallop;
+        return true;
+    }
+
+    public bool TryViewBorderThickness(PageSurface? page, SurfaceToolDefaults? active, out double thickness)
+    {
+        thickness = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is TextBoxMarkup box)
+            {
+                thickness = box.Thickness;
+                return true;
+            }
+
+            if (selected is Surface.CalloutMarkup callout)
+            {
+                thickness = callout.Thickness;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (defaults.Kind == SurfaceToolKind.TextBox)
+        {
+            thickness = defaults.Text.Thickness;
+            return true;
+        }
+
+        if (defaults.ShowsCallout)
+        {
+            thickness = defaults.Callout.Thickness;
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool TryViewTextStyle(
+        PageSurface? page,
+        SurfaceToolDefaults? active,
+        out bool bold,
+        out bool italic,
+        out bool underline,
+        out HorizontalAlignment horizontal,
+        out VerticalAlignment vertical)
+    {
+        bold = false;
+        italic = false;
+        underline = false;
+        horizontal = SurfaceText.FallbackHorizontalAlignment;
+        vertical = SurfaceText.FallbackVerticalAlignment;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is TextBoxMarkup box)
+            {
+                bold = box.Bold;
+                italic = box.Italic;
+                underline = box.Underline;
+                horizontal = box.HorizontalAlignment;
+                vertical = box.VerticalAlignment;
+                return true;
+            }
+
+            if (selected is TypewriterMarkup typewriter)
+            {
+                bold = typewriter.Content.Bold;
+                italic = typewriter.Content.Italic;
+                underline = typewriter.Content.Underline;
+                horizontal = typewriter.Content.HorizontalAlignment;
+                vertical = typewriter.Content.VerticalAlignment;
+                return true;
+            }
+
+            if (selected is Surface.CalloutMarkup callout)
+            {
+                bold = callout.Content.Bold;
+                italic = callout.Content.Italic;
+                underline = callout.Content.Underline;
+                horizontal = callout.Content.HorizontalAlignment;
+                vertical = callout.Content.VerticalAlignment;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || !defaults.ShowsText)
+        {
+            return false;
+        }
+
+        bold = defaults.Text.Bold;
+        italic = defaults.Text.Italic;
+        underline = defaults.Text.Underline;
+        horizontal = defaults.Text.HorizontalAlignment;
+        vertical = defaults.Text.VerticalAlignment;
+        return true;
+    }
+
+    public bool TryViewText(PageSurface? page, SurfaceToolDefaults? active, out double fontSize, out Color color)
+    {
+        fontSize = 0;
+        color = default;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not ITextEdit text)
+            {
+                return false;
+            }
+
+            fontSize = text.FontSize;
+            color = text.Color;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (page is PageSurface surface)
+        {
+            return surface.TryDisplayedText(defaults, out fontSize, out color);
+        }
+
+        if (!defaults.ShowsText)
+        {
+            return false;
+        }
+
+        fontSize = defaults.FontSize;
+        color = defaults.Color;
+        return true;
+    }
+
+    public bool TryViewCallout(PageSurface? page, SurfaceToolDefaults? active, out double fontSize, out SurfaceCallout callout)
+    {
+        fontSize = 0;
+        callout = default;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not Surface.CalloutMarkup markup)
+            {
+                return false;
+            }
+
+            fontSize = markup.FontSize;
+            callout = markup.Appearance;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || !defaults.ShowsCallout)
+        {
+            return false;
+        }
+
+        if (page is PageSurface surface)
+        {
+            return surface.TryDisplayedCallout(defaults, out fontSize, out callout);
+        }
+
+        fontSize = defaults.FontSize;
+        callout = defaults.Callout;
+        return true;
+    }
+
+    public bool TryViewStroke(PageSurface? page, SurfaceToolDefaults? active, out Color color, out double thickness)
+    {
+        color = default;
+        thickness = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not StrokeMarkup markup)
+            {
+                return false;
+            }
+
+            color = markup.Color;
+            thickness = markup.Thickness;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (page is PageSurface surface)
+        {
+            return surface.TryDisplayedStroke(defaults, out color, out thickness);
+        }
+
+        if (!defaults.ShowsStroke)
+        {
+            return false;
+        }
+
+        color = defaults.Color;
+        thickness = defaults.Thickness;
+        return true;
+    }
+
+    private static IMarkup? Selected(PageSurface? page)
+    {
+        return page?.Selected;
+    }
+}
