@@ -2385,6 +2385,7 @@ public sealed class SurfaceTests
                 Assert.Equal(arrow.End, loadedArrow.End);
                 Assert.Equal(Colors.Purple, loadedArrow.Color);
                 Assert.Equal(5, loadedArrow.Thickness);
+                Assert.Equal(SurfaceStroke.FallbackArrowSize, loadedArrow.ArrowSize);
                 Assert.Equal(callout.Box, loadedCallout.Box);
                 Assert.Equal(callout.Text, loadedCallout.Text);
                 Assert.Equal(callout.FontFamily, loadedCallout.FontFamily);
@@ -4289,6 +4290,8 @@ public sealed class SurfaceTests
             Assert.Equal(SurfaceStroke.FallbackFill.ToString(), Read(rectangleStore, SurfaceDefaults.FillColorKey(SurfaceToolKind.Rectangle)));
             Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackFillOpacity), Read(rectangleStore, SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Rectangle)));
             Assert.Equal(string.Empty, Read(rectangleStore, SurfaceDefaults.ScallopKey(SurfaceToolKind.Rectangle)));
+            Assert.Equal(string.Empty, Read(rectangleStore, SurfaceDefaults.ArrowSizeKey(SurfaceToolKind.Rectangle)));
+            Assert.Equal(string.Empty, Read(rectangleStore, SurfaceDefaults.InvertKey(SurfaceToolKind.Rectangle)));
             SetColor(rectangle, Colors.Blue);
             var rectangleReloaded = LoadDefaults(rectanglePath, SurfaceToolKind.Rectangle);
             Assert.Equal(Colors.Blue, rectangleReloaded.Color);
@@ -4302,21 +4305,30 @@ public sealed class SurfaceTests
             Assert.Equal(string.Empty, Read(lineStore, SurfaceDefaults.FillColorKey(SurfaceToolKind.Line)));
             Assert.Equal(string.Empty, Read(lineStore, SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Line)));
             Assert.Equal(string.Empty, Read(lineStore, SurfaceDefaults.ScallopKey(SurfaceToolKind.Line)));
+            Assert.Equal(string.Empty, Read(lineStore, SurfaceDefaults.ArrowSizeKey(SurfaceToolKind.Line)));
+            Assert.Equal(string.Empty, Read(lineStore, SurfaceDefaults.InvertKey(SurfaceToolKind.Line)));
 
             var arrowStore = new UIPersistence(arrowPath);
             LoadDefaults(arrowPath, SurfaceToolKind.Arrow);
             Assert.Equal(string.Empty, Read(arrowStore, SurfaceDefaults.FillColorKey(SurfaceToolKind.Arrow)));
             Assert.Equal(string.Empty, Read(arrowStore, SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Arrow)));
             Assert.Equal(string.Empty, Read(arrowStore, SurfaceDefaults.ScallopKey(SurfaceToolKind.Arrow)));
+            Assert.Equal(string.Empty, Read(arrowStore, SurfaceDefaults.InvertKey(SurfaceToolKind.Arrow)));
+            var arrow = LoadDefaults(arrowPath, SurfaceToolKind.Arrow);
+            Assert.Equal(SurfaceStroke.FallbackArrowSize, arrow.Stroke.ArrowSize);
+            Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackArrowSize), Read(arrowStore, SurfaceDefaults.ArrowSizeKey(SurfaceToolKind.Arrow)));
 
             var cloud = LoadDefaults(cloudPath, SurfaceToolKind.Cloud);
             var cloudStore = new UIPersistence(cloudPath);
             Assert.Equal(SurfaceStroke.FallbackFill, cloud.Stroke.Fill);
             Assert.Equal(SurfaceStroke.FallbackFillOpacity, cloud.Stroke.FillOpacity);
             Assert.Equal(SurfaceStroke.FallbackScallop, cloud.Stroke.Scallop);
+            Assert.Equal(SurfaceStroke.FallbackInvert, cloud.Stroke.Invert);
             Assert.Equal(SurfaceStroke.FallbackFill.ToString(), Read(cloudStore, SurfaceDefaults.FillColorKey(SurfaceToolKind.Cloud)));
             Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackFillOpacity), Read(cloudStore, SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Cloud)));
             Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackScallop), Read(cloudStore, SurfaceDefaults.ScallopKey(SurfaceToolKind.Cloud)));
+            Assert.Equal(SurfaceStroke.FallbackInvert.ToString(), Read(cloudStore, SurfaceDefaults.InvertKey(SurfaceToolKind.Cloud)));
+            Assert.Equal(string.Empty, Read(cloudStore, SurfaceDefaults.ArrowSizeKey(SurfaceToolKind.Cloud)));
 
             var highlight = LoadDefaults(highlightPath, SurfaceToolKind.Highlight);
             var highlightStore = new UIPersistence(highlightPath);
@@ -4412,6 +4424,7 @@ public sealed class SurfaceTests
     {
         var path = CreatePdf();
         var rectanglePath = NewStorePath();
+        var arrowPath = NewStorePath();
         var cloudPath = NewStorePath();
         var textBoxPath = NewStorePath();
         var typewriterPath = NewStorePath();
@@ -4430,7 +4443,13 @@ public sealed class SurfaceTests
             ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.FillColorKey(SurfaceToolKind.Cloud), Colors.Lime.ToString()));
             ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Cloud), InvariantNumber.Text(50)));
             ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.ScallopKey(SurfaceToolKind.Cloud), InvariantNumber.Text(24)));
+            ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.InvertKey(SurfaceToolKind.Cloud), true.ToString()));
             var cloudDefaults = LoadDefaults(cloudPath, SurfaceToolKind.Cloud);
+
+            LoadDefaults(arrowPath, SurfaceToolKind.Arrow);
+            var arrowStore = new UIPersistence(arrowPath);
+            ViewerTestHost.Await(arrowStore.SaveAsync(SurfaceDefaults.ArrowSizeKey(SurfaceToolKind.Arrow), InvariantNumber.Text(16)));
+            var arrowDefaults = LoadDefaults(arrowPath, SurfaceToolKind.Arrow);
 
             LoadDefaults(textBoxPath, SurfaceToolKind.TextBox);
             var textBoxStore = new UIPersistence(textBoxPath);
@@ -4488,12 +4507,18 @@ public sealed class SurfaceTests
                 Assert.Equal(Colors.Lime, cloud.Fill);
                 Assert.Equal(50, cloud.FillOpacity);
                 Assert.Equal(24, cloud.Scallop);
+                Assert.True(cloud.Invert);
                 Assert.True(HasFill(layer.Marks, Colors.Lime, 50));
+
+                surface.Attach(new ArrowTool(layer, surface.Overlay, arrowDefaults));
+                Draw(surface, new Point(320, 160), new Point(400, 220));
+                var arrow = Assert.IsType<ArrowMarkup>(layer.Items[2]);
+                Assert.Equal(16, arrow.ArrowSize);
 
                 surface.Attach(new TextBoxTool(layer, surface.Overlay, textBoxDefaults));
                 Draw(surface, new Point(20, 140), new Point(180, 220));
                 surface.CommitEdit("Hello");
-                var textBox = Assert.IsType<TextBoxMarkup>(layer.Items[2]);
+                var textBox = Assert.IsType<TextBoxMarkup>(layer.Items[3]);
                 Assert.Equal(5, textBox.Thickness);
                 Assert.Equal(Colors.Aqua, textBox.Fill);
                 Assert.Equal(30, textBox.FillOpacity);
@@ -4508,7 +4533,7 @@ public sealed class SurfaceTests
                 surface.Attach(new TypewriterTool(layer, surface.Overlay, typewriterDefaults));
                 surface.PointerDown(new Point(220, 180));
                 surface.CommitEdit("Typed");
-                var typewriter = Assert.IsType<TypewriterMarkup>(layer.Items[3]);
+                var typewriter = Assert.IsType<TypewriterMarkup>(layer.Items[4]);
                 Assert.True(typewriter.Content.Bold);
                 Assert.True(typewriter.Content.Italic);
                 Assert.True(typewriter.Content.Underline);
@@ -4517,7 +4542,7 @@ public sealed class SurfaceTests
                 surface.Attach(new CalloutTool(layer, surface.Overlay, calloutDefaults));
                 PlaceCallout(surface, new Point(40, 280), new Point(160, 250));
                 surface.CommitEdit("Note");
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[4]);
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[5]);
                 Assert.Equal(7, callout.Thickness);
                 Assert.True(callout.Content.Bold);
                 Assert.True(callout.Content.Italic);
@@ -4530,7 +4555,7 @@ public sealed class SurfaceTests
                 var hello = Assert.Single(fragments);
                 surface.Attach(new HighlightTool(layer, surface.Overlay, highlightDefaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
-                var highlight = Assert.IsType<HighlightMarkup>(layer.Items[5]);
+                var highlight = Assert.IsType<HighlightMarkup>(layer.Items[6]);
                 Assert.Equal(0.8, highlight.Opacity);
                 AssertFilledBands(layer, highlight);
 
@@ -4539,15 +4564,18 @@ public sealed class SurfaceTests
                 ViewerTestHost.Open(loaded, path);
                 var loadedRectangle = Assert.IsType<RectangleMarkup>(loaded.Page(1).Layer.Items[0]);
                 var loadedCloud = Assert.IsType<CloudMarkup>(loaded.Page(1).Layer.Items[1]);
-                var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[2]);
-                var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[3]);
-                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[4]);
-                var loadedHighlight = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[5]);
+                var loadedArrow = Assert.IsType<ArrowMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[3]);
+                var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[4]);
+                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[5]);
+                var loadedHighlight = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[6]);
                 Assert.Equal(Colors.Yellow, loadedRectangle.Fill);
                 Assert.Equal(40, loadedRectangle.FillOpacity);
                 Assert.Equal(Colors.Lime, loadedCloud.Fill);
                 Assert.Equal(50, loadedCloud.FillOpacity);
                 Assert.Equal(24, loadedCloud.Scallop);
+                Assert.True(loadedCloud.Invert);
+                Assert.Equal(16, loadedArrow.ArrowSize);
                 Assert.Equal(5, loadedText.Thickness);
                 Assert.True(loadedText.Bold);
                 Assert.Equal(HorizontalAlignment.Center, loadedText.HorizontalAlignment);
@@ -4564,6 +4592,7 @@ public sealed class SurfaceTests
         {
             DeleteFile(path);
             DeleteStore(rectanglePath);
+            DeleteStore(arrowPath);
             DeleteStore(cloudPath);
             DeleteStore(textBoxPath);
             DeleteStore(typewriterPath);

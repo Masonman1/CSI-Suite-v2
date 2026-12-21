@@ -9,6 +9,8 @@ internal static class SurfaceDefaults
     private const string FillColorName = "FillColor";
     private const string FillOpacityName = "FillOpacity";
     private const string ScallopName = "ScallopSize";
+    private const string ArrowSizeName = "ArrowSize";
+    private const string InvertName = "Invert";
 
     public static async Task<SurfaceStroke> LoadAsync(
         UIPersistence store,
@@ -30,6 +32,8 @@ internal static class SurfaceDefaults
         var fill = SurfaceStroke.FallbackFill;
         var fillOpacity = SurfaceStroke.FallbackFillOpacity;
         var scallop = SurfaceStroke.FallbackScallop;
+        var arrowSize = SurfaceStroke.FallbackArrowSize;
+        var invert = SurfaceStroke.FallbackInvert;
         if (HasFill(kind))
         {
             fill = await SurfaceValue.LoadColorAsync(
@@ -53,9 +57,24 @@ internal static class SurfaceDefaults
                 SurfaceStroke.FallbackScallop,
                 SurfaceStroke.IsScallop,
                 cancellationToken).ConfigureAwait(false);
+            invert = await SurfaceValue.LoadBoolAsync(
+                store,
+                InvertKey(kind),
+                SurfaceStroke.FallbackInvert,
+                cancellationToken).ConfigureAwait(false);
         }
 
-        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop);
+        if (kind == SurfaceToolKind.Arrow)
+        {
+            arrowSize = await SurfaceValue.LoadDoubleAsync(
+                store,
+                ArrowSizeKey(kind),
+                SurfaceStroke.FallbackArrowSize,
+                SurfaceStroke.IsArrowSize,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop, arrowSize, invert);
     }
 
     public static async Task SaveAsync(
@@ -76,6 +95,12 @@ internal static class SurfaceDefaults
         if (kind == SurfaceToolKind.Cloud)
         {
             await store.SaveAsync(ScallopKey(kind), InvariantNumber.Text(stroke.Scallop), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(InvertKey(kind), stroke.Invert.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (kind == SurfaceToolKind.Arrow)
+        {
+            await store.SaveAsync(ArrowSizeKey(kind), InvariantNumber.Text(stroke.ArrowSize), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -102,6 +127,16 @@ internal static class SurfaceDefaults
     internal static string ScallopKey(SurfaceToolKind kind)
     {
         return SurfaceValue.Key(kind, ScallopName);
+    }
+
+    internal static string ArrowSizeKey(SurfaceToolKind kind)
+    {
+        return SurfaceValue.Key(kind, ArrowSizeName);
+    }
+
+    internal static string InvertKey(SurfaceToolKind kind)
+    {
+        return SurfaceValue.Key(kind, InvertName);
     }
 
     private static bool HasFill(SurfaceToolKind kind)

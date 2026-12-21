@@ -5,9 +5,7 @@ namespace PdfViewer;
 
 internal static class SurfaceArrow
 {
-    internal const double HeadLength = 10;
-
-    internal static void Draw(DrawingContext context, Pen pen, Point start, Point end)
+    internal static void Draw(DrawingContext context, Pen pen, Point start, Point end, double headLength)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(pen);
@@ -20,9 +18,9 @@ internal static class SurfaceArrow
 
         direction.Normalize();
         var normal = new Vector(-direction.Y, direction.X);
-        var back = end - (direction * HeadLength);
-        var left = back + (normal * (HeadLength / 2));
-        var right = back - (normal * (HeadLength / 2));
+        var back = end - (direction * headLength);
+        var left = back + (normal * (headLength / 2));
+        var right = back - (normal * (headLength / 2));
         var geometry = new StreamGeometry();
         using (var figure = geometry.Open())
         {

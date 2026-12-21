@@ -146,6 +146,10 @@ internal sealed class CloudMarkup : StrokeMarkup
         {
             var started = false;
             var outwardLeft = !_closed || Area(_vertices) >= 0;
+            if (Invert)
+            {
+                outwardLeft = !outwardLeft;
+            }
             var edges = _closed ? _vertices.Count : _vertices.Count - 1;
             for (var index = 0; index < edges; index++)
             {

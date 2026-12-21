@@ -191,7 +191,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         var pen = BorderPen();
         for (var index = 0; index < _tips.Count; index++)
         {
-            SurfaceArrow.Draw(context, pen, Attachment(index), _tips[index]);
+            SurfaceArrow.Draw(context, pen, Attachment(index), _tips[index], SurfaceStroke.FallbackArrowSize);
         }
 
         context.DrawRectangle(FillBrush(), pen, _box);

@@ -158,7 +158,7 @@ internal sealed class SurfaceToolDefaults
     public Task SetStrokeAsync(Color color, double thickness, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop),
+            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert),
             cancellationToken);
     }
 
@@ -183,14 +183,28 @@ internal sealed class SurfaceToolDefaults
         }
 
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert),
             cancellationToken);
     }
 
     public Task SetScallopAsync(double scallop, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop, Stroke.ArrowSize, Stroke.Invert),
+            cancellationToken);
+    }
+
+    public Task SetArrowSizeAsync(double arrowSize, CancellationToken cancellationToken = default)
+    {
+        return SaveStrokeAsync(
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, arrowSize, Stroke.Invert),
+            cancellationToken);
+    }
+
+    public Task SetInvertAsync(bool invert, CancellationToken cancellationToken = default)
+    {
+        return SaveStrokeAsync(
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, invert),
             cancellationToken);
     }
 

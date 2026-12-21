@@ -32,6 +32,7 @@ internal sealed class SurfacePropertyBar
     private readonly TextBox _rectCloudFillOpacityBox;
     private readonly TextBox _calloutFillOpacityBox;
     private readonly TextBox _rectCloudScallopBox;
+    private readonly TextBox _shapeArrowSizeBox;
     private readonly TextBox _textBoxBorderThicknessBox;
     private readonly TextBox _calloutBorderThicknessBox;
     private readonly Button _textBoxColor;
@@ -70,6 +71,9 @@ internal sealed class SurfacePropertyBar
     private readonly Brush _rectCloudFillColorBorder;
     private readonly Border _rectCloudScallopSeparator;
     private readonly StackPanel _rectCloudScallopGroup;
+    private readonly Button _rectCloudInvertButton;
+    private readonly Border _shapeArrowSizeSeparator;
+    private readonly StackPanel _shapeArrowSizeGroup;
     private readonly Button _strikeColor;
     private readonly Line _strikeColorMark;
     private readonly Brush _strikeColorBorder;
@@ -153,6 +157,9 @@ internal sealed class SurfacePropertyBar
         _shapeColorMark = Required<Line>(_shapeBar, "ColorSwatchTransparentMark");
         _shapeColorBorder = _shapeColor.BorderBrush;
         _shapeThicknessBox = Required<TextBox>(_shapeBar, "ThicknessBox");
+        _shapeArrowSizeBox = Required<TextBox>(_shapeBar, "ArrowSizeBox");
+        _shapeArrowSizeSeparator = Required<Border>(_shapeBar, "ArrowSizeSeparator");
+        _shapeArrowSizeGroup = Required<StackPanel>(_shapeBar, "ArrowSizeGroup");
         _rectCloudColor = Required<Button>(_rectCloudBar, "ColorSwatch");
         _rectCloudColorMark = Required<Line>(_rectCloudBar, "ColorSwatchTransparentMark");
         _rectCloudColorBorder = _rectCloudColor.BorderBrush;
@@ -164,6 +171,7 @@ internal sealed class SurfacePropertyBar
         _rectCloudScallopBox = Required<TextBox>(_rectCloudBar, "ScallopBox");
         _rectCloudScallopSeparator = Required<Border>(_rectCloudBar, "ScallopSeparator");
         _rectCloudScallopGroup = Required<StackPanel>(_rectCloudBar, "ScallopGroup");
+        _rectCloudInvertButton = Required<Button>(_rectCloudBar, "InvertButton");
         _strikeColor = Required<Button>(_strikeBar, "ColorSwatch");
         _strikeColorMark = Required<Line>(_strikeBar, "ColorSwatchTransparentMark");
         _strikeColorBorder = _strikeColor.BorderBrush;
@@ -214,6 +222,8 @@ internal sealed class SurfacePropertyBar
         _rectCloudFillOpacityBox.LostFocus += OnFillOpacity;
         _calloutFillOpacityBox.LostFocus += OnFillOpacity;
         _rectCloudScallopBox.LostFocus += OnScallop;
+        _shapeArrowSizeBox.LostFocus += OnArrowSize;
+        _rectCloudInvertButton.Click += OnInvert;
         _textBoxBorderThicknessBox.LostFocus += OnBorderThickness;
         _calloutBorderThicknessBox.LostFocus += OnBorderThickness;
         _textBoxBoldButton.Click += OnTextBoxBold;
@@ -336,6 +346,13 @@ internal sealed class SurfacePropertyBar
                 _shapeBar.Visibility = Visibility.Visible;
                 ShowColor(_shapeColor, _shapeColorMark, _shapeColorBorder, shapeColor);
                 _shapeThicknessBox.Text = InvariantNumber.Text(shapeThickness);
+                var showArrowSize = _view.TryViewArrowSize(_page(), _active(), out var arrowSize);
+                _shapeArrowSizeSeparator.Visibility = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
+                _shapeArrowSizeGroup.Visibility = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
+                if (showArrowSize)
+                {
+                    _shapeArrowSizeBox.Text = InvariantNumber.Text(arrowSize);
+                }
             }
         }
         finally
@@ -497,6 +514,37 @@ internal sealed class SurfacePropertyBar
         }
 
         await _persist(() => _commit.ScallopAsync(_page(), _active(), entered));
+    }
+
+    private async void OnArrowSize(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !_view.TryViewArrowSize(_page(), _active(), out var arrowSize))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(_shapeArrowSizeBox.Text, out var entered) || !SurfaceStroke.IsArrowSize(entered))
+        {
+            Show();
+            return;
+        }
+
+        if (entered == arrowSize)
+        {
+            return;
+        }
+
+        await _persist(() => _commit.ArrowSizeAsync(_page(), _active(), entered));
+    }
+
+    private async void OnInvert(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !_view.TryViewInvert(_page(), _active(), out var invert))
+        {
+            return;
+        }
+
+        await _persist(() => _commit.InvertAsync(_page(), _active(), !invert));
     }
 
     private async void OnBorderThickness(object sender, RoutedEventArgs e)

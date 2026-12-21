@@ -72,6 +72,28 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetScallopAsync(scallop);
     }
 
+    public Task ArrowSizeAsync(PageSurface? page, SurfaceToolDefaults? active, double arrowSize)
+    {
+        if (page?.Selected is ArrowMarkup markup)
+        {
+            page.UpdateArrowSize(markup, arrowSize);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetArrowSizeAsync(arrowSize);
+    }
+
+    public Task InvertAsync(PageSurface? page, SurfaceToolDefaults? active, bool invert)
+    {
+        if (page?.Selected is CloudMarkup markup)
+        {
+            page.UpdateInvert(markup, invert);
+            return Task.CompletedTask;
+        }
+
+        return active is null ? Task.CompletedTask : active.SetInvertAsync(invert);
+    }
+
     public Task BorderThicknessAsync(PageSurface? page, SurfaceToolDefaults? active, double thickness)
     {
         if (page?.Selected is IMarkup selected)

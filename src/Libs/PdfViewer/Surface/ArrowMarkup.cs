@@ -13,6 +13,6 @@ internal sealed class ArrowMarkup : SegmentMarkup
     public override void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        SurfaceArrow.Draw(context, StrokePen(), Start, End);
+        SurfaceArrow.Draw(context, StrokePen(), Start, End, ArrowSize);
     }
 }

@@ -1280,8 +1280,15 @@ public sealed class SurfaceHostTests
                         && rectCloudBar.Visibility == Visibility.Collapsed);
 
                     Assert.IsType<Button>(window.FindName("ArrowButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var arrowSizeGroup = Assert.IsType<StackPanel>(shapeBar.FindName("ArrowSizeGroup"));
+                    var arrowSizeBox = Assert.IsType<TextBox>(shapeBar.FindName("ArrowSizeBox"));
                     ViewerTestHost.Until(() => shapeBar.Visibility == Visibility.Visible
-                        && rectCloudBar.Visibility == Visibility.Collapsed);
+                        && rectCloudBar.Visibility == Visibility.Collapsed
+                        && arrowSizeGroup.Visibility == Visibility.Visible
+                        && arrowSizeBox.Text == InvariantNumber.Text(SurfaceStroke.FallbackArrowSize));
+                    arrowSizeBox.Text = InvariantNumber.Text(16);
+                    arrowSizeBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Arrow.ArrowSize", InvariantNumber.Text(16)), 10000);
 
                     Assert.IsType<Button>(window.FindName("CloudButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var scallopBox = Assert.IsType<TextBox>(rectCloudBar.FindName("ScallopBox"));
@@ -1291,6 +1298,8 @@ public sealed class SurfaceHostTests
                     scallopBox.Text = InvariantNumber.Text(24);
                     scallopBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Cloud.ScallopSize", InvariantNumber.Text(24)), 10000);
+                    Assert.IsType<Button>(rectCloudBar.FindName("InvertButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Cloud.Invert", true.ToString()), 10000);
 
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
@@ -1467,8 +1476,8 @@ public sealed class SurfaceHostTests
                         1);
                     Assert.Null(FindLabel(typewriterBar, "Border"));
                     Assert.Null(FindLabel(typewriterBar, "Fill"));
-                    Assert.Null(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Border"));
-                    Assert.Null(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Fill"));
+                    Assert.NotNull(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Border"));
+                    Assert.NotNull(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Fill"));
                     Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("FontBox")).ActualHeight);
                     Assert.Equal(controlHeight, TextBoxFontSize(textBoxBar).ActualHeight);
                     Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("BoldButton")).ActualHeight);
@@ -1532,6 +1541,104 @@ public sealed class SurfaceHostTests
                             - calloutFillLabel.TranslatePoint(new Point(0, calloutFillLabel.ActualHeight / 2), calloutBar).Y),
                         0,
                         1);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Arrow_rectangle_and_cloud_property_bars_show_the_new_groups()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    var controlHeight = Assert.IsType<double>(window.FindResource("App.PropertyControlHeight"));
+                    var labelFontSize = Assert.IsType<double>(window.FindResource("App.MarkupLabelFontSize"));
+                    var labelMargin = Assert.IsType<Thickness>(window.FindResource("App.PropertyLabelMargin"));
+                    var rectangleBorderLabel = Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Border"));
+                    var rectangleFillLabel = Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Fill"));
+                    Assert.Equal(labelFontSize, rectangleBorderLabel.FontSize);
+                    Assert.Equal(labelFontSize, rectangleFillLabel.FontSize);
+                    Assert.Equal(VerticalAlignment.Center, rectangleBorderLabel.VerticalAlignment);
+                    Assert.Equal(VerticalAlignment.Center, rectangleFillLabel.VerticalAlignment);
+                    Assert.Equal(labelMargin, rectangleBorderLabel.Margin);
+                    Assert.Equal(labelMargin, rectangleFillLabel.Margin);
+                    var rectangleBorderSwatch = Assert.IsType<Button>(rectCloudBar.FindName("ColorSwatch"));
+                    var rectangleFillSwatch = Assert.IsType<Button>(rectCloudBar.FindName("FillColorSwatch"));
+                    Assert.True(rectangleBorderLabel.TranslatePoint(new Point(0, 0), rectCloudBar).X < rectangleBorderSwatch.TranslatePoint(new Point(0, 0), rectCloudBar).X);
+                    Assert.True(rectangleFillLabel.TranslatePoint(new Point(0, 0), rectCloudBar).X < rectangleFillSwatch.TranslatePoint(new Point(0, 0), rectCloudBar).X);
+                    Assert.Equal(controlHeight, rectangleBorderSwatch.ActualHeight);
+                    Assert.Equal(controlHeight, rectangleFillSwatch.ActualHeight);
+                    Assert.Equal(controlHeight, thickness.ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<TextBox>(rectCloudBar.FindName("FillOpacityBox")).ActualHeight);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(rectCloudBar.FindName("ScallopGroup")).Visibility);
+                    Assert.False(Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Scallop")).IsVisible);
+
+                    Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var shapeBar = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
+                    ViewerTestHost.Until(() => shapeBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(shapeBar.FindName("ArrowSizeGroup")).Visibility);
+                    Assert.False(Assert.IsType<TextBlock>(FindLabel(shapeBar, "Arrow Size")).IsVisible);
+
+                    Assert.IsType<Button>(window.FindName("ArrowButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var arrowSizeGroup = Assert.IsType<StackPanel>(shapeBar.FindName("ArrowSizeGroup"));
+                    var arrowSizeBox = Assert.IsType<TextBox>(shapeBar.FindName("ArrowSizeBox"));
+                    ViewerTestHost.Until(() => arrowSizeGroup.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    var arrowSizeLabel = Assert.IsType<TextBlock>(FindLabel(shapeBar, "Arrow Size"));
+                    Assert.Equal(labelFontSize, arrowSizeLabel.FontSize);
+                    Assert.Equal(VerticalAlignment.Center, arrowSizeLabel.VerticalAlignment);
+                    Assert.Equal(labelMargin, arrowSizeLabel.Margin);
+                    Assert.Equal(controlHeight, arrowSizeBox.ActualHeight);
+                    Assert.Equal(controlHeight, ShapeThickness(window).ActualHeight);
+                    Assert.True(arrowSizeLabel.TranslatePoint(new Point(0, 0), shapeBar).X < arrowSizeBox.TranslatePoint(new Point(0, 0), shapeBar).X);
+                    Assert.Null(FindLabel(shapeBar, "Border"));
+                    Assert.Null(FindLabel(shapeBar, "Fill"));
+
+                    Assert.IsType<Button>(window.FindName("CloudButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var scallopGroup = Assert.IsType<StackPanel>(rectCloudBar.FindName("ScallopGroup"));
+                    var invertButton = Assert.IsType<Button>(rectCloudBar.FindName("InvertButton"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible
+                        && scallopGroup.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    var cloudBorderLabel = Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Border"));
+                    var cloudFillLabel = Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Fill"));
+                    var scallopLabel = Assert.IsType<TextBlock>(FindLabel(rectCloudBar, "Scallop"));
+                    Assert.Equal(labelFontSize, cloudBorderLabel.FontSize);
+                    Assert.Equal(labelFontSize, cloudFillLabel.FontSize);
+                    Assert.Equal(labelFontSize, scallopLabel.FontSize);
+                    Assert.Equal(VerticalAlignment.Center, scallopLabel.VerticalAlignment);
+                    Assert.Equal(labelMargin, cloudBorderLabel.Margin);
+                    Assert.Equal(labelMargin, cloudFillLabel.Margin);
+                    Assert.Equal(labelMargin, scallopLabel.Margin);
+                    var scallopBox = Assert.IsType<TextBox>(rectCloudBar.FindName("ScallopBox"));
+                    Assert.True(scallopLabel.TranslatePoint(new Point(0, 0), rectCloudBar).X < scallopBox.TranslatePoint(new Point(0, 0), rectCloudBar).X);
+                    Assert.True(scallopBox.TranslatePoint(new Point(0, 0), rectCloudBar).X < invertButton.TranslatePoint(new Point(0, 0), rectCloudBar).X);
+                    Assert.Equal(controlHeight, scallopBox.ActualHeight);
+                    Assert.Equal(controlHeight, invertButton.ActualHeight);
+                    Assert.Equal(controlHeight, invertButton.ActualWidth);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

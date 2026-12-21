@@ -25,5 +25,15 @@
         <StackPanel>
             <TextBox x:Name="ThicknessBox" Width="{StaticResource App.NumericWidth}" Text="3" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
         </StackPanel>
+        <Border x:Name="ArrowSizeSeparator" BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}" Visibility="Collapsed"/>
+        <StackPanel x:Name="ArrowSizeGroup" Orientation="Horizontal" Visibility="Collapsed">
+            <TextBlock Text="Arrow Size"
+                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                       VerticalAlignment="Center"
+                       Margin="{StaticResource App.PropertyLabelMargin}"/>
+            <StackPanel>
+                <TextBox x:Name="ArrowSizeBox" Width="{StaticResource App.NumericWidth}" Text="10" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            </StackPanel>
+        </StackPanel>
     </StackPanel>
 </UserControl>

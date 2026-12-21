@@ -14,21 +14,37 @@ internal readonly struct SurfaceStroke
 
     public const double MaximumScallop = 36;
 
+    public const double FallbackArrowSize = 10;
+
+    public const bool FallbackInvert = false;
+
     public static Color FallbackColor => Colors.Red;
 
     public static Color FallbackFill => Colors.Transparent;
 
     public SurfaceStroke(Color color, double thickness)
-        : this(color, thickness, FallbackFill, FallbackFillOpacity, FallbackScallop)
+        : this(color, thickness, FallbackFill, FallbackFillOpacity, FallbackScallop, FallbackArrowSize, FallbackInvert)
     {
     }
 
     public SurfaceStroke(Color color, double thickness, Color fill, double fillOpacity)
-        : this(color, thickness, fill, fillOpacity, FallbackScallop)
+        : this(color, thickness, fill, fillOpacity, FallbackScallop, FallbackArrowSize, FallbackInvert)
     {
     }
 
     public SurfaceStroke(Color color, double thickness, Color fill, double fillOpacity, double scallop)
+        : this(color, thickness, fill, fillOpacity, scallop, FallbackArrowSize, FallbackInvert)
+    {
+    }
+
+    public SurfaceStroke(
+        Color color,
+        double thickness,
+        Color fill,
+        double fillOpacity,
+        double scallop,
+        double arrowSize,
+        bool invert)
     {
         if (!IsThickness(thickness))
         {
@@ -45,11 +61,18 @@ internal readonly struct SurfaceStroke
             throw new ArgumentOutOfRangeException(nameof(scallop));
         }
 
+        if (!IsArrowSize(arrowSize))
+        {
+            throw new ArgumentOutOfRangeException(nameof(arrowSize));
+        }
+
         Color = color;
         Thickness = thickness;
         Fill = fill;
         FillOpacity = fillOpacity;
         Scallop = scallop;
+        ArrowSize = arrowSize;
+        Invert = invert;
     }
 
     public Color Color { get; }
@@ -62,6 +85,10 @@ internal readonly struct SurfaceStroke
 
     public double Scallop { get; }
 
+    public double ArrowSize { get; }
+
+    public bool Invert { get; }
+
     public static bool IsThickness(double thickness)
     {
         return double.IsFinite(thickness) && thickness > 0;
@@ -70,6 +97,11 @@ internal readonly struct SurfaceStroke
     public static bool IsScallop(double scallop)
     {
         return double.IsFinite(scallop) && scallop >= MinimumScallop && scallop <= MaximumScallop;
+    }
+
+    public static bool IsArrowSize(double arrowSize)
+    {
+        return double.IsFinite(arrowSize) && arrowSize > 0;
     }
 
     public Pen CreatePen()

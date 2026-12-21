@@ -90,7 +90,7 @@ internal static class SurfaceMarkupFile
             case LineMarkup line:
                 return SegmentRecord(LineKind, page, line.Start, line.End, line.Color, line.Thickness);
             case ArrowMarkup arrow:
-                return SegmentRecord(ArrowKind, page, arrow.Start, arrow.End, arrow.Color, arrow.Thickness);
+                return ArrowRecord(page, arrow);
             case CloudMarkup cloud:
                 return CloudRecord(page, cloud);
             case TextBoxMarkup box:
@@ -167,7 +167,7 @@ internal static class SurfaceMarkupFile
         {
             RectangleKind => new RectangleMarkup(Corner(Bounds(record), end: false), Corner(Bounds(record), end: true), FilledStroke(record)),
             LineKind => new LineMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
-            ArrowKind => new ArrowMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
+            ArrowKind => new ArrowMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), ArrowStroke(record)),
             CloudKind => CloudMarkup.Restore(Vertices(record), CloudStroke(record)),
             TextBoxKind => TextBoxMarkup.Restore(Bounds(record), TextBoxStyle(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
@@ -190,6 +190,14 @@ internal static class SurfaceMarkupFile
         var record = FilledStrokeRecord(CloudKind, page, new Rect(), cloud.Stroke);
         record.Vertices = WrittenVertices(cloud);
         record.Scallop = cloud.Scallop;
+        record.Invert = cloud.Invert;
+        return record;
+    }
+
+    private static ItemRecord ArrowRecord(int page, ArrowMarkup arrow)
+    {
+        var record = SegmentRecord(ArrowKind, page, arrow.Start, arrow.End, arrow.Color, arrow.Thickness);
+        record.ArrowSize = arrow.ArrowSize;
         return record;
     }
 
@@ -409,6 +417,15 @@ internal static class SurfaceMarkupFile
         return new SurfaceStroke(Ink(record), record.Thickness);
     }
 
+    private static SurfaceStroke ArrowStroke(ItemRecord record)
+    {
+        var stroke = Stroke(record);
+        var arrowSize = record.ArrowSize is double stored && SurfaceStroke.IsArrowSize(stored)
+            ? stored
+            : SurfaceStroke.FallbackArrowSize;
+        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, stroke.Scallop, arrowSize, stroke.Invert);
+    }
+
     private static SurfaceStroke FilledStroke(ItemRecord record)
     {
         if (!SurfaceStroke.IsThickness(record.Thickness))
@@ -425,7 +442,8 @@ internal static class SurfaceMarkupFile
             ? stored
             : SurfaceStroke.FallbackScallop;
         var stroke = FilledStroke(record);
-        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, scallop);
+        var invert = record.Invert ?? SurfaceStroke.FallbackInvert;
+        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, scallop, stroke.ArrowSize, invert);
     }
 
     private static SurfaceText Text(ItemRecord record)
@@ -608,6 +626,10 @@ internal static class SurfaceMarkupFile
         public double? Opacity { get; set; }
 
         public double? Scallop { get; set; }
+
+        public double? ArrowSize { get; set; }
+
+        public bool? Invert { get; set; }
 
         public bool Bold { get; set; }
 

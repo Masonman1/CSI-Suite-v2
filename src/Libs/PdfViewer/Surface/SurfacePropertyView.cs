@@ -119,6 +119,52 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    public bool TryViewArrowSize(PageSurface? page, SurfaceToolDefaults? active, out double arrowSize)
+    {
+        arrowSize = 0;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not ArrowMarkup arrow)
+            {
+                return false;
+            }
+
+            arrowSize = arrow.ArrowSize;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Arrow)
+        {
+            return false;
+        }
+
+        arrowSize = defaults.Stroke.ArrowSize;
+        return true;
+    }
+
+    public bool TryViewInvert(PageSurface? page, SurfaceToolDefaults? active, out bool invert)
+    {
+        invert = false;
+        if (Selected(page) is IMarkup selected)
+        {
+            if (selected is not CloudMarkup cloud)
+            {
+                return false;
+            }
+
+            invert = cloud.Invert;
+            return true;
+        }
+
+        if (active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Cloud)
+        {
+            return false;
+        }
+
+        invert = defaults.Stroke.Invert;
+        return true;
+    }
+
     public bool TryViewBorderThickness(PageSurface? page, SurfaceToolDefaults? active, out double thickness)
     {
         thickness = 0;

@@ -359,6 +359,20 @@ internal sealed class PageSurface
         RefreshMarkup();
     }
 
+    public void UpdateArrowSize(ArrowMarkup markup, double arrowSize)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyArrowSize(arrowSize);
+        RefreshMarkup();
+    }
+
+    public void UpdateInvert(CloudMarkup markup, bool invert)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyInvert(invert);
+        RefreshMarkup();
+    }
+
     public bool TryDisplayedStroke(SurfaceToolDefaults defaults, out Color color, out double thickness)
     {
         ArgumentNullException.ThrowIfNull(defaults);
