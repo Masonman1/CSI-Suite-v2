@@ -1,7 +1,6 @@
-Success: Apply the TypewriterPropertyBar visual style to every property bar and host the correct bar by tool.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/MarkupColorDialogTests.cs, src/Libs/PdfViewer/MarkupColorDialog.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml
+Success: Add inline Border and Fill labels to TextBoxPropertyBar.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml
 Deviation: none
 Notes for next session:
-- Each markup tool hosts one unlabeled 22 px property bar; SurfacePropertyBar shows the matching bar.
-- Color buttons use MarkupColorPalette with No Color.
+- TextBoxPropertyBar shows inline Border and Fill labels at App.MarkupLabelFontSize; other property bars stay unlabeled.
 - Default tool remains Rectangle on RectCloudPropertyBar with thickness 3 and color Red.
