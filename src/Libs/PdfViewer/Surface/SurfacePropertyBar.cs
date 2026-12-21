@@ -201,7 +201,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.HighlightAsync(_page(), _active(), MarkupColorDialog.Read(dialog)));
+        await _persist(() => _commit.HighlightAsync(_page(), _active(), MarkupColorDialog.Read(dialog)));
     }
 
     private async void OnColor(object sender, RoutedEventArgs e)
@@ -223,7 +223,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
+        await _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
     }
 
     private async void OnTextColor(object sender, RoutedEventArgs e)
@@ -239,7 +239,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.TextAsync(_page(), _active(), fontSize, MarkupColorDialog.Read(dialog)));
+        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, MarkupColorDialog.Read(dialog)));
     }
 
     private async void OnBorderColor(object sender, RoutedEventArgs e)
@@ -255,7 +255,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(MarkupColorDialog.Read(dialog))));
+        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(MarkupColorDialog.Read(dialog))));
     }
 
     private async void OnCalloutTextColor(object sender, RoutedEventArgs e)
@@ -271,7 +271,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(MarkupColorDialog.Read(dialog))));
+        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(MarkupColorDialog.Read(dialog))));
     }
 
     private async void OnFillColor(object sender, RoutedEventArgs e)
@@ -287,7 +287,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.FillAsync(_page(), _active(), MarkupColorDialog.Read(dialog), opacity));
+        await _persist(() => _commit.FillAsync(_page(), _active(), MarkupColorDialog.Read(dialog), opacity));
     }
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
@@ -308,7 +308,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.FillAsync(_page(), _active(), fill, entered));
+        await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
     }
 
     private async void OnScallop(object sender, RoutedEventArgs e)
@@ -329,7 +329,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.ScallopAsync(_page(), _active(), entered));
+        await _persist(() => _commit.ScallopAsync(_page(), _active(), entered));
     }
 
     private async void OnBorderThickness(object sender, RoutedEventArgs e)
@@ -350,7 +350,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
+        await _persist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
     }
 
     private async void OnHighlightOpacity(object sender, RoutedEventArgs e)
@@ -371,7 +371,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.HighlightOpacityAsync(_page(), _active(), entered));
+        await _persist(() => _commit.HighlightOpacityAsync(_page(), _active(), entered));
     }
 
     private async void OnBold(object sender, RoutedEventArgs e)
@@ -417,7 +417,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.TextAsync(_page(), _active(), entered, color));
+        await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
     private async void OnThickness(object sender, RoutedEventArgs e)
@@ -438,7 +438,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.StrokeAsync(_page(), _active(), color, entered));
+        await _persist(() => _commit.StrokeAsync(_page(), _active(), color, entered));
     }
 
     private async Task CommitTextStyleAsync()
@@ -470,7 +470,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await PersistAsync(() => _commit.TextStyleAsync(
+        await _persist(() => _commit.TextStyleAsync(
             _page(),
             _active(),
             nextBold,
@@ -478,11 +478,6 @@ internal sealed class SurfacePropertyBar
             nextUnderline,
             nextHorizontal,
             nextVertical));
-    }
-
-    private Task PersistAsync(Func<Task> work)
-    {
-        return _persist(work);
     }
 
     private void HidePropertyPanels()

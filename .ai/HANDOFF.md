@@ -1,7 +1,7 @@
-Success: Split SurfacePropertyBar and remove the double refresh.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs
+Success: Remove the thin PersistAsync pass-through on SurfacePropertyBar.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs
 Deviation: none
 Notes for next session:
-- SurfacePropertyView owns every TryView* query. SurfacePropertyBar keeps control lookup, event wiring, Show, and the handlers that call SurfacePropertyCommit.
-- SurfaceHostWindow constructs SurfacePropertyCommit, SurfacePropertyView, and SurfacePropertyBar. PersistAfterAsync is the single post-commit refresh.
+- SurfacePropertyBar handlers call the persist function directly. PersistAfterAsync on SurfaceHostWindow remains the single post-commit refresh.
+- SurfaceHostWindow still constructs SurfacePropertyCommit, SurfacePropertyView, and SurfacePropertyBar, and still passes PersistAsync into the bar.
 - Invalid property-bar input still calls Show so the displayed values restore without a commit.
