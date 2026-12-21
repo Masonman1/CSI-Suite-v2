@@ -115,6 +115,7 @@
                     </StackPanel>
                 </Button>
                 <TextBlock Text=" "
+                           Margin="{StaticResource App.ItemMargin}"
                            VerticalAlignment="Center" />
                 <Border Width="{StaticResource App.SeparatorWidth}"
                         Background="{StaticResource App.Border}" />
@@ -177,6 +178,7 @@
                     </StackPanel>
                 </Button>
                 <TextBlock Text=" "
+                           Margin="{StaticResource App.ItemMargin}"
                            VerticalAlignment="Center" />
                 <Border Width="{StaticResource App.SeparatorWidth}"
                         Background="{StaticResource App.Border}" />
