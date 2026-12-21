@@ -52,13 +52,6 @@
     <Resource Include="Assets\Markup\text-box.png" />
     <Resource Include="Assets\Markup\typewriter.png" />
     <None Remove="Assets\Markup\*.png" />
-    <Resource Include="Assets\Properties\icon-align-center.png" />
-    <Resource Include="Assets\Properties\icon-align-left.png" />
-    <Resource Include="Assets\Properties\icon-align-right.png" />
-    <Resource Include="Assets\Properties\icon-bold.png" />
-    <Resource Include="Assets\Properties\icon-italic.png" />
-    <Resource Include="Assets\Properties\icon-underline.png" />
-    <None Remove="Assets\Properties\*.png" />
     <Resource Include="Assets\Property\icon-align-center.png" />
     <Resource Include="Assets\Property\icon-align-left.png" />
     <Resource Include="Assets\Property\icon-align-right.png" />

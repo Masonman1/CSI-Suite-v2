@@ -22,12 +22,10 @@ internal sealed class SurfacePropertyBar
     private readonly StackPanel _scallopProperties;
     private readonly StackPanel _borderThicknessProperties;
     private readonly StackPanel _textStyleProperties;
-    private readonly StackPanel _typewriterStyleProperties;
     private readonly TextBoxPropertyBar _textBoxBar;
-    private readonly StackPanel _textColorProperties;
+    private readonly TypewriterPropertyBar _typewriterBar;
     private readonly Button _colorButton;
     private readonly Button _highlightColorButton;
-    private readonly Button _textColorButton;
     private readonly Button _fillColorButton;
     private readonly Button _borderColorButton;
     private readonly Button _calloutTextButton;
@@ -35,6 +33,7 @@ internal sealed class SurfacePropertyBar
     private readonly TextBox _highlightOpacityBox;
     private readonly TextBox _fontSizeBox;
     private readonly TextBox _textBoxFontSizeBox;
+    private readonly TextBox _typewriterFontSizeBox;
     private readonly TextBox _fillOpacityBox;
     private readonly TextBox _textBoxFillOpacityBox;
     private readonly TextBox _scallopBox;
@@ -43,12 +42,6 @@ internal sealed class SurfacePropertyBar
     private readonly ToggleButton _boldButton;
     private readonly ToggleButton _italicButton;
     private readonly ToggleButton _underlineButton;
-    private readonly ToggleButton _typewriterBoldButton;
-    private readonly ToggleButton _typewriterItalicButton;
-    private readonly ToggleButton _typewriterUnderlineButton;
-    private readonly ToggleButton _alignLeftButton;
-    private readonly ToggleButton _alignCenterButton;
-    private readonly ToggleButton _alignRightButton;
     private readonly ComboBox _horizontalAlignmentBox;
     private readonly ComboBox _verticalAlignmentBox;
     private readonly Border _textBoxColor;
@@ -61,6 +54,13 @@ internal sealed class SurfacePropertyBar
     private readonly Button _textBoxAlignCenterButton;
     private readonly Button _textBoxAlignRightButton;
     private readonly ComboBox _textBoxVerticalAlignmentBox;
+    private readonly Border _typewriterColor;
+    private readonly Button _typewriterBoldButton;
+    private readonly Button _typewriterItalicButton;
+    private readonly Button _typewriterUnderlineButton;
+    private readonly Button _typewriterAlignLeftButton;
+    private readonly Button _typewriterAlignCenterButton;
+    private readonly Button _typewriterAlignRightButton;
     private bool _refreshing;
 
     public SurfacePropertyBar(
@@ -90,12 +90,10 @@ internal sealed class SurfacePropertyBar
         _scallopProperties = Required<StackPanel>(root, "ScallopProperties");
         _borderThicknessProperties = Required<StackPanel>(root, "BorderThicknessProperties");
         _textStyleProperties = Required<StackPanel>(root, "TextStyleProperties");
-        _typewriterStyleProperties = Required<StackPanel>(root, "TypewriterStyleProperties");
         _textBoxBar = Required<TextBoxPropertyBar>(root, "TextBoxPropertyBar");
-        _textColorProperties = Required<StackPanel>(root, "TextColorProperties");
+        _typewriterBar = Required<TypewriterPropertyBar>(root, "TypewriterPropertyBar");
         _colorButton = Required<Button>(root, "ColorButton");
         _highlightColorButton = Required<Button>(root, "HighlightColorButton");
-        _textColorButton = Required<Button>(root, "TextColorButton");
         _fillColorButton = Required<Button>(root, "FillColorButton");
         _borderColorButton = Required<Button>(root, "BorderColorButton");
         _calloutTextButton = Required<Button>(root, "CalloutTextButton");
@@ -119,20 +117,22 @@ internal sealed class SurfacePropertyBar
         _textBoxBorderThicknessBox = textBoxControls.BorderThickness;
         _textBoxFillColor = textBoxControls.FillColor;
         _textBoxFillOpacityBox = textBoxControls.FillOpacity;
+        var typewriterControls = TypewriterControls(_typewriterBar);
+        _typewriterColor = typewriterControls.Color;
+        _typewriterFontSizeBox = typewriterControls.FontSize;
+        _typewriterBoldButton = typewriterControls.Bold;
+        _typewriterItalicButton = typewriterControls.Italic;
+        _typewriterUnderlineButton = typewriterControls.Underline;
+        _typewriterAlignLeftButton = typewriterControls.AlignLeft;
+        _typewriterAlignCenterButton = typewriterControls.AlignCenter;
+        _typewriterAlignRightButton = typewriterControls.AlignRight;
         _boldButton = Required<ToggleButton>(root, "BoldButton");
         _italicButton = Required<ToggleButton>(root, "ItalicButton");
         _underlineButton = Required<ToggleButton>(root, "UnderlineButton");
-        _typewriterBoldButton = Required<ToggleButton>(root, "TypewriterBoldButton");
-        _typewriterItalicButton = Required<ToggleButton>(root, "TypewriterItalicButton");
-        _typewriterUnderlineButton = Required<ToggleButton>(root, "TypewriterUnderlineButton");
-        _alignLeftButton = Required<ToggleButton>(root, "AlignLeftButton");
-        _alignCenterButton = Required<ToggleButton>(root, "AlignCenterButton");
-        _alignRightButton = Required<ToggleButton>(root, "AlignRightButton");
         _horizontalAlignmentBox = Required<ComboBox>(root, "HorizontalAlignmentBox");
         _verticalAlignmentBox = Required<ComboBox>(root, "VerticalAlignmentBox");
         _colorButton.Click += OnColor;
         _highlightColorButton.Click += OnHighlightColor;
-        _textColorButton.Click += OnTextColor;
         _fillColorButton.Click += OnFillColor;
         _borderColorButton.Click += OnBorderColor;
         _calloutTextButton.Click += OnCalloutTextColor;
@@ -140,7 +140,9 @@ internal sealed class SurfacePropertyBar
         _highlightOpacityBox.LostFocus += OnHighlightOpacity;
         _fontSizeBox.LostFocus += OnFontSize;
         _textBoxFontSizeBox.LostFocus += OnFontSize;
+        _typewriterFontSizeBox.LostFocus += OnFontSize;
         _textBoxColor.MouseLeftButtonDown += (sender, e) => OnTextColor(sender, e);
+        _typewriterColor.MouseLeftButtonDown += (sender, e) => OnTextColor(sender, e);
         _fillOpacityBox.LostFocus += OnFillOpacity;
         _textBoxFillOpacityBox.LostFocus += OnFillOpacity;
         _textBoxFillColor.MouseLeftButtonDown += (sender, e) => OnFillColor(sender, e);
@@ -150,12 +152,6 @@ internal sealed class SurfacePropertyBar
         _boldButton.Click += OnBold;
         _italicButton.Click += OnItalic;
         _underlineButton.Click += OnUnderline;
-        _typewriterBoldButton.Click += OnBold;
-        _typewriterItalicButton.Click += OnItalic;
-        _typewriterUnderlineButton.Click += OnUnderline;
-        _alignLeftButton.Click += OnTypewriterAlign;
-        _alignCenterButton.Click += OnTypewriterAlign;
-        _alignRightButton.Click += OnTypewriterAlign;
         _horizontalAlignmentBox.SelectionChanged += OnAlignment;
         _verticalAlignmentBox.SelectionChanged += OnAlignment;
         _textBoxBoldButton.Click += OnTextBoxBold;
@@ -165,6 +161,12 @@ internal sealed class SurfacePropertyBar
         _textBoxAlignCenterButton.Click += OnTextBoxAlign;
         _textBoxAlignRightButton.Click += OnTextBoxAlign;
         _textBoxVerticalAlignmentBox.SelectionChanged += OnTextBoxVerticalAlignment;
+        _typewriterBoldButton.Click += OnTypewriterBold;
+        _typewriterItalicButton.Click += OnTypewriterItalic;
+        _typewriterUnderlineButton.Click += OnTypewriterUnderline;
+        _typewriterAlignLeftButton.Click += OnTypewriterAlign;
+        _typewriterAlignCenterButton.Click += OnTypewriterAlign;
+        _typewriterAlignRightButton.Click += OnTypewriterAlign;
     }
 
     public void Show()
@@ -195,6 +197,15 @@ internal sealed class SurfacePropertyBar
                 return;
             }
 
+            if (_view.ShowsTypewriterBar(_page(), _active())
+                && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
+            {
+                _typewriterBar.Visibility = Visibility.Visible;
+                _typewriterColor.Background = new SolidColorBrush(typewriterColor);
+                _typewriterFontSizeBox.Text = InvariantNumber.Text(typewriterSize);
+                return;
+            }
+
             if (_view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
                 _highlightProperties.Visibility = Visibility.Visible;
@@ -206,7 +217,6 @@ internal sealed class SurfacePropertyBar
             if (_view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
             {
                 _textProperties.Visibility = Visibility.Visible;
-                _textColorProperties.Visibility = Visibility.Collapsed;
                 _calloutProperties.Visibility = Visibility.Visible;
                 _fillProperties.Visibility = Visibility.Visible;
                 _borderThicknessProperties.Visibility = Visibility.Visible;
@@ -217,29 +227,6 @@ internal sealed class SurfacePropertyBar
                 _fillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
                 _borderThicknessBox.Text = InvariantNumber.Text(callout.Thickness);
                 ApplyTextStyle();
-                return;
-            }
-
-            _textColorProperties.Visibility = Visibility.Visible;
-            if (_view.TryViewText(_page(), _active(), out var fontSize, out var textColor))
-            {
-                _textProperties.Visibility = Visibility.Visible;
-                _textColorButton.Background = new SolidColorBrush(textColor);
-                _fontSizeBox.Text = InvariantNumber.Text(fontSize);
-                ApplyTextStyle();
-                if (_view.TryViewFill(_page(), _active(), out var textFill, out var textFillOpacity))
-                {
-                    _fillProperties.Visibility = Visibility.Visible;
-                    _fillColorButton.Background = new SolidColorBrush(textFill);
-                    _fillOpacityBox.Text = InvariantNumber.Text(textFillOpacity);
-                }
-
-                if (_view.TryViewBorderThickness(_page(), _active(), out var textThickness))
-                {
-                    _borderThicknessProperties.Visibility = Visibility.Visible;
-                    _borderThicknessBox.Text = InvariantNumber.Text(textThickness);
-                }
-
                 return;
             }
 
@@ -473,19 +460,6 @@ internal sealed class SurfacePropertyBar
         await CommitTextStyleAsync();
     }
 
-    private async void OnTypewriterAlign(object sender, RoutedEventArgs e)
-    {
-        if (_refreshing || sender is not ToggleButton clicked)
-        {
-            return;
-        }
-
-        _alignLeftButton.IsChecked = ReferenceEquals(clicked, _alignLeftButton);
-        _alignCenterButton.IsChecked = ReferenceEquals(clicked, _alignCenterButton);
-        _alignRightButton.IsChecked = ReferenceEquals(clicked, _alignRightButton);
-        await CommitTextStyleAsync();
-    }
-
     private async void OnAlignment(object sender, SelectionChangedEventArgs e)
     {
         if (e.RemovedItems.Count == 0)
@@ -503,7 +477,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        var fontSizeBox = _view.ShowsTextBoxBar(_page(), _active()) ? _textBoxFontSizeBox : _fontSizeBox;
+        var fontSizeBox = ActiveFontSizeBox();
         if (!InvariantNumber.TryRead(fontSizeBox.Text, out var entered) || !SurfaceText.IsFontSize(entered))
         {
             Show();
@@ -546,31 +520,15 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        bool nextBold;
-        bool nextItalic;
-        bool nextUnderline;
-        HorizontalAlignment nextHorizontal;
-        VerticalAlignment nextVertical;
-        if (_view.ShowsTypewriterIcons(_page(), _active()))
-        {
-            nextBold = _typewriterBoldButton.IsChecked == true;
-            nextItalic = _typewriterItalicButton.IsChecked == true;
-            nextUnderline = _typewriterUnderlineButton.IsChecked == true;
-            nextHorizontal = TypewriterAlignment(horizontal);
-            nextVertical = vertical;
-        }
-        else
-        {
-            nextBold = _boldButton.IsChecked == true;
-            nextItalic = _italicButton.IsChecked == true;
-            nextUnderline = _underlineButton.IsChecked == true;
-            nextHorizontal = TryReadAlignment(_horizontalAlignmentBox, out HorizontalAlignment readHorizontal)
-                ? readHorizontal
-                : horizontal;
-            nextVertical = TryReadAlignment(_verticalAlignmentBox, out VerticalAlignment readVertical)
-                ? readVertical
-                : vertical;
-        }
+        var nextBold = _boldButton.IsChecked == true;
+        var nextItalic = _italicButton.IsChecked == true;
+        var nextUnderline = _underlineButton.IsChecked == true;
+        var nextHorizontal = TryReadAlignment(_horizontalAlignmentBox, out HorizontalAlignment readHorizontal)
+            ? readHorizontal
+            : horizontal;
+        var nextVertical = TryReadAlignment(_verticalAlignmentBox, out VerticalAlignment readVertical)
+            ? readVertical
+            : vertical;
 
         if (nextBold == bold
             && nextItalic == italic
@@ -601,59 +559,29 @@ internal sealed class SurfacePropertyBar
         _scallopProperties.Visibility = Visibility.Collapsed;
         _borderThicknessProperties.Visibility = Visibility.Collapsed;
         _textStyleProperties.Visibility = Visibility.Collapsed;
-        _typewriterStyleProperties.Visibility = Visibility.Collapsed;
         _textBoxBar.Visibility = Visibility.Collapsed;
-        _textColorProperties.Visibility = Visibility.Visible;
+        _typewriterBar.Visibility = Visibility.Collapsed;
     }
 
     private void ApplyTextStyle()
     {
-        if (_view.ShowsTypewriterIcons(_page(), _active()))
-        {
-            _textStyleProperties.Visibility = Visibility.Collapsed;
-            _typewriterStyleProperties.Visibility = Visibility.Visible;
-            ShowTypewriterIcons();
-            return;
-        }
-
-        _typewriterStyleProperties.Visibility = Visibility.Collapsed;
         _textStyleProperties.Visibility = Visibility.Visible;
         ShowTextStyle();
     }
 
-    private void ShowTypewriterIcons()
+    private TextBox ActiveFontSizeBox()
     {
-        if (!_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var horizontal, out _))
+        if (_view.ShowsTextBoxBar(_page(), _active()))
         {
-            return;
+            return _textBoxFontSizeBox;
         }
 
-        _typewriterBoldButton.IsChecked = bold;
-        _typewriterItalicButton.IsChecked = italic;
-        _typewriterUnderlineButton.IsChecked = underline;
-        _alignLeftButton.IsChecked = horizontal == HorizontalAlignment.Left;
-        _alignCenterButton.IsChecked = horizontal == HorizontalAlignment.Center;
-        _alignRightButton.IsChecked = horizontal == HorizontalAlignment.Right;
-    }
-
-    private HorizontalAlignment TypewriterAlignment(HorizontalAlignment current)
-    {
-        if (_alignLeftButton.IsChecked == true)
+        if (_view.ShowsTypewriterBar(_page(), _active()))
         {
-            return HorizontalAlignment.Left;
+            return _typewriterFontSizeBox;
         }
 
-        if (_alignCenterButton.IsChecked == true)
-        {
-            return HorizontalAlignment.Center;
-        }
-
-        if (_alignRightButton.IsChecked == true)
-        {
-            return HorizontalAlignment.Right;
-        }
-
-        return current;
+        return _fontSizeBox;
     }
 
     private void ShowTextStyle()
@@ -790,6 +718,78 @@ internal sealed class SurfacePropertyBar
         SelectAlignment(_textBoxVerticalAlignmentBox, vertical.ToString());
     }
 
+    private async void OnTypewriterBold(object sender, RoutedEventArgs e)
+    {
+        await CommitTypewriterStyleAsync(toggleBold: true, toggleItalic: false, toggleUnderline: false, horizontal: null);
+    }
+
+    private async void OnTypewriterItalic(object sender, RoutedEventArgs e)
+    {
+        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: true, toggleUnderline: false, horizontal: null);
+    }
+
+    private async void OnTypewriterUnderline(object sender, RoutedEventArgs e)
+    {
+        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: true, horizontal: null);
+    }
+
+    private async void OnTypewriterAlign(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button clicked)
+        {
+            return;
+        }
+
+        HorizontalAlignment? horizontal = null;
+        if (ReferenceEquals(clicked, _typewriterAlignLeftButton))
+        {
+            horizontal = HorizontalAlignment.Left;
+        }
+        else if (ReferenceEquals(clicked, _typewriterAlignCenterButton))
+        {
+            horizontal = HorizontalAlignment.Center;
+        }
+        else if (ReferenceEquals(clicked, _typewriterAlignRightButton))
+        {
+            horizontal = HorizontalAlignment.Right;
+        }
+
+        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal);
+    }
+
+    private async Task CommitTypewriterStyleAsync(
+        bool toggleBold,
+        bool toggleItalic,
+        bool toggleUnderline,
+        HorizontalAlignment? horizontal)
+    {
+        if (_refreshing || !_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var currentHorizontal, out var vertical))
+        {
+            return;
+        }
+
+        var nextBold = toggleBold ? !bold : bold;
+        var nextItalic = toggleItalic ? !italic : italic;
+        var nextUnderline = toggleUnderline ? !underline : underline;
+        var nextHorizontal = horizontal ?? currentHorizontal;
+        if (nextBold == bold
+            && nextItalic == italic
+            && nextUnderline == underline
+            && nextHorizontal == currentHorizontal)
+        {
+            return;
+        }
+
+        await _persist(() => _commit.TextStyleAsync(
+            _page(),
+            _active(),
+            nextBold,
+            nextItalic,
+            nextUnderline,
+            nextHorizontal,
+            vertical));
+    }
+
     private static T Required<T>(FrameworkElement root, string name)
         where T : class
     {
@@ -836,5 +836,37 @@ internal sealed class SurfacePropertyBar
         where T : class
     {
         return panel.Children[index] as T ?? throw new InvalidOperationException("TextBoxPropertyBar");
+    }
+
+    private static (
+        Border Color,
+        TextBox FontSize,
+        Button Bold,
+        Button Italic,
+        Button Underline,
+        Button AlignLeft,
+        Button AlignCenter,
+        Button AlignRight) TypewriterControls(TypewriterPropertyBar bar)
+    {
+        if (bar.Content is not StackPanel panel || panel.Children.Count != 9)
+        {
+            throw new InvalidOperationException("TypewriterPropertyBar");
+        }
+
+        return (
+            TypewriterChild<Border>(panel, 0),
+            TypewriterChild<TextBox>(panel, 2),
+            TypewriterChild<Button>(panel, 3),
+            TypewriterChild<Button>(panel, 4),
+            TypewriterChild<Button>(panel, 5),
+            TypewriterChild<Button>(panel, 6),
+            TypewriterChild<Button>(panel, 7),
+            TypewriterChild<Button>(panel, 8));
+    }
+
+    private static T TypewriterChild<T>(StackPanel panel, int index)
+        where T : class
+    {
+        return panel.Children[index] as T ?? throw new InvalidOperationException("TypewriterPropertyBar");
     }
 }

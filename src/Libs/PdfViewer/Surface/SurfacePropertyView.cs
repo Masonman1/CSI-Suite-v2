@@ -159,7 +159,7 @@ internal sealed class SurfacePropertyView
         return false;
     }
 
-    public bool ShowsTypewriterIcons(PageSurface? page, SurfaceToolDefaults? active)
+    public bool ShowsTypewriterBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
         {

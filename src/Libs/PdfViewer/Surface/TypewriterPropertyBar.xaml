@@ -1,0 +1,32 @@
+<UserControl x:Class="PdfViewer.Surface.TypewriterPropertyBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="{StaticResource App.SwatchSize}" Height="{StaticResource App.SwatchSize}"
+                Margin="{StaticResource App.ItemMargin}" Background="Black"
+                BorderBrush="{StaticResource App.Border}" BorderThickness="{StaticResource App.SwatchBorder}"/>
+        <ComboBox Width="{StaticResource App.FontFamilyWidth}" Margin="{StaticResource App.ItemMargin}" SelectedIndex="0">
+            <ComboBoxItem Content="Helvetica"/>
+        </ComboBox>
+        <TextBox Width="{StaticResource App.NumericWidth}" Margin="{StaticResource App.ItemMargin}"
+                 Text="12" HorizontalContentAlignment="Center"/>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-bold.png"/>
+        </Button>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-italic.png"/>
+        </Button>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-underline.png"/>
+        </Button>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-align-left.png"/>
+        </Button>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-align-center.png"/>
+        </Button>
+        <Button Width="{StaticResource App.IconButtonSize}" Height="{StaticResource App.IconButtonSize}" Margin="{StaticResource App.ItemMargin}">
+            <Image Source="/PdfViewer;component/Assets/Property/icon-align-right.png"/>
+        </Button>
+    </StackPanel>
+</UserControl>
