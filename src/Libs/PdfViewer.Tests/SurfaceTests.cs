@@ -1701,7 +1701,7 @@ public sealed class SurfaceTests
         ViewerTestHost.RunSta(() =>
         {
             var style = new SurfaceText(SurfaceText.FallbackFamily, SurfaceText.FallbackSize, SurfaceText.FallbackColor);
-            var content = new TextContent("Hello\nWorld", style.FontFamily, style.FontSize, style.Color);
+            var content = new TextContent("Hello\nWorld", style);
             var measured = content.Measure();
             var bare = BareText("Hello\nWorld", style.FontSize);
             var oneLine = BareText("Hello", style.FontSize);
@@ -1784,7 +1784,7 @@ public sealed class SurfaceTests
                 Assert.Equal("One\nTwo", content.Text);
                 Assert.False(editor.IsOpen);
 
-                var boxed = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+                var boxed = new TextContent(string.Empty, style);
                 boxed.BeginEdit();
                 var boxEscaped = 0;
                 committed = null;
@@ -1811,7 +1811,7 @@ public sealed class SurfaceTests
                 Assert.Equal("a\nb", boxed.Text);
                 Assert.False(editor.IsOpen);
 
-                var typed = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+                var typed = new TextContent(string.Empty, style);
                 typed.BeginEdit();
                 var escaped = 0;
                 committed = null;
@@ -1838,7 +1838,7 @@ public sealed class SurfaceTests
                 Assert.Equal("a\nb", typed.Text);
                 Assert.False(editor.IsOpen);
 
-                var lost = new TextContent("Keep", style.FontFamily, style.FontSize, style.Color);
+                var lost = new TextContent("Keep", style);
                 lost.BeginEdit();
                 var other = new Button { Content = "Other" };
                 Canvas.SetLeft(other, 320);
@@ -1877,9 +1877,9 @@ public sealed class SurfaceTests
             Assert.Equal(SurfaceText.FallbackFamily, defaults.FontFamily);
             Assert.Equal(SurfaceText.FallbackSize, defaults.FontSize);
             Assert.Equal(SurfaceText.FallbackColor, defaults.Color);
-            Assert.Equal(SurfaceText.FallbackFamily, Read(store, SurfaceTextDefaults.FontFamilyKey));
-            Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), Read(store, SurfaceTextDefaults.FontSizeKey));
-            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(store, SurfaceTextDefaults.ColorKey));
+            Assert.Equal(SurfaceText.FallbackFamily, Read(store, SurfaceTextDefaults.FontFamilyKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), Read(store, SurfaceTextDefaults.FontSizeKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(store, SurfaceTextDefaults.ColorKey(SurfaceToolKind.TextBox)));
             Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Rectangle)));
             ViewerTestHost.RunSta(() =>
             {
@@ -1987,9 +1987,9 @@ public sealed class SurfaceTests
             var defaults = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
             Assert.False(defaults.ShowsStroke);
             Assert.True(defaults.ShowsText);
-            Assert.Equal(16, defaults.FontSize);
+            Assert.Equal(SurfaceText.FallbackSize, defaults.FontSize);
             Assert.Equal(SurfaceText.FallbackFamily, defaults.FontFamily);
-            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
@@ -2004,7 +2004,7 @@ public sealed class SurfaceTests
                 Assert.Empty(surface.Adorners.Children);
                 var draft = Assert.IsType<TypewriterMarkup>(surface.Selected);
                 Assert.Equal(insertion, draft.Insertion);
-                Assert.Equal(16, draft.FontSize);
+                Assert.Equal(SurfaceText.FallbackSize, draft.FontSize);
                 Assert.Equal(SurfaceText.FallbackFamily, draft.FontFamily);
                 Assert.True(surface.TryEditPlacement(out var emptyPlacement));
                 var emptyLine = BareText("x", draft.FontSize);
@@ -2074,7 +2074,7 @@ public sealed class SurfaceTests
             Assert.False(defaults.ShowsStroke);
             Assert.True(defaults.ShowsText);
             Assert.Equal(SurfaceText.FallbackSize, defaults.FontSize);
-            Assert.Equal(string.Empty, Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(new UIPersistence(storePath), SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
@@ -2651,15 +2651,15 @@ public sealed class SurfaceTests
             Assert.Equal(Colors.Black, defaults.Callout.Text);
             Assert.Equal(Colors.Transparent.ToString(), Read(store, SurfaceCalloutDefaults.FillColorKey));
             Assert.Equal(InvariantNumber.Text(0), Read(store, SurfaceCalloutDefaults.FillOpacityKey));
-            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
-            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Callout)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
+            Assert.Equal(InvariantNumber.Text(SurfaceCallout.FallbackThickness), Read(store, SurfaceCalloutDefaults.ThicknessKey));
 
             var typewriter = LoadDefaults(storePath, SurfaceToolKind.Typewriter);
             Assert.False(typewriter.ShowsStroke);
             Assert.False(typewriter.ShowsCallout);
             Assert.True(typewriter.ShowsText);
             Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Typewriter)));
-            Assert.Equal(string.Empty, Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(store, SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
 
             ViewerTestHost.RunSta(() =>
             {
@@ -4091,14 +4091,13 @@ public sealed class SurfaceTests
     private static void AssertFilledBands(MarkupLayer layer, HighlightMarkup highlight)
     {
         Assert.Equal(highlight.Bands.Count, layer.Highlights.Children.Count);
-        var opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
         for (var index = 0; index < highlight.Bands.Count; index++)
         {
             var drawing = Assert.IsType<GeometryDrawing>(layer.Highlights.Children[index]);
             Assert.Equal(DrawnBand(highlight.Bands[index]), Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
             var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
             Assert.Equal(highlight.Color, brush.Color);
-            Assert.Equal(opacity, brush.Opacity);
+            Assert.Equal(highlight.Opacity, brush.Opacity);
             Assert.Null(drawing.Pen);
         }
     }
@@ -4106,14 +4105,13 @@ public sealed class SurfaceTests
     private static void AssertHighlightPreview(DrawingGroup overlay, IReadOnlyList<Rect> bands, Color color)
     {
         Assert.Equal(bands.Count, overlay.Children.Count);
-        var opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
         for (var index = 0; index < bands.Count; index++)
         {
             var drawing = Assert.IsType<GeometryDrawing>(overlay.Children[index]);
             Assert.Equal(DrawnBand(bands[index]), Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
             var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
             Assert.Equal(color, brush.Color);
-            Assert.Equal(opacity, brush.Opacity);
+            Assert.Equal(SurfaceHighlightDefaults.FallbackOpacity, brush.Opacity);
             Assert.Null(drawing.Pen);
         }
     }
@@ -4320,13 +4318,14 @@ public sealed class SurfaceTests
             Assert.Equal(SurfaceText.FallbackVerticalAlignment, textBox.Text.VerticalAlignment);
             Assert.Equal(SurfaceText.FallbackFill, textBox.Text.Fill);
             Assert.Equal(SurfaceText.FallbackFillOpacity, textBox.Text.FillOpacity);
-            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(textBoxStore, SurfaceTextDefaults.BoldKey));
-            Assert.Equal(SurfaceText.FallbackItalic.ToString(), Read(textBoxStore, SurfaceTextDefaults.ItalicKey));
-            Assert.Equal(SurfaceText.FallbackUnderline.ToString(), Read(textBoxStore, SurfaceTextDefaults.UnderlineKey));
-            Assert.Equal(SurfaceText.FallbackHorizontalAlignment.ToString(), Read(textBoxStore, SurfaceTextDefaults.HorizontalAlignmentKey));
-            Assert.Equal(SurfaceText.FallbackVerticalAlignment.ToString(), Read(textBoxStore, SurfaceTextDefaults.VerticalAlignmentKey));
+            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(textBoxStore, SurfaceTextDefaults.BoldKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackItalic.ToString(), Read(textBoxStore, SurfaceTextDefaults.ItalicKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackUnderline.ToString(), Read(textBoxStore, SurfaceTextDefaults.UnderlineKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackHorizontalAlignment.ToString(), Read(textBoxStore, SurfaceTextDefaults.HorizontalAlignmentKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackVerticalAlignment.ToString(), Read(textBoxStore, SurfaceTextDefaults.VerticalAlignmentKey(SurfaceToolKind.TextBox)));
             Assert.Equal(SurfaceText.FallbackFill.ToString(), Read(textBoxStore, SurfaceTextDefaults.FillColorKey));
             Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackFillOpacity), Read(textBoxStore, SurfaceTextDefaults.FillOpacityKey));
+            Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackThickness), Read(textBoxStore, SurfaceTextDefaults.ThicknessKey));
             SetFontSize(textBox, 18);
             var textBoxReloaded = LoadDefaults(textBoxPath, SurfaceToolKind.TextBox);
             Assert.Equal(18, textBoxReloaded.FontSize);
@@ -4337,10 +4336,11 @@ public sealed class SurfaceTests
             var typewriterStore = new UIPersistence(typewriterPath);
             Assert.False(typewriter.Text.Bold);
             Assert.Equal(SurfaceText.FallbackHorizontalAlignment, typewriter.Text.HorizontalAlignment);
-            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(typewriterStore, SurfaceTextDefaults.BoldKey));
+            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(typewriterStore, SurfaceTextDefaults.BoldKey(SurfaceToolKind.Typewriter)));
             Assert.Equal(string.Empty, Read(typewriterStore, SurfaceTextDefaults.FillColorKey));
             Assert.Equal(string.Empty, Read(typewriterStore, SurfaceTextDefaults.FillOpacityKey));
-            Assert.Equal(string.Empty, Read(typewriterStore, SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
+            Assert.Equal(string.Empty, Read(typewriterStore, SurfaceTextDefaults.BoldKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(typewriterStore, SurfaceDefaults.ColorKey(SurfaceToolKind.Typewriter)));
 
             var callout = LoadDefaults(calloutPath, SurfaceToolKind.Callout);
             var calloutStore = new UIPersistence(calloutPath);
@@ -4348,10 +4348,12 @@ public sealed class SurfaceTests
             Assert.Equal(SurfaceText.FallbackVerticalAlignment, callout.Text.VerticalAlignment);
             Assert.Equal(Colors.Transparent, callout.Callout.Fill);
             Assert.Equal(0, callout.Callout.FillOpacity);
-            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(calloutStore, SurfaceTextDefaults.BoldKey));
+            Assert.Equal(SurfaceText.FallbackBold.ToString(), Read(calloutStore, SurfaceTextDefaults.BoldKey(SurfaceToolKind.Callout)));
             Assert.Equal(Colors.Transparent.ToString(), Read(calloutStore, SurfaceCalloutDefaults.FillColorKey));
             Assert.Equal(InvariantNumber.Text(0), Read(calloutStore, SurfaceCalloutDefaults.FillOpacityKey));
-            Assert.Equal(string.Empty, Read(calloutStore, SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
+            Assert.Equal(InvariantNumber.Text(SurfaceCallout.FallbackThickness), Read(calloutStore, SurfaceCalloutDefaults.ThicknessKey));
+            Assert.Equal(string.Empty, Read(calloutStore, SurfaceTextDefaults.BoldKey(SurfaceToolKind.TextBox)));
+            Assert.Equal(SurfaceText.FallbackColor.ToString(), Read(calloutStore, SurfaceDefaults.ColorKey(SurfaceToolKind.Callout)));
 
             var stamp = LoadDefaults(stampPath, SurfaceToolKind.Stamp);
             var stampStore = new UIPersistence(stampPath);
@@ -4375,6 +4377,171 @@ public sealed class SurfaceTests
             DeleteStore(typewriterPath);
             DeleteStore(calloutPath);
             DeleteStore(stampPath);
+        }
+    }
+
+    [Fact]
+    public void Draw_paths_consume_the_persisted_markup_properties()
+    {
+        var path = CreatePdf();
+        var rectanglePath = NewStorePath();
+        var cloudPath = NewStorePath();
+        var textBoxPath = NewStorePath();
+        var typewriterPath = NewStorePath();
+        var calloutPath = NewStorePath();
+        var highlightPath = NewStorePath();
+        try
+        {
+            LoadDefaults(rectanglePath, SurfaceToolKind.Rectangle);
+            var rectangleStore = new UIPersistence(rectanglePath);
+            ViewerTestHost.Await(rectangleStore.SaveAsync(SurfaceDefaults.FillColorKey(SurfaceToolKind.Rectangle), Colors.Yellow.ToString()));
+            ViewerTestHost.Await(rectangleStore.SaveAsync(SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Rectangle), InvariantNumber.Text(40)));
+            var rectangleDefaults = LoadDefaults(rectanglePath, SurfaceToolKind.Rectangle);
+
+            LoadDefaults(cloudPath, SurfaceToolKind.Cloud);
+            var cloudStore = new UIPersistence(cloudPath);
+            ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.FillColorKey(SurfaceToolKind.Cloud), Colors.Lime.ToString()));
+            ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.FillOpacityKey(SurfaceToolKind.Cloud), InvariantNumber.Text(50)));
+            ViewerTestHost.Await(cloudStore.SaveAsync(SurfaceDefaults.ScallopKey(SurfaceToolKind.Cloud), InvariantNumber.Text(24)));
+            var cloudDefaults = LoadDefaults(cloudPath, SurfaceToolKind.Cloud);
+
+            LoadDefaults(textBoxPath, SurfaceToolKind.TextBox);
+            var textBoxStore = new UIPersistence(textBoxPath);
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.ThicknessKey, InvariantNumber.Text(5)));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.FillColorKey, Colors.Aqua.ToString()));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.FillOpacityKey, InvariantNumber.Text(30)));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.BoldKey(SurfaceToolKind.TextBox), true.ToString()));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.ItalicKey(SurfaceToolKind.TextBox), true.ToString()));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.UnderlineKey(SurfaceToolKind.TextBox), true.ToString()));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.HorizontalAlignmentKey(SurfaceToolKind.TextBox), HorizontalAlignment.Center.ToString()));
+            ViewerTestHost.Await(textBoxStore.SaveAsync(SurfaceTextDefaults.VerticalAlignmentKey(SurfaceToolKind.TextBox), VerticalAlignment.Bottom.ToString()));
+            var textBoxDefaults = LoadDefaults(textBoxPath, SurfaceToolKind.TextBox);
+
+            LoadDefaults(typewriterPath, SurfaceToolKind.Typewriter);
+            var typewriterStore = new UIPersistence(typewriterPath);
+            ViewerTestHost.Await(typewriterStore.SaveAsync(SurfaceTextDefaults.BoldKey(SurfaceToolKind.Typewriter), true.ToString()));
+            ViewerTestHost.Await(typewriterStore.SaveAsync(SurfaceTextDefaults.ItalicKey(SurfaceToolKind.Typewriter), true.ToString()));
+            ViewerTestHost.Await(typewriterStore.SaveAsync(SurfaceTextDefaults.UnderlineKey(SurfaceToolKind.Typewriter), true.ToString()));
+            ViewerTestHost.Await(typewriterStore.SaveAsync(SurfaceTextDefaults.HorizontalAlignmentKey(SurfaceToolKind.Typewriter), HorizontalAlignment.Right.ToString()));
+            var typewriterDefaults = LoadDefaults(typewriterPath, SurfaceToolKind.Typewriter);
+
+            LoadDefaults(calloutPath, SurfaceToolKind.Callout);
+            var calloutStore = new UIPersistence(calloutPath);
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceCalloutDefaults.ThicknessKey, InvariantNumber.Text(7)));
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceTextDefaults.BoldKey(SurfaceToolKind.Callout), true.ToString()));
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceTextDefaults.ItalicKey(SurfaceToolKind.Callout), true.ToString()));
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceTextDefaults.UnderlineKey(SurfaceToolKind.Callout), true.ToString()));
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceTextDefaults.HorizontalAlignmentKey(SurfaceToolKind.Callout), HorizontalAlignment.Center.ToString()));
+            ViewerTestHost.Await(calloutStore.SaveAsync(SurfaceTextDefaults.VerticalAlignmentKey(SurfaceToolKind.Callout), VerticalAlignment.Center.ToString()));
+            var calloutDefaults = LoadDefaults(calloutPath, SurfaceToolKind.Callout);
+
+            LoadDefaults(highlightPath, SurfaceToolKind.Highlight);
+            var highlightStore = new UIPersistence(highlightPath);
+            ViewerTestHost.Await(highlightStore.SaveAsync(SurfaceHighlightDefaults.OpacityKey, InvariantNumber.Text(0.8)));
+            var highlightDefaults = LoadDefaults(highlightPath, SurfaceToolKind.Highlight);
+
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Page(1);
+                var layer = surface.Layer;
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay, rectangleDefaults));
+                Draw(surface, new Point(20, 20), new Point(120, 90));
+                var rectangle = Assert.IsType<RectangleMarkup>(layer.Items[0]);
+                Assert.Equal(Colors.Yellow, rectangle.Fill);
+                Assert.Equal(40, rectangle.FillOpacity);
+                AssertFill(layer.Marks, 0, Colors.Yellow, 40);
+                AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
+
+                surface.Attach(new CloudTool(layer, surface.Overlay, cloudDefaults));
+                PlaceCloud(surface, new Point(160, 20), new Point(260, 20), new Point(210, 100));
+                var cloud = Assert.IsType<CloudMarkup>(layer.Items[1]);
+                Assert.Equal(Colors.Lime, cloud.Fill);
+                Assert.Equal(50, cloud.FillOpacity);
+                Assert.Equal(24, cloud.Scallop);
+                Assert.True(HasFill(layer.Marks, Colors.Lime, 50));
+
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, textBoxDefaults));
+                Draw(surface, new Point(20, 140), new Point(180, 220));
+                surface.CommitEdit("Hello");
+                var textBox = Assert.IsType<TextBoxMarkup>(layer.Items[2]);
+                Assert.Equal(5, textBox.Thickness);
+                Assert.Equal(Colors.Aqua, textBox.Fill);
+                Assert.Equal(30, textBox.FillOpacity);
+                Assert.True(textBox.Bold);
+                Assert.True(textBox.Italic);
+                Assert.True(textBox.Underline);
+                Assert.Equal(HorizontalAlignment.Center, textBox.HorizontalAlignment);
+                Assert.Equal(VerticalAlignment.Bottom, textBox.VerticalAlignment);
+                Assert.True(HasFill(layer.Marks, Colors.Aqua, 30));
+                Assert.Equal(5, DrawnPen(layer, textBox).Thickness);
+
+                surface.Attach(new TypewriterTool(layer, surface.Overlay, typewriterDefaults));
+                surface.PointerDown(new Point(220, 180));
+                surface.CommitEdit("Typed");
+                var typewriter = Assert.IsType<TypewriterMarkup>(layer.Items[3]);
+                Assert.True(typewriter.Content.Bold);
+                Assert.True(typewriter.Content.Italic);
+                Assert.True(typewriter.Content.Underline);
+                Assert.Equal(HorizontalAlignment.Right, typewriter.Content.HorizontalAlignment);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, calloutDefaults));
+                PlaceCallout(surface, new Point(40, 280), new Point(160, 250));
+                surface.CommitEdit("Note");
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[4]);
+                Assert.Equal(7, callout.Thickness);
+                Assert.True(callout.Content.Bold);
+                Assert.True(callout.Content.Italic);
+                Assert.True(callout.Content.Underline);
+                Assert.Equal(HorizontalAlignment.Center, callout.Content.HorizontalAlignment);
+                Assert.Equal(VerticalAlignment.Center, callout.Content.VerticalAlignment);
+                Assert.Equal(7, DrawnThickness(layer.Marks, callout.BorderColor, 7));
+
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                var hello = Assert.Single(fragments);
+                surface.Attach(new HighlightTool(layer, surface.Overlay, highlightDefaults, fragments));
+                Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
+                var highlight = Assert.IsType<HighlightMarkup>(layer.Items[5]);
+                Assert.Equal(0.8, highlight.Opacity);
+                AssertFilledBands(layer, highlight);
+
+                ViewerTestHost.Await(session.SaveAsync());
+                using var loaded = new DocumentSession();
+                ViewerTestHost.Open(loaded, path);
+                var loadedRectangle = Assert.IsType<RectangleMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedCloud = Assert.IsType<CloudMarkup>(loaded.Page(1).Layer.Items[1]);
+                var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[3]);
+                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[4]);
+                var loadedHighlight = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[5]);
+                Assert.Equal(Colors.Yellow, loadedRectangle.Fill);
+                Assert.Equal(40, loadedRectangle.FillOpacity);
+                Assert.Equal(Colors.Lime, loadedCloud.Fill);
+                Assert.Equal(50, loadedCloud.FillOpacity);
+                Assert.Equal(24, loadedCloud.Scallop);
+                Assert.Equal(5, loadedText.Thickness);
+                Assert.True(loadedText.Bold);
+                Assert.Equal(HorizontalAlignment.Center, loadedText.HorizontalAlignment);
+                Assert.Equal(VerticalAlignment.Bottom, loadedText.VerticalAlignment);
+                Assert.True(loadedTypewriter.Content.Bold);
+                Assert.Equal(HorizontalAlignment.Right, loadedTypewriter.Content.HorizontalAlignment);
+                Assert.Equal(7, loadedCallout.Thickness);
+                Assert.True(loadedCallout.Content.Italic);
+                Assert.Equal(VerticalAlignment.Center, loadedCallout.Content.VerticalAlignment);
+                Assert.Equal(0.8, loadedHighlight.Opacity);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(rectanglePath);
+            DeleteStore(cloudPath);
+            DeleteStore(textBoxPath);
+            DeleteStore(typewriterPath);
+            DeleteStore(calloutPath);
+            DeleteStore(highlightPath);
         }
     }
 
@@ -4576,6 +4743,62 @@ public sealed class SurfaceTests
         var brush = Assert.IsType<SolidColorBrush>(drawing.Pen.Brush);
         Assert.Equal(color, brush.Color);
         Assert.Equal(thickness, drawing.Pen.Thickness);
+    }
+
+    private static void AssertFill(DrawingGroup marks, int index, Color color, double opacity)
+    {
+        var drawing = Assert.IsType<GeometryDrawing>(marks.Children[index]);
+        var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
+        Assert.Equal(color, brush.Color);
+        Assert.Equal(opacity / SurfaceCallout.MaximumOpacity, brush.Opacity);
+        var penBrush = Assert.IsType<SolidColorBrush>(Assert.IsType<Pen>(drawing.Pen).Brush);
+        Assert.Equal(1, penBrush.Opacity);
+    }
+
+    private static Pen DrawnPen(MarkupLayer layer, TextBoxMarkup textBox)
+    {
+        foreach (var child in layer.Marks.Children)
+        {
+            if (child is GeometryDrawing drawing
+                && drawing.Geometry is RectangleGeometry geometry
+                && geometry.Rect == textBox.Bounds
+                && drawing.Pen is Pen pen)
+            {
+                return pen;
+            }
+        }
+
+        Assert.Fail("The text box border was not drawn.");
+        return null!;
+    }
+
+    private static double DrawnThickness(Drawing drawing, Color color, double expected)
+    {
+        Assert.True(HasDrawnThickness(drawing, color, expected), "The callout border was not drawn.");
+        return expected;
+    }
+
+    private static bool HasDrawnThickness(Drawing drawing, Color color, double expected)
+    {
+        switch (drawing)
+        {
+            case GeometryDrawing geometry when geometry.Pen?.Brush is SolidColorBrush brush
+                && brush.Color == color
+                && geometry.Pen.Thickness == expected:
+                return true;
+            case DrawingGroup group:
+                foreach (var child in group.Children)
+                {
+                    if (HasDrawnThickness(child, color, expected))
+                    {
+                        return true;
+                    }
+                }
+
+                break;
+        }
+
+        return false;
     }
 
     private static void DeleteFile(string path)

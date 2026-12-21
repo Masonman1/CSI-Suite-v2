@@ -7,14 +7,23 @@ internal sealed class HighlightMarkup : IMarkup
 {
     private readonly BandList _bands;
     private Color _color;
+    private readonly double _opacity;
 
-    public HighlightMarkup(IReadOnlyList<Rect> bands, Color color)
+    public HighlightMarkup(IReadOnlyList<Rect> bands, Color color, double opacity)
     {
+        if (!SurfaceHighlightDefaults.IsOpacity(opacity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity));
+        }
+
         _bands = new BandList(bands);
         _color = color;
+        _opacity = opacity;
     }
 
     public Color Color => _color;
+
+    public double Opacity => _opacity;
 
     public IReadOnlyList<Rect> Bands => _bands.Bands;
 
@@ -45,7 +54,7 @@ internal sealed class HighlightMarkup : IMarkup
         ArgumentNullException.ThrowIfNull(context);
         var brush = new SolidColorBrush(_color)
         {
-            Opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey)
+            Opacity = _opacity
         };
         brush.Freeze();
         foreach (var band in _bands.Bands)
@@ -59,8 +68,8 @@ internal sealed class HighlightMarkup : IMarkup
         return _bands.Adorners();
     }
 
-    internal static HighlightMarkup Restore(IReadOnlyList<Rect> bands, Color color)
+    internal static HighlightMarkup Restore(IReadOnlyList<Rect> bands, Color color, double opacity)
     {
-        return new HighlightMarkup(bands, color);
+        return new HighlightMarkup(bands, color, opacity);
     }
 }

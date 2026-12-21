@@ -149,7 +149,8 @@ internal sealed class SurfaceToolDefaults
                 Text.HorizontalAlignment,
                 Text.VerticalAlignment,
                 Text.Fill,
-                Text.FillOpacity),
+                Text.FillOpacity,
+                Text.Thickness),
             cancellationToken);
     }
 

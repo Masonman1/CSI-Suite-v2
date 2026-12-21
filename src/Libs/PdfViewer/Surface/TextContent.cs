@@ -4,7 +4,17 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal readonly record struct TextPlacement(string Text, string FontFamily, double FontSize, Color Color, Rect Bounds);
+internal readonly record struct TextPlacement(
+    string Text,
+    string FontFamily,
+    double FontSize,
+    Color Color,
+    bool Bold,
+    bool Italic,
+    bool Underline,
+    HorizontalAlignment HorizontalAlignment,
+    VerticalAlignment VerticalAlignment,
+    Rect Bounds);
 
 internal sealed class TextContent
 {
@@ -13,32 +23,52 @@ internal sealed class TextContent
     private string _text;
     private string? _previous;
 
-    public TextContent(string text, string fontFamily, double fontSize, Color color)
+    public TextContent(string text, SurfaceText style)
+        : this(text, style, style.Color)
+    {
+    }
+
+    public TextContent(string text, SurfaceText style, Color color)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (string.IsNullOrWhiteSpace(fontFamily))
+        if (string.IsNullOrWhiteSpace(style.FontFamily))
         {
-            throw new ArgumentException("Font family is required.", nameof(fontFamily));
+            throw new ArgumentException("Font family is required.", nameof(style));
         }
 
-        if (!SurfaceText.IsFontSize(fontSize))
+        if (!SurfaceText.IsFontSize(style.FontSize))
         {
-            throw new ArgumentOutOfRangeException(nameof(fontSize));
+            throw new ArgumentOutOfRangeException(nameof(style));
         }
 
         _text = Normalize(text);
-        FontFamily = fontFamily;
-        FontSize = fontSize;
+        FontFamily = style.FontFamily;
+        FontSize = style.FontSize;
         Color = color;
+        Bold = style.Bold;
+        Italic = style.Italic;
+        Underline = style.Underline;
+        HorizontalAlignment = style.HorizontalAlignment;
+        VerticalAlignment = style.VerticalAlignment;
     }
 
     public string Text => _text;
 
-    public string FontFamily { get; private set; }
+    public string FontFamily { get; }
 
     public double FontSize { get; private set; }
 
     public Color Color { get; private set; }
+
+    public bool Bold { get; }
+
+    public bool Italic { get; }
+
+    public bool Underline { get; }
+
+    public HorizontalAlignment HorizontalAlignment { get; }
+
+    public VerticalAlignment VerticalAlignment { get; }
 
     public Size Measure(double pixelsPerDip = 1)
     {
@@ -109,14 +139,25 @@ internal sealed class TextContent
         }
 
         var formatted = Format(_text, pixelsPerDip, inner.Width);
+        var origin = AlignedOrigin(inner, formatted);
         context.PushClip(new RectangleGeometry(inner));
-        context.DrawText(formatted, inner.TopLeft);
+        context.DrawText(formatted, origin);
         context.Pop();
     }
 
     public TextPlacement Placement(Rect frame)
     {
-        return new TextPlacement(_text, FontFamily, FontSize, Color, Inset(frame));
+        return new TextPlacement(
+            _text,
+            FontFamily,
+            FontSize,
+            Color,
+            Bold,
+            Italic,
+            Underline,
+            HorizontalAlignment,
+            VerticalAlignment,
+            Inset(frame));
     }
 
     public void Apply(double fontSize, Color color)
@@ -165,16 +206,46 @@ internal sealed class TextContent
         return new Rect(frame.X + Padding, frame.Y + Padding, width, height);
     }
 
+    private Point AlignedOrigin(Rect inner, FormattedText formatted)
+    {
+        var y = inner.Top;
+        if (VerticalAlignment == VerticalAlignment.Center)
+        {
+            y = inner.Top + ((inner.Height - formatted.Height) / 2);
+        }
+        else if (VerticalAlignment == VerticalAlignment.Bottom)
+        {
+            y = inner.Bottom - formatted.Height;
+        }
+
+        return new Point(inner.Left, y);
+    }
+
     private FormattedText Format(string text, double pixelsPerDip, double? maxWidth)
     {
         var formatted = new FormattedText(
             text,
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
-            new Typeface(new FontFamily(FontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            new Typeface(
+                new FontFamily(FontFamily),
+                Italic ? FontStyles.Italic : FontStyles.Normal,
+                Bold ? FontWeights.Bold : FontWeights.Normal,
+                FontStretches.Normal),
             FontSize,
             Brush(),
             Dip(pixelsPerDip));
+        formatted.TextAlignment = HorizontalAlignment switch
+        {
+            HorizontalAlignment.Center => TextAlignment.Center,
+            HorizontalAlignment.Right => TextAlignment.Right,
+            _ => TextAlignment.Left
+        };
+        if (Underline)
+        {
+            formatted.SetTextDecorations(TextDecorations.Underline);
+        }
+
         if (maxWidth is double width && width > 0 && !double.IsPositiveInfinity(width))
         {
             formatted.MaxTextWidth = width;

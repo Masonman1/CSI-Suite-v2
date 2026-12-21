@@ -16,6 +16,14 @@ internal abstract class StrokeMarkup : IMarkup
 
     public double Thickness => _stroke.Thickness;
 
+    public Color Fill => _stroke.Fill;
+
+    public double FillOpacity => _stroke.FillOpacity;
+
+    public double Scallop => _stroke.Scallop;
+
+    public SurfaceStroke Stroke => _stroke;
+
     public abstract Rect Bounds { get; }
 
     public abstract bool HitTest(Point point);
@@ -36,5 +44,10 @@ internal abstract class StrokeMarkup : IMarkup
     protected Pen StrokePen()
     {
         return _stroke.CreatePen();
+    }
+
+    protected Brush? FillBrush()
+    {
+        return SurfaceFill.Brush(_stroke.Fill, _stroke.FillOpacity);
     }
 }

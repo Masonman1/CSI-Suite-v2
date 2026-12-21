@@ -5,27 +5,29 @@ namespace PdfViewer;
 
 internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 {
-    private const double BorderThickness = 1;
     private const int MinimumColumns = 8;
 
     private readonly TextContent _content;
+    private SurfaceText _style;
     private Rect _bounds;
 
     public TextBoxMarkup(Point start, Point end, SurfaceText style)
     {
-        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+        _style = style;
+        _content = new TextContent(string.Empty, style);
         _bounds = Frame(start, end, _content);
     }
 
-    private TextBoxMarkup(Rect bounds, TextContent content)
+    private TextBoxMarkup(Rect bounds, SurfaceText style, TextContent content)
     {
+        _style = style;
         _content = content;
         _bounds = bounds;
     }
 
     internal static TextBoxMarkup Restore(Rect bounds, SurfaceText style, string text)
     {
-        return new TextBoxMarkup(bounds, new TextContent(text, style.FontFamily, style.FontSize, style.Color));
+        return new TextBoxMarkup(bounds, style, new TextContent(text, style));
     }
 
     public TextContent Content => _content;
@@ -37,6 +39,22 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
     public double FontSize => _content.FontSize;
 
     public Color Color => _content.Color;
+
+    public Color Fill => _style.Fill;
+
+    public double FillOpacity => _style.FillOpacity;
+
+    public double Thickness => _style.Thickness;
+
+    public bool Bold => _content.Bold;
+
+    public bool Italic => _content.Italic;
+
+    public bool Underline => _content.Underline;
+
+    public HorizontalAlignment HorizontalAlignment => _content.HorizontalAlignment;
+
+    public VerticalAlignment VerticalAlignment => _content.VerticalAlignment;
 
     public Rect Bounds => _bounds;
 
@@ -68,7 +86,7 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
     public void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawRectangle(null, BorderPen(), _bounds);
+        context.DrawRectangle(SurfaceFill.Brush(_style.Fill, _style.FillOpacity), BorderPen(), _bounds);
         _content.Draw(context, _bounds);
     }
 
@@ -109,7 +127,7 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 
     private Pen BorderPen()
     {
-        return new SurfaceStroke(Color, BorderThickness).CreatePen();
+        return new SurfaceStroke(Color, _style.Thickness).CreatePen();
     }
 
     private static Rect Frame(Point start, Point end, TextContent content)

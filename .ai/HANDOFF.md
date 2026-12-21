@@ -1,7 +1,7 @@
-Success: Persistence for the locked markup properties.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/StrokeMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceCalloutDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceValue.cs
+Success: Markup application for the locked properties, including the two persistence fixes.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/CalloutMarkup.cs, src/Libs/PdfViewer/Surface/CloudMarkup.cs, src/Libs/PdfViewer/Surface/HighlightMarkup.cs, src/Libs/PdfViewer/Surface/HighlightTool.cs, src/Libs/PdfViewer/Surface/RectangleMarkup.cs, src/Libs/PdfViewer/Surface/StrokeMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceCallout.cs, src/Libs/PdfViewer/Surface/SurfaceCalloutDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceFill.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/TextBoxMarkup.cs, src/Libs/PdfViewer/Surface/TextContent.cs, src/Libs/PdfViewer/Surface/TypewriterMarkup.cs
 Deviation: none
 Notes for next session:
-- SurfaceValue owns load, fallback, and save-if-missing for color, double, bool, and string. Keys stay Surface.{Kind}.{Name}.
-- Text Box, Typewriter, and Callout still share Surface.TextBox.* style keys. Text Box fill uses Surface.TextBox.FillColor and FillOpacity.
-- Line, Arrow, and Strike-through persist Color and Thickness only. Stamp stays empty. Draw and UI are unchanged.
+- Text Box, Typewriter, and Callout persist style on Surface.{Kind}.* keys. Text Box fill and thickness stay on Surface.TextBox.FillColor, FillOpacity, and Thickness.
+- Draw reads stored fill, scallop, text style, Text Box/Callout thickness, and highlight opacity. SurfaceFill owns optional fill brushes. Property-bar UI is unchanged.
+- SurfaceMarkupFile round-trips the new markup fields. Missing cloud scallop, callout thickness, and highlight opacity use the locked fallbacks.

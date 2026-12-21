@@ -41,7 +41,7 @@ internal sealed class RectangleMarkup : StrokeMarkup
     public override void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawRectangle(null, StrokePen(), Bounds);
+        context.DrawRectangle(FillBrush(), StrokePen(), Bounds);
     }
 
     public override DrawingGroup Adorners()

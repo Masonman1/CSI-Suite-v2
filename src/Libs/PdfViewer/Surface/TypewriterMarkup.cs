@@ -9,11 +9,13 @@ internal sealed class TypewriterMarkup : IMarkup, ITextEdit
     private const double BorderThickness = 1;
 
     private readonly TextContent _content;
+    private SurfaceText _style;
 
     public TypewriterMarkup(Point insertion, SurfaceText style)
     {
         Insertion = insertion;
-        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, style.Color);
+        _style = style;
+        _content = new TextContent(string.Empty, style);
     }
 
     internal static TypewriterMarkup Restore(Point insertion, SurfaceText style, string text)
@@ -45,7 +47,7 @@ internal sealed class TypewriterMarkup : IMarkup, ITextEdit
             if (_content.Text.Length == 0)
             {
                 width = Math.Max(width, _content.FontSize * MinimumColumns);
-                var line = new TextContent("x", FontFamily, FontSize, Color).Measure();
+                var line = new TextContent("x", _style).Measure();
                 height = Math.Max(height, line.Height);
             }
 
@@ -93,6 +95,18 @@ internal sealed class TypewriterMarkup : IMarkup, ITextEdit
 
     public void Apply(double fontSize, Color color)
     {
+        _style = new SurfaceText(
+            _style.FontFamily,
+            fontSize,
+            color,
+            _style.Bold,
+            _style.Italic,
+            _style.Underline,
+            _style.HorizontalAlignment,
+            _style.VerticalAlignment,
+            _style.Fill,
+            _style.FillOpacity,
+            _style.Thickness);
         _content.Apply(fontSize, color);
     }
 

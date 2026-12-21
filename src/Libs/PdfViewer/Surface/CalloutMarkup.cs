@@ -15,6 +15,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
     private Color _border;
     private Color _fill;
     private double _fillOpacity;
+    private double _thickness;
 
     private CalloutMarkup(Rect box, IReadOnlyList<Point> tips, SurfaceText style, SurfaceCallout appearance)
     {
@@ -28,7 +29,8 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         _border = appearance.Border;
         _fill = appearance.Fill;
         _fillOpacity = appearance.FillOpacity;
-        _content = new TextContent(string.Empty, style.FontFamily, style.FontSize, appearance.Text);
+        _thickness = appearance.Thickness;
+        _content = new TextContent(string.Empty, style, appearance.Text);
     }
 
     public TextContent Content => _content;
@@ -47,7 +49,9 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
     public double FillOpacity => _fillOpacity;
 
-    public SurfaceCallout Appearance => new(_border, Color, _fill, _fillOpacity);
+    public double Thickness => _thickness;
+
+    public SurfaceCallout Appearance => new(_border, Color, _fill, _fillOpacity, _thickness);
 
     public Rect Box => _box;
 
@@ -171,6 +175,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         _border = appearance.Border;
         _fill = appearance.Fill;
         _fillOpacity = appearance.FillOpacity;
+        _thickness = appearance.Thickness;
         _content.Apply(FontSize, appearance.Text);
     }
 
@@ -271,18 +276,11 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
 
     private Pen BorderPen()
     {
-        return new SurfaceStroke(_border, SurfaceStroke.FallbackThickness).CreatePen();
+        return new SurfaceStroke(_border, _thickness).CreatePen();
     }
 
     private Brush? FillBrush()
     {
-        if (_fill.A == 0 || _fillOpacity <= 0)
-        {
-            return null;
-        }
-
-        var brush = new SolidColorBrush(_fill) { Opacity = _fillOpacity / SurfaceCallout.MaximumOpacity };
-        brush.Freeze();
-        return brush;
+        return SurfaceFill.Brush(_fill, _fillOpacity);
     }
 }

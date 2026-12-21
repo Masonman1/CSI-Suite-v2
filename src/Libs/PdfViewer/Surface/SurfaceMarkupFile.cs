@@ -86,7 +86,7 @@ internal static class SurfaceMarkupFile
         switch (placed.Markup)
         {
             case RectangleMarkup rectangle:
-                return StrokeRecord(RectangleKind, page, rectangle.Bounds, rectangle.Color, rectangle.Thickness);
+                return FilledStrokeRecord(RectangleKind, page, rectangle.Bounds, rectangle.Stroke);
             case LineMarkup line:
                 return SegmentRecord(LineKind, page, line.Start, line.End, line.Color, line.Thickness);
             case ArrowMarkup arrow:
@@ -94,23 +94,27 @@ internal static class SurfaceMarkupFile
             case CloudMarkup cloud:
                 return CloudRecord(page, cloud);
             case TextBoxMarkup box:
-                return TextRecord(TextBoxKind, page, box.Bounds, box.Text, box.FontFamily, box.FontSize, box.Color);
+                var textBoxRecord = TextRecord(TextBoxKind, page, box.Bounds, box.Text, Style(box.Content, box.Fill, box.FillOpacity, box.Thickness));
+                textBoxRecord.Thickness = box.Thickness;
+                PaintFill(textBoxRecord, box.Fill);
+                textBoxRecord.FillOpacity = box.FillOpacity;
+                return textBoxRecord;
             case TypewriterMarkup typewriter:
-                var typewriterRecord = new ItemRecord
-                {
-                    Kind = TypewriterKind,
-                    Page = page,
-                    X = typewriter.Insertion.X,
-                    Y = typewriter.Insertion.Y,
-                    Text = typewriter.Text,
-                    FontFamily = typewriter.FontFamily,
-                    FontSize = typewriter.FontSize
-                };
-                Paint(typewriterRecord, typewriter.Color);
+                var typewriterRecord = TextRecord(
+                    TypewriterKind,
+                    page,
+                    new Rect(typewriter.Insertion, typewriter.Insertion),
+                    typewriter.Text,
+                    Style(typewriter.Content));
+                typewriterRecord.X = typewriter.Insertion.X;
+                typewriterRecord.Y = typewriter.Insertion.Y;
+                typewriterRecord.Width = 0;
+                typewriterRecord.Height = 0;
                 return typewriterRecord;
             case Surface.CalloutMarkup callout:
-                var calloutRecord = TextRecord(CalloutKind, page, callout.Box, callout.Text, callout.FontFamily, callout.FontSize, callout.Color);
+                var calloutRecord = TextRecord(CalloutKind, page, callout.Box, callout.Text, Style(callout.Content));
                 calloutRecord.Tips = Tips(callout);
+                calloutRecord.Thickness = callout.Thickness;
                 PaintBorder(calloutRecord, callout.BorderColor);
                 PaintFill(calloutRecord, callout.FillColor);
                 calloutRecord.FillOpacity = callout.FillOpacity;
@@ -134,6 +138,7 @@ internal static class SurfaceMarkupFile
                     Page = page,
                     Bands = WrittenBands(highlight.Bands)
                 };
+                highlightRecord.Opacity = highlight.Opacity;
                 Paint(highlightRecord, highlight.Color);
                 return highlightRecord;
             case StrikeThroughMarkup strike:
@@ -160,20 +165,20 @@ internal static class SurfaceMarkupFile
 
         IMarkup markup = record.Kind switch
         {
-            RectangleKind => new RectangleMarkup(Corner(Bounds(record), end: false), Corner(Bounds(record), end: true), Stroke(record)),
+            RectangleKind => new RectangleMarkup(Corner(Bounds(record), end: false), Corner(Bounds(record), end: true), FilledStroke(record)),
             LineKind => new LineMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
             ArrowKind => new ArrowMarkup(Point(record.X, record.Y), Point(record.X2, record.Y2), Stroke(record)),
-            CloudKind => CloudMarkup.Restore(Vertices(record), Stroke(record)),
-            TextBoxKind => TextBoxMarkup.Restore(Bounds(record), Text(record), record.Text ?? string.Empty),
+            CloudKind => CloudMarkup.Restore(Vertices(record), CloudStroke(record)),
+            TextBoxKind => TextBoxMarkup.Restore(Bounds(record), TextBoxStyle(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
             CalloutKind => Surface.CalloutMarkup.Restore(
                 Bounds(record),
                 Tips(record),
                 Text(record),
-                new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record)),
+                new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record), CalloutThickness(record)),
                 record.Text ?? string.Empty),
             StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
-            HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record)),
+            HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record), HighlightOpacity(record)),
             StrikeThroughKind => StrikeThroughMarkup.Restore(ReadBands(record), Stroke(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
         };
@@ -182,14 +187,9 @@ internal static class SurfaceMarkupFile
 
     private static ItemRecord CloudRecord(int page, CloudMarkup cloud)
     {
-        var record = new ItemRecord
-        {
-            Kind = CloudKind,
-            Page = page,
-            Vertices = WrittenVertices(cloud),
-            Thickness = cloud.Thickness
-        };
-        Paint(record, cloud.Color);
+        var record = FilledStrokeRecord(CloudKind, page, new Rect(), cloud.Stroke);
+        record.Vertices = WrittenVertices(cloud);
+        record.Scallop = cloud.Scallop;
         return record;
     }
 
@@ -225,7 +225,15 @@ internal static class SurfaceMarkupFile
         return record;
     }
 
-    private static ItemRecord TextRecord(string kind, int page, Rect bounds, string text, string fontFamily, double fontSize, Color color)
+    private static ItemRecord FilledStrokeRecord(string kind, int page, Rect bounds, SurfaceStroke stroke)
+    {
+        var record = StrokeRecord(kind, page, bounds, stroke.Color, stroke.Thickness);
+        PaintFill(record, stroke.Fill);
+        record.FillOpacity = stroke.FillOpacity;
+        return record;
+    }
+
+    private static ItemRecord TextRecord(string kind, int page, Rect bounds, string text, SurfaceText style)
     {
         var record = new ItemRecord
         {
@@ -236,11 +244,37 @@ internal static class SurfaceMarkupFile
             Width = bounds.Width,
             Height = bounds.Height,
             Text = text,
-            FontFamily = fontFamily,
-            FontSize = fontSize
+            FontFamily = style.FontFamily,
+            FontSize = style.FontSize,
+            Bold = style.Bold,
+            Italic = style.Italic,
+            Underline = style.Underline,
+            HorizontalAlignment = style.HorizontalAlignment.ToString(),
+            VerticalAlignment = style.VerticalAlignment.ToString()
         };
-        Paint(record, color);
+        Paint(record, style.Color);
         return record;
+    }
+
+    private static SurfaceText Style(TextContent content)
+    {
+        return Style(content, SurfaceText.FallbackFill, SurfaceText.FallbackFillOpacity, SurfaceText.FallbackThickness);
+    }
+
+    private static SurfaceText Style(TextContent content, Color fill, double fillOpacity, double thickness)
+    {
+        return new SurfaceText(
+            content.FontFamily,
+            content.FontSize,
+            content.Color,
+            content.Bold,
+            content.Italic,
+            content.Underline,
+            content.HorizontalAlignment,
+            content.VerticalAlignment,
+            fill,
+            fillOpacity,
+            thickness);
     }
 
     private static List<PointRecord> Tips(Surface.CalloutMarkup callout)
@@ -375,6 +409,25 @@ internal static class SurfaceMarkupFile
         return new SurfaceStroke(Ink(record), record.Thickness);
     }
 
+    private static SurfaceStroke FilledStroke(ItemRecord record)
+    {
+        if (!SurfaceStroke.IsThickness(record.Thickness))
+        {
+            throw new InvalidDataException("The saved markup is invalid.");
+        }
+
+        return new SurfaceStroke(Ink(record), record.Thickness, Fill(record), FillOpacity(record));
+    }
+
+    private static SurfaceStroke CloudStroke(ItemRecord record)
+    {
+        var scallop = record.Scallop is double stored && SurfaceStroke.IsScallop(stored)
+            ? stored
+            : SurfaceStroke.FallbackScallop;
+        var stroke = FilledStroke(record);
+        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, scallop);
+    }
+
     private static SurfaceText Text(ItemRecord record)
     {
         if (string.IsNullOrWhiteSpace(record.FontFamily) || !SurfaceText.IsFontSize(record.FontSize))
@@ -382,7 +435,72 @@ internal static class SurfaceMarkupFile
             throw new InvalidDataException("The saved markup is invalid.");
         }
 
-        return new SurfaceText(record.FontFamily, record.FontSize, Ink(record));
+        return new SurfaceText(
+            record.FontFamily,
+            record.FontSize,
+            Ink(record),
+            record.Bold,
+            record.Italic,
+            record.Underline,
+            ReadHorizontal(record.HorizontalAlignment),
+            ReadVertical(record.VerticalAlignment));
+    }
+
+    private static SurfaceText TextBoxStyle(ItemRecord record)
+    {
+        var text = Text(record);
+        var thickness = SurfaceStroke.IsThickness(record.Thickness) ? record.Thickness : SurfaceText.FallbackThickness;
+        return new SurfaceText(
+            text.FontFamily,
+            text.FontSize,
+            text.Color,
+            text.Bold,
+            text.Italic,
+            text.Underline,
+            text.HorizontalAlignment,
+            text.VerticalAlignment,
+            Fill(record),
+            FillOpacity(record),
+            thickness);
+    }
+
+    private static double CalloutThickness(ItemRecord record)
+    {
+        return SurfaceStroke.IsThickness(record.Thickness) ? record.Thickness : SurfaceCallout.FallbackThickness;
+    }
+
+    private static double HighlightOpacity(ItemRecord record)
+    {
+        if (record.Opacity is double opacity && SurfaceHighlightDefaults.IsOpacity(opacity))
+        {
+            return opacity;
+        }
+
+        return SurfaceHighlightDefaults.FallbackOpacity;
+    }
+
+    private static HorizontalAlignment ReadHorizontal(string? stored)
+    {
+        if (stored is not null
+            && Enum.TryParse(stored, ignoreCase: true, out HorizontalAlignment alignment)
+            && SurfaceText.IsHorizontalAlignment(alignment))
+        {
+            return alignment;
+        }
+
+        return SurfaceText.FallbackHorizontalAlignment;
+    }
+
+    private static VerticalAlignment ReadVertical(string? stored)
+    {
+        if (stored is not null
+            && Enum.TryParse(stored, ignoreCase: true, out VerticalAlignment alignment)
+            && SurfaceText.IsVerticalAlignment(alignment))
+        {
+            return alignment;
+        }
+
+        return SurfaceText.FallbackVerticalAlignment;
     }
 
     private static Rect Bounds(ItemRecord record)
@@ -510,6 +628,20 @@ internal static class SurfaceMarkupFile
         public double Thickness { get; set; }
 
         public double FillOpacity { get; set; }
+
+        public double? Opacity { get; set; }
+
+        public double? Scallop { get; set; }
+
+        public bool Bold { get; set; }
+
+        public bool Italic { get; set; }
+
+        public bool Underline { get; set; }
+
+        public string? HorizontalAlignment { get; set; }
+
+        public string? VerticalAlignment { get; set; }
 
         public double Rotation { get; set; }
 

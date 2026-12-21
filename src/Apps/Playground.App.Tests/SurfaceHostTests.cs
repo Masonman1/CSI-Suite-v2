@@ -383,7 +383,7 @@ public sealed class SurfaceHostTests
                         && ReferenceEquals(calloutButton.Background, activeTool));
                     fontSize.Text = InvariantNumber.Text(18);
                     fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Callout.FontSize", InvariantNumber.Text(18)), 10000);
 
                     var tip = new Point(40, 200);
                     var origin = new Point(180, 60);
@@ -631,7 +631,7 @@ public sealed class SurfaceHostTests
                         && fontSize.Text == InvariantNumber.Text(12));
                     fontSize.Text = InvariantNumber.Text(18);
                     fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)));
+                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Typewriter.FontSize", InvariantNumber.Text(18)));
 
                     view.Press(new Point(90, 140), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);

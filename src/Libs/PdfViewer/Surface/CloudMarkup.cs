@@ -8,7 +8,6 @@ internal sealed class CloudMarkup : StrokeMarkup
     internal const int MinimumVertices = 3;
 
     private const double HitTolerance = 4;
-    private const double Scallop = 12;
 
     private readonly List<Point> _vertices;
     private readonly bool _closed;
@@ -123,7 +122,7 @@ internal sealed class CloudMarkup : StrokeMarkup
     public override void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawGeometry(null, StrokePen(), Outline());
+        context.DrawGeometry(_closed ? FillBrush() : null, StrokePen(), Outline());
     }
 
     public override DrawingGroup Adorners()
@@ -160,7 +159,7 @@ internal sealed class CloudMarkup : StrokeMarkup
         return geometry;
     }
 
-    private static bool AppendEdge(StreamGeometryContext context, Point start, Point end, bool outwardLeft, bool started)
+    private bool AppendEdge(StreamGeometryContext context, Point start, Point end, bool outwardLeft, bool started)
     {
         var delta = end - start;
         var length = delta.Length;
@@ -179,7 +178,7 @@ internal sealed class CloudMarkup : StrokeMarkup
             var to = start + (direction * ((index + 1) * step));
             if (!started)
             {
-                context.BeginFigure(from, isFilled: false, isClosed: false);
+                context.BeginFigure(from, isFilled: _closed, isClosed: _closed);
                 started = true;
             }
 

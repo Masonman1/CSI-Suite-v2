@@ -16,6 +16,6 @@ internal sealed class HighlightTool : BandTool
 
     protected override IMarkup Create(IReadOnlyList<Rect> bands)
     {
-        return new HighlightMarkup(bands, Defaults.Color);
+        return new HighlightMarkup(bands, Defaults.Color, Defaults.HighlightOpacity);
     }
 }

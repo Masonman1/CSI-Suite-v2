@@ -47,14 +47,26 @@ internal sealed class SurfaceTextEditor
             Padding = new Thickness(0),
             FontFamily = new FontFamily(placement.FontFamily),
             FontSize = placement.FontSize,
+            FontWeight = placement.Bold ? FontWeights.Bold : FontWeights.Normal,
+            FontStyle = placement.Italic ? FontStyles.Italic : FontStyles.Normal,
             Foreground = brush,
             CaretBrush = brush,
             TextWrapping = TextWrapping.Wrap,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            VerticalContentAlignment = VerticalAlignment.Top
+            VerticalContentAlignment = placement.VerticalAlignment,
+            TextAlignment = placement.HorizontalAlignment switch
+            {
+                HorizontalAlignment.Center => TextAlignment.Center,
+                HorizontalAlignment.Right => TextAlignment.Right,
+                _ => TextAlignment.Left
+            }
         };
+        if (placement.Underline)
+        {
+            box.TextDecorations = TextDecorations.Underline;
+        }
         box.PreviewKeyDown += OnPreviewKeyDown;
         box.LostKeyboardFocus += OnLostFocus;
         box.TextChanged += OnTextChanged;
