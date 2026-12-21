@@ -30,8 +30,10 @@ public sealed class SurfaceTests
             Assert.Empty(session.Markup.Items);
             Assert.NotNull(page.Content);
             Assert.Empty(page.Content.Children);
-            Assert.Same(layer.Drawing, page.Markup);
-            Assert.Empty(page.Markup.Children);
+            Assert.Same(layer.Highlights, page.Highlights);
+            Assert.Same(layer.Marks, page.Marks);
+            Assert.Empty(page.Highlights.Children);
+            Assert.Empty(page.Marks.Children);
             Assert.NotNull(page.Overlay);
             Assert.Empty(page.Overlay.Children);
             Assert.NotNull(page.Adorners);
@@ -58,7 +60,8 @@ public sealed class SurfaceTests
                 ViewerTestHost.Open(session, path);
                 var surface = session.Pages[1];
                 Assert.NotEmpty(surface.Content.Children);
-                Assert.Same(session.Markup.Drawing, surface.Markup);
+                Assert.Same(session.Markup.Highlights, surface.Highlights);
+                Assert.Same(session.Markup.Marks, surface.Marks);
                 var content = surface.Content;
                 surface.SetZoom(2);
                 surface.Pan(12, 24);
@@ -68,7 +71,8 @@ public sealed class SurfaceTests
                 Assert.Equal(12, matrix.OffsetX);
                 Assert.Equal(24, matrix.OffsetY);
                 Assert.Same(content, surface.Content);
-                Assert.Same(session.Markup.Drawing, surface.Markup);
+                Assert.Same(session.Markup.Highlights, surface.Highlights);
+                Assert.Same(session.Markup.Marks, surface.Marks);
                 Assert.Empty(surface.Overlay.Children);
                 Assert.Empty(surface.Adorners.Children);
                 Assert.Null(surface.Selected);
@@ -191,8 +195,8 @@ public sealed class SurfaceTests
 
                 var markup = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
                 Assert.Equal(new Rect(start, end), markup.Bounds);
-                Assert.NotEmpty(layer.Drawing.Children);
-                Assert.Same(layer.Drawing, surface.Markup);
+                Assert.NotEmpty(layer.Marks.Children);
+                Assert.Same(layer.Marks, surface.Marks);
                 Assert.Same(markup, layer.HitTest(new Point(90, 110)));
                 Assert.Null(layer.HitTest(new Point(10, 10)));
                 Assert.Empty(surface.Overlay.Children);
@@ -495,7 +499,7 @@ public sealed class SurfaceTests
                 Assert.Same(arrow, layer.HitTest(start));
                 Assert.Null(layer.HitTest(new Point(8, 8)));
                 Assert.Empty(surface.Overlay.Children);
-                Assert.NotEmpty(layer.Drawing.Children);
+                Assert.NotEmpty(layer.Marks.Children);
                 AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
 
                 surface.PointerDown(onSegment);
@@ -1904,7 +1908,7 @@ public sealed class SurfaceTests
                 Assert.False(surface.IsEditing);
                 Assert.Equal("Hello\nWorld", first.Text);
                 Assert.NotEmpty(surface.Adorners.Children);
-                Assert.True(ContainsGlyph(layer.Drawing));
+                Assert.True(ContainsGlyph(layer.Marks));
                 var measured = first.Content.Measure();
                 var bare = BareText("Hello\nWorld", first.FontSize);
                 Assert.Equal(bare.WidthIncludingTrailingWhitespace + (TextContent.Padding * 2), measured.Width, 3);
@@ -2019,7 +2023,7 @@ public sealed class SurfaceTests
                 Assert.True(markup.Bounds.Right > insertion.X);
                 Assert.True(markup.HitTest(new Point(markup.Bounds.Left + (markup.Bounds.Width / 2), markup.Bounds.Top + (markup.Bounds.Height / 2))));
                 Assert.False(markup.HitTest(new Point(8, 8)));
-                Assert.True(ContainsGlyph(layer.Drawing));
+                Assert.True(ContainsGlyph(layer.Marks));
                 Assert.NotEmpty(surface.Adorners.Children);
 
                 Assert.True(surface.TryBeginEdit(new Point(insertion.X + 2, insertion.Y)));
@@ -2108,7 +2112,7 @@ public sealed class SurfaceTests
                 surface.CommitEdit("Note");
                 Assert.False(surface.IsEditing);
                 Assert.Equal("Note", callout.Text);
-                Assert.True(ContainsGlyph(layer.Drawing));
+                Assert.True(ContainsGlyph(layer.Marks));
                 Assert.NotEmpty(surface.Adorners.Children);
 
                 var added = new Point(30, 40);
@@ -2672,7 +2676,7 @@ public sealed class SurfaceTests
                 var second = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
                 Assert.Equal(Colors.Transparent, first.FillColor);
                 Assert.Equal(0, first.FillOpacity);
-                Assert.False(HasFill(layer.Drawing, Colors.Blue, 40));
+                Assert.False(HasFill(layer.Marks, Colors.Blue, 40));
                 var border = first.BorderColor;
                 var textColor = first.Color;
                 var select = new Point(first.Box.Left + 20, first.Box.Top + 16);
@@ -2688,7 +2692,7 @@ public sealed class SurfaceTests
                 Assert.Equal(0, second.FillOpacity);
                 Assert.Equal(Colors.Transparent, defaults.Callout.Fill);
                 Assert.Equal(0, defaults.Callout.FillOpacity);
-                Assert.True(HasFill(layer.Drawing, Colors.Blue, 40));
+                Assert.True(HasFill(layer.Marks, Colors.Blue, 40));
 
                 defaults.SetCalloutAsync(defaults.Callout.WithFill(Colors.Green, 25)).GetAwaiter().GetResult();
                 PlaceCallout(surface, new Point(360, 200), new Point(480, 40));
@@ -2772,7 +2776,7 @@ public sealed class SurfaceTests
                 Assert.Equal(click.Y, center.Y, 3);
                 Assert.Same(stamp, layer.HitTest(click));
                 Assert.Null(layer.HitTest(new Point(8, 8)));
-                Assert.IsType<ImageDrawing>(Assert.Single(layer.Drawing.Children));
+                Assert.IsType<ImageDrawing>(Assert.Single(layer.Marks.Children));
                 Assert.False(stamp.HitsHandle(click));
 
                 surface.PointerDown(secondClick);
@@ -3713,7 +3717,6 @@ public sealed class SurfaceTests
                 Assert.Empty(surface.Overlay.Children);
                 Assert.Empty(layer.Highlights.Children);
                 Assert.Equal(2, layer.Marks.Children.Count);
-                Assert.Equal(2, layer.Drawing.Children.Count);
                 AssertStrokeBands(layer, strike);
                 Assert.True(strike.HitTest(Center(hello.Bounds)));
                 Assert.True(strike.HitTest(Center(next.Bounds)));
@@ -3746,7 +3749,6 @@ public sealed class SurfaceTests
                 surface.UpdateStroke(strike, Colors.Blue, 5);
                 Assert.Single(layer.Highlights.Children);
                 Assert.Single(layer.Marks.Children);
-                Assert.Equal(2, layer.Drawing.Children.Count);
 
                 ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
@@ -3832,10 +3834,13 @@ public sealed class SurfaceTests
             Assert.DoesNotContain("BandOffset", bandSource, StringComparison.Ordinal);
             Assert.Contains("HighlightBand.Lines", toolSource, StringComparison.Ordinal);
             Assert.DoesNotContain("BandOffset.Apply", toolSource, StringComparison.Ordinal);
-            Assert.Contains("0.74", highlightMarkupSource, StringComparison.Ordinal);
-            Assert.Contains("0.74", strikeMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.74", highlightMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.74", strikeMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("OffsetFraction", highlightMarkupSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("OffsetFraction", strikeMarkupSource, StringComparison.Ordinal);
             Assert.Contains("BandOffset.Apply", highlightMarkupSource, StringComparison.Ordinal);
             Assert.Contains("BandOffset.Apply", strikeMarkupSource, StringComparison.Ordinal);
+            Assert.Contains("0.74", offsetSource, StringComparison.Ordinal);
             Assert.Contains("Rect.Offset", offsetSource, StringComparison.Ordinal);
 
             var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
@@ -3889,7 +3894,7 @@ public sealed class SurfaceTests
 
     private static Rect DrawnBand(Rect band)
     {
-        return BandOffset.Apply(band, 0.74);
+        return BandOffset.Apply(band);
     }
 
     private static void AssertGlyphBand(PageFragment fragment, Rect band)
@@ -4085,11 +4090,11 @@ public sealed class SurfaceTests
 
     private static void AssertFilledBands(MarkupLayer layer, HighlightMarkup highlight)
     {
-        Assert.Equal(highlight.Bands.Count, layer.Drawing.Children.Count);
+        Assert.Equal(highlight.Bands.Count, layer.Highlights.Children.Count);
         var opacity = OverlayResources.Get<double>(OverlayResources.HighlightOpacityKey);
         for (var index = 0; index < highlight.Bands.Count; index++)
         {
-            var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+            var drawing = Assert.IsType<GeometryDrawing>(layer.Highlights.Children[index]);
             Assert.Equal(DrawnBand(highlight.Bands[index]), Assert.IsType<RectangleGeometry>(drawing.Geometry).Rect);
             var brush = Assert.IsType<SolidColorBrush>(drawing.Brush);
             Assert.Equal(highlight.Color, brush.Color);
@@ -4207,8 +4212,10 @@ public sealed class SurfaceTests
         Assert.NotEmpty(first.Content.Children);
         Assert.False(first.Content.Bounds.IsEmpty);
         Assert.Empty(first.Layer.Items);
-        Assert.Empty(first.Markup.Children);
-        Assert.Same(session.Markup.Drawing, first.Markup);
+        Assert.Empty(first.Highlights.Children);
+        Assert.Empty(first.Marks.Children);
+        Assert.Same(session.Markup.Highlights, first.Highlights);
+        Assert.Same(session.Markup.Marks, first.Marks);
         Assert.Same(session.Markup, first.Layer);
         Assert.Empty(first.Overlay.Children);
         Assert.Empty(first.Adorners.Children);
@@ -4224,13 +4231,13 @@ public sealed class SurfaceTests
 
     private static LineGeometry DrawnLine(MarkupLayer layer, int index)
     {
-        var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+        var drawing = Assert.IsType<GeometryDrawing>(layer.Marks.Children[index]);
         return Assert.IsType<LineGeometry>(drawing.Geometry);
     }
 
     private static Rect DrawnRect(MarkupLayer layer, int index)
     {
-        var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+        var drawing = Assert.IsType<GeometryDrawing>(layer.Marks.Children[index]);
         var geometry = Assert.IsType<RectangleGeometry>(drawing.Geometry);
         return geometry.Rect;
     }
@@ -4428,7 +4435,7 @@ public sealed class SurfaceTests
 
     private static void AssertStroke(MarkupLayer layer, int index, Color color, double thickness)
     {
-        var drawing = Assert.IsType<GeometryDrawing>(layer.Drawing.Children[index]);
+        var drawing = Assert.IsType<GeometryDrawing>(layer.Marks.Children[index]);
         Assert.NotNull(drawing.Pen);
         var brush = Assert.IsType<SolidColorBrush>(drawing.Pen.Brush);
         Assert.Equal(color, brush.Color);

@@ -5,8 +5,6 @@ namespace PdfViewer;
 
 internal sealed class HighlightMarkup : IMarkup
 {
-    private const double OffsetFraction = 0.74;
-
     private readonly BandList _bands;
     private Color _color;
 
@@ -52,7 +50,7 @@ internal sealed class HighlightMarkup : IMarkup
         brush.Freeze();
         foreach (var band in _bands.Bands)
         {
-            context.DrawRectangle(brush, null, BandOffset.Apply(band, OffsetFraction));
+            context.DrawRectangle(brush, null, BandOffset.Apply(band));
         }
     }
 

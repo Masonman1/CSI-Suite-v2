@@ -33,13 +33,11 @@ internal sealed class PageSurface
     {
         _layer = layer ?? new MarkupLayer();
         Content = new DrawingGroup();
-        Markup = _layer.Drawing;
         Overlay = new DrawingGroup();
         Adorners = new DrawingGroup();
         _move = new MarkupMove(_layer, Overlay);
         _handleDrag = new HandleDrag(_layer);
         _visual.Children.Add(Host(Content));
-        _visual.Children.Add(Host(Markup));
         _visual.Children.Add(Host(Overlay));
         _visual.Children.Add(Host(Adorners));
         _visual.Transform = Transform.Identity;
@@ -56,8 +54,6 @@ internal sealed class PageSurface
     internal double Dpi => _dpi;
 
     public event EventHandler? Rendered;
-
-    public DrawingGroup Markup { get; }
 
     internal DrawingGroup Highlights => _layer.Highlights;
 

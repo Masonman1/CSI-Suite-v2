@@ -5,8 +5,6 @@ namespace PdfViewer;
 
 internal sealed class StrikeThroughMarkup : StrokeMarkup
 {
-    private const double OffsetFraction = 0.74;
-
     private readonly BandList _bands;
 
     public StrikeThroughMarkup(IReadOnlyList<Rect> bands, SurfaceStroke stroke)
@@ -40,7 +38,7 @@ internal sealed class StrikeThroughMarkup : StrokeMarkup
         var pen = StrokePen();
         foreach (var band in _bands.Bands)
         {
-            var drawn = BandOffset.Apply(band, OffsetFraction);
+            var drawn = BandOffset.Apply(band);
             var y = drawn.Top + (drawn.Height / 2);
             context.DrawLine(pen, new Point(drawn.Left, y), new Point(drawn.Right, y));
         }

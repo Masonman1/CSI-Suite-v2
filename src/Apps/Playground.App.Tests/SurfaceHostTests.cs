@@ -1191,7 +1191,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(hello.Bounds.Top, highlightBand.Top, 3);
                     var fill = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Highlights.Children));
                     var drawnFill = Assert.IsType<RectangleGeometry>(fill.Geometry).Rect;
-                    Assert.Equal(BandOffset.Apply(highlightBand, 0.74), drawnFill);
+                    Assert.Equal(BandOffset.Apply(highlightBand), drawnFill);
                     Assert.Equal(highlightBand.Top + ((0.74 - 0.5) * highlightBand.Height), drawnFill.Top, 3);
                     Assert.Equal(highlightBand.Height, drawnFill.Height, 3);
 
@@ -1205,7 +1205,7 @@ public sealed class SurfaceHostTests
                     var strikeBand = Assert.Single(strike.Bands);
                     Assert.Equal(hello.Bounds.Top, strikeBand.Top, 3);
                     var createdStroke = Assert.IsType<GeometryDrawing>(Assert.Single(session.Pages[1].Layer.Marks.Children));
-                    var drawnStroke = BandOffset.Apply(strikeBand, 0.74);
+                    var drawnStroke = BandOffset.Apply(strikeBand);
                     Assert.Equal(drawnStroke.Top + (drawnStroke.Height / 2), Assert.IsType<LineGeometry>(createdStroke.Geometry).StartPoint.Y, 3);
                     Assert.Equal(strikeBand.Top + (0.74 * strikeBand.Height), Assert.IsType<LineGeometry>(createdStroke.Geometry).StartPoint.Y, 3);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);

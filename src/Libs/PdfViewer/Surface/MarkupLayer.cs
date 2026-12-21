@@ -6,13 +6,10 @@ namespace PdfViewer;
 internal sealed class MarkupLayer
 {
     private readonly List<IMarkup> _items = [];
-    private readonly DrawingGroup _drawing = new();
     private readonly DrawingGroup _highlights = new();
     private readonly DrawingGroup _marks = new();
 
     public IReadOnlyList<IMarkup> Items => _items;
-
-    public DrawingGroup Drawing => _drawing;
 
     public DrawingGroup Highlights => _highlights;
 
@@ -58,14 +55,6 @@ internal sealed class MarkupLayer
 
     public void Rebuild()
     {
-        using (var context = _drawing.Open())
-        {
-            foreach (var item in _items)
-            {
-                item.Draw(context);
-            }
-        }
-
         using (var highlights = _highlights.Open())
         {
             foreach (var item in _items)
