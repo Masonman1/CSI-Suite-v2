@@ -48,6 +48,7 @@ internal static class MarkupToolbarAssert
         var text = Assert.IsType<TextBlock>(labelArea.Child);
         Assert.Equal(label, text.Text);
         Assert.Equal(fontSize, text.FontSize);
+        Assert.Equal(Assert.IsType<Thickness>(root.FindResource("App.MarkupLabelPadding")), labelArea.Padding);
         Assert.Equal(0, iconArea.Margin.Bottom + labelArea.Margin.Top);
     }
 
@@ -61,6 +62,11 @@ internal static class MarkupToolbarAssert
         Assert.Equal(iconBottom.Y, labelTop.Y);
         Assert.Equal(0, iconArea.BorderThickness.Bottom);
         Assert.Equal(0, labelArea.BorderThickness.Top);
+        var text = Assert.IsType<TextBlock>(labelArea.Child);
+        var textTop = text.TranslatePoint(new Point(0, 0), labelArea);
+        var textBottom = text.TranslatePoint(new Point(0, text.ActualHeight), labelArea);
+        Assert.Equal(labelArea.Padding.Top, textTop.Y);
+        Assert.Equal(labelArea.Padding.Bottom + labelArea.BorderThickness.Bottom, labelArea.ActualHeight - textBottom.Y);
         Assert.True(button.ActualHeight >= iconArea.ActualHeight + labelArea.ActualHeight);
         Assert.True(button.ActualWidth >= Math.Max(iconArea.ActualWidth, labelArea.ActualWidth));
     }

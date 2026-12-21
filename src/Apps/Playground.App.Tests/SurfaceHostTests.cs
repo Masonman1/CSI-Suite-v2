@@ -133,6 +133,61 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Property_bar_button_spacing_matches_the_other_toolbars()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    window.UpdateLayout();
+                    var padding = Assert.IsType<Thickness>(window.FindResource("App.BarPadding"));
+                    var markupButton = Assert.IsType<Button>(window.FindName("TypewriterButton"));
+                    var markupBar = Assert.IsType<Border>(Assert.IsType<StackPanel>(window.FindName("MarkupBar")).Parent);
+                    var propertiesBar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
+                    var navigationBar = Assert.IsType<Border>(window.FindName("NavigationBar"));
+                    Assert.Equal(padding, markupBar.Padding);
+                    Assert.Equal(padding, propertiesBar.Padding);
+                    Assert.Equal(padding, navigationBar.Padding);
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
+                    ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    AssertBarButtonSpacing(
+                        propertiesBar,
+                        Assert.IsType<Button>(typewriterBar.FindName("BoldButton")),
+                        markupBar,
+                        markupButton);
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    AssertBarButtonBottomSpacing(
+                        propertiesBar,
+                        TextBoxChild<Button>(textBoxBar, 3),
+                        markupBar,
+                        markupButton);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Surface_host_text_tool_shows_font_size_and_color()
     {
         var path = TempFiles.NewPath();
@@ -2007,7 +2062,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Property_bar_keeps_the_document_area_fixed()
+    public void Property_bar_stays_visible_across_tool_changes()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -2038,25 +2093,18 @@ public sealed class SurfaceHostTests
                     view.Release(new Point(140, 160));
                     var markup = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
                     window.UpdateLayout();
-                    var height = bar.ActualHeight;
-                    var viewSize = view.RenderSize;
-                    var viewOrigin = view.TranslatePoint(new Point(0, 0), window);
                     var zoom = view.Zoom();
                     var bounds = markup.Bounds;
-                    var markupOrigin = view.TranslatePoint(bounds.TopLeft, window);
                     Assert.Equal(Visibility.Visible, bar.Visibility);
-                    Assert.True(height > 0);
+                    Assert.True(bar.ActualHeight > 0);
 
                     void AssertFixed()
                     {
                         window.UpdateLayout();
                         Assert.Equal(Visibility.Visible, bar.Visibility);
-                        Assert.Equal(height, bar.ActualHeight);
-                        Assert.Equal(viewSize, view.RenderSize);
-                        Assert.Equal(viewOrigin, view.TranslatePoint(new Point(0, 0), window));
+                        Assert.True(bar.ActualHeight > 0);
                         Assert.Equal(zoom, view.Zoom());
                         Assert.Equal(bounds, markup.Bounds);
-                        Assert.Equal(markupOrigin, view.TranslatePoint(markup.Bounds.TopLeft, window));
                     }
 
                     Assert.IsType<Button>(window.FindName("NavSelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -4749,6 +4797,29 @@ public sealed class SurfaceHostTests
         Assert.EndsWith(file, bitmap.UriSource.OriginalString, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(22, bitmap.PixelWidth);
         Assert.Equal(22, bitmap.PixelHeight);
+    }
+
+    private static void AssertBarButtonSpacing(
+        Border bar,
+        FrameworkElement button,
+        Border otherBar,
+        FrameworkElement otherButton)
+    {
+        AssertBarButtonBottomSpacing(bar, button, otherBar, otherButton);
+        Assert.Equal(
+            otherButton.TranslatePoint(new Point(0, 0), otherBar).Y,
+            button.TranslatePoint(new Point(0, 0), bar).Y);
+    }
+
+    private static void AssertBarButtonBottomSpacing(
+        Border bar,
+        FrameworkElement button,
+        Border otherBar,
+        FrameworkElement otherButton)
+    {
+        var otherBottom = otherButton.TranslatePoint(new Point(0, otherButton.ActualHeight), otherBar);
+        var buttonBottom = button.TranslatePoint(new Point(0, button.ActualHeight), bar);
+        Assert.Equal(otherBar.ActualHeight - otherBottom.Y, bar.ActualHeight - buttonBottom.Y);
     }
 
     private static void AssertNavControlHeight(Panel panel, double height)

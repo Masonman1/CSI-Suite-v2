@@ -138,7 +138,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Typewriter"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -158,7 +159,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Text Box"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -185,7 +187,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Line"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -205,7 +208,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Arrow"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -225,7 +229,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Rectangle"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -245,7 +250,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Cloud"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -272,7 +278,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Highlight"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -292,7 +299,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Strike-through"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -312,7 +320,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Callout"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -332,7 +341,8 @@
                             </Image>
                         </Border>
                         <Border BorderBrush="{StaticResource App.Border}"
-                                BorderThickness="{StaticResource App.MarkupLabelBorder}">
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Stamp"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
@@ -348,12 +358,10 @@
                 BorderThickness="{StaticResource App.PaneTabBorder}"
                 Padding="{StaticResource App.BarPadding}"
                 TextElement.FontSize="{StaticResource App.ChromeFontSize}">
-            <Grid>
+            <Grid MinHeight="{StaticResource App.PropertyControlHeight}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"
-                                   MinHeight="{StaticResource App.SwatchSize}" />
-                    <RowDefinition Height="Auto"
-                                   MinHeight="{StaticResource App.SwatchSize}" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <surface:TextBoxPropertyBar x:Name="TextBoxPropertyBar"
                                             Grid.Row="0"

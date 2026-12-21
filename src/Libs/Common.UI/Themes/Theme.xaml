@@ -27,6 +27,7 @@
     <Thickness x:Key="App.SwatchBorder">1</Thickness>
     <Thickness x:Key="App.MarkupIconBorder">1,1,1,0</Thickness>
     <Thickness x:Key="App.MarkupLabelBorder">1,0,1,1</Thickness>
+    <Thickness x:Key="App.MarkupLabelPadding">0,2,0,2</Thickness>
     <Thickness x:Key="App.PaneTabBorder">0,0,0,1</Thickness>
     <Thickness x:Key="App.TopRule">0,1,0,0</Thickness>
     <Thickness x:Key="App.RightRule">0,0,1,0</Thickness>
