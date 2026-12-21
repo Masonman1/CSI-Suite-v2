@@ -1,0 +1,29 @@
+<UserControl x:Class="PdfViewer.Surface.HighlightPropertyBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel>
+            <Button x:Name="ColorSwatch"
+                    Margin="{StaticResource App.ItemMargin}"
+                    Width="{Binding ActualHeight, ElementName=OpacityBox}"
+                    Height="{Binding ActualHeight, ElementName=OpacityBox}"
+                    Padding="0"
+                    Background="Yellow"
+                    BorderBrush="{StaticResource App.Border}"
+                    BorderThickness="{StaticResource App.SwatchBorder}">
+                <Line x:Name="ColorSwatchTransparentMark"
+                      X1="0"
+                      Y1="1"
+                      X2="1"
+                      Y2="0"
+                      Stretch="Fill"
+                      Stroke="Red"
+                      StrokeThickness="1"
+                      Visibility="Collapsed"/>
+            </Button>
+        </StackPanel>
+        <StackPanel>
+            <TextBox x:Name="OpacityBox" Width="{StaticResource App.NumericWidth}" Text="0.35" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

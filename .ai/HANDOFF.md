@@ -1,7 +1,7 @@
-Success: Add a small amount of padding between the markup toolbar label text and the button border (top and bottom of the label). Make the vertical spacing above and below the property-bar buttons match the vertical spacing used by the other toolbars.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/MarkupToolbarAssert.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml
+Success: Apply the TypewriterPropertyBar visual style to every property bar and host the correct bar by tool.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/MarkupColorDialogTests.cs, src/Libs/PdfViewer/MarkupColorDialog.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml
 Deviation: none
 Notes for next session:
-- Markup label Borders use App.MarkupLabelPadding 0,2,0,2.
-- PropertiesBar, MarkupBar, and NavigationBar still share App.BarPadding 8,4,8,4.
-- The property-bar Grid MinHeight is App.PropertyControlHeight; Text Box labels and Callout’s second row can still make that bar taller.
+- Each markup tool hosts one unlabeled 22 px property bar; SurfacePropertyBar shows the matching bar.
+- Color buttons use MarkupColorPalette with No Color.
+- Default tool remains Rectangle on RectCloudPropertyBar with thickness 3 and color Red.

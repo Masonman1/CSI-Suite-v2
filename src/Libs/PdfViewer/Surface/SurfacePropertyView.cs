@@ -179,6 +179,58 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.TextBox;
     }
 
+    public bool ShowsShapeBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is LineMarkup or ArrowMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults
+            && defaults.Kind is SurfaceToolKind.Line or SurfaceToolKind.Arrow;
+    }
+
+    public bool ShowsRectCloudBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is RectangleMarkup or CloudMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults
+            && defaults.Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud;
+    }
+
+    public bool ShowsCalloutBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is Surface.CalloutMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults && defaults.ShowsCallout;
+    }
+
+    public bool ShowsHighlightBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is HighlightMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults && defaults.ShowsHighlight;
+    }
+
+    public bool ShowsStrikeBar(PageSurface? page, SurfaceToolDefaults? active)
+    {
+        if (Selected(page) is IMarkup selected)
+        {
+            return selected is StrikeThroughMarkup;
+        }
+
+        return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.StrikeThrough;
+    }
+
     public bool TryViewTextStyle(
         PageSurface? page,
         SurfaceToolDefaults? active,

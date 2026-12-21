@@ -42,13 +42,13 @@ public sealed class SurfaceHostTests
                     Assert.Null(window.FindName("SelectButton"));
                     Assert.Null(window.FindName("HandButton"));
                     Assert.Null(window.FindName("ImportStampButton"));
-                    var color = Assert.IsType<Button>(window.FindName("ColorButton"));
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var color = Assert.IsType<Button>(rectCloudBar.FindName("ColorSwatch"));
+                    var thickness = RectCloudThickness(window);
                     window.Show();
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
-                    Assert.Equal(Visibility.Visible, stroke.Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    Assert.Equal(Visibility.Visible, rectCloudBar.Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar")).Visibility);
                     var brush = Assert.IsType<SolidColorBrush>(color.Background);
                     Assert.Equal(Colors.Red, brush.Color);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
@@ -144,8 +144,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     window.UpdateLayout();
                     var padding = Assert.IsType<Thickness>(window.FindResource("App.BarPadding"));
                     var markupButton = Assert.IsType<Button>(window.FindName("TypewriterButton"));
@@ -170,7 +170,7 @@ public sealed class SurfaceHostTests
                     window.UpdateLayout();
                     AssertBarButtonBottomSpacing(
                         propertiesBar,
-                        TextBoxChild<Button>(textBoxBar, 3),
+                        Assert.IsType<Button>(textBoxBar.FindName("BoldButton")),
                         markupBar,
                         markupButton);
                 }
@@ -199,15 +199,14 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     var fontSize = TextBoxFontSize(textBoxBar);
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && fontSize.Text == InvariantNumber.Text(12));
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
                     var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch")).Background);
                     Assert.Equal(Colors.Black, swatch.Color);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -226,16 +225,15 @@ public sealed class SurfaceHostTests
                             && typewriterSize.Text == InvariantNumber.Text(12);
                     });
                     Assert.Equal(Visibility.Visible, typewriterBar.Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, textBoxBar.Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
-                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    var calloutBar = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
                     Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+                    ViewerTestHost.Until(() => calloutBar.Visibility == Visibility.Visible);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
                     Assert.Equal(Visibility.Collapsed, typewriterBar.Visibility);
-                    Assert.Equal(InvariantNumber.Text(0), Assert.IsType<TextBox>(window.FindName("FillOpacityBox")).Text);
+                    Assert.Equal(InvariantNumber.Text(0), Assert.IsType<TextBox>(calloutBar.FindName("FillOpacityBox")).Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -267,8 +265,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -331,7 +329,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(2, session.Markup.Items.Count);
                     var kept = Assert.IsType<TextBoxMarkup>(session.Markup.Items[1]);
@@ -373,8 +371,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -415,7 +413,7 @@ public sealed class SurfaceHostTests
                     view.Release(new Point(80, 90));
                     Assert.Same(kept, session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
 
@@ -495,17 +493,16 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var textProperties = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
-                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
-                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+                    var calloutProperties = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    var fontSize = Assert.IsType<TextBox>(calloutProperties.FindName("FontSizeBox"));
 
                     var calloutButton = Assert.IsType<Button>(window.FindName("CalloutButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
@@ -553,7 +550,6 @@ public sealed class SurfaceHostTests
                     Assert.Equal("Hello", callout.Text);
                     Assert.Same(callout, session.Pages[1].Selected);
                     Assert.Equal(Visibility.Visible, calloutProperties.Visibility);
-                    Assert.Equal(Visibility.Visible, textProperties.Visibility);
 
                     calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
@@ -565,7 +561,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(2, session.Markup.Items.Count);
                     var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Markup.Items[1]);
@@ -607,16 +603,16 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var calloutProperties = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
-                    var fontSize = Assert.IsType<TextBox>(window.FindName("FontSizeBox"));
+                    var calloutProperties = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    var fontSize = Assert.IsType<TextBox>(calloutProperties.FindName("FontSizeBox"));
 
                     var calloutButton = Assert.IsType<Button>(window.FindName("CalloutButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
@@ -667,7 +663,7 @@ public sealed class SurfaceHostTests
                     view.Release(kept.Box.TopLeft + new Vector(20, 16));
                     Assert.Same(kept, session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
 
@@ -750,8 +746,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -821,7 +817,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(3, session.Markup.Items.Count);
                     var kept = Assert.IsType<TypewriterMarkup>(session.Markup.Items[2]);
@@ -863,8 +859,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -897,7 +893,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "   ";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Single(session.Pages[1].Layer.Items);
                     Assert.Null(FindAcceptsReturn(window));
@@ -952,12 +948,12 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
-                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
-                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
-                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    var callout = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     HostStampLibrary.Open(path).Add("Mark", HostStampPng());
@@ -970,10 +966,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, text.Visibility);
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("ScallopProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar")).Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
@@ -1008,8 +1002,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1102,7 +1096,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(3, session.Pages[1].Layer.Items.Count);
                     Assert.NotNull(session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
 
                     ChooseStamp(window, "Mark");
@@ -1147,8 +1141,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     first.Show();
-                    var thickness = Assert.IsType<TextBox>(first.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(first);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var stampButton = Assert.IsType<Button>(first.FindName("StampButton"));
                     stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var empty = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
@@ -1174,8 +1168,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     second.Show();
-                    var thickness = Assert.IsType<TextBox>(second.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(second);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var stampButton = Assert.IsType<Button>(second.FindName("StampButton"));
                     stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var menu = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
@@ -1217,21 +1211,21 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
-                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
-                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
-                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    var callout = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => highlight.Visibility == Visibility.Visible);
                     Assert.Equal(Visibility.Collapsed, stroke.Visibility);
                     Assert.Equal(Visibility.Collapsed, text.Visibility);
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
-                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("HighlightColorButton")).Background);
+                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(highlight.FindName("ColorSwatch")).Background);
                     Assert.Equal(Colors.Yellow, swatch.Color);
-                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity), Assert.IsType<TextBox>(window.FindName("HighlightOpacityBox")).Text);
+                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity), Assert.IsType<TextBox>(highlight.FindName("OpacityBox")).Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
@@ -1264,20 +1258,16 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
                     window.UpdateLayout();
                     var height = bar.ActualHeight;
-                    var fill = Assert.IsType<StackPanel>(window.FindName("FillProperties"));
-                    var scallop = Assert.IsType<StackPanel>(window.FindName("ScallopProperties"));
-                    var borderThickness = Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties"));
-                    var style = Assert.IsType<StackPanel>(window.FindName("TextStyleProperties"));
-                    var fillOpacity = Assert.IsType<TextBox>(window.FindName("FillOpacityBox"));
-                    Assert.Equal(Visibility.Visible, fill.Visibility);
-                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
-                    Assert.Equal(Visibility.Collapsed, borderThickness.Visibility);
-                    Assert.Equal(Visibility.Collapsed, style.Visibility);
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var fillOpacity = Assert.IsType<TextBox>(rectCloudBar.FindName("FillOpacityBox"));
+                    var scallopGroup = Assert.IsType<StackPanel>(rectCloudBar.FindName("ScallopGroup"));
+                    Assert.Equal(Visibility.Visible, rectCloudBar.Visibility);
+                    Assert.Equal(Visibility.Collapsed, scallopGroup.Visibility);
                     Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackFillOpacity), fillOpacity.Text);
 
                     fillOpacity.Text = InvariantNumber.Text(40);
@@ -1285,19 +1275,18 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Rectangle.FillOpacity", InvariantNumber.Text(40)), 10000);
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible
-                        && fill.Visibility == Visibility.Collapsed);
-                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
-                    Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+                    var shapeBar = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
+                    ViewerTestHost.Until(() => shapeBar.Visibility == Visibility.Visible
+                        && rectCloudBar.Visibility == Visibility.Collapsed);
 
                     Assert.IsType<Button>(window.FindName("ArrowButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Collapsed
-                        && Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => shapeBar.Visibility == Visibility.Visible
+                        && rectCloudBar.Visibility == Visibility.Collapsed);
 
                     Assert.IsType<Button>(window.FindName("CloudButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var scallopBox = Assert.IsType<TextBox>(window.FindName("ScallopBox"));
-                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Visible
-                        && scallop.Visibility == Visibility.Visible
+                    var scallopBox = Assert.IsType<TextBox>(rectCloudBar.FindName("ScallopBox"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible
+                        && scallopGroup.Visibility == Visibility.Visible
                         && scallopBox.Text == InvariantNumber.Text(SurfaceStroke.FallbackScallop));
                     scallopBox.Text = InvariantNumber.Text(24);
                     scallopBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
@@ -1305,59 +1294,52 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
-                    var textBoxThickness = TextBoxChild<TextBox>(textBoxBar, 11);
+                    var textBoxThickness = Assert.IsType<TextBox>(textBoxBar.FindName("BorderThicknessBox"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
-                        && fill.Visibility == Visibility.Collapsed
-                        && borderThickness.Visibility == Visibility.Collapsed
-                        && style.Visibility == Visibility.Collapsed
+                        && rectCloudBar.Visibility == Visibility.Collapsed
                         && textBoxThickness.Text == InvariantNumber.Text(SurfaceText.FallbackThickness));
-                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
                     textBoxThickness.Text = InvariantNumber.Text(5);
                     textBoxThickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.Thickness", InvariantNumber.Text(5)), 10000);
-                    var textBoxFillOpacity = TextBoxChild<TextBox>(textBoxBar, 13);
+                    var textBoxFillOpacity = Assert.IsType<TextBox>(textBoxBar.FindName("FillOpacityBox"));
                     textBoxFillOpacity.Text = InvariantNumber.Text(30);
                     textBoxFillOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FillOpacity", InvariantNumber.Text(30)), 10000);
-                    var bold = TextBoxChild<Button>(textBoxBar, 3);
+                    var bold = Assert.IsType<Button>(textBoxBar.FindName("BoldButton"));
                     bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.Bold", true.ToString()), 10000);
-                    var center = TextBoxChild<Button>(textBoxBar, 7);
+                    var center = Assert.IsType<Button>(textBoxBar.FindName("AlignCenterButton"));
                     center.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.HorizontalAlignment", HorizontalAlignment.Center.ToString()), 10000);
-                    var vertical = TextBoxChild<ComboBox>(textBoxBar, 9);
+                    var vertical = Assert.IsType<ComboBox>(textBoxBar.FindName("VerticalAlignmentBox"));
                     vertical.SelectedIndex = 2;
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.VerticalAlignment", VerticalAlignment.Bottom.ToString()), 10000);
 
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible
-                        && style.Visibility == Visibility.Collapsed
-                        && fill.Visibility == Visibility.Collapsed
-                        && borderThickness.Visibility == Visibility.Collapsed);
+                        && textBoxBar.Visibility == Visibility.Collapsed);
 
                     Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var borderThicknessBox = Assert.IsType<TextBox>(window.FindName("BorderThicknessBox"));
-                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Visible
-                        && borderThickness.Visibility == Visibility.Visible
-                        && style.Visibility == Visibility.Visible
-                        && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Visible);
+                    var calloutBar = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    var borderThicknessBox = Assert.IsType<TextBox>(calloutBar.FindName("BorderThicknessBox"));
+                    ViewerTestHost.Until(() => calloutBar.Visibility == Visibility.Visible);
                     borderThicknessBox.Text = InvariantNumber.Text(7);
                     borderThicknessBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Callout.Thickness", InvariantNumber.Text(7)), 10000);
 
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var highlightOpacity = Assert.IsType<TextBox>(window.FindName("HighlightOpacityBox"));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility == Visibility.Visible
+                    var highlightBar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    var highlightOpacity = Assert.IsType<TextBox>(highlightBar.FindName("OpacityBox"));
+                    ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible
                         && highlightOpacity.Text == InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity));
                     highlightOpacity.Text = InvariantNumber.Text(0.8);
                     highlightOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Highlight.Opacity", InvariantNumber.Text(0.8)), 10000);
 
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible
-                        && fill.Visibility == Visibility.Collapsed
-                        && style.Visibility == Visibility.Collapsed);
+                    ViewerTestHost.Until(() => Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar")).Visibility == Visibility.Visible
+                        && highlightBar.Visibility == Visibility.Collapsed);
 
                     window.UpdateLayout();
                     Assert.Equal(height, bar.ActualHeight);
@@ -1388,16 +1370,14 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible
-                        && Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility == Visibility.Collapsed);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility);
+                        && Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar")).Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar")).Visibility);
                     var fontBox = Assert.IsType<ComboBox>(typewriterBar.FindName("FontBox"));
                     Assert.Equal("Helvetica", Assert.IsType<ComboBoxItem>(fontBox.SelectedItem).Content);
                     Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), TypewriterFontSize(typewriterBar).Text);
@@ -1436,43 +1416,32 @@ public sealed class SurfaceHostTests
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && typewriterBar.Visibility == Visibility.Collapsed);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
-                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
-                    Assert.Equal(12, Assert.IsType<StackPanel>(textBoxBar.Content).Children.Count);
+                    Assert.Null(FindLabel(textBoxBar, "Font"));
+                    Assert.Null(FindLabel(textBoxBar, "Size"));
+                    Assert.Null(FindLabel(textBoxBar, "Bold"));
                     Assert.Null(FindLabel(textBoxBar, "Text color"));
                     Assert.Null(FindLabel(textBoxBar, "Border color"));
                     Assert.Null(FindLabel(textBoxBar, "Fill color"));
                     window.UpdateLayout();
                     Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("FontBox")).ActualHeight);
                     Assert.Equal(controlHeight, TextBoxFontSize(textBoxBar).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 3).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 4).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 5).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 6).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 7).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<Button>(textBoxBar, 8).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<ComboBox>(textBoxBar, 9).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<TextBox>(textBoxBar, 11).ActualHeight);
-                    Assert.Equal(controlHeight, TextBoxChild<TextBox>(textBoxBar, 13).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("BoldButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("ItalicButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("UnderlineButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("AlignLeftButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("AlignCenterButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("AlignRightButton")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("VerticalAlignmentBox")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<TextBox>(textBoxBar.FindName("BorderThicknessBox")).ActualHeight);
+                    Assert.Equal(controlHeight, Assert.IsType<TextBox>(textBoxBar.FindName("FillOpacityBox")).ActualHeight);
                     Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("TextColorSwatch")).ActualHeight);
                     Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("BorderColorSwatch")).ActualHeight);
                     Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch")).ActualHeight);
                     AssertTextBoxColorButton(textBoxBar, "TextColorSwatch");
                     AssertTextBoxColorButton(textBoxBar, "BorderColorSwatch");
                     AssertTextBoxColorButton(textBoxBar, "FillColorSwatch");
-                    AssertPropertyBarLabels(
-                        textBoxBar,
-                        "Font",
-                        "Size",
-                        "Bold",
-                        "Italic",
-                        "Underline",
-                        "Align",
-                        "Vertical",
-                        "Border thickness",
-                        "Fill opacity");
-                    AssertTextBoxIcon(textBoxBar, 3, "icon-bold.png");
-                    Assert.Equal(3, TextBoxChild<ComboBox>(textBoxBar, 9).Items.Count);
+                    AssertTypewriterIcon(textBoxBar, "BoldButton", "icon-bold.png");
+                    Assert.Equal(3, Assert.IsType<ComboBox>(textBoxBar.FindName("VerticalAlignmentBox")).Items.Count);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -1502,8 +1471,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
@@ -1541,8 +1510,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
@@ -1580,8 +1549,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
@@ -1627,8 +1596,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
@@ -1683,8 +1652,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1704,34 +1673,34 @@ public sealed class SurfaceHostTests
                     editor.Text = "Live";
                     Assert.Equal(Brushes.Transparent, editor.Background);
 
-                    var bold = TextBoxChild<Button>(textBoxBar, 3);
+                    var bold = Assert.IsType<Button>(textBoxBar.FindName("BoldButton"));
                     bold.Focus();
                     bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => box.Bold && editor.FontWeight == FontWeights.Bold && session.Pages[1].IsEditing);
 
-                    var italic = TextBoxChild<Button>(textBoxBar, 4);
+                    var italic = Assert.IsType<Button>(textBoxBar.FindName("ItalicButton"));
                     italic.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => box.Italic && editor.FontStyle == FontStyles.Italic && session.Pages[1].IsEditing);
 
-                    var underline = TextBoxChild<Button>(textBoxBar, 5);
+                    var underline = Assert.IsType<Button>(textBoxBar.FindName("UnderlineButton"));
                     underline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => box.Underline
                         && editor.TextDecorations == TextDecorations.Underline
                         && session.Pages[1].IsEditing);
 
-                    var center = TextBoxChild<Button>(textBoxBar, 7);
+                    var center = Assert.IsType<Button>(textBoxBar.FindName("AlignCenterButton"));
                     center.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => box.HorizontalAlignment == HorizontalAlignment.Center
                         && editor.TextAlignment == TextAlignment.Center
                         && session.Pages[1].IsEditing);
 
-                    var fillOpacity = TextBoxChild<TextBox>(textBoxBar, 13);
+                    var fillOpacity = Assert.IsType<TextBox>(textBoxBar.FindName("FillOpacityBox"));
                     fillOpacity.Text = InvariantNumber.Text(40);
                     fillOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => box.FillOpacity == 40 && session.Pages[1].IsEditing);
                     Assert.Equal(Brushes.Transparent, editor.Background);
 
-                    var borderThickness = TextBoxChild<TextBox>(textBoxBar, 11);
+                    var borderThickness = Assert.IsType<TextBox>(textBoxBar.FindName("BorderThicknessBox"));
                     borderThickness.Text = InvariantNumber.Text(5);
                     borderThickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => box.Thickness == 5 && session.Pages[1].IsEditing);
@@ -1768,19 +1737,19 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
-                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
-                    var text = Assert.IsType<StackPanel>(window.FindName("TextProperties"));
-                    var callout = Assert.IsType<StackPanel>(window.FindName("CalloutProperties"));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    var stroke = Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar"));
+                    var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    var callout = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible
                         && thickness.Text == InvariantNumber.Text(SurfaceStroke.FallbackThickness));
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     Assert.Equal(Visibility.Collapsed, text.Visibility);
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
-                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("ColorButton")).Background);
+                    var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(stroke.FindName("ColorSwatch")).Background);
                     Assert.Equal(Colors.Red, swatch.Color);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
@@ -1813,8 +1782,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1825,7 +1794,7 @@ public sealed class SurfaceHostTests
                     Assert.Null(window.FindName("BandOffsetBox"));
 
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility == Visibility.Visible
+                    ViewerTestHost.Until(() => Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar")).Visibility == Visibility.Visible
                         && session.FragmentReads > 0);
                     var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                     var hello = Assert.Single(fragments);
@@ -1844,7 +1813,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(highlightBand.Height, drawnFill.Height, 3);
 
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar")).Visibility == Visibility.Visible);
                     var strikeStart = ViewPoint(view, new Point(hello.Bounds.Left - 8, Center(hello.Bounds).Y));
                     ArmHighlight(view, session.Pages[1], strikeStart);
                     view.Move(end);
@@ -1896,8 +1865,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1905,7 +1874,7 @@ public sealed class SurfaceHostTests
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var highlightButton = Assert.IsType<Button>(window.FindName("HighlightButton"));
-                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
 
@@ -2006,8 +1975,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2015,8 +1984,8 @@ public sealed class SurfaceHostTests
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var strikeButton = Assert.IsType<Button>(window.FindName("StrikeThroughButton"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
-                    var highlight = Assert.IsType<StackPanel>(window.FindName("HighlightProperties"));
+                    var stroke = Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar"));
+                    var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
 
@@ -2077,8 +2046,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2086,7 +2055,7 @@ public sealed class SurfaceHostTests
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
 
                     view.Press(new Point(40, 50), 1);
                     view.Move(new Point(90, 100));
@@ -2122,7 +2091,7 @@ public sealed class SurfaceHostTests
                     AssertFixed();
 
                     Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar")).Visibility == Visibility.Visible);
                     AssertFixed();
 
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -2130,13 +2099,13 @@ public sealed class SurfaceHostTests
                     AssertFixed();
 
                     Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Visible);
+                    ViewerTestHost.Until(() => Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar")).Visibility == Visibility.Visible);
                     AssertFixed();
 
                     HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
                     ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed
-                        && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Collapsed);
+                        && Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar")).Visibility == Visibility.Collapsed);
                     AssertFixed();
 
                     Assert.IsType<Button>(window.FindName("PanButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -2278,8 +2247,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal(string.Empty, field.Text);
                     Assert.Equal(string.Empty, label.Text);
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2343,8 +2312,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal(string.Empty, label.Text);
                     Assert.False(save.IsEnabled);
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.LoadSampleAsync();
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2387,15 +2356,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
                     var list = Assert.IsType<ListBox>(window.FindName("PageList"));
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     Assert.Equal(3, list.Items.Count);
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 3", label.Text);
@@ -2466,8 +2435,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     var pulsed = false;
                     window.Dispatcher.BeginInvoke(() => pulsed = true);
@@ -2516,8 +2485,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 20000);
                     opening.GetAwaiter().GetResult();
@@ -2618,8 +2587,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2672,8 +2641,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2750,8 +2719,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2813,8 +2782,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2873,8 +2842,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2930,8 +2899,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.Null(window.FindName("RenderModeBar"));
                     Assert.Null(window.FindName("RenderModeButton"));
                     Assert.Null(window.FindName("BitmapDpiSpinner"));
@@ -3004,15 +2973,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
@@ -3038,16 +3007,7 @@ public sealed class SurfaceHostTests
                     view.Release(new Point(40, 40));
                     Assert.True(session.Pages[1].Pending);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleReady = true;
-                        }
-
-                        return rectangleReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Empty(session.Markup.Items);
                     view.Press(new Point(40, 50), 1);
@@ -3058,16 +3018,7 @@ public sealed class SurfaceHostTests
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleAgain = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleAgain = true;
-                        }
-
-                        return rectangleAgain && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     view.Press(new Point(200, 40), 1);
                     view.Release(new Point(200, 40));
                     Assert.True(session.Pages[1].Pending);
@@ -3138,15 +3089,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
 
@@ -3179,16 +3130,7 @@ public sealed class SurfaceHostTests
                     view.Move(switched);
                     Assert.Equal(switched, line.Start);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleReady = true;
-                        }
-
-                        return rectangleReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     view.Move(switched + new Vector(10, 10));
                     session.Pages[1].PointerMove(switched + new Vector(10, 10));
                     Assert.Equal(switched, line.Start);
@@ -3287,20 +3229,21 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
 
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    thickness = ShapeThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Line.Thickness", InvariantNumber.Text(6)));
@@ -3401,15 +3344,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
 
@@ -3446,16 +3389,7 @@ public sealed class SurfaceHostTests
                     Assert.Same(second, session.Pages[1].Selected);
 
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleReady = true;
-                        }
-
-                        return rectangleReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                 }
@@ -3493,15 +3427,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -3574,20 +3508,21 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var arrowButton = Assert.IsType<Button>(window.FindName("ArrowButton"));
 
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    thickness = ShapeThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Arrow.Thickness", InvariantNumber.Text(6)));
@@ -3688,15 +3623,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var arrowButton = Assert.IsType<Button>(window.FindName("ArrowButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
 
@@ -3733,16 +3668,7 @@ public sealed class SurfaceHostTests
                     Assert.Same(second, session.Pages[1].Selected);
 
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleReady = true;
-                        }
-
-                        return rectangleReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                 }
@@ -3780,15 +3706,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -3861,15 +3787,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var rectangleButton = Assert.IsType<Button>(window.FindName("RectangleButton"));
 
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
@@ -3975,15 +3901,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var rectangleButton = Assert.IsType<Button>(window.FindName("RectangleButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
 
@@ -4020,16 +3946,7 @@ public sealed class SurfaceHostTests
                     Assert.Same(second, session.Pages[1].Selected);
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var lineReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            lineReady = true;
-                        }
-
-                        return lineReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                 }
@@ -4067,15 +3984,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -4148,15 +4065,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var cloudButton = Assert.IsType<Button>(window.FindName("CloudButton"));
 
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
@@ -4278,15 +4195,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var cloudButton = Assert.IsType<Button>(window.FindName("CloudButton"));
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
 
@@ -4317,16 +4234,7 @@ public sealed class SurfaceHostTests
                     Assert.Same(second, session.Pages[1].Selected);
 
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var rectangleReady = false;
-                    ViewerTestHost.Until(() =>
-                    {
-                        if (stroke.Visibility == Visibility.Collapsed)
-                        {
-                            rectangleReady = true;
-                        }
-
-                        return rectangleReady && stroke.Visibility == Visibility.Visible;
-                    });
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                 }
@@ -4364,15 +4272,15 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
                     var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Pages[1].IsRendered);
-                    var stroke = Assert.IsType<StackPanel>(window.FindName("StrokeProperties"));
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -4429,23 +4337,21 @@ public sealed class SurfaceHostTests
         }
     }
 
+    private static TextBox RectCloudThickness(SurfaceHostWindow window)
+    {
+        var bar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+        return Assert.IsType<TextBox>(bar.FindName("ThicknessBox"));
+    }
+
+    private static TextBox ShapeThickness(SurfaceHostWindow window)
+    {
+        var bar = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
+        return Assert.IsType<TextBox>(bar.FindName("ThicknessBox"));
+    }
+
     private static TextBox TextBoxFontSize(TextBoxPropertyBar bar)
     {
-        return TextBoxChild<TextBox>(bar, 2);
-    }
-
-    private static T TextBoxChild<T>(TextBoxPropertyBar bar, int index)
-        where T : class
-    {
-        return Assert.IsType<T>(PropertyBarControl(Assert.IsType<StackPanel>(bar.Content), index, 12));
-    }
-
-    private static void AssertTextBoxIcon(TextBoxPropertyBar bar, int index, string file)
-    {
-        var button = TextBoxChild<Button>(bar, index);
-        var image = Assert.IsType<Image>(button.Content);
-        Assert.EndsWith(file, image.Source.ToString(), StringComparison.OrdinalIgnoreCase);
-        AssertPropertyIcon(image);
+        return Assert.IsType<TextBox>(bar.FindName("FontSizeBox"));
     }
 
     private static TextBox TypewriterFontSize(TypewriterPropertyBar bar)
@@ -4453,7 +4359,7 @@ public sealed class SurfaceHostTests
         return Assert.IsType<TextBox>(bar.FindName("FontSizeBox"));
     }
 
-    private static void AssertTypewriterIcon(TypewriterPropertyBar bar, string name, string file)
+    private static void AssertTypewriterIcon(UserControl bar, string name, string file)
     {
         var button = Assert.IsType<Button>(bar.FindName(name));
         var image = Assert.IsType<Image>(button.Content);
@@ -4499,19 +4405,6 @@ public sealed class SurfaceHostTests
         }
 
         return null;
-    }
-
-    private static object PropertyBarControl(StackPanel panel, int index, int groups)
-    {
-        Assert.Equal(groups, panel.Children.Count);
-        if (index is >= 6 and <= 8)
-        {
-            var align = Assert.IsType<StackPanel>(Assert.IsType<StackPanel>(panel.Children[6]).Children[1]);
-            return align.Children[index - 6];
-        }
-
-        var group = index > 8 ? index - 2 : index;
-        return Assert.IsType<StackPanel>(panel.Children[group]).Children[1];
     }
 
     private static void AssertTextBoxColorButton(TextBoxPropertyBar bar, string name)
@@ -4566,22 +4459,6 @@ public sealed class SurfaceHostTests
         }
 
         return null;
-    }
-
-    private static void AssertPropertyBarLabels(UserControl bar, params string[] labels)
-    {
-        var panel = Assert.IsType<StackPanel>(bar.Content);
-        var found = new List<string>();
-        for (var index = 0; index < panel.Children.Count; index++)
-        {
-            var group = Assert.IsType<StackPanel>(panel.Children[index]);
-            if (group.Children[0] is TextBlock label)
-            {
-                found.Add(label.Text);
-            }
-        }
-
-        Assert.Equal(labels, found);
     }
 
     private static bool SavedThickness(string settings, string key, string thickness)

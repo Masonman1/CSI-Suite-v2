@@ -8,10 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="PdfViewer.Tests" />
     <InternalsVisibleTo Include="PdfViewer.App" />
     <InternalsVisibleTo Include="PdfViewer.App.Tests" />

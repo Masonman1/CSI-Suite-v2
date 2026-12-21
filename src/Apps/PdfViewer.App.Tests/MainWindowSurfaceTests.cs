@@ -42,11 +42,12 @@ public sealed class MainWindowSurfaceTests
                     Assert.Null(window.FindName("ImportStampButton"));
                     window.ReportAfterTools("placement");
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    var rectCloudBar = Assert.IsType<PdfViewer.Surface.RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var thickness = Assert.IsType<TextBox>(rectCloudBar.FindName("ThicknessBox"));
                     var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && fault.Text == "placement");
-                    Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
-                    var brush = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("ColorButton")).Background);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible && fault.Text == "placement");
+                    Assert.Equal(Visibility.Visible, rectCloudBar.Visibility);
+                    var brush = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(rectCloudBar.FindName("ColorSwatch")).Background);
                     Assert.Equal(Colors.Red, brush.Color);
                 }
                 finally
@@ -88,8 +89,8 @@ public sealed class MainWindowSurfaceTests
                     Assert.False(next.IsEnabled);
                     Assert.False(save.IsEnabled);
                     window.Show();
-                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var thickness = Assert.IsType<TextBox>(Assert.IsType<PdfViewer.Surface.RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
