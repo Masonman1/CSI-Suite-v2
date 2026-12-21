@@ -74,6 +74,28 @@ public sealed class UIPersistenceTests
     }
 
     [Fact]
+    public async Task Save_waits_until_a_reader_releases_the_file()
+    {
+        var path = NewPath();
+        try
+        {
+            var store = new UIPersistence(path);
+            await store.SaveAsync("Note", "alpha");
+            await using var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var save = store.SaveAsync("Note", "beta");
+            await Task.Delay(80);
+            Assert.False(save.IsCompleted);
+            await hold.DisposeAsync();
+            await save;
+            Assert.Equal("beta", await store.LoadAsync("Note"));
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Save_and_load_reject_null_arguments()
     {
         var store = new UIPersistence(NewPath());

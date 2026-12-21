@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using Common.Core;
 
@@ -159,6 +160,90 @@ internal sealed class SurfaceToolDefaults
         return SaveStrokeAsync(
             new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop),
             cancellationToken);
+    }
+
+    public Task SetFillAsync(Color fill, double fillOpacity, CancellationToken cancellationToken = default)
+    {
+        if (_text is SurfaceText text && Kind == SurfaceToolKind.TextBox)
+        {
+            return SaveTextAsync(
+                new SurfaceText(
+                    text.FontFamily,
+                    text.FontSize,
+                    text.Color,
+                    text.Bold,
+                    text.Italic,
+                    text.Underline,
+                    text.HorizontalAlignment,
+                    text.VerticalAlignment,
+                    fill,
+                    fillOpacity,
+                    text.Thickness),
+                cancellationToken);
+        }
+
+        return SaveStrokeAsync(
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop),
+            cancellationToken);
+    }
+
+    public Task SetScallopAsync(double scallop, CancellationToken cancellationToken = default)
+    {
+        return SaveStrokeAsync(
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop),
+            cancellationToken);
+    }
+
+    public Task SetTextThicknessAsync(double thickness, CancellationToken cancellationToken = default)
+    {
+        return SaveTextAsync(
+            new SurfaceText(
+                Text.FontFamily,
+                Text.FontSize,
+                Text.Color,
+                Text.Bold,
+                Text.Italic,
+                Text.Underline,
+                Text.HorizontalAlignment,
+                Text.VerticalAlignment,
+                Text.Fill,
+                Text.FillOpacity,
+                thickness),
+            cancellationToken);
+    }
+
+    public Task SetTextStyleAsync(
+        bool bold,
+        bool italic,
+        bool underline,
+        HorizontalAlignment horizontalAlignment,
+        VerticalAlignment verticalAlignment,
+        CancellationToken cancellationToken = default)
+    {
+        return SaveTextAsync(
+            new SurfaceText(
+                Text.FontFamily,
+                Text.FontSize,
+                Text.Color,
+                bold,
+                italic,
+                underline,
+                horizontalAlignment,
+                verticalAlignment,
+                Text.Fill,
+                Text.FillOpacity,
+                Text.Thickness),
+            cancellationToken);
+    }
+
+    public Task SetHighlightOpacityAsync(double opacity, CancellationToken cancellationToken = default)
+    {
+        if (_highlight is not Color color)
+        {
+            throw new InvalidOperationException("The tool has no highlight.");
+        }
+
+        return SaveHighlightAsync(color, opacity, cancellationToken);
     }
 
     public Task SetCalloutAsync(SurfaceCallout callout, CancellationToken cancellationToken = default)

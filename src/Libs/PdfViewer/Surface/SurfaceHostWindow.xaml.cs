@@ -29,6 +29,7 @@ public partial class SurfaceHostWindow : Window
     private DocumentPane? _focus;
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
+    private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
     private int _pageNumber;
@@ -783,7 +784,7 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnHighlightColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewHighlight(out var color))
+        if (_refreshing || !TryViewHighlight(out var color, out _))
         {
             return;
         }
@@ -869,23 +870,23 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnFillColor(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewCallout(out _, out var callout))
+        if (_refreshing || !TryViewFill(out var fill, out var opacity))
         {
             return;
         }
 
-        using var dialog = MarkupColorDialog.Create(callout.Fill);
+        using var dialog = MarkupColorDialog.Create(fill);
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
         {
             return;
         }
 
-        await CommitCalloutAsync(callout.WithFill(MarkupColorDialog.Read(dialog), callout.FillOpacity));
+        await CommitFillAsync(MarkupColorDialog.Read(dialog), opacity);
     }
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
     {
-        if (_refreshing || !TryViewCallout(out _, out var callout))
+        if (_refreshing || !TryViewFill(out var fill, out var opacity))
         {
             return;
         }
@@ -896,12 +897,100 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (entered == callout.FillOpacity)
+        if (entered == opacity)
         {
             return;
         }
 
-        await CommitCalloutAsync(callout.WithFill(callout.Fill, entered));
+        await CommitFillAsync(fill, entered);
+    }
+
+    private async void OnScallop(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewScallop(out var scallop))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(ScallopBox.Text, out var entered) || !SurfaceStroke.IsScallop(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == scallop)
+        {
+            return;
+        }
+
+        await CommitScallopAsync(entered);
+    }
+
+    private async void OnBorderThickness(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewBorderThickness(out var thickness))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(BorderThicknessBox.Text, out var entered) || !SurfaceStroke.IsThickness(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == thickness)
+        {
+            return;
+        }
+
+        await CommitBorderThicknessAsync(entered);
+    }
+
+    private async void OnHighlightOpacity(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !TryViewHighlight(out _, out var opacity))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(HighlightOpacityBox.Text, out var entered) || !SurfaceHighlightDefaults.IsOpacity(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == opacity)
+        {
+            return;
+        }
+
+        await CommitHighlightOpacityAsync(entered);
+    }
+
+    private async void OnBold(object sender, RoutedEventArgs e)
+    {
+        await CommitTextStyleAsync();
+    }
+
+    private async void OnItalic(object sender, RoutedEventArgs e)
+    {
+        await CommitTextStyleAsync();
+    }
+
+    private async void OnUnderline(object sender, RoutedEventArgs e)
+    {
+        await CommitTextStyleAsync();
+    }
+
+    private async void OnAlignment(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.RemovedItems.Count == 0)
+        {
+            return;
+        }
+
+        await CommitTextStyleAsync();
     }
 
     private async void OnFontSize(object sender, RoutedEventArgs e)
@@ -948,14 +1037,15 @@ public partial class SurfaceHostWindow : Window
 
     private Task<bool> SwitchToolAsync(SurfaceToolKind kind)
     {
-        var run = SwitchAfterAsync(_switching, kind);
+        var run = SwitchAfterAsync(_switching, _persisting, kind);
         _switching = run;
         return run;
     }
 
-    private async Task<bool> SwitchAfterAsync(Task previous, SurfaceToolKind kind)
+    private async Task<bool> SwitchAfterAsync(Task previous, Task persisting, SurfaceToolKind kind)
     {
         await previous;
+        await persisting;
         try
         {
             ExitToIdle();
@@ -977,9 +1067,9 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private async Task CommitHighlightAsync(Color color)
+    private Task CommitHighlightAsync(Color color)
     {
-        try
+        return PersistAsync(async () =>
         {
             if (CurrentPage() is PageSurface page && page.Selected is HighlightMarkup markup)
             {
@@ -989,7 +1079,157 @@ public partial class SurfaceHostWindow : Window
             {
                 await _active.SetColorAsync(color);
             }
+        });
+    }
 
+    private Task CommitHighlightOpacityAsync(double opacity)
+    {
+        return PersistAsync(async () =>
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is HighlightMarkup markup)
+            {
+                page.UpdateHighlightOpacity(markup, opacity);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetHighlightOpacityAsync(opacity);
+            }
+        });
+    }
+
+    private Task CommitFillAsync(Color fill, double opacity)
+    {
+        return PersistAsync(async () =>
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is IMarkup selected)
+            {
+                if (selected is PdfViewer.Surface.CalloutMarkup callout)
+                {
+                    page.UpdateCallout(callout, callout.Appearance.WithFill(fill, opacity));
+                }
+                else if (selected is TextBoxMarkup box)
+                {
+                    page.UpdateFill(box, fill, opacity);
+                }
+                else if (selected is RectangleMarkup or CloudMarkup)
+                {
+                    page.UpdateFill((StrokeMarkup)selected, fill, opacity);
+                }
+            }
+            else if (_active is not null)
+            {
+                if (_active.ShowsCallout)
+                {
+                    await _active.SetCalloutAsync(_active.Callout.WithFill(fill, opacity));
+                }
+                else
+                {
+                    await _active.SetFillAsync(fill, opacity);
+                }
+            }
+        });
+    }
+
+    private Task CommitScallopAsync(double scallop)
+    {
+        return PersistAsync(async () =>
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is CloudMarkup markup)
+            {
+                page.UpdateScallop(markup, scallop);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetScallopAsync(scallop);
+            }
+        });
+    }
+
+    private Task CommitBorderThicknessAsync(double thickness)
+    {
+        return PersistAsync(async () =>
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is IMarkup selected)
+            {
+                if (selected is PdfViewer.Surface.CalloutMarkup callout)
+                {
+                    page.UpdateCallout(callout, callout.Appearance.WithThickness(thickness));
+                }
+                else if (selected is TextBoxMarkup box)
+                {
+                    page.UpdateTextBoxThickness(box, thickness);
+                }
+            }
+            else if (_active is not null)
+            {
+                if (_active.ShowsCallout)
+                {
+                    await _active.SetCalloutAsync(_active.Callout.WithThickness(thickness));
+                }
+                else
+                {
+                    await _active.SetTextThicknessAsync(thickness);
+                }
+            }
+        });
+    }
+
+    private async Task CommitTextStyleAsync()
+    {
+        if (_refreshing || !TryViewTextStyle(out var bold, out var italic, out var underline, out var horizontal, out var vertical))
+        {
+            return;
+        }
+
+        var nextBold = BoldButton.IsChecked == true;
+        var nextItalic = ItalicButton.IsChecked == true;
+        var nextUnderline = UnderlineButton.IsChecked == true;
+        if (!TryReadAlignment(HorizontalAlignmentBox, out HorizontalAlignment nextHorizontal))
+        {
+            nextHorizontal = horizontal;
+        }
+
+        if (!TryReadAlignment(VerticalAlignmentBox, out VerticalAlignment nextVertical))
+        {
+            nextVertical = vertical;
+        }
+
+        if (nextBold == bold
+            && nextItalic == italic
+            && nextUnderline == underline
+            && nextHorizontal == horizontal
+            && nextVertical == vertical)
+        {
+            return;
+        }
+
+        await PersistAsync(async () =>
+        {
+            if (CurrentPage() is PageSurface page && page.Selected is ITextEdit markup)
+            {
+                page.UpdateTextStyle(markup, nextBold, nextItalic, nextUnderline, nextHorizontal, nextVertical);
+            }
+            else if (_active is not null)
+            {
+                await _active.SetTextStyleAsync(nextBold, nextItalic, nextUnderline, nextHorizontal, nextVertical);
+            }
+        });
+    }
+
+    private Task PersistAsync(Func<Task> work)
+    {
+        var run = PersistAfterAsync(_persisting, _switching, work);
+        _persisting = run;
+        return run;
+    }
+
+    private async Task PersistAfterAsync(Task previous, Task switching, Func<Task> work)
+    {
+        await previous;
+        await switching;
+        try
+        {
+            await work();
             ShowProperties();
             Fault.Text = string.Empty;
         }
@@ -1000,9 +1240,9 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private async Task CommitStrokeAsync(Color color, double thickness)
+    private Task CommitStrokeAsync(Color color, double thickness)
     {
-        try
+        return PersistAsync(async () =>
         {
             if (CurrentPage() is PageSurface page && page.Selected is StrokeMarkup markup)
             {
@@ -1012,20 +1252,12 @@ public partial class SurfaceHostWindow : Window
             {
                 await _active.SetStrokeAsync(color, thickness);
             }
-
-            ShowProperties();
-            Fault.Text = string.Empty;
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-            ShowProperties();
-        }
+        });
     }
 
-    private async Task CommitTextAsync(double fontSize, Color color)
+    private Task CommitTextAsync(double fontSize, Color color)
     {
-        try
+        return PersistAsync(async () =>
         {
             if (CurrentPage() is PageSurface page && page.Selected is ITextEdit markup)
             {
@@ -1035,20 +1267,12 @@ public partial class SurfaceHostWindow : Window
             {
                 await _active.SetTextAsync(fontSize, color);
             }
-
-            ShowProperties();
-            Fault.Text = string.Empty;
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-            ShowProperties();
-        }
+        });
     }
 
-    private async Task CommitCalloutAsync(SurfaceCallout appearance)
+    private Task CommitCalloutAsync(SurfaceCallout appearance)
     {
-        try
+        return PersistAsync(async () =>
         {
             if (CurrentPage() is PageSurface page && page.Selected is PdfViewer.Surface.CalloutMarkup markup)
             {
@@ -1058,15 +1282,7 @@ public partial class SurfaceHostWindow : Window
             {
                 await _active.SetCalloutAsync(appearance);
             }
-
-            ShowProperties();
-            Fault.Text = string.Empty;
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-            ShowProperties();
-        }
+        });
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -1412,65 +1628,142 @@ public partial class SurfaceHostWindow : Window
 
     private void ShowProperties()
     {
-        if (TryViewHighlight(out var highlightColor))
-        {
-            _refreshing = true;
-            StrokeProperties.Visibility = Visibility.Collapsed;
-            TextProperties.Visibility = Visibility.Collapsed;
-            CalloutProperties.Visibility = Visibility.Collapsed;
-            HighlightProperties.Visibility = Visibility.Visible;
-            HighlightColorButton.Background = new SolidColorBrush(highlightColor);
-            _refreshing = false;
-            return;
-        }
-
-        HighlightProperties.Visibility = Visibility.Collapsed;
-        if (TryViewCallout(out var calloutSize, out var callout))
-        {
-            _refreshing = true;
-            StrokeProperties.Visibility = Visibility.Collapsed;
-            TextProperties.Visibility = Visibility.Visible;
-            TextColorProperties.Visibility = Visibility.Collapsed;
-            CalloutProperties.Visibility = Visibility.Visible;
-            FontSizeBox.Text = InvariantNumber.Text(calloutSize);
-            BorderColorButton.Background = new SolidColorBrush(callout.Border);
-            CalloutTextButton.Background = new SolidColorBrush(callout.Text);
-            FillColorButton.Background = new SolidColorBrush(callout.Fill);
-            FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
-            _refreshing = false;
-            return;
-        }
-
-        CalloutProperties.Visibility = Visibility.Collapsed;
-        TextColorProperties.Visibility = Visibility.Visible;
-        if (TryViewText(out var fontSize, out var textColor))
-        {
-            _refreshing = true;
-            StrokeProperties.Visibility = Visibility.Collapsed;
-            TextProperties.Visibility = Visibility.Visible;
-            TextColorButton.Background = new SolidColorBrush(textColor);
-            FontSizeBox.Text = InvariantNumber.Text(fontSize);
-            _refreshing = false;
-            return;
-        }
-
-        TextProperties.Visibility = Visibility.Collapsed;
-        if (!TryViewStroke(out var color, out var thickness))
-        {
-            StrokeProperties.Visibility = Visibility.Collapsed;
-            return;
-        }
-
         _refreshing = true;
-        StrokeProperties.Visibility = Visibility.Visible;
-        ColorButton.Background = new SolidColorBrush(color);
-        ThicknessBox.Text = InvariantNumber.Text(thickness);
-        _refreshing = false;
+        try
+        {
+            HidePropertyPanels();
+            if (TryViewHighlight(out var highlightColor, out var highlightOpacity))
+            {
+                HighlightProperties.Visibility = Visibility.Visible;
+                HighlightColorButton.Background = new SolidColorBrush(highlightColor);
+                HighlightOpacityBox.Text = InvariantNumber.Text(highlightOpacity);
+                return;
+            }
+
+            if (TryViewCallout(out var calloutSize, out var callout))
+            {
+                TextProperties.Visibility = Visibility.Visible;
+                TextColorProperties.Visibility = Visibility.Collapsed;
+                CalloutProperties.Visibility = Visibility.Visible;
+                FillProperties.Visibility = Visibility.Visible;
+                BorderThicknessProperties.Visibility = Visibility.Visible;
+                TextStyleProperties.Visibility = Visibility.Visible;
+                FontSizeBox.Text = InvariantNumber.Text(calloutSize);
+                BorderColorButton.Background = new SolidColorBrush(callout.Border);
+                CalloutTextButton.Background = new SolidColorBrush(callout.Text);
+                FillColorButton.Background = new SolidColorBrush(callout.Fill);
+                FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
+                BorderThicknessBox.Text = InvariantNumber.Text(callout.Thickness);
+                ShowTextStyle();
+                return;
+            }
+
+            TextColorProperties.Visibility = Visibility.Visible;
+            if (TryViewText(out var fontSize, out var textColor))
+            {
+                TextProperties.Visibility = Visibility.Visible;
+                TextColorButton.Background = new SolidColorBrush(textColor);
+                FontSizeBox.Text = InvariantNumber.Text(fontSize);
+                TextStyleProperties.Visibility = Visibility.Visible;
+                ShowTextStyle();
+                if (TryViewFill(out var textFill, out var textFillOpacity))
+                {
+                    FillProperties.Visibility = Visibility.Visible;
+                    FillColorButton.Background = new SolidColorBrush(textFill);
+                    FillOpacityBox.Text = InvariantNumber.Text(textFillOpacity);
+                }
+
+                if (TryViewBorderThickness(out var textThickness))
+                {
+                    BorderThicknessProperties.Visibility = Visibility.Visible;
+                    BorderThicknessBox.Text = InvariantNumber.Text(textThickness);
+                }
+
+                return;
+            }
+
+            if (!TryViewStroke(out var color, out var thickness))
+            {
+                return;
+            }
+
+            StrokeProperties.Visibility = Visibility.Visible;
+            ColorButton.Background = new SolidColorBrush(color);
+            ThicknessBox.Text = InvariantNumber.Text(thickness);
+            if (TryViewFill(out var fill, out var fillOpacity))
+            {
+                FillProperties.Visibility = Visibility.Visible;
+                FillColorButton.Background = new SolidColorBrush(fill);
+                FillOpacityBox.Text = InvariantNumber.Text(fillOpacity);
+            }
+
+            if (TryViewScallop(out var scallop))
+            {
+                ScallopProperties.Visibility = Visibility.Visible;
+                ScallopBox.Text = InvariantNumber.Text(scallop);
+            }
+        }
+        finally
+        {
+            _refreshing = false;
+        }
     }
 
-    private bool TryViewHighlight(out Color color)
+    private void HidePropertyPanels()
+    {
+        StrokeProperties.Visibility = Visibility.Collapsed;
+        HighlightProperties.Visibility = Visibility.Collapsed;
+        TextProperties.Visibility = Visibility.Collapsed;
+        CalloutProperties.Visibility = Visibility.Collapsed;
+        FillProperties.Visibility = Visibility.Collapsed;
+        ScallopProperties.Visibility = Visibility.Collapsed;
+        BorderThicknessProperties.Visibility = Visibility.Collapsed;
+        TextStyleProperties.Visibility = Visibility.Collapsed;
+        TextColorProperties.Visibility = Visibility.Visible;
+    }
+
+    private void ShowTextStyle()
+    {
+        if (!TryViewTextStyle(out var bold, out var italic, out var underline, out var horizontal, out var vertical))
+        {
+            return;
+        }
+
+        BoldButton.IsChecked = bold;
+        ItalicButton.IsChecked = italic;
+        UnderlineButton.IsChecked = underline;
+        SelectAlignment(HorizontalAlignmentBox, horizontal.ToString());
+        SelectAlignment(VerticalAlignmentBox, vertical.ToString());
+    }
+
+    private static void SelectAlignment(ComboBox box, string value)
+    {
+        foreach (var item in box.Items)
+        {
+            if (item is ComboBoxItem choice && Equals(choice.Content, value))
+            {
+                box.SelectedItem = choice;
+                return;
+            }
+        }
+    }
+
+    private static bool TryReadAlignment<T>(ComboBox box, out T alignment)
+        where T : struct
+    {
+        alignment = default;
+        if (box.SelectedItem is not ComboBoxItem choice || choice.Content is not string text)
+        {
+            return false;
+        }
+
+        return Enum.TryParse(text, ignoreCase: true, out alignment);
+    }
+
+    private bool TryViewHighlight(out Color color, out double opacity)
     {
         color = default;
+        opacity = 0;
         if (SelectedMarkup() is IMarkup selected)
         {
             if (selected is not HighlightMarkup highlight)
@@ -1479,6 +1772,7 @@ public partial class SurfaceHostWindow : Window
             }
 
             color = highlight.Color;
+            opacity = highlight.Opacity;
             return true;
         }
 
@@ -1489,10 +1783,194 @@ public partial class SurfaceHostWindow : Window
 
         if (CurrentPage() is PageSurface page)
         {
-            return page.TryDisplayedHighlight(defaults, out color);
+            return page.TryDisplayedHighlight(defaults, out color, out opacity);
         }
 
         color = defaults.Color;
+        opacity = defaults.HighlightOpacity;
+        return true;
+    }
+
+    private bool TryViewFill(out Color fill, out double opacity)
+    {
+        fill = default;
+        opacity = 0;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is RectangleMarkup or CloudMarkup)
+            {
+                var stroke = (StrokeMarkup)selected;
+                fill = stroke.Fill;
+                opacity = stroke.FillOpacity;
+                return true;
+            }
+
+            if (selected is TextBoxMarkup box)
+            {
+                fill = box.Fill;
+                opacity = box.FillOpacity;
+                return true;
+            }
+
+            if (selected is PdfViewer.Surface.CalloutMarkup callout)
+            {
+                fill = callout.FillColor;
+                opacity = callout.FillOpacity;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (_active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (defaults.Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud)
+        {
+            fill = defaults.Stroke.Fill;
+            opacity = defaults.Stroke.FillOpacity;
+            return true;
+        }
+
+        if (defaults.Kind == SurfaceToolKind.TextBox)
+        {
+            fill = defaults.Text.Fill;
+            opacity = defaults.Text.FillOpacity;
+            return true;
+        }
+
+        if (defaults.ShowsCallout)
+        {
+            fill = defaults.Callout.Fill;
+            opacity = defaults.Callout.FillOpacity;
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryViewScallop(out double scallop)
+    {
+        scallop = 0;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is not CloudMarkup cloud)
+            {
+                return false;
+            }
+
+            scallop = cloud.Scallop;
+            return true;
+        }
+
+        if (_active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Cloud)
+        {
+            return false;
+        }
+
+        scallop = defaults.Stroke.Scallop;
+        return true;
+    }
+
+    private bool TryViewBorderThickness(out double thickness)
+    {
+        thickness = 0;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is TextBoxMarkup box)
+            {
+                thickness = box.Thickness;
+                return true;
+            }
+
+            if (selected is PdfViewer.Surface.CalloutMarkup callout)
+            {
+                thickness = callout.Thickness;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (_active is not SurfaceToolDefaults defaults)
+        {
+            return false;
+        }
+
+        if (defaults.Kind == SurfaceToolKind.TextBox)
+        {
+            thickness = defaults.Text.Thickness;
+            return true;
+        }
+
+        if (defaults.ShowsCallout)
+        {
+            thickness = defaults.Callout.Thickness;
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryViewTextStyle(
+        out bool bold,
+        out bool italic,
+        out bool underline,
+        out HorizontalAlignment horizontal,
+        out VerticalAlignment vertical)
+    {
+        bold = false;
+        italic = false;
+        underline = false;
+        horizontal = SurfaceText.FallbackHorizontalAlignment;
+        vertical = SurfaceText.FallbackVerticalAlignment;
+        if (SelectedMarkup() is IMarkup selected)
+        {
+            if (selected is TextBoxMarkup box)
+            {
+                bold = box.Bold;
+                italic = box.Italic;
+                underline = box.Underline;
+                horizontal = box.HorizontalAlignment;
+                vertical = box.VerticalAlignment;
+                return true;
+            }
+
+            if (selected is TypewriterMarkup typewriter)
+            {
+                bold = typewriter.Content.Bold;
+                italic = typewriter.Content.Italic;
+                underline = typewriter.Content.Underline;
+                horizontal = typewriter.Content.HorizontalAlignment;
+                vertical = typewriter.Content.VerticalAlignment;
+                return true;
+            }
+
+            if (selected is PdfViewer.Surface.CalloutMarkup callout)
+            {
+                bold = callout.Content.Bold;
+                italic = callout.Content.Italic;
+                underline = callout.Content.Underline;
+                horizontal = callout.Content.HorizontalAlignment;
+                vertical = callout.Content.VerticalAlignment;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (_active is not SurfaceToolDefaults defaults || !defaults.ShowsText)
+        {
+            return false;
+        }
+
+        bold = defaults.Text.Bold;
+        italic = defaults.Text.Italic;
+        underline = defaults.Text.Underline;
+        horizontal = defaults.Text.HorizontalAlignment;
+        vertical = defaults.Text.VerticalAlignment;
         return true;
     }
 

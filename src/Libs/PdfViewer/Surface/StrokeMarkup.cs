@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal abstract class StrokeMarkup : IMarkup
+internal abstract class StrokeMarkup : IMarkup, IFilledMarkup
 {
     private SurfaceStroke _stroke;
 
@@ -39,6 +39,16 @@ internal abstract class StrokeMarkup : IMarkup
     public void ApplyStroke(Color color, double thickness)
     {
         _stroke = new SurfaceStroke(color, thickness, _stroke.Fill, _stroke.FillOpacity, _stroke.Scallop);
+    }
+
+    public void ApplyFill(Color fill, double fillOpacity)
+    {
+        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, fill, fillOpacity, _stroke.Scallop);
+    }
+
+    public void ApplyScallop(double scallop)
+    {
+        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, _stroke.Fill, _stroke.FillOpacity, scallop);
     }
 
     protected Pen StrokePen()

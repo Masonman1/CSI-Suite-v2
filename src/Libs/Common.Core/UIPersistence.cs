@@ -4,6 +4,8 @@ namespace Common.Core;
 
 public sealed class UIPersistence
 {
+    private const int Attempts = 12;
+    private const int PauseMilliseconds = 25;
     private readonly string _filePath;
 
     public UIPersistence(string filePath)
@@ -12,11 +14,21 @@ public sealed class UIPersistence
         _filePath = filePath;
     }
 
-    public async Task SaveAsync(string key, string value, CancellationToken cancellationToken = default)
+    public Task SaveAsync(string key, string value, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(value);
+        return RetryAsync(() => SaveOnceAsync(key, value, cancellationToken), cancellationToken);
+    }
 
+    public Task<string> LoadAsync(string key, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        return RetryAsync(() => LoadOnceAsync(key, cancellationToken), cancellationToken);
+    }
+
+    private async Task SaveOnceAsync(string key, string value, CancellationToken cancellationToken)
+    {
         var map = await ReadAsync(cancellationToken).ConfigureAwait(false);
         map[key] = value;
 
@@ -30,10 +42,8 @@ public sealed class UIPersistence
         await JsonSerializer.SerializeAsync(stream, map, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<string> LoadAsync(string key, CancellationToken cancellationToken = default)
+    private async Task<string> LoadOnceAsync(string key, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(key);
-
         var map = await ReadAsync(cancellationToken).ConfigureAwait(false);
         return map.TryGetValue(key, out var stored) ? stored ?? string.Empty : string.Empty;
     }
@@ -53,5 +63,34 @@ public sealed class UIPersistence
 
         var map = await JsonSerializer.DeserializeAsync<Dictionary<string, string>>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
         return map ?? [];
+    }
+
+    private static async Task RetryAsync(Func<Task> work, CancellationToken cancellationToken)
+    {
+        await RetryAsync(async () =>
+        {
+            await work().ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<T> RetryAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await work().ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                if (attempt >= Attempts)
+                {
+                    throw;
+                }
+
+                await Task.Delay(PauseMilliseconds, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 }

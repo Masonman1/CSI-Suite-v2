@@ -17,12 +17,13 @@ internal sealed class TextEditAdorner : System.Windows.Documents.Adorner
         Action cancel,
         bool typewriter = false,
         Action? escape = null,
-        bool textBox = false)
+        bool textBox = false,
+        bool textBoxFill = false)
         : base(adorned)
     {
         ArgumentNullException.ThrowIfNull(commit);
         ArgumentNullException.ThrowIfNull(cancel);
-        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel, typewriter, escape, textBox);
+        _editor = new SurfaceTextEditor(_canvas, placement, commit, cancel, typewriter, escape, textBox, textBoxFill);
         AddVisualChild(_canvas);
         AddLogicalChild(_canvas);
         Focusable = false;

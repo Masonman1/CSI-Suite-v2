@@ -442,8 +442,8 @@ internal static class SurfaceMarkupFile
             record.Bold,
             record.Italic,
             record.Underline,
-            ReadHorizontal(record.HorizontalAlignment),
-            ReadVertical(record.VerticalAlignment));
+            SurfaceAlignment.ReadHorizontal(record.HorizontalAlignment),
+            SurfaceAlignment.ReadVertical(record.VerticalAlignment));
     }
 
     private static SurfaceText TextBoxStyle(ItemRecord record)
@@ -477,30 +477,6 @@ internal static class SurfaceMarkupFile
         }
 
         return SurfaceHighlightDefaults.FallbackOpacity;
-    }
-
-    private static HorizontalAlignment ReadHorizontal(string? stored)
-    {
-        if (stored is not null
-            && Enum.TryParse(stored, ignoreCase: true, out HorizontalAlignment alignment)
-            && SurfaceText.IsHorizontalAlignment(alignment))
-        {
-            return alignment;
-        }
-
-        return SurfaceText.FallbackHorizontalAlignment;
-    }
-
-    private static VerticalAlignment ReadVertical(string? stored)
-    {
-        if (stored is not null
-            && Enum.TryParse(stored, ignoreCase: true, out VerticalAlignment alignment)
-            && SurfaceText.IsVerticalAlignment(alignment))
-        {
-            return alignment;
-        }
-
-        return SurfaceText.FallbackVerticalAlignment;
     }
 
     private static Rect Bounds(ItemRecord record)

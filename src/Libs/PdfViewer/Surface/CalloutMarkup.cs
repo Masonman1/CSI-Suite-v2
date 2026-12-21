@@ -222,6 +222,11 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         _content.Apply(fontSize, color);
     }
 
+    public void ApplyStyle(bool bold, bool italic, bool underline, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment)
+    {
+        _content.ApplyStyle(bold, italic, underline, horizontalAlignment, verticalAlignment);
+    }
+
     public void BeginEdit()
     {
         _content.BeginEdit();

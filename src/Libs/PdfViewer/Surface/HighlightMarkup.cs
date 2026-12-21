@@ -7,7 +7,7 @@ internal sealed class HighlightMarkup : IMarkup
 {
     private readonly BandList _bands;
     private Color _color;
-    private readonly double _opacity;
+    private double _opacity;
 
     public HighlightMarkup(IReadOnlyList<Rect> bands, Color color, double opacity)
     {
@@ -47,6 +47,16 @@ internal sealed class HighlightMarkup : IMarkup
     public void ApplyColor(Color color)
     {
         _color = color;
+    }
+
+    public void ApplyOpacity(double opacity)
+    {
+        if (!SurfaceHighlightDefaults.IsOpacity(opacity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity));
+        }
+
+        _opacity = opacity;
     }
 
     public void Draw(DrawingContext context)

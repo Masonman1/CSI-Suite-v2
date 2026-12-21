@@ -1798,7 +1798,9 @@ public sealed class SurfaceTests
                     },
                     boxed.Cancel,
                     escape: () => boxEscaped++,
-                    textBox: true);
+                    textBox: true,
+                    textBoxFill: true);
+                Assert.Equal(Brushes.Transparent, Assert.IsType<TextBox>(canvas.Children[0]).Background);
                 editor.Draft = "ab";
                 editor.Caret = 1;
                 editor.HandleKey(Key.Enter, ModifierKeys.None);
@@ -4542,6 +4544,48 @@ public sealed class SurfaceTests
             DeleteStore(typewriterPath);
             DeleteStore(calloutPath);
             DeleteStore(highlightPath);
+        }
+    }
+
+    [Fact]
+    public void Alignment_reads_use_one_owner_and_the_text_box_editor_shows_fill()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            var store = new UIPersistence(storePath);
+            ViewerTestHost.Await(store.SaveAsync(SurfaceTextDefaults.HorizontalAlignmentKey(SurfaceToolKind.TextBox), "Nope"));
+            ViewerTestHost.Await(store.SaveAsync(SurfaceTextDefaults.VerticalAlignmentKey(SurfaceToolKind.TextBox), "Nope"));
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            Assert.Equal(SurfaceText.FallbackHorizontalAlignment, defaults.Text.HorizontalAlignment);
+            Assert.Equal(SurfaceText.FallbackVerticalAlignment, defaults.Text.VerticalAlignment);
+            ViewerTestHost.Await(store.SaveAsync(SurfaceTextDefaults.FillColorKey, Colors.Aqua.ToString()));
+            ViewerTestHost.Await(store.SaveAsync(SurfaceTextDefaults.FillOpacityKey, InvariantNumber.Text(40)));
+            var textDefaults = LoadDefaults(storePath, SurfaceToolKind.TextBox);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+                surface.Attach(new TextBoxTool(layer, surface.Overlay, textDefaults));
+                Draw(surface, new Point(40, 50), new Point(240, 160));
+                var box = Assert.IsType<TextBoxMarkup>(Assert.Single(layer.Items));
+                Assert.True(surface.IsEditing);
+                Assert.Equal(Colors.Aqua, box.Fill);
+                Assert.Equal(40, box.FillOpacity);
+                Assert.True(HasFill(layer.Marks, Colors.Aqua, 40));
+                Assert.False(ContainsGlyph(layer.Marks));
+                surface.CommitEdit("Hello");
+                Assert.True(ContainsGlyph(layer.Marks));
+                Assert.True(HasFill(layer.Marks, Colors.Aqua, 40));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
         }
     }
 

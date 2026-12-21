@@ -3,25 +3,22 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class TextBoxMarkup : IMarkup, ITextEdit
+internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFilledMarkup
 {
     private const int MinimumColumns = 8;
 
-    private readonly TextContent _content;
-    private SurfaceText _style;
     private Rect _bounds;
+    private bool _editing;
 
     public TextBoxMarkup(Point start, Point end, SurfaceText style)
+        : base(style)
     {
-        _style = style;
-        _content = new TextContent(string.Empty, style);
-        _bounds = Frame(start, end, _content);
+        _bounds = Frame(start, end, Content);
     }
 
     private TextBoxMarkup(Rect bounds, SurfaceText style, TextContent content)
+        : base(style, content)
     {
-        _style = style;
-        _content = content;
         _bounds = bounds;
     }
 
@@ -30,31 +27,11 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
         return new TextBoxMarkup(bounds, style, new TextContent(text, style));
     }
 
-    public TextContent Content => _content;
+    public Color Fill => Style.Fill;
 
-    public string Text => _content.Text;
+    public double FillOpacity => Style.FillOpacity;
 
-    public string FontFamily => _content.FontFamily;
-
-    public double FontSize => _content.FontSize;
-
-    public Color Color => _content.Color;
-
-    public Color Fill => _style.Fill;
-
-    public double FillOpacity => _style.FillOpacity;
-
-    public double Thickness => _style.Thickness;
-
-    public bool Bold => _content.Bold;
-
-    public bool Italic => _content.Italic;
-
-    public bool Underline => _content.Underline;
-
-    public HorizontalAlignment HorizontalAlignment => _content.HorizontalAlignment;
-
-    public VerticalAlignment VerticalAlignment => _content.VerticalAlignment;
+    public double Thickness => Style.Thickness;
 
     public Rect Bounds => _bounds;
 
@@ -75,7 +52,7 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 
     public void FitToText(double pixelsPerDip = 1)
     {
-        _bounds = _content.Fit(_bounds.Location, pixelsPerDip);
+        _bounds = Content.Fit(_bounds.Location, pixelsPerDip);
     }
 
     public void Translate(Vector offset)
@@ -86,8 +63,11 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
     public void Draw(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.DrawRectangle(SurfaceFill.Brush(_style.Fill, _style.FillOpacity), BorderPen(), _bounds);
-        _content.Draw(context, _bounds);
+        context.DrawRectangle(SurfaceFill.Brush(Style.Fill, Style.FillOpacity), BorderPen(), _bounds);
+        if (!_editing)
+        {
+            Content.Draw(context, _bounds);
+        }
     }
 
     public DrawingGroup Adorners()
@@ -102,32 +82,67 @@ internal sealed class TextBoxMarkup : IMarkup, ITextEdit
 
     public TextPlacement Placement()
     {
-        return _content.Placement(_bounds);
+        return Content.Placement(_bounds);
     }
 
     public void Apply(double fontSize, Color color)
     {
-        _content.Apply(fontSize, color);
+        Content.Apply(fontSize, color);
     }
 
-    public void BeginEdit()
+    public void ApplyFill(Color fill, double fillOpacity)
     {
-        _content.BeginEdit();
+        Style = new SurfaceText(
+            Style.FontFamily,
+            Content.FontSize,
+            Content.Color,
+            Content.Bold,
+            Content.Italic,
+            Content.Underline,
+            Content.HorizontalAlignment,
+            Content.VerticalAlignment,
+            fill,
+            fillOpacity,
+            Style.Thickness);
     }
 
-    public void Commit(string text)
+    public void ApplyThickness(double thickness)
     {
-        _content.Commit(text);
+        Style = new SurfaceText(
+            Style.FontFamily,
+            Content.FontSize,
+            Content.Color,
+            Content.Bold,
+            Content.Italic,
+            Content.Underline,
+            Content.HorizontalAlignment,
+            Content.VerticalAlignment,
+            Style.Fill,
+            Style.FillOpacity,
+            thickness);
     }
 
-    public void Cancel()
+    public override void BeginEdit()
     {
-        _content.Cancel();
+        _editing = true;
+        base.BeginEdit();
+    }
+
+    public override void Commit(string text)
+    {
+        _editing = false;
+        base.Commit(text);
+    }
+
+    public override void Cancel()
+    {
+        _editing = false;
+        base.Cancel();
     }
 
     private Pen BorderPen()
     {
-        return new SurfaceStroke(Color, _style.Thickness).CreatePen();
+        return new SurfaceStroke(Color, Style.Thickness).CreatePen();
     }
 
     private static Rect Frame(Point start, Point end, TextContent content)

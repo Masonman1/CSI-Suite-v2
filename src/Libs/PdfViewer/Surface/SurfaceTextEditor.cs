@@ -24,7 +24,8 @@ internal sealed class SurfaceTextEditor
         Action cancel,
         bool typewriter = false,
         Action? escape = null,
-        bool textBox = false)
+        bool textBox = false,
+        bool textBoxFill = false)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(placement.Text);
@@ -42,7 +43,7 @@ internal sealed class SurfaceTextEditor
         {
             Text = placement.Text,
             AcceptsReturn = typewriter || textBox,
-            Background = Brushes.White,
+            Background = textBoxFill ? Brushes.Transparent : Brushes.White,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             FontFamily = new FontFamily(placement.FontFamily),

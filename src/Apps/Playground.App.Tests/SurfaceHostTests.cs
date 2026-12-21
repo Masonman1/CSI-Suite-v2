@@ -157,7 +157,9 @@ public sealed class SurfaceHostTests
                         && ReferenceEquals(textButton.Background, activeTool));
                     fontSize.Text = InvariantNumber.Text(18);
                     fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
+                    fontSize.Text = string.Empty;
+                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(18)
+                        && SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
 
                     view.Press(new Point(40, 50), 1);
                     view.Release(new Point(40, 50));
@@ -177,6 +179,7 @@ public sealed class SurfaceHostTests
                     Assert.True(editor.IsVisible);
                     Assert.NotNull(editor.CaretBrush);
                     Assert.Equal(TextWrapping.Wrap, editor.TextWrapping);
+                    Assert.Equal(Brushes.Transparent, editor.Background);
                     ViewerTestHost.Until(() => editor.IsKeyboardFocused);
                     editor.Text = "Hi";
                     Assert.Equal("Hi", editor.Text);
@@ -383,7 +386,9 @@ public sealed class SurfaceHostTests
                         && ReferenceEquals(calloutButton.Background, activeTool));
                     fontSize.Text = InvariantNumber.Text(18);
                     fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Callout.FontSize", InvariantNumber.Text(18)), 10000);
+                    fontSize.Text = string.Empty;
+                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(18)
+                        && SavedThickness(settings, "Surface.Callout.FontSize", InvariantNumber.Text(18)), 10000);
 
                     var tip = new Point(40, 200);
                     var origin = new Point(180, 60);
@@ -631,7 +636,9 @@ public sealed class SurfaceHostTests
                         && fontSize.Text == InvariantNumber.Text(12));
                     fontSize.Text = InvariantNumber.Text(18);
                     fontSize.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-                    ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Typewriter.FontSize", InvariantNumber.Text(18)));
+                    fontSize.Text = string.Empty;
+                    ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(18)
+                        && SavedThickness(settings, "Surface.Typewriter.FontSize", InvariantNumber.Text(18)), 10000);
 
                     view.Press(new Point(90, 140), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
@@ -833,6 +840,10 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, text.Visibility);
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("ScallopProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -1063,7 +1074,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Surface_host_highlight_tool_shows_only_color()
+    public void Surface_host_highlight_tool_shows_color_and_opacity()
     {
         var path = TempFiles.NewPath();
         try
@@ -1088,11 +1099,131 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
                     var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(window.FindName("HighlightColorButton")).Background);
                     Assert.Equal(Colors.Yellow, swatch.Color);
+                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity), Assert.IsType<TextBox>(window.FindName("HighlightOpacityBox")).Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_property_bar_binds_the_locked_markup_defaults()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
+                    window.UpdateLayout();
+                    var height = bar.ActualHeight;
+                    var fill = Assert.IsType<StackPanel>(window.FindName("FillProperties"));
+                    var scallop = Assert.IsType<StackPanel>(window.FindName("ScallopProperties"));
+                    var borderThickness = Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties"));
+                    var style = Assert.IsType<StackPanel>(window.FindName("TextStyleProperties"));
+                    var fillOpacity = Assert.IsType<TextBox>(window.FindName("FillOpacityBox"));
+                    Assert.Equal(Visibility.Visible, fill.Visibility);
+                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
+                    Assert.Equal(Visibility.Collapsed, borderThickness.Visibility);
+                    Assert.Equal(Visibility.Collapsed, style.Visibility);
+                    Assert.Equal(InvariantNumber.Text(SurfaceStroke.FallbackFillOpacity), fillOpacity.Text);
+
+                    fillOpacity.Text = InvariantNumber.Text(40);
+                    fillOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Rectangle.FillOpacity", InvariantNumber.Text(40)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible
+                        && fill.Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility);
+
+                    Assert.IsType<Button>(window.FindName("ArrowButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Collapsed
+                        && Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible);
+
+                    Assert.IsType<Button>(window.FindName("CloudButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var scallopBox = Assert.IsType<TextBox>(window.FindName("ScallopBox"));
+                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Visible
+                        && scallop.Visibility == Visibility.Visible
+                        && scallopBox.Text == InvariantNumber.Text(SurfaceStroke.FallbackScallop));
+                    scallopBox.Text = InvariantNumber.Text(24);
+                    scallopBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Cloud.ScallopSize", InvariantNumber.Text(24)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var borderThicknessBox = Assert.IsType<TextBox>(window.FindName("BorderThicknessBox"));
+                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Visible
+                        && borderThickness.Visibility == Visibility.Visible
+                        && style.Visibility == Visibility.Visible
+                        && borderThicknessBox.Text == InvariantNumber.Text(SurfaceText.FallbackThickness));
+                    Assert.Equal(Visibility.Collapsed, scallop.Visibility);
+                    borderThicknessBox.Text = InvariantNumber.Text(5);
+                    borderThicknessBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.Thickness", InvariantNumber.Text(5)), 10000);
+                    fillOpacity.Text = InvariantNumber.Text(30);
+                    fillOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.FillOpacity", InvariantNumber.Text(30)), 10000);
+                    var bold = Assert.IsType<System.Windows.Controls.Primitives.ToggleButton>(window.FindName("BoldButton"));
+                    bold.IsChecked = true;
+                    bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.Bold", true.ToString()), 10000);
+                    var horizontal = Assert.IsType<ComboBox>(window.FindName("HorizontalAlignmentBox"));
+                    horizontal.SelectedIndex = 1;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.HorizontalAlignment", HorizontalAlignment.Center.ToString()), 10000);
+                    var vertical = Assert.IsType<ComboBox>(window.FindName("VerticalAlignmentBox"));
+                    vertical.SelectedIndex = 2;
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.TextBox.VerticalAlignment", VerticalAlignment.Bottom.ToString()), 10000);
+
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => style.Visibility == Visibility.Visible
+                        && fill.Visibility == Visibility.Collapsed
+                        && borderThickness.Visibility == Visibility.Collapsed);
+
+                    Assert.IsType<Button>(window.FindName("CalloutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => fill.Visibility == Visibility.Visible
+                        && borderThickness.Visibility == Visibility.Visible
+                        && style.Visibility == Visibility.Visible
+                        && Assert.IsType<StackPanel>(window.FindName("CalloutProperties")).Visibility == Visibility.Visible);
+                    borderThicknessBox.Text = InvariantNumber.Text(7);
+                    borderThicknessBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Callout.Thickness", InvariantNumber.Text(7)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var highlightOpacity = Assert.IsType<TextBox>(window.FindName("HighlightOpacityBox"));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility == Visibility.Visible
+                        && highlightOpacity.Text == InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity));
+                    highlightOpacity.Text = InvariantNumber.Text(0.8);
+                    highlightOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => SavedThickness(path, "Surface.Highlight.Opacity", InvariantNumber.Text(0.8)), 10000);
+
+                    Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<StackPanel>(window.FindName("StrokeProperties")).Visibility == Visibility.Visible
+                        && fill.Visibility == Visibility.Collapsed
+                        && style.Visibility == Visibility.Collapsed);
+
+                    window.UpdateLayout();
+                    Assert.Equal(height, bar.ActualHeight);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -3787,8 +3918,7 @@ public sealed class SurfaceHostTests
             }
 
             var text = File.ReadAllText(settings);
-            return text.Contains(key, StringComparison.Ordinal)
-                && text.Contains("\"" + thickness + "\"", StringComparison.Ordinal);
+            return text.Contains("\"" + key + "\":\"" + thickness + "\"", StringComparison.Ordinal);
         }
         catch (IOException)
         {

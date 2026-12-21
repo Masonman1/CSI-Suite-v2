@@ -52,6 +52,25 @@ internal sealed class TextContent
         VerticalAlignment = style.VerticalAlignment;
     }
 
+    public void ApplyStyle(bool bold, bool italic, bool underline, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment)
+    {
+        if (!SurfaceText.IsHorizontalAlignment(horizontalAlignment))
+        {
+            throw new ArgumentOutOfRangeException(nameof(horizontalAlignment));
+        }
+
+        if (!SurfaceText.IsVerticalAlignment(verticalAlignment))
+        {
+            throw new ArgumentOutOfRangeException(nameof(verticalAlignment));
+        }
+
+        Bold = bold;
+        Italic = italic;
+        Underline = underline;
+        HorizontalAlignment = horizontalAlignment;
+        VerticalAlignment = verticalAlignment;
+    }
+
     public string Text => _text;
 
     public string FontFamily { get; }
@@ -60,15 +79,15 @@ internal sealed class TextContent
 
     public Color Color { get; private set; }
 
-    public bool Bold { get; }
+    public bool Bold { get; private set; }
 
-    public bool Italic { get; }
+    public bool Italic { get; private set; }
 
-    public bool Underline { get; }
+    public bool Underline { get; private set; }
 
-    public HorizontalAlignment HorizontalAlignment { get; }
+    public HorizontalAlignment HorizontalAlignment { get; private set; }
 
-    public VerticalAlignment VerticalAlignment { get; }
+    public VerticalAlignment VerticalAlignment { get; private set; }
 
     public Size Measure(double pixelsPerDip = 1)
     {

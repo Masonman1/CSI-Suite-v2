@@ -73,4 +73,9 @@ internal readonly struct SurfaceCallout
     {
         return new SurfaceCallout(Border, Text, fill, fillOpacity, Thickness);
     }
+
+    public SurfaceCallout WithThickness(double thickness)
+    {
+        return new SurfaceCallout(Border, Text, Fill, FillOpacity, thickness);
+    }
 }

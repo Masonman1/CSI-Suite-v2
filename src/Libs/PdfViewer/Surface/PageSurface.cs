@@ -77,6 +77,8 @@ internal sealed class PageSurface
 
     internal bool IsBoxedEdit => _editing is TextBoxMarkup or Surface.CalloutMarkup;
 
+    internal bool IsTextBoxEdit => _editing is TextBoxMarkup;
+
     public Transform Transform
     {
         get => _visual.Transform;
@@ -190,6 +192,26 @@ internal sealed class PageSurface
         }
     }
 
+    public void UpdateTextStyle(
+        ITextEdit markup,
+        bool bold,
+        bool italic,
+        bool underline,
+        HorizontalAlignment horizontalAlignment,
+        VerticalAlignment verticalAlignment)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyStyle(bold, italic, underline, horizontalAlignment, verticalAlignment);
+        RefreshMarkup();
+    }
+
+    public void UpdateTextBoxThickness(TextBoxMarkup markup, double thickness)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyThickness(thickness);
+        RefreshMarkup();
+    }
+
     public bool TryDisplayedText(SurfaceToolDefaults defaults, out double fontSize, out Color color)
     {
         ArgumentNullException.ThrowIfNull(defaults);
@@ -271,22 +293,32 @@ internal sealed class PageSurface
         }
     }
 
-    public bool TryDisplayedHighlight(SurfaceToolDefaults defaults, out Color color)
+    public void UpdateHighlightOpacity(HighlightMarkup markup, double opacity)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyOpacity(opacity);
+        RefreshMarkup();
+    }
+
+    public bool TryDisplayedHighlight(SurfaceToolDefaults defaults, out Color color, out double opacity)
     {
         ArgumentNullException.ThrowIfNull(defaults);
         if (!defaults.ShowsHighlight)
         {
             color = default;
+            opacity = 0;
             return false;
         }
 
         if (Selected is HighlightMarkup markup)
         {
             color = markup.Color;
+            opacity = markup.Opacity;
             return true;
         }
 
         color = defaults.Color;
+        opacity = defaults.HighlightOpacity;
         return true;
     }
 
@@ -317,6 +349,20 @@ internal sealed class PageSurface
         markup.ApplyStroke(color, thickness);
         _layer.Rebuild();
         _selection.Show(Adorners);
+    }
+
+    public void UpdateFill(IFilledMarkup markup, Color fill, double fillOpacity)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyFill(fill, fillOpacity);
+        RefreshMarkup();
+    }
+
+    public void UpdateScallop(CloudMarkup markup, double scallop)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        markup.ApplyScallop(scallop);
+        RefreshMarkup();
     }
 
     public bool TryDisplayedStroke(SurfaceToolDefaults defaults, out Color color, out double thickness)
@@ -622,6 +668,7 @@ internal sealed class PageSurface
         _editing = markup;
         markup.BeginEdit();
         SurfaceTool.ClearPreview(Adorners);
+        _layer.Rebuild();
 
         EditChanged?.Invoke(this, EventArgs.Empty);
         NotifySelection();

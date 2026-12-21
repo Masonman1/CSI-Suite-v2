@@ -1,4 +1,3 @@
-using System.Windows;
 using Common.Core;
 
 namespace PdfViewer;
@@ -76,13 +75,13 @@ internal static class SurfaceTextDefaults
             UnderlineKey(kind),
             SurfaceText.FallbackUnderline,
             cancellationToken).ConfigureAwait(false);
-        var horizontal = ReadHorizontal(
+        var horizontal = SurfaceAlignment.ReadHorizontal(
             await SurfaceValue.LoadStringAsync(
                 store,
                 HorizontalAlignmentKey(kind),
                 SurfaceText.FallbackHorizontalAlignment.ToString(),
                 cancellationToken).ConfigureAwait(false));
-        var vertical = ReadVertical(
+        var vertical = SurfaceAlignment.ReadVertical(
             await SurfaceValue.LoadStringAsync(
                 store,
                 VerticalAlignmentKey(kind),
@@ -152,27 +151,5 @@ internal static class SurfaceTextDefaults
     private static string Key(SurfaceToolKind kind, string name)
     {
         return SurfaceValue.Key(kind, name);
-    }
-
-    private static HorizontalAlignment ReadHorizontal(string stored)
-    {
-        if (Enum.TryParse(stored, ignoreCase: true, out HorizontalAlignment alignment)
-            && SurfaceText.IsHorizontalAlignment(alignment))
-        {
-            return alignment;
-        }
-
-        return SurfaceText.FallbackHorizontalAlignment;
-    }
-
-    private static VerticalAlignment ReadVertical(string stored)
-    {
-        if (Enum.TryParse(stored, ignoreCase: true, out VerticalAlignment alignment)
-            && SurfaceText.IsVerticalAlignment(alignment))
-        {
-            return alignment;
-        }
-
-        return SurfaceText.FallbackVerticalAlignment;
     }
 }
