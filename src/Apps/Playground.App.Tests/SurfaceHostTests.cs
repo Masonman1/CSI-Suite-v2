@@ -1336,22 +1336,27 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility);
-                    Assert.Equal(7, Assert.IsType<StackPanel>(typewriterBar.Content).Children.Count);
-                    AssertPropertyBarLabels(typewriterBar, "Text color", "Font", "Size", "Bold", "Italic", "Underline", "Align");
-                    Assert.Equal("Helvetica", Assert.IsType<ComboBoxItem>(TypewriterChild<ComboBox>(typewriterBar, 1).SelectedItem).Content);
+                    var fontBox = Assert.IsType<ComboBox>(typewriterBar.FindName("FontBox"));
+                    Assert.Equal("Helvetica", Assert.IsType<ComboBoxItem>(fontBox.SelectedItem).Content);
                     Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), TypewriterFontSize(typewriterBar).Text);
-                    Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(TypewriterChild<Border>(typewriterBar, 0).Background).Color);
-                    AssertTypewriterIcon(typewriterBar, 3, "icon-bold.png");
-                    AssertTypewriterIcon(typewriterBar, 4, "icon-italic.png");
-                    AssertTypewriterIcon(typewriterBar, 5, "icon-underline.png");
-                    AssertTypewriterIcon(typewriterBar, 6, "icon-align-left.png");
-                    AssertTypewriterIcon(typewriterBar, 7, "icon-align-center.png");
-                    AssertTypewriterIcon(typewriterBar, 8, "icon-align-right.png");
+                    var colorButton = Assert.IsType<Button>(typewriterBar.FindName("ColorSwatch"));
+                    window.UpdateLayout();
+                    Assert.Null(FindTypewriterLabel(typewriterBar, "Text color"));
+                    Assert.Equal(fontBox.ActualHeight, colorButton.Height);
+                    Assert.Equal(colorButton.Height, colorButton.Width);
+                    Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(colorButton.Background).Color);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<System.Windows.Shapes.Line>(typewriterBar.FindName("ColorSwatchTransparentMark")).Visibility);
+                    AssertTypewriterIcon(typewriterBar, "BoldButton", "icon-bold.png");
+                    AssertTypewriterIcon(typewriterBar, "ItalicButton", "icon-italic.png");
+                    AssertTypewriterIcon(typewriterBar, "UnderlineButton", "icon-underline.png");
+                    AssertTypewriterIcon(typewriterBar, "AlignLeftButton", "icon-align-left.png");
+                    AssertTypewriterIcon(typewriterBar, "AlignCenterButton", "icon-align-center.png");
+                    AssertTypewriterIcon(typewriterBar, "AlignRightButton", "icon-align-right.png");
 
-                    var bold = TypewriterChild<Button>(typewriterBar, 3);
+                    var bold = Assert.IsType<Button>(typewriterBar.FindName("BoldButton"));
                     bold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.Bold", true.ToString()), 10000);
-                    var center = TypewriterChild<Button>(typewriterBar, 7);
+                    var center = Assert.IsType<Button>(typewriterBar.FindName("AlignCenterButton"));
                     center.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Typewriter.HorizontalAlignment", HorizontalAlignment.Center.ToString()), 10000);
 
@@ -1378,6 +1383,47 @@ public sealed class SurfaceHostTests
                         "Fill opacity");
                     AssertTextBoxIcon(textBoxBar, 3, "icon-bold.png");
                     Assert.Equal(3, TextBoxChild<ComboBox>(textBoxBar, 9).Items.Count);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Typewriter_color_button_shows_transparent_with_a_black_border_and_diagonal_red_line()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var settings = new UIPersistence(path);
+                ViewerTestHost.Await(settings.SaveAsync("Surface.Typewriter.Color", Colors.Transparent.ToString()));
+                var window = new SurfaceHostWindow(settings, new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = Assert.IsType<TextBox>(window.FindName("ThicknessBox"));
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3));
+                    Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
+                    ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    var colorButton = Assert.IsType<Button>(typewriterBar.FindName("ColorSwatch"));
+                    var mark = Assert.IsType<System.Windows.Shapes.Line>(typewriterBar.FindName("ColorSwatchTransparentMark"));
+                    ViewerTestHost.Until(() => mark.Visibility == Visibility.Visible);
+                    Assert.Equal(Brushes.Transparent, colorButton.Background);
+                    Assert.Equal(Brushes.Black, colorButton.BorderBrush);
+                    Assert.Equal(Colors.Red, Assert.IsType<SolidColorBrush>(mark.Stroke).Color);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -4173,20 +4219,39 @@ public sealed class SurfaceHostTests
 
     private static TextBox TypewriterFontSize(TypewriterPropertyBar bar)
     {
-        return TypewriterChild<TextBox>(bar, 2);
+        return Assert.IsType<TextBox>(bar.FindName("FontSizeBox"));
     }
 
-    private static T TypewriterChild<T>(TypewriterPropertyBar bar, int index)
-        where T : class
+    private static void AssertTypewriterIcon(TypewriterPropertyBar bar, string name, string file)
     {
-        return Assert.IsType<T>(PropertyBarControl(Assert.IsType<StackPanel>(bar.Content), index, 7));
-    }
-
-    private static void AssertTypewriterIcon(TypewriterPropertyBar bar, int index, string file)
-    {
-        var button = TypewriterChild<Button>(bar, index);
+        var button = Assert.IsType<Button>(bar.FindName(name));
         var image = Assert.IsType<Image>(button.Content);
         Assert.EndsWith(file, image.Source.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static TextBlock? FindTypewriterLabel(TypewriterPropertyBar bar, string text)
+    {
+        return FindLabel(bar, text);
+    }
+
+    private static TextBlock? FindLabel(DependencyObject root, string text)
+    {
+        if (root is TextBlock block && block.Text == text)
+        {
+            return block;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindLabel(VisualTreeHelper.GetChild(root, index), text);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static object PropertyBarControl(StackPanel panel, int index, int groups)

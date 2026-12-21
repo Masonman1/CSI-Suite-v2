@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Common.Core;
 using PdfViewer.Surface;
 
@@ -54,7 +55,9 @@ internal sealed class SurfacePropertyBar
     private readonly Button _textBoxAlignCenterButton;
     private readonly Button _textBoxAlignRightButton;
     private readonly ComboBox _textBoxVerticalAlignmentBox;
-    private readonly Border _typewriterColor;
+    private readonly Button _typewriterColor;
+    private readonly Line _typewriterTransparentMark;
+    private readonly Brush _typewriterSolidBorder;
     private readonly Button _typewriterBoldButton;
     private readonly Button _typewriterItalicButton;
     private readonly Button _typewriterUnderlineButton;
@@ -119,6 +122,8 @@ internal sealed class SurfacePropertyBar
         _textBoxFillOpacityBox = textBoxControls.FillOpacity;
         var typewriterControls = TypewriterControls(_typewriterBar);
         _typewriterColor = typewriterControls.Color;
+        _typewriterTransparentMark = typewriterControls.TransparentMark;
+        _typewriterSolidBorder = _typewriterColor.BorderBrush;
         _typewriterFontSizeBox = typewriterControls.FontSize;
         _typewriterBoldButton = typewriterControls.Bold;
         _typewriterItalicButton = typewriterControls.Italic;
@@ -142,7 +147,7 @@ internal sealed class SurfacePropertyBar
         _textBoxFontSizeBox.LostFocus += OnFontSize;
         _typewriterFontSizeBox.LostFocus += OnFontSize;
         _textBoxColor.MouseLeftButtonDown += (sender, e) => OnTextColor(sender, e);
-        _typewriterColor.MouseLeftButtonDown += (sender, e) => OnTextColor(sender, e);
+        _typewriterColor.Click += OnTypewriterTextColor;
         _fillOpacityBox.LostFocus += OnFillOpacity;
         _textBoxFillOpacityBox.LostFocus += OnFillOpacity;
         _textBoxFillColor.MouseLeftButtonDown += (sender, e) => OnFillColor(sender, e);
@@ -201,7 +206,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
             {
                 _typewriterBar.Visibility = Visibility.Visible;
-                _typewriterColor.Background = new SolidColorBrush(typewriterColor);
+                ShowTypewriterColor(typewriterColor);
                 _typewriterFontSizeBox.Text = InvariantNumber.Text(typewriterSize);
                 return;
             }
@@ -309,6 +314,21 @@ internal sealed class SurfacePropertyBar
         }
 
         await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, MarkupColorDialog.Read(dialog)));
+    }
+
+    private async void OnTypewriterTextColor(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
+        {
+            return;
+        }
+
+        if (!MarkupColorDialog.TryPick(color, out var chosen))
+        {
+            return;
+        }
+
+        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
     private async void OnBorderColor(object sender, RoutedEventArgs e)
@@ -718,6 +738,21 @@ internal sealed class SurfacePropertyBar
         SelectAlignment(_textBoxVerticalAlignmentBox, vertical.ToString());
     }
 
+    private void ShowTypewriterColor(Color color)
+    {
+        if (color.A == 0)
+        {
+            _typewriterColor.Background = Brushes.Transparent;
+            _typewriterColor.BorderBrush = Brushes.Black;
+            _typewriterTransparentMark.Visibility = Visibility.Visible;
+            return;
+        }
+
+        _typewriterColor.Background = new SolidColorBrush(color);
+        _typewriterColor.BorderBrush = _typewriterSolidBorder;
+        _typewriterTransparentMark.Visibility = Visibility.Collapsed;
+    }
+
     private async void OnTypewriterBold(object sender, RoutedEventArgs e)
     {
         await CommitTypewriterStyleAsync(toggleBold: true, toggleItalic: false, toggleUnderline: false, horizontal: null);
@@ -833,7 +868,8 @@ internal sealed class SurfacePropertyBar
     }
 
     private static (
-        Border Color,
+        Button Color,
+        Line TransparentMark,
         TextBox FontSize,
         Button Bold,
         Button Italic,
@@ -842,20 +878,16 @@ internal sealed class SurfacePropertyBar
         Button AlignCenter,
         Button AlignRight) TypewriterControls(TypewriterPropertyBar bar)
     {
-        if (bar.Content is not StackPanel panel || panel.Children.Count != 7)
-        {
-            throw new InvalidOperationException("TypewriterPropertyBar");
-        }
-
         return (
-            LabeledControl<Border>(panel, 0, "TypewriterPropertyBar"),
-            LabeledControl<TextBox>(panel, 2, "TypewriterPropertyBar"),
-            LabeledControl<Button>(panel, 3, "TypewriterPropertyBar"),
-            LabeledControl<Button>(panel, 4, "TypewriterPropertyBar"),
-            LabeledControl<Button>(panel, 5, "TypewriterPropertyBar"),
-            AlignButton(panel, 6, 0, "TypewriterPropertyBar"),
-            AlignButton(panel, 6, 1, "TypewriterPropertyBar"),
-            AlignButton(panel, 6, 2, "TypewriterPropertyBar"));
+            Required<Button>(bar, "ColorSwatch"),
+            Required<Line>(bar, "ColorSwatchTransparentMark"),
+            Required<TextBox>(bar, "FontSizeBox"),
+            Required<Button>(bar, "BoldButton"),
+            Required<Button>(bar, "ItalicButton"),
+            Required<Button>(bar, "UnderlineButton"),
+            Required<Button>(bar, "AlignLeftButton"),
+            Required<Button>(bar, "AlignCenterButton"),
+            Required<Button>(bar, "AlignRightButton"));
     }
 
     private static T LabeledControl<T>(StackPanel panel, int group, string name)

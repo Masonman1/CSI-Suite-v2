@@ -1,4 +1,4 @@
-Last completed: TextBoxPropertyBar and TypewriterPropertyBar show a permanent label above every control.
+Last completed: TypewriterPropertyBar color swatch is a square Button that matches the ComboBox height, opens the color picker with Transparent, and shows a diagonal red line when the color is transparent.
 Next allowed: stay on rewrite/viewer-surface for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
-Deviation: none
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/MarkupColorDialogTests.cs, src/Libs/PdfViewer/MarkupColorChoice.cs, src/Libs/PdfViewer/MarkupColorDialog.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml
+Deviation: TypewriterPropertyBar keeps the current named-control layout and sources its 22, 18, and separator sizes from Theme.xaml so the architecture scan can pass.
