@@ -9,8 +9,9 @@ internal sealed class StrikeThroughTool : BandTool
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
-        IReadOnlyList<PageFragment> fragments)
-        : base(layer, preview, defaults, fragments)
+        IReadOnlyList<PageFragment> fragments,
+        BandOffset offset)
+        : base(layer, preview, defaults, fragments, offset)
     {
     }
 

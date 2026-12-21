@@ -82,6 +82,31 @@ internal sealed class DocumentSession : IDisposable
         return surface;
     }
 
+    internal void ShiftBandOffset(double offset)
+    {
+        if (!BandOffset.IsValue(offset) || offset == 0)
+        {
+            return;
+        }
+
+        foreach (var surface in _pages.Values)
+        {
+            surface.ShiftBandOffset(offset);
+        }
+
+        var shift = new Vector(0, offset);
+        foreach (var items in _pending.Values)
+        {
+            foreach (var item in items)
+            {
+                if (item is HighlightMarkup or StrikeThroughMarkup)
+                {
+                    item.Translate(shift);
+                }
+            }
+        }
+    }
+
     public async Task LoadAsync(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

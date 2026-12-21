@@ -27,6 +27,7 @@ public partial class SurfaceHostWindow : Window
     private DocumentPane? _primary;
     private DocumentPane? _second;
     private DocumentPane? _focus;
+    private readonly BandOffset _bandOffset = new();
     private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
     private Task _switching = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
@@ -946,6 +947,36 @@ public partial class SurfaceHostWindow : Window
         await CommitStrokeAsync(color, entered);
     }
 
+    private void OnBandOffset(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || !ShowsBandOffset())
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(BandOffsetBox.Text, out var entered) || !BandOffset.IsValue(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        if (entered == _bandOffset.Value)
+        {
+            return;
+        }
+
+        var delta = entered - _bandOffset.Value;
+        if (!_bandOffset.TrySet(entered))
+        {
+            ShowProperties();
+            return;
+        }
+
+        _session?.ShiftBandOffset(delta);
+        ShowProperties();
+        Fault.Text = string.Empty;
+    }
+
     private Task<bool> SwitchToolAsync(SurfaceToolKind kind)
     {
         var run = SwitchAfterAsync(_switching, kind);
@@ -1394,12 +1425,12 @@ public partial class SurfaceHostWindow : Window
 
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            return new HighlightTool(layer, overlay, defaults, fragments);
+            return new HighlightTool(layer, overlay, defaults, fragments, _bandOffset);
         }
 
         if (defaults.Kind == SurfaceToolKind.StrikeThrough)
         {
-            return new StrikeThroughTool(layer, overlay, defaults, fragments);
+            return new StrikeThroughTool(layer, overlay, defaults, fragments, _bandOffset);
         }
 
         return new RectangleTool(layer, overlay, defaults);
@@ -1420,6 +1451,7 @@ public partial class SurfaceHostWindow : Window
             CalloutProperties.Visibility = Visibility.Collapsed;
             HighlightProperties.Visibility = Visibility.Visible;
             HighlightColorButton.Background = new SolidColorBrush(highlightColor);
+            ShowBandOffset(true);
             _refreshing = false;
             return;
         }
@@ -1437,6 +1469,7 @@ public partial class SurfaceHostWindow : Window
             CalloutTextButton.Background = new SolidColorBrush(callout.Text);
             FillColorButton.Background = new SolidColorBrush(callout.Fill);
             FillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
+            ShowBandOffset(false);
             _refreshing = false;
             return;
         }
@@ -1450,6 +1483,7 @@ public partial class SurfaceHostWindow : Window
             TextProperties.Visibility = Visibility.Visible;
             TextColorButton.Background = new SolidColorBrush(textColor);
             FontSizeBox.Text = InvariantNumber.Text(fontSize);
+            ShowBandOffset(false);
             _refreshing = false;
             return;
         }
@@ -1458,6 +1492,7 @@ public partial class SurfaceHostWindow : Window
         if (!TryViewStroke(out var color, out var thickness))
         {
             StrokeProperties.Visibility = Visibility.Collapsed;
+            ShowBandOffset(false);
             return;
         }
 
@@ -1465,7 +1500,27 @@ public partial class SurfaceHostWindow : Window
         StrokeProperties.Visibility = Visibility.Visible;
         ColorButton.Background = new SolidColorBrush(color);
         ThicknessBox.Text = InvariantNumber.Text(thickness);
+        ShowBandOffset(ShowsBandOffset());
         _refreshing = false;
+    }
+
+    private void ShowBandOffset(bool visible)
+    {
+        BandOffsetProperties.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (visible)
+        {
+            BandOffsetBox.Text = InvariantNumber.Text(_bandOffset.Value);
+        }
+    }
+
+    private bool ShowsBandOffset()
+    {
+        if (SelectedMarkup() is HighlightMarkup or StrikeThroughMarkup)
+        {
+            return true;
+        }
+
+        return !_idle && UsesBands(_kind);
     }
 
     private bool TryViewHighlight(out Color color)

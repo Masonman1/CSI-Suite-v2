@@ -8,22 +8,26 @@ internal abstract class BandTool : ISurfaceTool
     private readonly MarkupLayer _layer;
     private readonly DrawingGroup _preview;
     private readonly IReadOnlyList<PageFragment> _fragments;
+    private readonly BandOffset _offset;
     private Point? _origin;
 
     protected BandTool(
         MarkupLayer layer,
         DrawingGroup preview,
         SurfaceToolDefaults defaults,
-        IReadOnlyList<PageFragment> fragments)
+        IReadOnlyList<PageFragment> fragments,
+        BandOffset offset)
     {
         ArgumentNullException.ThrowIfNull(layer);
         ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(defaults);
         ArgumentNullException.ThrowIfNull(fragments);
+        ArgumentNullException.ThrowIfNull(offset);
         _layer = layer;
         _preview = preview;
         Defaults = defaults;
         _fragments = fragments;
+        _offset = offset;
     }
 
     public event Action<IMarkup>? Committed;
@@ -61,7 +65,7 @@ internal abstract class BandTool : ISurfaceTool
             return;
         }
 
-        var bands = HighlightBand.Lines(_fragments, Drag(origin, point));
+        var bands = _offset.Apply(HighlightBand.Lines(_fragments, Drag(origin, point)));
         if (bands.Count == 0)
         {
             return;
