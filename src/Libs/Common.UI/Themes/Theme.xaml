@@ -22,6 +22,7 @@
     <Thickness x:Key="App.CloseButtonMargin">0,0,4,0</Thickness>
     <Thickness x:Key="App.BarPadding">8,4,8,4</Thickness>
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>
+    <Thickness x:Key="App.PropertyLabelMargin">0,0,6,0</Thickness>
     <Thickness x:Key="App.AlignButtonMargin">0,0,2,0</Thickness>
     <Thickness x:Key="App.PropertySeparatorMargin">6,4,6,4</Thickness>
     <Thickness x:Key="App.SwatchBorder">1</Thickness>

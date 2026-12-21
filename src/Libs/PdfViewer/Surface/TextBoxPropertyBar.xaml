@@ -70,7 +70,8 @@
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
         <TextBlock Text="Border"
                    FontSize="{StaticResource App.MarkupLabelFontSize}"
-                   VerticalAlignment="Center"/>
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource App.PropertyLabelMargin}"/>
         <StackPanel>
             <Button x:Name="BorderColorSwatch"
                     Width="{Binding ActualHeight, ElementName=FontBox}"
@@ -96,7 +97,8 @@
         <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
         <TextBlock Text="Fill"
                    FontSize="{StaticResource App.MarkupLabelFontSize}"
-                   VerticalAlignment="Center"/>
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource App.PropertyLabelMargin}"/>
         <StackPanel>
             <Button x:Name="FillColorSwatch"
                     Width="{Binding ActualHeight, ElementName=FontBox}"

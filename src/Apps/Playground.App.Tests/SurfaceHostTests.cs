@@ -1430,10 +1430,29 @@ public sealed class SurfaceHostTests
                     Assert.Equal(labelFontSize, fillLabel.FontSize);
                     Assert.Equal(VerticalAlignment.Center, borderLabel.VerticalAlignment);
                     Assert.Equal(VerticalAlignment.Center, fillLabel.VerticalAlignment);
+                    var labelMargin = Assert.IsType<Thickness>(window.FindResource("App.PropertyLabelMargin"));
+                    var itemMargin = Assert.IsType<Thickness>(window.FindResource("App.ItemMargin"));
+                    Assert.Equal(itemMargin.Left, labelMargin.Right);
+                    Assert.Equal(labelMargin, borderLabel.Margin);
+                    Assert.Equal(labelMargin, fillLabel.Margin);
                     var borderSwatch = Assert.IsType<Button>(textBoxBar.FindName("BorderColorSwatch"));
                     var fillSwatch = Assert.IsType<Button>(textBoxBar.FindName("FillColorSwatch"));
                     Assert.True(borderLabel.TranslatePoint(new Point(0, 0), textBoxBar).X < borderSwatch.TranslatePoint(new Point(0, 0), textBoxBar).X);
                     Assert.True(fillLabel.TranslatePoint(new Point(0, 0), textBoxBar).X < fillSwatch.TranslatePoint(new Point(0, 0), textBoxBar).X);
+                    Assert.InRange(
+                        Math.Abs(
+                            borderSwatch.TranslatePoint(new Point(0, 0), textBoxBar).X
+                                - (borderLabel.TranslatePoint(new Point(0, 0), textBoxBar).X + borderLabel.ActualWidth)
+                                - labelMargin.Right),
+                        0,
+                        1);
+                    Assert.InRange(
+                        Math.Abs(
+                            fillSwatch.TranslatePoint(new Point(0, 0), textBoxBar).X
+                                - (fillLabel.TranslatePoint(new Point(0, 0), textBoxBar).X + fillLabel.ActualWidth)
+                                - labelMargin.Right),
+                        0,
+                        1);
                     Assert.InRange(
                         Math.Abs(
                             borderSwatch.TranslatePoint(new Point(0, borderSwatch.ActualHeight / 2), textBoxBar).Y

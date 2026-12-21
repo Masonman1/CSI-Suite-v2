@@ -40,6 +40,7 @@ public sealed class ThemeManagerTests
             Assert.Equal(new Thickness(1, 1, 1, 0), resources["App.MarkupIconBorder"]);
             Assert.Equal(new Thickness(1, 0, 1, 1), resources["App.MarkupLabelBorder"]);
             Assert.Equal(new Thickness(0, 2, 0, 2), resources["App.MarkupLabelPadding"]);
+            Assert.Equal(new Thickness(0, 0, 6, 0), resources["App.PropertyLabelMargin"]);
             Assert.Equal(70d, Assert.IsType<double>(resources["App.AlignWidth"]));
             Assert.Equal(new Thickness(0, 0, 2, 0), resources["App.AlignButtonMargin"]);
             Assert.Equal(new Thickness(16), resources["App.Padding"]);
