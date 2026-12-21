@@ -266,6 +266,7 @@ internal sealed class SurfacePropertyBar
         })
         {
             box.PreviewKeyDown += OnNumericEnter;
+            PropertyTextSelect.Attach(box);
         }
     }
 

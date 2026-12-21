@@ -1962,6 +1962,53 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Property_bar_text_selects_all_on_focus_and_click()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.IsVisible && thickness.Text.Length > 0);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).Focus();
+                    Assert.False(thickness.IsKeyboardFocusWithin);
+                    RaiseClick(thickness);
+                    Assert.True(thickness.IsKeyboardFocused);
+                    Assert.Equal(0, thickness.SelectionStart);
+                    Assert.Equal(thickness.Text.Length, thickness.SelectionLength);
+
+                    thickness.CaretIndex = 0;
+                    Assert.Equal(0, thickness.SelectionLength);
+                    RaiseClick(thickness);
+                    Assert.Equal(thickness.Text.Length, thickness.SelectionLength);
+
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    var fontSize = TextBoxFontSize(textBoxBar);
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible && fontSize.Text.Length > 0);
+                    fontSize.Focus();
+                    Assert.True(fontSize.IsKeyboardFocused);
+                    Assert.Equal(fontSize.Text.Length, fontSize.SelectionLength);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Property_bar_updates_the_live_editor_while_it_stays_open()
     {
         var settings = TempFiles.NewPath();
@@ -4915,6 +4962,16 @@ public sealed class SurfaceHostTests
             RoutedEvent = Keyboard.PreviewKeyDownEvent
         };
         target.RaiseEvent(args);
+    }
+
+    private static void RaiseClick(TextBox box)
+    {
+        var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
+        };
+        box.RaiseEvent(args);
+        Assert.True(args.Handled);
     }
 
     private static void PlaceCloud(SurfacePageView view, Point first, Point second, Point third)

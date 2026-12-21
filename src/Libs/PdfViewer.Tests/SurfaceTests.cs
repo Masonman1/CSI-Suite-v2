@@ -570,6 +570,25 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Cloud_scallops_start_outside_the_shape()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var vertex = new Rect(new Point(20, 20), new Point(120, 120));
+            var plain = CloudGeometry(invert: false);
+            var inverted = CloudGeometry(invert: true);
+            Assert.True(plain.Bounds.Left < vertex.Left - 1);
+            Assert.True(plain.Bounds.Top < vertex.Top - 1);
+            Assert.True(plain.Bounds.Right > vertex.Right + 1);
+            Assert.True(plain.Bounds.Bottom > vertex.Bottom + 1);
+            Assert.True(inverted.Bounds.Left >= vertex.Left - 0.5);
+            Assert.True(inverted.Bounds.Top >= vertex.Top - 0.5);
+            Assert.True(inverted.Bounds.Right <= vertex.Right + 0.5);
+            Assert.True(inverted.Bounds.Bottom <= vertex.Bottom + 0.5);
+        });
+    }
+
+    [Fact]
     public void Cloud_tool_builds_a_polygon_that_selects_translates_and_discards_short_or_flat_results()
     {
         var path = CreatePdf();
@@ -4889,6 +4908,34 @@ public sealed class SurfaceTests
         surface.PointerUp(tip);
         surface.PointerDown(origin);
         surface.PointerUp(origin);
+    }
+
+    private static Geometry CloudGeometry(bool invert)
+    {
+        var stroke = new SurfaceStroke(
+            Colors.Red,
+            SurfaceStroke.FallbackThickness,
+            SurfaceStroke.FallbackFill,
+            SurfaceStroke.FallbackFillOpacity,
+            SurfaceStroke.FallbackScallop,
+            SurfaceStroke.FallbackArrowSize,
+            invert);
+        var cloud = new CloudMarkup(
+            new[]
+            {
+                new Point(20, 20),
+                new Point(120, 20),
+                new Point(120, 120),
+                new Point(20, 120)
+            },
+            stroke);
+        var group = new DrawingGroup();
+        using (var context = group.Open())
+        {
+            cloud.Draw(context);
+        }
+
+        return Assert.IsType<GeometryDrawing>(Assert.Single(group.Children)).Geometry;
     }
 
     private static void PlaceCloud(PageSurface surface, Point first, Point second, Point third)

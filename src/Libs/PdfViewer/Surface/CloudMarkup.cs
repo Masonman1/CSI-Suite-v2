@@ -175,7 +175,7 @@ internal sealed class CloudMarkup : StrokeMarkup
         var direction = delta / length;
         var count = Math.Max(1, (int)Math.Round(length / Scallop));
         var step = length / count;
-        var sweep = outwardLeft ? SweepDirection.Counterclockwise : SweepDirection.Clockwise;
+        var sweep = outwardLeft ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
         for (var index = 0; index < count; index++)
         {
             var from = start + (direction * (index * step));
