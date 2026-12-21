@@ -1336,7 +1336,8 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("FillProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("BorderThicknessProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("HighlightProperties")).Visibility);
-                    Assert.Equal(9, Assert.IsType<StackPanel>(typewriterBar.Content).Children.Count);
+                    Assert.Equal(7, Assert.IsType<StackPanel>(typewriterBar.Content).Children.Count);
+                    AssertPropertyBarLabels(typewriterBar, "Text color", "Font", "Size", "Bold", "Italic", "Underline", "Align");
                     Assert.Equal("Helvetica", Assert.IsType<ComboBoxItem>(TypewriterChild<ComboBox>(typewriterBar, 1).SelectedItem).Content);
                     Assert.Equal(InvariantNumber.Text(SurfaceText.FallbackSize), TypewriterFontSize(typewriterBar).Text);
                     Assert.Equal(Colors.Black, Assert.IsType<SolidColorBrush>(TypewriterChild<Border>(typewriterBar, 0).Background).Color);
@@ -1360,6 +1361,21 @@ public sealed class SurfaceHostTests
                         && typewriterBar.Visibility == Visibility.Collapsed);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextStyleProperties")).Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(window.FindName("TextProperties")).Visibility);
+                    Assert.Equal(12, Assert.IsType<StackPanel>(textBoxBar.Content).Children.Count);
+                    AssertPropertyBarLabels(
+                        textBoxBar,
+                        "Text color",
+                        "Font",
+                        "Size",
+                        "Bold",
+                        "Italic",
+                        "Underline",
+                        "Align",
+                        "Vertical",
+                        "Border color",
+                        "Border thickness",
+                        "Fill color",
+                        "Fill opacity");
                     AssertTextBoxIcon(textBoxBar, 3, "icon-bold.png");
                     Assert.Equal(3, TextBoxChild<ComboBox>(textBoxBar, 9).Items.Count);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
@@ -4145,8 +4161,7 @@ public sealed class SurfaceHostTests
     private static T TextBoxChild<T>(TextBoxPropertyBar bar, int index)
         where T : class
     {
-        var panel = Assert.IsType<StackPanel>(bar.Content);
-        return Assert.IsType<T>(panel.Children[index]);
+        return Assert.IsType<T>(PropertyBarControl(Assert.IsType<StackPanel>(bar.Content), index, 12));
     }
 
     private static void AssertTextBoxIcon(TextBoxPropertyBar bar, int index, string file)
@@ -4164,8 +4179,7 @@ public sealed class SurfaceHostTests
     private static T TypewriterChild<T>(TypewriterPropertyBar bar, int index)
         where T : class
     {
-        var panel = Assert.IsType<StackPanel>(bar.Content);
-        return Assert.IsType<T>(panel.Children[index]);
+        return Assert.IsType<T>(PropertyBarControl(Assert.IsType<StackPanel>(bar.Content), index, 7));
     }
 
     private static void AssertTypewriterIcon(TypewriterPropertyBar bar, int index, string file)
@@ -4173,6 +4187,30 @@ public sealed class SurfaceHostTests
         var button = TypewriterChild<Button>(bar, index);
         var image = Assert.IsType<Image>(button.Content);
         Assert.EndsWith(file, image.Source.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static object PropertyBarControl(StackPanel panel, int index, int groups)
+    {
+        Assert.Equal(groups, panel.Children.Count);
+        if (index is >= 6 and <= 8)
+        {
+            var align = Assert.IsType<StackPanel>(Assert.IsType<StackPanel>(panel.Children[6]).Children[1]);
+            return align.Children[index - 6];
+        }
+
+        var group = index > 8 ? index - 2 : index;
+        return Assert.IsType<StackPanel>(panel.Children[group]).Children[1];
+    }
+
+    private static void AssertPropertyBarLabels(UserControl bar, params string[] labels)
+    {
+        var panel = Assert.IsType<StackPanel>(bar.Content);
+        Assert.Equal(labels.Length, panel.Children.Count);
+        for (var index = 0; index < labels.Length; index++)
+        {
+            var group = Assert.IsType<StackPanel>(panel.Children[index]);
+            Assert.Equal(labels[index], Assert.IsType<TextBlock>(group.Children[0]).Text);
+        }
     }
 
     private static bool SavedThickness(string settings, string key, string thickness)

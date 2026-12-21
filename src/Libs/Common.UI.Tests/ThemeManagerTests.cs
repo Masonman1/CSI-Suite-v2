@@ -33,6 +33,7 @@ public sealed class ThemeManagerTests
             Assert.Equal(100d, Assert.IsType<double>(resources["App.FontFamilyWidth"]));
             Assert.Equal(24d, Assert.IsType<double>(resources["App.IconButtonSize"]));
             Assert.Equal(70d, Assert.IsType<double>(resources["App.AlignWidth"]));
+            Assert.Equal(new Thickness(0, 0, 2, 0), resources["App.AlignButtonMargin"]);
             Assert.Equal(new Thickness(16), resources["App.Padding"]);
         });
     }

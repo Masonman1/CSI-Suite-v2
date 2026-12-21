@@ -811,31 +811,25 @@ internal sealed class SurfacePropertyBar
         Border FillColor,
         TextBox FillOpacity) TextBoxControls(TextBoxPropertyBar bar)
     {
-        if (bar.Content is not StackPanel panel || panel.Children.Count != 14)
+        if (bar.Content is not StackPanel panel || panel.Children.Count != 12)
         {
             throw new InvalidOperationException("TextBoxPropertyBar");
         }
 
         return (
-            TextBoxChild<Border>(panel, 0),
-            TextBoxChild<TextBox>(panel, 2),
-            TextBoxChild<Button>(panel, 3),
-            TextBoxChild<Button>(panel, 4),
-            TextBoxChild<Button>(panel, 5),
-            TextBoxChild<Button>(panel, 6),
-            TextBoxChild<Button>(panel, 7),
-            TextBoxChild<Button>(panel, 8),
-            TextBoxChild<ComboBox>(panel, 9),
-            TextBoxChild<Border>(panel, 10),
-            TextBoxChild<TextBox>(panel, 11),
-            TextBoxChild<Border>(panel, 12),
-            TextBoxChild<TextBox>(panel, 13));
-    }
-
-    private static T TextBoxChild<T>(StackPanel panel, int index)
-        where T : class
-    {
-        return panel.Children[index] as T ?? throw new InvalidOperationException("TextBoxPropertyBar");
+            LabeledControl<Border>(panel, 0, "TextBoxPropertyBar"),
+            LabeledControl<TextBox>(panel, 2, "TextBoxPropertyBar"),
+            LabeledControl<Button>(panel, 3, "TextBoxPropertyBar"),
+            LabeledControl<Button>(panel, 4, "TextBoxPropertyBar"),
+            LabeledControl<Button>(panel, 5, "TextBoxPropertyBar"),
+            AlignButton(panel, 6, 0, "TextBoxPropertyBar"),
+            AlignButton(panel, 6, 1, "TextBoxPropertyBar"),
+            AlignButton(panel, 6, 2, "TextBoxPropertyBar"),
+            LabeledControl<ComboBox>(panel, 7, "TextBoxPropertyBar"),
+            LabeledControl<Border>(panel, 8, "TextBoxPropertyBar"),
+            LabeledControl<TextBox>(panel, 9, "TextBoxPropertyBar"),
+            LabeledControl<Border>(panel, 10, "TextBoxPropertyBar"),
+            LabeledControl<TextBox>(panel, 11, "TextBoxPropertyBar"));
     }
 
     private static (
@@ -848,25 +842,41 @@ internal sealed class SurfacePropertyBar
         Button AlignCenter,
         Button AlignRight) TypewriterControls(TypewriterPropertyBar bar)
     {
-        if (bar.Content is not StackPanel panel || panel.Children.Count != 9)
+        if (bar.Content is not StackPanel panel || panel.Children.Count != 7)
         {
             throw new InvalidOperationException("TypewriterPropertyBar");
         }
 
         return (
-            TypewriterChild<Border>(panel, 0),
-            TypewriterChild<TextBox>(panel, 2),
-            TypewriterChild<Button>(panel, 3),
-            TypewriterChild<Button>(panel, 4),
-            TypewriterChild<Button>(panel, 5),
-            TypewriterChild<Button>(panel, 6),
-            TypewriterChild<Button>(panel, 7),
-            TypewriterChild<Button>(panel, 8));
+            LabeledControl<Border>(panel, 0, "TypewriterPropertyBar"),
+            LabeledControl<TextBox>(panel, 2, "TypewriterPropertyBar"),
+            LabeledControl<Button>(panel, 3, "TypewriterPropertyBar"),
+            LabeledControl<Button>(panel, 4, "TypewriterPropertyBar"),
+            LabeledControl<Button>(panel, 5, "TypewriterPropertyBar"),
+            AlignButton(panel, 6, 0, "TypewriterPropertyBar"),
+            AlignButton(panel, 6, 1, "TypewriterPropertyBar"),
+            AlignButton(panel, 6, 2, "TypewriterPropertyBar"));
     }
 
-    private static T TypewriterChild<T>(StackPanel panel, int index)
+    private static T LabeledControl<T>(StackPanel panel, int group, string name)
         where T : class
     {
-        return panel.Children[index] as T ?? throw new InvalidOperationException("TypewriterPropertyBar");
+        if (panel.Children[group] is not StackPanel item || item.Children.Count < 2 || item.Children[1] is not T control)
+        {
+            throw new InvalidOperationException(name);
+        }
+
+        return control;
+    }
+
+    private static Button AlignButton(StackPanel panel, int group, int button, string name)
+    {
+        var row = LabeledControl<StackPanel>(panel, group, name);
+        if (row.Children.Count != 3 || row.Children[button] is not Button control)
+        {
+            throw new InvalidOperationException(name);
+        }
+
+        return control;
     }
 }
