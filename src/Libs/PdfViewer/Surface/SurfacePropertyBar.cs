@@ -1,7 +1,5 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using Common.Core;
 using PdfViewer.Surface;
 
@@ -21,25 +19,6 @@ internal sealed class SurfacePropertyBar
     private readonly CalloutPropertyBar _calloutBar;
     private readonly HighlightPropertyBar _highlightBar;
     private readonly StrikePropertyBar _strikeBar;
-    private readonly TextBox _calloutFontSizeBox;
-    private readonly TextBox _calloutFillOpacityBox;
-    private readonly TextBox _calloutBorderThicknessBox;
-    private readonly Button _calloutTextColor;
-    private readonly Line _calloutTextColorMark;
-    private readonly Brush _calloutTextColorBorder;
-    private readonly Button _calloutBorderColor;
-    private readonly Line _calloutBorderColorMark;
-    private readonly Brush _calloutBorderColorBorder;
-    private readonly Button _calloutFillColor;
-    private readonly Line _calloutFillColorMark;
-    private readonly Brush _calloutFillColorBorder;
-    private readonly Button _calloutBoldButton;
-    private readonly Button _calloutItalicButton;
-    private readonly Button _calloutUnderlineButton;
-    private readonly Button _calloutAlignLeftButton;
-    private readonly Button _calloutAlignCenterButton;
-    private readonly Button _calloutAlignRightButton;
-    private readonly ComboBox _calloutVerticalAlignmentBox;
     private bool _refreshing;
 
     public SurfacePropertyBar(
@@ -97,48 +76,18 @@ internal sealed class SurfacePropertyBar
             OnRectCloudInvert);
         _highlightBar.Attach(OnHighlightColor, OnHighlightOpacity);
         _strikeBar.Attach(OnStrikeColor, OnStrikeThickness);
-        _calloutTextColor = Required<Button>(_calloutBar, "TextColorSwatch");
-        _calloutTextColorMark = Required<Line>(_calloutBar, "TextColorSwatchTransparentMark");
-        _calloutTextColorBorder = _calloutTextColor.BorderBrush;
-        _calloutFontSizeBox = Required<TextBox>(_calloutBar, "FontSizeBox");
-        _calloutBoldButton = Required<Button>(_calloutBar, "BoldButton");
-        _calloutItalicButton = Required<Button>(_calloutBar, "ItalicButton");
-        _calloutUnderlineButton = Required<Button>(_calloutBar, "UnderlineButton");
-        _calloutAlignLeftButton = Required<Button>(_calloutBar, "AlignLeftButton");
-        _calloutAlignCenterButton = Required<Button>(_calloutBar, "AlignCenterButton");
-        _calloutAlignRightButton = Required<Button>(_calloutBar, "AlignRightButton");
-        _calloutVerticalAlignmentBox = Required<ComboBox>(_calloutBar, "VerticalAlignmentBox");
-        _calloutBorderColor = Required<Button>(_calloutBar, "BorderColorSwatch");
-        _calloutBorderColorMark = Required<Line>(_calloutBar, "BorderColorSwatchTransparentMark");
-        _calloutBorderColorBorder = _calloutBorderColor.BorderBrush;
-        _calloutBorderThicknessBox = Required<TextBox>(_calloutBar, "BorderThicknessBox");
-        _calloutFillColor = Required<Button>(_calloutBar, "FillColorSwatch");
-        _calloutFillColorMark = Required<Line>(_calloutBar, "FillColorSwatchTransparentMark");
-        _calloutFillColorBorder = _calloutFillColor.BorderBrush;
-        _calloutFillOpacityBox = Required<TextBox>(_calloutBar, "FillOpacityBox");
-        _calloutFontSizeBox.LostFocus += OnFontSize;
-        _calloutFillColor.Click += OnFillColor;
-        _calloutBorderColor.Click += OnCalloutBorderColor;
-        _calloutTextColor.Click += OnCalloutTextColor;
-        _calloutFillOpacityBox.LostFocus += OnFillOpacity;
-        _calloutBorderThicknessBox.LostFocus += OnBorderThickness;
-        _calloutBoldButton.Click += OnCalloutBold;
-        _calloutItalicButton.Click += OnCalloutItalic;
-        _calloutUnderlineButton.Click += OnCalloutUnderline;
-        _calloutAlignLeftButton.Click += OnCalloutAlign;
-        _calloutAlignCenterButton.Click += OnCalloutAlign;
-        _calloutAlignRightButton.Click += OnCalloutAlign;
-        _calloutVerticalAlignmentBox.SelectionChanged += OnCalloutVerticalAlignment;
-        foreach (var box in new[]
-        {
-            _calloutFontSizeBox,
-            _calloutFillOpacityBox,
-            _calloutBorderThicknessBox
-        })
-        {
-            PropertyNumericEnter.Attach(box);
-            PropertyTextSelect.Attach(box);
-        }
+        _calloutBar.Attach(
+            OnCalloutTextColor,
+            OnCalloutFontSize,
+            OnCalloutBold,
+            OnCalloutItalic,
+            OnCalloutUnderline,
+            OnCalloutAlign,
+            OnCalloutVerticalAlignment,
+            OnCalloutBorderColor,
+            OnCalloutBorderThickness,
+            OnCalloutFillColor,
+            OnCalloutFillOpacity);
     }
 
     public void Show()
@@ -188,13 +137,16 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
             {
                 _calloutBar.Visibility = Visibility.Visible;
-                PropertyBarColor.Show(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, callout.Text);
-                PropertyBarColor.Show(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, callout.Border);
-                PropertyBarColor.Show(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, callout.Fill);
-                _calloutFontSizeBox.Text = InvariantNumber.Text(calloutSize);
-                _calloutFillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
-                _calloutBorderThicknessBox.Text = InvariantNumber.Text(callout.Thickness);
-                ShowVertical(_calloutVerticalAlignmentBox);
+                _calloutBar.ShowTextColor(callout.Text);
+                _calloutBar.ShowBorderColor(callout.Border);
+                _calloutBar.ShowFill(callout.Fill, callout.FillOpacity);
+                _calloutBar.ShowFontSize(calloutSize);
+                _calloutBar.ShowBorderThickness(callout.Thickness);
+                if (_view.TryViewTextStyle(_page(), _active(), out _, out _, out _, out _, out var calloutVertical))
+                {
+                    _calloutBar.ShowVertical(calloutVertical);
+                }
+
                 return;
             }
 
@@ -317,40 +269,40 @@ internal sealed class SurfacePropertyBar
         _typewriterBar.OpenColor(color, chosen => CommitTextColor(fontSize, chosen));
     }
 
-    private void OnCalloutBorderColor(object sender, RoutedEventArgs e)
+    private void OnCalloutBorderColor()
     {
         if (_refreshing || !_view.TryViewCallout(_page(), _active(), out _, out var callout))
         {
             return;
         }
 
-        PropertyBarColor.Open(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, callout.Border, chosen =>
+        _calloutBar.OpenBorderColor(callout.Border, chosen =>
         {
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
         });
     }
 
-    private void OnCalloutTextColor(object sender, RoutedEventArgs e)
+    private void OnCalloutTextColor()
     {
         if (_refreshing || !_view.TryViewCallout(_page(), _active(), out _, out var callout))
         {
             return;
         }
 
-        PropertyBarColor.Open(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, callout.Text, chosen =>
+        _calloutBar.OpenTextColor(callout.Text, chosen =>
         {
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
         });
     }
 
-    private void OnFillColor(object sender, RoutedEventArgs e)
+    private void OnCalloutFillColor()
     {
         if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
         {
             return;
         }
 
-        PropertyBarColor.Open(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, fill, chosen =>
+        _calloutBar.OpenFillColor(fill, chosen =>
         {
             _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
         });
@@ -379,14 +331,14 @@ internal sealed class SurfacePropertyBar
         _textBoxBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
     }
 
-    private async void OnFillOpacity(object sender, RoutedEventArgs e)
+    private async Task OnCalloutFillOpacity()
     {
         if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_calloutFillOpacityBox.Text, out var entered) || !SurfaceCallout.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(_calloutBar.FillOpacityText, out var entered) || !SurfaceCallout.IsOpacity(entered))
         {
             Show();
             return;
@@ -494,14 +446,14 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.InvertAsync(_page(), _active(), !invert));
     }
 
-    private async void OnBorderThickness(object sender, RoutedEventArgs e)
+    private async Task OnCalloutBorderThickness()
     {
         if (_refreshing || !_view.TryViewBorderThickness(_page(), _active(), out var thickness))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_calloutBorderThicknessBox.Text, out var entered) || !SurfaceStroke.IsThickness(entered))
+        if (!InvariantNumber.TryRead(_calloutBar.BorderThicknessText, out var entered) || !SurfaceStroke.IsThickness(entered))
         {
             Show();
             return;
@@ -557,14 +509,14 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.HighlightOpacityAsync(_page(), _active(), entered));
     }
 
-    private async void OnFontSize(object sender, RoutedEventArgs e)
+    private async Task OnCalloutFontSize()
     {
         if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_calloutFontSizeBox.Text, out var entered) || !SurfaceText.IsFontSize(entered))
+        if (!InvariantNumber.TryRead(_calloutBar.FontSizeText, out var entered) || !SurfaceText.IsFontSize(entered))
         {
             Show();
             return;
@@ -667,16 +619,6 @@ internal sealed class SurfacePropertyBar
         _strikeBar.Visibility = Visibility.Collapsed;
     }
 
-    private void ShowVertical(ComboBox box)
-    {
-        if (!_view.TryViewTextStyle(_page(), _active(), out _, out _, out _, out _, out var vertical))
-        {
-            return;
-        }
-
-        PropertyComboAlignment.Select(box, vertical.ToString());
-    }
-
     private async Task OnTextBoxBold()
     {
         await CommitTextBoxStyleAsync(true, false, false, null);
@@ -702,43 +644,32 @@ internal sealed class SurfacePropertyBar
         await CommitTextBoxStyleAsync(false, false, false, null);
     }
 
-    private async void OnCalloutBold(object sender, RoutedEventArgs e)
+    private async Task OnCalloutBold()
     {
-        await CommitIconStyleAsync(_calloutVerticalAlignmentBox, true, false, false, null);
+        await CommitCalloutStyleAsync(true, false, false, null);
     }
 
-    private async void OnCalloutItalic(object sender, RoutedEventArgs e)
+    private async Task OnCalloutItalic()
     {
-        await CommitIconStyleAsync(_calloutVerticalAlignmentBox, false, true, false, null);
+        await CommitCalloutStyleAsync(false, true, false, null);
     }
 
-    private async void OnCalloutUnderline(object sender, RoutedEventArgs e)
+    private async Task OnCalloutUnderline()
     {
-        await CommitIconStyleAsync(_calloutVerticalAlignmentBox, false, false, true, null);
+        await CommitCalloutStyleAsync(false, false, true, null);
     }
 
-    private async void OnCalloutAlign(object sender, RoutedEventArgs e)
+    private async Task OnCalloutAlign(HorizontalAlignment? horizontal)
     {
-        await CommitIconStyleAsync(
-            _calloutVerticalAlignmentBox,
-            false,
-            false,
-            false,
-            PropertyBarAlign.Read(sender, _calloutAlignLeftButton, _calloutAlignCenterButton, _calloutAlignRightButton));
+        await CommitCalloutStyleAsync(false, false, false, horizontal);
     }
 
-    private async void OnCalloutVerticalAlignment(object sender, SelectionChangedEventArgs e)
+    private async Task OnCalloutVerticalAlignment()
     {
-        if (e.RemovedItems.Count == 0)
-        {
-            return;
-        }
-
-        await CommitIconStyleAsync(_calloutVerticalAlignmentBox, false, false, false, null);
+        await CommitCalloutStyleAsync(false, false, false, null);
     }
 
-    private async Task CommitIconStyleAsync(
-        ComboBox verticalBox,
+    private async Task CommitCalloutStyleAsync(
         bool toggleBold,
         bool toggleItalic,
         bool toggleUnderline,
@@ -753,7 +684,7 @@ internal sealed class SurfacePropertyBar
         var nextItalic = toggleItalic ? !italic : italic;
         var nextUnderline = toggleUnderline ? !underline : underline;
         var nextHorizontal = horizontal ?? currentHorizontal;
-        var nextVertical = PropertyComboAlignment.TryRead(verticalBox, out VerticalAlignment readVertical)
+        var nextVertical = _calloutBar.TryReadVertical(out var readVertical)
             ? readVertical
             : vertical;
         if (nextBold == bold
