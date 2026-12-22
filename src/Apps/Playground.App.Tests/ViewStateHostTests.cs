@@ -189,7 +189,7 @@ public sealed class ViewStateHostTests
     }
 
     [Fact]
-    public void Pan_or_zoom_updates_the_other_pane_when_both_show_the_same_page()
+    public void Pan_or_zoom_leaves_the_other_pane_unchanged_when_both_show_the_same_page()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -218,6 +218,8 @@ public sealed class ViewStateHostTests
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var otherZoom = second.Zoom();
+                    var otherCenter = second.Center();
                     primary.ZoomIn();
                     primary.SetHand(true);
                     primary.Press(new Point(8, 6), 1);
@@ -225,9 +227,11 @@ public sealed class ViewStateHostTests
                     primary.Release(new Point(28, 26));
                     Assert.True(session.Views.TryGet(1, out var written));
                     Assert.Equal(written.Scale, primary.Zoom());
-                    Assert.Equal(written.Scale, second.Zoom());
-                    Assert.Equal(written.Center.X, second.Center().X, 3);
-                    Assert.Equal(written.Center.Y, second.Center().Y, 3);
+                    Assert.Equal(written.Center.X, primary.Center().X, 3);
+                    Assert.Equal(written.Center.Y, primary.Center().Y, 3);
+                    Assert.Equal(otherZoom, second.Zoom());
+                    Assert.Equal(otherCenter.X, second.Center().X, 3);
+                    Assert.Equal(otherCenter.Y, second.Center().Y, 3);
                 }
                 finally
                 {
@@ -278,17 +282,21 @@ public sealed class ViewStateHostTests
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered && second.Zoom() > 0);
                     var historicalZoom = second.Zoom();
                     var historicalCenter = second.Center();
+                    var otherZoom = primary.Zoom();
+                    var otherCenter = primary.Center();
                     second.ZoomIn();
                     Assert.True(session.Views.TryGet(1, out var saved));
-                    Assert.Equal(saved.Scale, primary.Zoom());
+                    Assert.Equal(otherZoom, primary.Zoom());
+                    Assert.Equal(otherCenter.X, primary.Center().X, 3);
+                    Assert.Equal(otherCenter.Y, primary.Center().Y, 3);
                     Assert.IsType<Button>(window.FindName("PreviousViewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Math.Abs(second.Zoom() - historicalZoom) < 0.001);
                     Assert.Equal(historicalZoom, second.Zoom());
                     Assert.Equal(historicalCenter.X, second.Center().X, 3);
                     Assert.Equal(historicalCenter.Y, second.Center().Y, 3);
-                    Assert.Equal(saved.Scale, primary.Zoom());
-                    Assert.Equal(saved.Center.X, primary.Center().X, 3);
-                    Assert.Equal(saved.Center.Y, primary.Center().Y, 3);
+                    Assert.Equal(otherZoom, primary.Zoom());
+                    Assert.Equal(otherCenter.X, primary.Center().X, 3);
+                    Assert.Equal(otherCenter.Y, primary.Center().Y, 3);
                     Assert.True(session.Views.TryGet(1, out var after));
                     Assert.Equal(saved, after);
                 }

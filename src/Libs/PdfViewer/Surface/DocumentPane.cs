@@ -8,7 +8,6 @@ internal sealed class DocumentPane
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private bool _quiet;
-    private bool _writing;
     private bool _hand;
     private bool _select;
     private bool _text;
@@ -283,47 +282,15 @@ internal sealed class DocumentPane
 
         if (_session is not null && _page > 0)
         {
-            _writing = true;
-            try
-            {
-                _session.Views.Write(Read());
-            }
-            finally
-            {
-                _writing = false;
-            }
+            _session.Views.Write(Read());
         }
 
         History.Push(Read());
     }
 
-    private void OnStoreChanged(int page)
-    {
-        if (_quiet || _writing || _session is null || _page < 1 || page != _page)
-        {
-            return;
-        }
-
-        ApplyView(_session);
-    }
-
     private void Bind(DocumentSession? session)
     {
-        if (ReferenceEquals(_session, session))
-        {
-            return;
-        }
-
-        if (_session is not null)
-        {
-            _session.Views.Changed -= OnStoreChanged;
-        }
-
         _session = session;
-        if (_session is not null)
-        {
-            _session.Views.Changed += OnStoreChanged;
-        }
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

@@ -1,7 +1,7 @@
-Success: Give every tool a single place to declare the cursor it wants. The existing cursor owner reads that declaration and applies it. No tool sets Cursor itself. Zoom receives its own cursor. No change to event routing, view-state ownership, markup tools’ behavior, or splitter behavior. Visible behavior of every other surface element must remain identical to the current rewrite/viewer-surface state.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/CursorHostTests.cs, src/Libs/PdfViewer.Tests/CursorTests.cs, src/Libs/PdfViewer/Assets/Cursors/zoom.cur, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/HandTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfacePointerTool.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/TextSelectTool.cs, src/Libs/PdfViewer/Surface/TypewriterTool.cs, src/Libs/PdfViewer/Surface/ZoomTool.cs
+Success: Remove live same-page view sync. A pan or zoom in one pane must not move the other pane, even when both panes show the same page. DocumentViewStates still records the view for restore-on-navigate. No change to markup tools, selection range, splitters, or cursors. Visible behavior of every other surface element must remain identical to the current rewrite/viewer-surface state.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/ViewStateHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentViewStates.cs
 Deviation: none
 Notes for next session:
-- SurfacePageView remains the only cursor apply point. Tools declare Cursor; they do not set FrameworkElement.Cursor.
-- Hand, Text Select, and Zoom declare on HandTool, TextSelectTool, and ZoomTool because those modes do not replace the attached markup tool.
-- Zoom uses Assets/Cursors/zoom.cur. Select stays Arrow, Hand stays Hand, Text Select stays IBeam, markup tools stay Cross.
+- Pan or zoom still writes DocumentViewStates for the page being shown. Other panes are not updated from that write.
+- ApplyView still restores a saved page view when a pane shows or returns to that page.
+- History restore still applies only to the restoring pane and does not write DocumentViewStates.
