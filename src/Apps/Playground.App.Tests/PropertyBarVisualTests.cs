@@ -26,9 +26,9 @@ public sealed class PropertyBarVisualTests
                 try
                 {
                     window.Show();
-                    var rectangleThickness = Assert.IsType<TextBox>(
-                        Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).FindName("ThicknessBox"));
-                    ViewerTestHost.Until(() => rectangleThickness.Text == InvariantNumber.Text(3) && rectangleThickness.IsVisible);
+                    var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+                    var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
 
                     AssertToolBar(window, "RectangleButton", "RectCloudPropertyBar", ["Border", "Fill"]);
                     Assert.Equal(

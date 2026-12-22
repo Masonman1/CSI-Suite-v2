@@ -29,7 +29,7 @@ public partial class SurfaceHostWindow : Window
     private DocumentPane? _second;
     private DocumentPane? _focus;
     private readonly SurfacePropertyBar _properties;
-    private SurfaceToolKind _kind = SurfaceToolKind.Rectangle;
+    private SurfaceToolKind _kind = SurfaceToolKind.Select;
     private Task _switching = Task.CompletedTask;
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
@@ -103,7 +103,7 @@ public partial class SurfaceHostWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
-        await SwitchToolAsync(SurfaceToolKind.Rectangle);
+        await SwitchToolAsync(SurfaceToolKind.Select);
         try
         {
             _stamps.Load();
@@ -179,6 +179,14 @@ public partial class SurfaceHostWindow : Window
             if (_primary is not null)
             {
                 await _primary.Ready;
+            }
+
+            if (_session is DocumentSession shown && _primary is DocumentPane pane)
+            {
+                UpdateLayout();
+                pane.ShowFitted(shown);
+                pane.History.Clear();
+                pane.History.Push(pane.Read());
             }
 
             EnableNavigation();

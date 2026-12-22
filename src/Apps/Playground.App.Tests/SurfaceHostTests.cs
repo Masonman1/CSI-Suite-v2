@@ -46,6 +46,9 @@ public sealed class SurfaceHostTests
                     var color = Assert.IsType<Button>(rectCloudBar.FindName("ColorSwatch"));
                     var thickness = RectCloudThickness(window);
                     window.Show();
+                    WaitForSelect(window);
+                    Assert.Equal(Visibility.Collapsed, rectCloudBar.Visibility);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
                     Assert.Equal(Visibility.Visible, rectCloudBar.Visibility);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar")).Visibility);
@@ -144,8 +147,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     window.UpdateLayout();
                     var padding = Assert.IsType<Thickness>(window.FindResource("App.BarPadding"));
                     var markupButton = Assert.IsType<Button>(window.FindName("TypewriterButton"));
@@ -199,8 +201,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     var fontSize = TextBoxFontSize(textBoxBar);
@@ -265,8 +266,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -288,18 +288,18 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(18)
                         && SavedThickness(settings, "Surface.TextBox.FontSize", InvariantNumber.Text(18)), 10000);
 
-                    view.Press(new Point(40, 50), 1);
-                    view.Release(new Point(40, 50));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 50)));
                     Assert.Empty(session.Markup.Items);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(Visibility.Visible, textBoxBar.Visibility);
 
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(120, 110));
-                    view.Release(new Point(220, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 110)));
+                    view.Release(ViewPoint(view, new Point(220, 160)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     var box = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
-                    Assert.Equal(new Rect(new Point(40, 50), new Point(220, 160)), box.Bounds);
+                    AssertRect(new Rect(new Point(40, 50), new Point(220, 160)), box.Bounds);
                     Assert.Equal(18, box.FontSize);
                     Assert.Same(box, session.Pages[1].Selected);
                     var editor = FindTypewriterEditor(window);
@@ -323,9 +323,9 @@ public sealed class SurfaceHostTests
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && ReferenceEquals(textButton.Background, activeTool));
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(90, 240));
-                    view.Release(new Point(180, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 240)));
+                    view.Release(ViewPoint(view, new Point(180, 280)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -371,8 +371,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -388,12 +387,12 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && fontSize.Text == InvariantNumber.Text(12)
                         && ReferenceEquals(textButton.Background, activeTool));
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(120, 110));
-                    view.Release(new Point(220, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 110)));
+                    view.Release(ViewPoint(view, new Point(220, 160)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Keep";
-                    view.Press(new Point(300, 300), 1);
+                    view.Press(ViewPoint(view, new Point(300, 300)), 1);
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
                     var kept = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal("Keep", kept.Text);
@@ -409,8 +408,8 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     Assert.Null(session.Pages[1].Selected);
 
-                    view.Press(new Point(80, 90), 1);
-                    view.Release(new Point(80, 90));
+                    view.Press(ViewPoint(view, new Point(80, 90)), 1);
+                    view.Release(ViewPoint(view, new Point(80, 90)));
                     Assert.Same(kept, session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
@@ -420,9 +419,9 @@ public sealed class SurfaceHostTests
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && ReferenceEquals(textButton.Background, activeTool));
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(90, 240));
-                    view.Release(new Point(180, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 240)));
+                    view.Release(ViewPoint(view, new Point(180, 280)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = string.Empty;
                     RaiseKey(FindTypewriterEditor(window), Key.Escape);
@@ -433,9 +432,9 @@ public sealed class SurfaceHostTests
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && ReferenceEquals(textButton.Background, activeTool));
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(90, 240));
-                    view.Release(new Point(180, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 240)));
+                    view.Release(ViewPoint(view, new Point(180, 280)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "   ";
                     RaiseKey(FindTypewriterEditor(window), Key.Escape);
@@ -447,9 +446,9 @@ public sealed class SurfaceHostTests
                     textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && ReferenceEquals(textButton.Background, activeTool));
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(90, 240));
-                    view.Release(new Point(180, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 240)));
+                    view.Release(ViewPoint(view, new Point(180, 280)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Page";
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -493,8 +492,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -518,19 +516,19 @@ public sealed class SurfaceHostTests
 
                     var tip = new Point(40, 200);
                     var origin = new Point(180, 60);
-                    view.Press(tip, 1);
-                    view.Release(tip);
+                    view.Press(ViewPoint(view, tip), 1);
+                    view.Release(ViewPoint(view, tip));
                     Assert.Empty(session.Markup.Items);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(Visibility.Visible, calloutProperties.Visibility);
-                    view.Move(origin);
-                    view.Press(origin, 1);
-                    view.Move(new Point(origin.X + 80, origin.Y + 70));
-                    view.Release(new Point(origin.X + 80, origin.Y + 70));
+                    view.Move(ViewPoint(view, origin));
+                    view.Press(ViewPoint(view, origin), 1);
+                    view.Move(ViewPoint(view, new Point(origin.X + 80, origin.Y + 70)));
+                    view.Release(ViewPoint(view, new Point(origin.X + 80, origin.Y + 70)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
-                    Assert.Equal(tip, callout.LeaderTip(0));
-                    Assert.Equal(origin, callout.Box.TopLeft);
+                    AssertPoint(tip, callout.LeaderTip(0));
+                    AssertPoint(origin, callout.Box.TopLeft);
                     Assert.Equal(18, callout.FontSize);
                     Assert.Same(callout, session.Pages[1].Selected);
                     var editor = FindTypewriterEditor(window);
@@ -554,10 +552,10 @@ public sealed class SurfaceHostTests
                     calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
                         && ReferenceEquals(calloutButton.Background, activeTool));
-                    view.Press(new Point(40, 320), 1);
-                    view.Release(new Point(40, 320));
-                    view.Press(new Point(180, 240), 1);
-                    view.Release(new Point(180, 240));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 320)));
+                    view.Press(ViewPoint(view, new Point(180, 240)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 240)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -603,8 +601,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -620,13 +617,13 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
                         && fontSize.Text == InvariantNumber.Text(12)
                         && ReferenceEquals(calloutButton.Background, activeTool));
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(180, 60), 1);
-                    view.Release(new Point(180, 60));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(180, 60)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 60)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Keep";
-                    view.Press(new Point(300, 300), 1);
+                    view.Press(ViewPoint(view, new Point(300, 300)), 1);
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
                     var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal("Keep", kept.Text);
@@ -635,19 +632,19 @@ public sealed class SurfaceHostTests
                     var beforeTip = kept.LeaderTip(0);
                     var beforeBox = kept.Box;
                     var center = new Point(beforeBox.Left + (beforeBox.Width / 2), beforeBox.Top + (beforeBox.Height / 2));
-                    view.Press(center, 1);
-                    view.Move(center + new Vector(24, 10));
-                    view.Release(center + new Vector(24, 10));
-                    Assert.Equal(beforeTip, kept.LeaderTip(0));
-                    Assert.Equal(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
+                    view.Press(ViewPoint(view, center), 1);
+                    view.Move(ViewPoint(view, center + new Vector(24, 10)));
+                    view.Release(ViewPoint(view, center + new Vector(24, 10)));
+                    AssertPoint(beforeTip, kept.LeaderTip(0));
+                    AssertRect(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
 
                     var tip = kept.LeaderTip(0);
                     var movedTip = new Point(tip.X + 12, tip.Y + 8);
-                    view.Press(tip, 1);
-                    view.Move(movedTip);
-                    view.Release(movedTip);
-                    Assert.Equal(movedTip, kept.LeaderTip(0));
-                    Assert.Equal(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
+                    view.Press(ViewPoint(view, tip), 1);
+                    view.Move(ViewPoint(view, movedTip));
+                    view.Release(ViewPoint(view, movedTip));
+                    AssertPoint(movedTip, kept.LeaderTip(0));
+                    AssertRect(Rect.Offset(beforeBox, new Vector(24, 10)), kept.Box);
 
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
@@ -659,8 +656,8 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     Assert.Null(session.Pages[1].Selected);
 
-                    view.Press(kept.Box.TopLeft + new Vector(20, 16), 1);
-                    view.Release(kept.Box.TopLeft + new Vector(20, 16));
+                    view.Press(ViewPoint(view, kept.Box.TopLeft + new Vector(20, 16)), 1);
+                    view.Release(ViewPoint(view, kept.Box.TopLeft + new Vector(20, 16)));
                     Assert.Same(kept, session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
@@ -670,10 +667,10 @@ public sealed class SurfaceHostTests
                     calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
                         && ReferenceEquals(calloutButton.Background, activeTool));
-                    view.Press(new Point(40, 320), 1);
-                    view.Release(new Point(40, 320));
-                    view.Press(new Point(180, 240), 1);
-                    view.Release(new Point(180, 240));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 320)));
+                    view.Press(ViewPoint(view, new Point(180, 240)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 240)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = string.Empty;
                     RaiseKey(FindTypewriterEditor(window), Key.Escape);
@@ -684,10 +681,10 @@ public sealed class SurfaceHostTests
                     calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
                         && ReferenceEquals(calloutButton.Background, activeTool));
-                    view.Press(new Point(40, 320), 1);
-                    view.Release(new Point(40, 320));
-                    view.Press(new Point(180, 240), 1);
-                    view.Release(new Point(180, 240));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 320)));
+                    view.Press(ViewPoint(view, new Point(180, 240)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 240)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "   ";
                     RaiseKey(FindTypewriterEditor(window), Key.Escape);
@@ -699,10 +696,10 @@ public sealed class SurfaceHostTests
                     calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
                         && ReferenceEquals(calloutButton.Background, activeTool));
-                    view.Press(new Point(40, 320), 1);
-                    view.Release(new Point(40, 320));
-                    view.Press(new Point(180, 240), 1);
-                    view.Release(new Point(180, 240));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 320)));
+                    view.Press(ViewPoint(view, new Point(180, 240)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 240)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Page";
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -746,8 +743,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -766,7 +762,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => fontSize.Text == InvariantNumber.Text(18)
                         && SavedThickness(settings, "Surface.Typewriter.FontSize", InvariantNumber.Text(18)), 10000);
 
-                    view.Press(new Point(90, 140), 1);
+                    view.Press(ViewPoint(view, new Point(90, 140)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     var editor = FindTypewriterEditor(window);
                     Assert.True(editor.IsVisible);
@@ -790,12 +786,12 @@ public sealed class SurfaceHostTests
                     Assert.True(editor.ActualHeight >= emptyHeight);
                     Assert.True(editor.ActualWidth >= editor.FontSize * 4);
 
-                    view.Press(new Point(180, 160), 1);
+                    view.Press(ViewPoint(view, new Point(180, 160)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing && session.Markup.Items.Count == 1);
                     var first = Assert.IsType<TypewriterMarkup>(session.Markup.Items[0]);
                     Assert.Equal("Hello", first.Text);
                     Assert.Equal(18, first.FontSize);
-                    Assert.Equal(new Point(90, 140), first.Insertion);
+                    AssertPoint(new Point(90, 140), first.Insertion);
                     var next = FindTypewriterEditor(window);
                     next.Text = "There";
                     ViewerTestHost.Until(() => next.IsKeyboardFocused);
@@ -813,7 +809,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Gone";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -859,8 +855,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -873,7 +868,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible
                         && fontSize.Text == InvariantNumber.Text(12));
-                    view.Press(new Point(90, 140), 1);
+                    view.Press(ViewPoint(view, new Point(90, 140)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Keep";
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -889,7 +884,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "   ";
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -907,11 +902,11 @@ public sealed class SurfaceHostTests
                     Activate(view);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
-                    view.Press(new Point(50, 220), 1);
+                    view.Press(ViewPoint(view, new Point(50, 220)), 1);
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     FindTypewriterEditor(window).Text = "Split";
                     Activate(second);
-                    second.Press(new Point(40, 40), 1);
+                    second.Press(ViewPoint(second, new Point(40, 40)), 1);
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(2, session.Pages[1].Layer.Items.Count);
@@ -948,12 +943,14 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     var callout = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
                     var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    Assert.Equal(Visibility.Collapsed, stroke.Visibility);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
                     HostStampLibrary.Open(path).Add("Mark", HostStampPng());
@@ -1002,8 +999,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1025,11 +1021,11 @@ public sealed class SurfaceHostTests
                     HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
                     ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
-                    view.Move(new Point(120, 110));
+                    view.Move(ViewPoint(view, new Point(120, 110)));
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
                     Assert.Empty(session.Pages[1].Layer.Items);
-                    view.Press(new Point(120, 110), 1);
-                    view.Release(new Point(120, 110));
+                    view.Press(ViewPoint(view, new Point(120, 110)), 1);
+                    view.Release(ViewPoint(view, new Point(120, 110)));
                     var stamp = Assert.IsType<PdfViewer.Surface.StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Same(stamp, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -1042,9 +1038,9 @@ public sealed class SurfaceHostTests
                     Assert.Same(stamp, session.Pages[1].Layer.HitTest(outer));
                     var opposite = stamp.Bounds.BottomRight;
                     var resized = new Point(stamp.Bounds.Left + 10, stamp.Bounds.Top + 8);
-                    view.Press(stamp.Bounds.TopLeft, 1);
-                    view.Move(resized);
-                    view.Release(resized);
+                    view.Press(ViewPoint(view, stamp.Bounds.TopLeft), 1);
+                    view.Move(ViewPoint(view, resized));
+                    view.Release(ViewPoint(view, resized));
                     Assert.Equal(resized.X, stamp.Bounds.Left, 3);
                     Assert.Equal(resized.Y, stamp.Bounds.Top, 3);
                     Assert.Equal(opposite.X, stamp.Bounds.Right, 3);
@@ -1056,18 +1052,18 @@ public sealed class SurfaceHostTests
                     Assert.True(stamp.HitsHandle(rest));
                     Assert.Same(stamp, session.Pages[1].Layer.HitTest(rest));
                     var turned = new Point(center.X + (center.Y - rest.Y), center.Y);
-                    view.Press(rest, 1);
-                    view.Move(turned);
-                    view.Release(turned);
+                    view.Press(ViewPoint(view, rest), 1);
+                    view.Move(ViewPoint(view, turned));
+                    view.Release(ViewPoint(view, turned));
                     Assert.Equal(90, stamp.Angle, 3);
                     Assert.Same(stamp, session.Pages[1].Selected);
 
                     var body = SurfaceRotation.Center(stamp.Bounds);
                     var moved = body + new Vector(16, 12);
                     var before = stamp.Bounds;
-                    view.Press(body, 1);
-                    view.Move(moved);
-                    view.Release(moved);
+                    view.Press(ViewPoint(view, body), 1);
+                    view.Move(ViewPoint(view, moved));
+                    view.Release(ViewPoint(view, moved));
                     Assert.Equal(before.X + 16, stamp.Bounds.X, 3);
                     Assert.Equal(before.Y + 12, stamp.Bounds.Y, 3);
                     Assert.Equal(before.Width, stamp.Bounds.Width, 3);
@@ -1081,18 +1077,18 @@ public sealed class SurfaceHostTests
 
                     ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
-                    view.Press(new Point(220, 180), 1);
-                    view.Release(new Point(220, 180));
+                    view.Press(ViewPoint(view, new Point(220, 180)), 1);
+                    view.Release(ViewPoint(view, new Point(220, 180)));
                     var second = Assert.IsType<PdfViewer.Surface.StampMarkup>(session.Pages[1].Layer.Items[1]);
                     Assert.Same(second, session.Pages[1].Selected);
-                    view.Press(new Point(8, 8), 1);
-                    view.Release(new Point(8, 8));
+                    view.Press(ViewPoint(view, new Point(8, 8)), 1);
+                    view.Release(ViewPoint(view, new Point(8, 8)));
                     Assert.Null(session.Pages[1].Selected);
 
                     ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
-                    view.Press(new Point(300, 220), 1);
-                    view.Release(new Point(300, 220));
+                    view.Press(ViewPoint(view, new Point(300, 220)), 1);
+                    view.Release(ViewPoint(view, new Point(300, 220)));
                     Assert.Equal(3, session.Pages[1].Layer.Items.Count);
                     Assert.NotNull(session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1101,8 +1097,8 @@ public sealed class SurfaceHostTests
 
                     ChooseStamp(window, "Mark");
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
-                    view.Press(new Point(360, 260), 1);
-                    view.Release(new Point(360, 260));
+                    view.Press(ViewPoint(view, new Point(360, 260)), 1);
+                    view.Release(ViewPoint(view, new Point(360, 260)));
                     Assert.NotNull(session.Pages[1].Selected);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
@@ -1141,8 +1137,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     first.Show();
-                    var thickness = RectCloudThickness(first);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(first);
                     var stampButton = Assert.IsType<Button>(first.FindName("StampButton"));
                     stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var empty = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
@@ -1168,8 +1163,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     second.Show();
-                    var thickness = RectCloudThickness(second);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(second);
                     var stampButton = Assert.IsType<Button>(second.FindName("StampButton"));
                     stampButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var menu = Assert.IsType<ContextMenu>(stampButton.ContextMenu);
@@ -1211,8 +1205,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
@@ -1265,8 +1258,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -1339,12 +1331,13 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
                     window.UpdateLayout();
                     var height = bar.ActualHeight;
                     var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
                     var fillOpacity = Assert.IsType<TextBox>(rectCloudBar.FindName("FillOpacityBox"));
                     var scallopGroup = Assert.IsType<StackPanel>(rectCloudBar.FindName("ScallopGroup"));
                     Assert.Equal(Visibility.Visible, rectCloudBar.Visibility);
@@ -1460,8 +1453,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible
@@ -1557,8 +1549,14 @@ public sealed class SurfaceHostTests
                         1);
                     Assert.Null(FindLabel(typewriterBar, "Border"));
                     Assert.Null(FindLabel(typewriterBar, "Fill"));
-                    Assert.NotNull(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Border"));
-                    Assert.NotNull(FindLabel(Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")), "Fill"));
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    Assert.NotNull(FindLabel(rectCloudBar, "Border"));
+                    Assert.NotNull(FindLabel(rectCloudBar, "Fill"));
+                    Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
                     Assert.Equal(controlHeight, Assert.IsType<ComboBox>(textBoxBar.FindName("FontBox")).ActualHeight);
                     Assert.Equal(controlHeight, TextBoxFontSize(textBoxBar).ActualHeight);
                     Assert.Equal(controlHeight, Assert.IsType<Button>(textBoxBar.FindName("BoldButton")).ActualHeight);
@@ -1649,10 +1647,11 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    var thickness = RectCloudThickness(window);
                     window.UpdateLayout();
                     var controlHeight = Assert.IsType<double>(window.FindResource("App.PropertyControlHeight"));
                     var labelFontSize = Assert.IsType<double>(window.FindResource("App.MarkupLabelFontSize"));
@@ -1749,8 +1748,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
@@ -1788,8 +1786,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
@@ -1827,8 +1824,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TypewriterButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var typewriterBar = Assert.IsType<TypewriterPropertyBar>(window.FindName("TypewriterPropertyBar"));
                     ViewerTestHost.Until(() => typewriterBar.Visibility == Visibility.Visible);
@@ -1874,8 +1870,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
@@ -1926,9 +1921,11 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    var thickness = RectCloudThickness(window);
                     AssertFillPercent(rectCloudBar);
 
                     var fill = Assert.IsType<Button>(rectCloudBar.FindName("FillColorSwatch"));
@@ -2061,6 +2058,8 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
+                    WaitForSelect(window);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var thickness = RectCloudThickness(window);
                     ViewerTestHost.Until(() => thickness.IsVisible && thickness.Text.Length > 0);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).Focus();
@@ -2112,8 +2111,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2124,9 +2122,9 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(120, 110));
-                    view.Release(new Point(220, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 110)));
+                    view.Release(ViewPoint(view, new Point(220, 160)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
                     var box = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Markup.Items));
                     var editor = FindTypewriterEditor(window);
@@ -2197,13 +2195,13 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var highlight = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var stroke = Assert.IsType<StrikePropertyBar>(window.FindName("StrikePropertyBar"));
                     var text = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
                     var callout = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
                     Assert.IsType<Button>(window.FindName("StrikeThroughButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var thickness = Assert.IsType<TextBox>(stroke.FindName("ThicknessBox"));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible
                         && thickness.Text == InvariantNumber.Text(SurfaceStroke.FallbackThickness));
                     Assert.Equal(Visibility.Collapsed, highlight.Visibility);
@@ -2242,8 +2240,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2325,8 +2322,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2435,8 +2431,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2506,8 +2501,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2516,10 +2510,12 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var bar = Assert.IsType<Border>(window.FindName("PropertiesBar"));
                     var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
 
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(90, 100));
-                    view.Release(new Point(140, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 100)));
+                    view.Release(ViewPoint(view, new Point(140, 160)));
                     var markup = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
                     window.UpdateLayout();
                     var zoom = view.Zoom();
@@ -2533,15 +2529,15 @@ public sealed class SurfaceHostTests
                         Assert.Equal(Visibility.Visible, bar.Visibility);
                         Assert.True(bar.ActualHeight > 0);
                         Assert.Equal(zoom, view.Zoom());
-                        Assert.Equal(bounds, markup.Bounds);
+                        AssertRect(bounds, markup.Bounds);
                     }
 
                     Assert.IsType<Button>(window.FindName("NavSelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     AssertFixed();
                     var center = new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
-                    view.Press(center, 1);
-                    view.Release(center);
+                    view.Press(ViewPoint(view, center), 1);
+                    view.Release(ViewPoint(view, center));
                     Assert.Same(markup, session.Pages[1].Selected);
                     AssertFixed();
 
@@ -2707,8 +2703,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(string.Empty, field.Text);
                     Assert.Equal(string.Empty, label.Text);
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2772,8 +2767,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(string.Empty, label.Text);
                     Assert.False(save.IsEnabled);
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.LoadSampleAsync();
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2783,6 +2777,26 @@ public sealed class SurfaceHostTests
                     Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
                     Assert.True(save.IsEnabled);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0 && session.Pages[1].IsRendered);
+                    using var vector = new VectorPage();
+                    vector.Open(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+                    Assert.True(vector.TryPage(1, out _, out var size));
+                    var zoom = view.Zoom();
+                    var fittedWidth = zoom * size.Width;
+                    var fittedHeight = zoom * size.Height;
+                    Assert.True(fittedWidth <= view.RenderSize.Width + 1);
+                    Assert.True(fittedHeight <= view.RenderSize.Height + 1);
+                    Assert.True(Math.Abs(fittedWidth - view.RenderSize.Width) < 1.5
+                        || Math.Abs(fittedHeight - view.RenderSize.Height) < 1.5);
+                    var camera = view.Camera();
+                    Assert.Equal((view.RenderSize.Width - fittedWidth) / 2, camera.PanX, 3);
+                    Assert.Equal((view.RenderSize.Height - fittedHeight) / 2, camera.PanY, 3);
+                    var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    Assert.True(ReferenceEquals(select.Background, activeTool));
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
                 }
                 finally
                 {
@@ -2816,8 +2830,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -2828,7 +2841,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(3, list.Items.Count);
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 3", label.Text);
-                    Assert.Equal(Visibility.Visible, stroke.Visibility);
+                    Assert.Equal(Visibility.Collapsed, stroke.Visibility);
                     list.SelectedIndex = 2;
                     Assert.Equal("3", field.Text);
                     Assert.Equal("/ 3", label.Text);
@@ -2895,8 +2908,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     var pulsed = false;
                     window.Dispatcher.BeginInvoke(() => pulsed = true);
@@ -2945,8 +2957,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 20000);
                     opening.GetAwaiter().GetResult();
@@ -3047,8 +3058,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3101,8 +3111,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3172,8 +3181,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3250,8 +3258,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3313,8 +3320,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3373,8 +3379,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3430,8 +3435,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     Assert.Null(window.FindName("RenderModeBar"));
                     Assert.Null(window.FindName("RenderModeButton"));
                     Assert.Null(window.FindName("BitmapDpiSpinner"));
@@ -3504,8 +3508,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3516,8 +3519,8 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
                     RaiseEscape(window);
                     Assert.False(session.Pages[1].Pending);
@@ -3525,8 +3528,8 @@ public sealed class SurfaceHostTests
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Overlay.Children);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
                     RaiseEscape(window);
                     Assert.False(session.Pages[1].Pending);
@@ -3534,33 +3537,33 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Empty(session.Markup.Items);
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(90, 100));
-                    view.Release(new Point(140, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 100)));
+                    view.Release(ViewPoint(view, new Point(140, 160)));
                     var committed = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Same(committed, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
-                    view.Press(new Point(200, 40), 1);
-                    view.Release(new Point(200, 40));
+                    view.Press(ViewPoint(view, new Point(200, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(200, 40)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.False(session.Pages[2].Pending);
                     Assert.Null(session.Pages[2].Selected);
-                    view.Press(new Point(40, 40), 1);
-                    view.Move(new Point(120, 100));
-                    view.Release(new Point(140, 160));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 100)));
+                    view.Release(ViewPoint(view, new Point(140, 160)));
                     Assert.Single(session.Markup.Items);
 
                     Assert.IsType<Button>(window.FindName("TextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -3568,8 +3571,8 @@ public sealed class SurfaceHostTests
                     var fontSize = TextBoxFontSize(textBoxBar);
                     ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible
                         && fontSize.Text == InvariantNumber.Text(12));
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(90, 90));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 90)));
                     Assert.NotEmpty(session.Pages[2].Overlay.Children);
                     view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
                     {
@@ -3580,9 +3583,9 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[2].Overlay.Children);
                     Assert.Null(session.Pages[2].Selected);
                     Assert.False(session.Pages[2].IsEditing);
-                    view.Press(new Point(40, 50), 1);
-                    view.Move(new Point(120, 120));
-                    view.Release(new Point(180, 160));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 120)));
+                    view.Release(ViewPoint(view, new Point(180, 160)));
                     Assert.Single(session.Markup.Items);
                     Assert.False(session.Pages[2].IsEditing);
                 }
@@ -3620,8 +3623,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3634,98 +3636,98 @@ public sealed class SurfaceHostTests
 
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var line = Assert.IsType<LineMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     var start = line.Start;
                     var end = line.End;
 
                     var escaped = start + new Vector(24, 16);
-                    view.Press(start, 1);
-                    view.Move(escaped);
-                    Assert.Equal(escaped, line.Start);
-                    Assert.Equal(end, line.End);
+                    view.Press(ViewPoint(view, start), 1);
+                    view.Move(ViewPoint(view, escaped));
+                    AssertPoint(escaped, line.Start);
+                    AssertPoint(end, line.End);
                     RaiseEscape(window);
-                    view.Move(escaped + new Vector(18, 12));
+                    view.Move(ViewPoint(view, escaped + new Vector(18, 12)));
                     session.Pages[1].PointerMove(escaped + new Vector(18, 12));
-                    Assert.Equal(escaped, line.Start);
-                    Assert.Equal(end, line.End);
-                    view.Release(escaped);
+                    AssertPoint(escaped, line.Start);
+                    AssertPoint(end, line.End);
+                    view.Release(ViewPoint(view, escaped));
 
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
                     var switched = escaped + new Vector(12, 8);
-                    view.Press(escaped, 1);
-                    view.Move(switched);
-                    Assert.Equal(switched, line.Start);
+                    view.Press(ViewPoint(view, escaped), 1);
+                    view.Move(ViewPoint(view, switched));
+                    AssertPoint(switched, line.Start);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
-                    view.Move(switched + new Vector(10, 10));
+                    view.Move(ViewPoint(view, switched + new Vector(10, 10)));
                     session.Pages[1].PointerMove(switched + new Vector(10, 10));
-                    Assert.Equal(switched, line.Start);
-                    Assert.Equal(end, line.End);
-                    view.Release(switched);
+                    AssertPoint(switched, line.Start);
+                    AssertPoint(end, line.End);
+                    view.Release(ViewPoint(view, switched));
 
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
                     var paged = switched + new Vector(8, 14);
-                    view.Press(switched, 1);
-                    view.Move(paged);
-                    Assert.Equal(paged, line.Start);
+                    view.Press(ViewPoint(view, switched), 1);
+                    view.Move(ViewPoint(view, paged));
+                    AssertPoint(paged, line.Start);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.True(session.Pages.ContainsKey(1));
                     session.Pages[1].PointerMove(paged + new Vector(16, 10));
-                    Assert.Equal(paged, line.Start);
-                    Assert.Equal(end, line.End);
+                    AssertPoint(paged, line.Start);
+                    AssertPoint(end, line.End);
 
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var controlled = paged + new Vector(10, 6);
-                    view.Press(paged, 1);
-                    view.Move(controlled);
-                    Assert.Equal(controlled, line.Start);
+                    view.Press(ViewPoint(view, paged), 1);
+                    view.Move(ViewPoint(view, controlled));
+                    AssertPoint(controlled, line.Start);
                     field.Text = "2";
                     field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     Assert.Equal("2", field.Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.True(session.Pages.ContainsKey(1));
                     session.Pages[1].PointerMove(controlled + new Vector(14, 8));
-                    Assert.Equal(controlled, line.Start);
-                    Assert.Equal(end, line.End);
+                    AssertPoint(controlled, line.Start);
+                    AssertPoint(end, line.End);
 
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", field.Text);
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     var lost = controlled + new Vector(6, 12);
-                    view.Press(controlled, 1);
-                    view.Move(lost);
-                    Assert.Equal(lost, line.Start);
+                    view.Press(ViewPoint(view, controlled), 1);
+                    view.Move(ViewPoint(view, lost));
+                    AssertPoint(lost, line.Start);
                     view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
                     {
                         RoutedEvent = Mouse.LostMouseCaptureEvent
                     });
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    view.Move(lost + new Vector(12, 12));
+                    view.Move(ViewPoint(view, lost + new Vector(12, 12)));
                     session.Pages[1].PointerMove(lost + new Vector(12, 12));
-                    Assert.Equal(lost, line.Start);
-                    Assert.Equal(end, line.End);
+                    AssertPoint(lost, line.Start);
+                    AssertPoint(end, line.End);
 
-                    view.Press(lost, 1);
+                    view.Press(ViewPoint(view, lost), 1);
                     var completed = lost + new Vector(8, -4);
-                    view.Move(completed);
-                    view.Release(completed);
-                    Assert.Equal(completed, line.Start);
-                    Assert.Equal(end, line.End);
-                    view.Move(completed + new Vector(20, 20));
+                    view.Move(ViewPoint(view, completed));
+                    view.Release(ViewPoint(view, completed));
+                    AssertPoint(completed, line.Start);
+                    AssertPoint(end, line.End);
+                    view.Move(ViewPoint(view, completed + new Vector(20, 20)));
                     session.Pages[1].PointerMove(completed + new Vector(20, 20));
-                    Assert.Equal(completed, line.Start);
-                    Assert.Equal(end, line.End);
+                    AssertPoint(completed, line.Start);
+                    AssertPoint(end, line.End);
                 }
                 finally
                 {
@@ -3760,8 +3762,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3774,18 +3775,18 @@ public sealed class SurfaceHostTests
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    thickness = ShapeThickness(window);
+                    var thickness = ShapeThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Line.Thickness", InvariantNumber.Text(6)));
 
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
-                    view.Move(new Point(90, 80));
+                    view.Move(ViewPoint(view, new Point(90, 80)));
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var clicked = Assert.IsType<LineMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal(6, clicked.Thickness);
                     Assert.Same(clicked, session.Pages[1].Selected);
@@ -3798,34 +3799,34 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => clicked.Thickness == 8);
                     Assert.Equal(8, clicked.Thickness);
 
-                    view.Press(clicked.Start, 1);
-                    view.Release(clicked.Start);
+                    view.Press(ViewPoint(view, clicked.Start), 1);
+                    view.Release(ViewPoint(view, clicked.Start));
                     Assert.Same(clicked, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
-                    view.Press(new Point(8, 8), 1);
-                    view.Release(new Point(8, 8));
+                    view.Press(ViewPoint(view, new Point(8, 8)), 1);
+                    view.Release(ViewPoint(view, new Point(8, 8)));
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(80, 240));
-                    view.Release(new Point(120, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(80, 240)));
+                    view.Release(ViewPoint(view, new Point(120, 280)));
                     Assert.Single(session.Markup.Items);
 
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
                     Assert.Single(session.Markup.Items);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
 
-                    view.Press(new Point(180, 200), 1);
-                    view.Move(new Point(220, 240));
-                    view.Release(new Point(280, 300));
+                    view.Press(ViewPoint(view, new Point(180, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(220, 240)));
+                    view.Release(ViewPoint(view, new Point(280, 300)));
                     var dragged = Assert.IsType<LineMarkup>(session.Markup.Items[1]);
                     Assert.Same(dragged, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -3836,9 +3837,9 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.Equal(2, session.Markup.Items.Count);
-                    view.Press(new Point(40, 320), 1);
-                    view.Move(new Point(90, 360));
-                    view.Release(new Point(140, 400));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 360)));
+                    view.Release(ViewPoint(view, new Point(140, 400)));
                     Assert.Equal(2, session.Markup.Items.Count);
                 }
                 finally
@@ -3875,8 +3876,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3889,10 +3889,10 @@ public sealed class SurfaceHostTests
 
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var committed = Assert.IsType<LineMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Same(committed, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -3912,10 +3912,10 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(160, 280), 1);
-                    view.Release(new Point(160, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(160, 280)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 280)));
                     var second = Assert.IsType<LineMarkup>(session.Pages[1].Layer.Items[1]);
                     Assert.Same(second, session.Pages[1].Selected);
 
@@ -3958,8 +3958,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -3981,12 +3980,12 @@ public sealed class SurfaceHostTests
                     lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
 
-                    second.Press(new Point(40, 40), 1);
-                    second.Release(new Point(40, 40));
+                    second.Press(ViewPoint(second, new Point(40, 40)), 1);
+                    second.Release(ViewPoint(second, new Point(40, 40)));
                     Assert.True(session.Pages[2].Pending);
                     Activate(primary);
-                    primary.Press(new Point(50, 50), 1);
-                    primary.Release(new Point(50, 50));
+                    primary.Press(ViewPoint(primary, new Point(50, 50)), 1);
+                    primary.Release(ViewPoint(primary, new Point(50, 50)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.True(session.Pages[2].Pending);
 
@@ -4039,8 +4038,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4053,18 +4051,18 @@ public sealed class SurfaceHostTests
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    thickness = ShapeThickness(window);
+                    var thickness = ShapeThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Arrow.Thickness", InvariantNumber.Text(6)));
 
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
-                    view.Move(new Point(90, 80));
+                    view.Move(ViewPoint(view, new Point(90, 80)));
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var clicked = Assert.IsType<ArrowMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal(6, clicked.Thickness);
                     Assert.Same(clicked, session.Pages[1].Selected);
@@ -4077,34 +4075,34 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => clicked.Thickness == 8);
                     Assert.Equal(8, clicked.Thickness);
 
-                    view.Press(clicked.Start, 1);
-                    view.Release(clicked.Start);
+                    view.Press(ViewPoint(view, clicked.Start), 1);
+                    view.Release(ViewPoint(view, clicked.Start));
                     Assert.Same(clicked, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
-                    view.Press(new Point(8, 8), 1);
-                    view.Release(new Point(8, 8));
+                    view.Press(ViewPoint(view, new Point(8, 8)), 1);
+                    view.Release(ViewPoint(view, new Point(8, 8)));
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(80, 240));
-                    view.Release(new Point(120, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(80, 240)));
+                    view.Release(ViewPoint(view, new Point(120, 280)));
                     Assert.Single(session.Markup.Items);
 
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
                     Assert.Single(session.Markup.Items);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
 
-                    view.Press(new Point(180, 200), 1);
-                    view.Move(new Point(220, 240));
-                    view.Release(new Point(280, 300));
+                    view.Press(ViewPoint(view, new Point(180, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(220, 240)));
+                    view.Release(ViewPoint(view, new Point(280, 300)));
                     var dragged = Assert.IsType<ArrowMarkup>(session.Markup.Items[1]);
                     Assert.Same(dragged, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -4115,9 +4113,9 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.Equal(2, session.Markup.Items.Count);
-                    view.Press(new Point(40, 320), 1);
-                    view.Move(new Point(90, 360));
-                    view.Release(new Point(140, 400));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 360)));
+                    view.Release(ViewPoint(view, new Point(140, 400)));
                     Assert.Equal(2, session.Markup.Items.Count);
                 }
                 finally
@@ -4154,8 +4152,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4168,10 +4165,10 @@ public sealed class SurfaceHostTests
 
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var committed = Assert.IsType<ArrowMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Same(committed, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -4191,10 +4188,10 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(160, 280), 1);
-                    view.Release(new Point(160, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(160, 280)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 280)));
                     var second = Assert.IsType<ArrowMarkup>(session.Pages[1].Layer.Items[1]);
                     Assert.Same(second, session.Pages[1].Selected);
 
@@ -4237,8 +4234,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4260,12 +4256,12 @@ public sealed class SurfaceHostTests
                     arrowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(arrowButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
 
-                    second.Press(new Point(40, 40), 1);
-                    second.Release(new Point(40, 40));
+                    second.Press(ViewPoint(second, new Point(40, 40)), 1);
+                    second.Release(ViewPoint(second, new Point(40, 40)));
                     Assert.True(session.Pages[2].Pending);
                     Activate(primary);
-                    primary.Press(new Point(50, 50), 1);
-                    primary.Release(new Point(50, 50));
+                    primary.Press(ViewPoint(primary, new Point(50, 50)), 1);
+                    primary.Release(ViewPoint(primary, new Point(50, 50)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.True(session.Pages[2].Pending);
 
@@ -4318,8 +4314,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4332,17 +4327,18 @@ public sealed class SurfaceHostTests
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    var thickness = RectCloudThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Rectangle.Thickness", InvariantNumber.Text(6)));
 
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
                     Assert.True(session.Pages[1].Pending);
-                    view.Move(new Point(90, 80));
+                    view.Move(ViewPoint(view, new Point(90, 80)));
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var clicked = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal(6, clicked.Thickness);
                     Assert.Same(clicked, session.Pages[1].Selected);
@@ -4355,34 +4351,34 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => clicked.Thickness == 8);
                     Assert.Equal(8, clicked.Thickness);
 
-                    view.Press(new Point(100, 90), 1);
-                    view.Release(new Point(100, 90));
+                    view.Press(ViewPoint(view, new Point(100, 90)), 1);
+                    view.Release(ViewPoint(view, new Point(100, 90)));
                     Assert.Same(clicked, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
-                    view.Press(new Point(8, 8), 1);
-                    view.Release(new Point(8, 8));
+                    view.Press(ViewPoint(view, new Point(8, 8)), 1);
+                    view.Release(ViewPoint(view, new Point(8, 8)));
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    view.Press(new Point(40, 200), 1);
-                    view.Move(new Point(80, 240));
-                    view.Release(new Point(120, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(80, 240)));
+                    view.Release(ViewPoint(view, new Point(120, 280)));
                     Assert.Single(session.Markup.Items);
 
                     rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
                     Assert.Single(session.Markup.Items);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
 
-                    view.Press(new Point(180, 200), 1);
-                    view.Move(new Point(220, 240));
-                    view.Release(new Point(280, 300));
+                    view.Press(ViewPoint(view, new Point(180, 200)), 1);
+                    view.Move(ViewPoint(view, new Point(220, 240)));
+                    view.Release(ViewPoint(view, new Point(280, 300)));
                     var dragged = Assert.IsType<RectangleMarkup>(session.Markup.Items[1]);
                     Assert.Same(dragged, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -4393,9 +4389,9 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.Equal(2, session.Markup.Items.Count);
-                    view.Press(new Point(40, 320), 1);
-                    view.Move(new Point(90, 360));
-                    view.Release(new Point(140, 400));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 360)));
+                    view.Release(ViewPoint(view, new Point(140, 400)));
                     Assert.Equal(2, session.Markup.Items.Count);
                 }
                 finally
@@ -4432,8 +4428,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4446,10 +4441,10 @@ public sealed class SurfaceHostTests
 
                     rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 40), 1);
-                    view.Release(new Point(40, 40));
-                    view.Press(new Point(160, 140), 1);
-                    view.Release(new Point(160, 140));
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
                     var committed = Assert.IsType<RectangleMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Same(committed, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -4469,10 +4464,10 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
                     rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(160, 280), 1);
-                    view.Release(new Point(160, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(160, 280)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 280)));
                     var second = Assert.IsType<RectangleMarkup>(session.Pages[1].Layer.Items[1]);
                     Assert.Same(second, session.Pages[1].Selected);
 
@@ -4515,8 +4510,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4538,12 +4532,12 @@ public sealed class SurfaceHostTests
                     rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
 
-                    second.Press(new Point(40, 40), 1);
-                    second.Release(new Point(40, 40));
+                    second.Press(ViewPoint(second, new Point(40, 40)), 1);
+                    second.Release(ViewPoint(second, new Point(40, 40)));
                     Assert.True(session.Pages[2].Pending);
                     Activate(primary);
-                    primary.Press(new Point(50, 50), 1);
-                    primary.Release(new Point(50, 50));
+                    primary.Press(ViewPoint(primary, new Point(50, 50)), 1);
+                    primary.Release(ViewPoint(primary, new Point(50, 50)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.True(session.Pages[2].Pending);
 
@@ -4596,8 +4590,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4610,6 +4603,7 @@ public sealed class SurfaceHostTests
                     var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
                     cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    var thickness = RectCloudThickness(window);
                     thickness.Text = InvariantNumber.Text(6);
                     thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(settings, "Surface.Cloud.Thickness", InvariantNumber.Text(6)));
@@ -4628,30 +4622,30 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => clicked.Thickness == 8);
                     Assert.Equal(8, clicked.Thickness);
 
-                    view.Press(new Point(100, 70), 1);
-                    view.Release(new Point(100, 70));
+                    view.Press(ViewPoint(view, new Point(100, 70)), 1);
+                    view.Release(ViewPoint(view, new Point(100, 70)));
                     Assert.Same(clicked, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
 
-                    view.Press(new Point(8, 8), 1);
-                    view.Release(new Point(8, 8));
+                    view.Press(ViewPoint(view, new Point(8, 8)), 1);
+                    view.Release(ViewPoint(view, new Point(8, 8)));
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(160, 200), 1);
-                    view.Release(new Point(160, 200));
-                    view.Press(new Point(100, 280), 1);
-                    view.Release(new Point(100, 280));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(160, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 200)));
+                    view.Press(ViewPoint(view, new Point(100, 280)), 1);
+                    view.Release(ViewPoint(view, new Point(100, 280)));
                     Assert.Single(session.Markup.Items);
 
                     cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(40, 200), 1);
-                    view.Release(new Point(40, 200));
-                    view.Press(new Point(120, 200), 1);
-                    view.Release(new Point(120, 200));
+                    view.Press(ViewPoint(view, new Point(40, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 200)));
+                    view.Press(ViewPoint(view, new Point(120, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(120, 200)));
                     Assert.True(session.Pages[1].Pending);
                     RaiseEnter(window);
                     Assert.Single(session.Markup.Items);
@@ -4659,11 +4653,11 @@ public sealed class SurfaceHostTests
                     Assert.NotEmpty(session.Pages[1].Overlay.Children);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
                     Assert.True(ReferenceEquals(cloudButton.Background, activeTool));
-                    view.Press(new Point(80, 260), 1);
-                    view.Release(new Point(80, 260));
+                    view.Press(ViewPoint(view, new Point(80, 260)), 1);
+                    view.Release(ViewPoint(view, new Point(80, 260)));
                     RaiseEnter(window);
                     var continued = Assert.IsType<CloudMarkup>(session.Markup.Items[1]);
-                    Assert.Equal(new Point(40, 200), continued.Vertices[0]);
+                    AssertPoint(new Point(40, 200), continued.Vertices[0]);
                     Assert.Same(continued, session.Pages[1].Selected);
                     Assert.False(session.Pages[1].Pending);
                     Assert.Equal(Visibility.Visible, stroke.Visibility);
@@ -4671,13 +4665,13 @@ public sealed class SurfaceHostTests
 
                     cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
-                    view.Press(new Point(180, 200), 1);
-                    view.Release(new Point(180, 200));
-                    view.Press(new Point(280, 200), 1);
-                    view.Release(new Point(280, 200));
-                    view.Press(new Point(230, 280), 1);
-                    view.Release(new Point(230, 280));
-                    view.Press(new Point(230, 240), 2);
+                    view.Press(ViewPoint(view, new Point(180, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(180, 200)));
+                    view.Press(ViewPoint(view, new Point(280, 200)), 1);
+                    view.Release(ViewPoint(view, new Point(280, 200)));
+                    view.Press(ViewPoint(view, new Point(230, 280)), 1);
+                    view.Release(ViewPoint(view, new Point(230, 280)));
+                    view.Press(ViewPoint(view, new Point(230, 240)), 2);
                     var entered = Assert.IsType<CloudMarkup>(session.Markup.Items[2]);
                     Assert.Same(entered, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
@@ -4688,8 +4682,8 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Adorners.Children);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
                     Assert.Equal(3, session.Markup.Items.Count);
-                    view.Press(new Point(40, 320), 1);
-                    view.Release(new Point(40, 320));
+                    view.Press(ViewPoint(view, new Point(40, 320)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 320)));
                     Assert.Equal(3, session.Markup.Items.Count);
                 }
                 finally
@@ -4726,8 +4720,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4803,8 +4796,7 @@ public sealed class SurfaceHostTests
                 try
                 {
                     window.Show();
-                    var thickness = RectCloudThickness(window);
-                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
@@ -4826,12 +4818,12 @@ public sealed class SurfaceHostTests
                     cloudButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => ReferenceEquals(cloudButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
 
-                    second.Press(new Point(40, 40), 1);
-                    second.Release(new Point(40, 40));
+                    second.Press(ViewPoint(second, new Point(40, 40)), 1);
+                    second.Release(ViewPoint(second, new Point(40, 40)));
                     Assert.True(session.Pages[2].Pending);
                     Activate(primary);
-                    primary.Press(new Point(50, 50), 1);
-                    primary.Release(new Point(50, 50));
+                    primary.Press(ViewPoint(primary, new Point(50, 50)), 1);
+                    primary.Release(ViewPoint(primary, new Point(50, 50)));
                     Assert.True(session.Pages[1].Pending);
                     Assert.True(session.Pages[2].Pending);
 
@@ -4866,6 +4858,13 @@ public sealed class SurfaceHostTests
                 File.Delete(path);
             }
         }
+    }
+
+    private static void WaitForSelect(SurfaceHostWindow window)
+    {
+        var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
     }
 
     private static TextBox RectCloudThickness(SurfaceHostWindow window)
@@ -5072,6 +5071,20 @@ public sealed class SurfaceHostTests
         return null;
     }
 
+    private static void AssertPoint(Point expected, Point actual)
+    {
+        Assert.Equal(expected.X, actual.X, 3);
+        Assert.Equal(expected.Y, actual.Y, 3);
+    }
+
+    private static void AssertRect(Rect expected, Rect actual)
+    {
+        Assert.Equal(expected.X, actual.X, 3);
+        Assert.Equal(expected.Y, actual.Y, 3);
+        Assert.Equal(expected.Width, actual.Width, 3);
+        Assert.Equal(expected.Height, actual.Height, 3);
+    }
+
     private static Point Center(Rect bounds)
     {
         return new Point(bounds.Left + (bounds.Width / 2), bounds.Top + (bounds.Height / 2));
@@ -5135,14 +5148,14 @@ public sealed class SurfaceHostTests
 
     private static void PlaceCloud(SurfacePageView view, Point first, Point second, Point third)
     {
-        view.Press(first, 1);
-        view.Release(first);
-        view.Press(second, 1);
-        view.Release(second);
-        view.Press(third, 1);
-        view.Release(third);
-        view.Press(first, 1);
-        view.Release(first);
+        view.Press(ViewPoint(view, first), 1);
+        view.Release(ViewPoint(view, first));
+        view.Press(ViewPoint(view, second), 1);
+        view.Release(ViewPoint(view, second));
+        view.Press(ViewPoint(view, third), 1);
+        view.Release(ViewPoint(view, third));
+        view.Press(ViewPoint(view, first), 1);
+        view.Release(ViewPoint(view, first));
     }
 
     private static void ChooseStamp(SurfaceHostWindow window, string name)
