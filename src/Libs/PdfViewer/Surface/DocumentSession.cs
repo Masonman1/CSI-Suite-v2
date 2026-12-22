@@ -21,10 +21,12 @@ internal sealed class DocumentSession : IDisposable
     private readonly VectorPage _vector = new();
     private readonly StaScheduler _sta = new();
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly ThumbnailQueue _thumbnails = new(Dispatcher.CurrentDispatcher);
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
+    private int _renderingPages;
     private bool _disposed;
 
     public string? Path => _path;
@@ -38,6 +40,8 @@ internal sealed class DocumentSession : IDisposable
     public DocumentViewStates Views { get; } = new();
 
     public MarkupLayer Markup => _markup;
+
+    public ThumbnailQueue Thumbnails => _thumbnails;
 
     internal int FragmentReads => _vector.FragmentReads;
 
@@ -88,6 +92,7 @@ internal sealed class DocumentSession : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        _thumbnails.Cancel();
         CancelRenders();
         _pages.Clear();
         _pending.Clear();
@@ -136,6 +141,7 @@ internal sealed class DocumentSession : IDisposable
         if (opened.count > 0)
         {
             await EnsureRenderedAsync(1).ConfigureAwait(true);
+            _thumbnails.Start(opened.pdf, opened.count, PageRenderBusy);
         }
     }
 
@@ -180,6 +186,7 @@ internal sealed class DocumentSession : IDisposable
             _cancel[page] = cancel;
             render = RenderAsync(page, surface!, cancel);
             _rendering[page] = render;
+            Interlocked.Increment(ref _renderingPages);
         }).ConfigureAwait(true);
         await render!.ConfigureAwait(true);
     }
@@ -257,6 +264,7 @@ internal sealed class DocumentSession : IDisposable
         }
 
         _disposed = true;
+        _thumbnails.Dispose();
         CancelRenders();
         _pages.Clear();
         _pending.Clear();
@@ -287,6 +295,7 @@ internal sealed class DocumentSession : IDisposable
         {
             _rendering.Remove(page);
             _cancel.Remove(page);
+            Interlocked.Decrement(ref _renderingPages);
         }
     }
 
@@ -440,6 +449,11 @@ internal sealed class DocumentSession : IDisposable
 
         _cancel.Clear();
         _rendering.Clear();
+    }
+
+    private bool PageRenderBusy()
+    {
+        return Volatile.Read(ref _renderingPages) > 0;
     }
 
     private bool IsCurrent(PageSurface surface)

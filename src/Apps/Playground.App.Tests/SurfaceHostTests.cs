@@ -2839,6 +2839,7 @@ public sealed class SurfaceHostTests
                     var list = Assert.IsType<ListBox>(window.FindName("PageList"));
                     var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     Assert.Equal(3, list.Items.Count);
+                    Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 3", label.Text);
                     Assert.Equal(Visibility.Collapsed, stroke.Visibility);
@@ -2938,7 +2939,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Opening_a_large_pdf_shows_page_one_without_thumbnail_work()
+    public void Opening_a_large_pdf_shows_page_one_and_thumbnail_placeholders()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -2968,8 +2969,9 @@ public sealed class SurfaceHostTests
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 300", label.Text);
                     Assert.Equal(300, list.Items.Count);
-                    Assert.Equal(1, list.Items[0]);
-                    Assert.Equal(300, list.Items[299]);
+                    Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
+                    Assert.Equal(300, Assert.IsType<PageThumbnail>(list.Items[299]).Number);
+                    Assert.False(Assert.IsType<PageThumbnail>(list.Items[299]).HasImage);
                     var session = Assert.IsType<DocumentSession>(window.Session);
                     Assert.Single(session.Pages);
                     Assert.True(session.Pages.ContainsKey(1));
@@ -2984,14 +2986,15 @@ public sealed class SurfaceHostTests
                     var firstRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
                     Assert.Equal(rowHeight, firstRow.Height);
                     Assert.Equal(rowHeight, firstRow.ActualHeight);
-                    Assert.Equal(1, firstRow.Content);
-                    Assert.IsNotType<StackPanel>(firstRow.Content);
+                    Assert.Equal(1, Assert.IsType<PageThumbnail>(firstRow.Content).Number);
+                    Assert.IsType<StackPanel>(FindThumbRoot(firstRow));
                     list.ScrollIntoView(list.Items[299]);
                     list.UpdateLayout();
                     ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(299) is ListBoxItem, 10000);
                     var lastRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(299));
-                    Assert.Equal(300, lastRow.Content);
-                    Assert.IsNotType<StackPanel>(lastRow.Content);
+                    Assert.Equal(300, Assert.IsType<PageThumbnail>(lastRow.Content).Number);
+                    Assert.IsType<StackPanel>(FindThumbRoot(lastRow));
+                    Assert.False(Assert.IsType<PageThumbnail>(lastRow.Content).HasImage);
                     Assert.Equal("1", field.Text);
                     Assert.Single(session.Pages);
                     Assert.True(session.Pages.ContainsKey(1));
@@ -3038,6 +3041,191 @@ public sealed class SurfaceHostTests
             if (File.Exists(path))
             {
                 File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pages_panel_shows_a_placeholder_then_swaps_in_the_snapshot()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var last = Assert.IsType<PageThumbnail>(list.Items[39]);
+                    Assert.Equal(40, last.Number);
+                    Assert.False(last.HasImage);
+                    list.ScrollIntoView(list.Items[39]);
+                    list.UpdateLayout();
+                    ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(39) is ListBoxItem, 10000);
+                    var lastRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(39));
+                    var lastRoot = Assert.IsType<StackPanel>(FindThumbRoot(lastRow));
+                    var placeholder = Assert.IsType<Border>(FindPlaceholder(lastRoot));
+                    Assert.Equal(Visibility.Visible, placeholder.Visibility);
+                    Assert.Equal("40", Assert.IsType<TextBlock>(placeholder.Child).Text);
+                    var first = Assert.IsType<PageThumbnail>(list.Items[0]);
+                    ViewerTestHost.Until(() => first.HasImage, 10000);
+                    list.ScrollIntoView(list.Items[0]);
+                    list.UpdateLayout();
+                    ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem, 10000);
+                    var firstRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+                    var firstRoot = Assert.IsType<StackPanel>(FindThumbRoot(firstRow));
+                    var image = Assert.IsType<Image>(FindThumbImage(firstRoot));
+                    Assert.Equal(Visibility.Visible, image.Visibility);
+                    var firstShown = Assert.IsAssignableFrom<BitmapSource>(image.Source);
+                    Assert.Equal(first.Image!.PixelWidth, firstShown.PixelWidth);
+                    Assert.Equal(first.Image.PixelHeight, firstShown.PixelHeight);
+                    Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(FindPlaceholder(firstRoot)).Visibility);
+                    ViewerTestHost.Until(() => last.HasImage, 20000);
+                    var lastShown = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<Image>(FindThumbImage(lastRoot)).Source);
+                    Assert.Equal(last.Image!.PixelWidth, lastShown.PixelWidth);
+                    Assert.Equal(last.Image.PixelHeight, lastShown.PixelHeight);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pages_panel_keeps_the_snapshot_after_a_later_markup()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered && thumb.HasImage, 10000);
+                    var snapshot = thumb.Image;
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 100)));
+                    view.Release(ViewPoint(view, new Point(140, 180)));
+                    Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                    Assert.Same(snapshot, thumb.Image);
+                    Assert.True(session.Thumbnails.TryGet(1, out var stored));
+                    Assert.Same(snapshot, stored);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Opening_another_document_replaces_the_thumbnail_list()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Three", 72, 520, "Helvetica", 12))
+                .Save(first);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Next", 72, 520, "Helvetica", 12))
+                .Save(second);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(first);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    Assert.Equal(3, list.Items.Count);
+                    ViewerTestHost.Until(() => Assert.IsType<PageThumbnail>(list.Items[0]).HasImage, 10000);
+                    var again = window.OpenDocumentAsync(second);
+                    ViewerTestHost.Until(() => again.IsCompleted, 10000);
+                    again.GetAwaiter().GetResult();
+                    Assert.Single(list.Items);
+                    var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
+                    Assert.Equal(1, thumb.Number);
+                    ViewerTestHost.Until(() => thumb.HasImage, 10000);
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(first))
+            {
+                File.Delete(first);
+            }
+
+            if (File.Exists(second))
+            {
+                File.Delete(second);
             }
         }
     }
@@ -5042,6 +5230,66 @@ public sealed class SurfaceHostTests
     private static TextBlock? FindTypewriterLabel(TypewriterPropertyBar bar, string text)
     {
         return FindLabel(bar, text);
+    }
+
+    private static StackPanel? FindThumbRoot(DependencyObject root)
+    {
+        if (root is StackPanel panel && panel.Children.Count == 2)
+        {
+            return panel;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindThumbRoot(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static Border? FindPlaceholder(DependencyObject root)
+    {
+        if (root is Border border && border.Child is TextBlock)
+        {
+            return border;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindPlaceholder(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static Image? FindThumbImage(DependencyObject root)
+    {
+        if (root is Image image)
+        {
+            return image;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindThumbImage(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static TextBlock? FindLabel(DependencyObject root, string text)

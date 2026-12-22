@@ -36,6 +36,7 @@ public partial class SurfaceHostWindow : Window
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
+    private PageThumbnail[] _thumbs = [];
     private int _pageNumber;
     private double _paneWidth;
     private double _splitRatio;
@@ -196,6 +197,7 @@ public partial class SurfaceHostWindow : Window
 
             var opened = session;
             session = _session;
+            DetachThumbnails();
             _session = opened;
             CloseSplit();
             _focus = _primary;
@@ -449,13 +451,13 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (_refreshing || PageList.SelectedItem is not int page)
+        if (_refreshing || PageList.SelectedItem is not PageThumbnail thumb)
         {
             return;
         }
 
         ExitToIdle();
-        ShowPage(page);
+        ShowPage(thumb.Number);
     }
 
     private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -1334,17 +1336,27 @@ public partial class SurfaceHostWindow : Window
     private void FillNavigation()
     {
         _refreshing = true;
+        DetachThumbnails();
         PageList.ItemsSource = null;
         BookmarkTree.Items.Clear();
+        _thumbs = [];
         if (_session is DocumentSession session)
         {
-            var pages = new int[session.PageCount];
+            var thumbs = new PageThumbnail[session.PageCount];
             for (var number = FirstPage; number <= session.PageCount; number++)
             {
-                pages[number - FirstPage] = number;
+                var thumb = new PageThumbnail(number);
+                if (session.Thumbnails.TryGet(number, out var image))
+                {
+                    thumb.Apply(image);
+                }
+
+                thumbs[number - FirstPage] = thumb;
             }
 
-            PageList.ItemsSource = pages;
+            _thumbs = thumbs;
+            session.Thumbnails.Ready += OnThumbnailReady;
+            PageList.ItemsSource = thumbs;
             foreach (var bookmark in session.Bookmarks)
             {
                 BookmarkTree.Items.Add(CreateBookmark(bookmark));
@@ -1352,6 +1364,29 @@ public partial class SurfaceHostWindow : Window
         }
 
         _refreshing = false;
+    }
+
+    private void DetachThumbnails()
+    {
+        if (_session is DocumentSession session)
+        {
+            session.Thumbnails.Ready -= OnThumbnailReady;
+        }
+    }
+
+    private void OnThumbnailReady(object? sender, ThumbnailReadyEventArgs e)
+    {
+        if (_session is not DocumentSession session || !ReferenceEquals(sender, session.Thumbnails))
+        {
+            return;
+        }
+
+        if (e.Page < FirstPage || e.Page - FirstPage >= _thumbs.Length)
+        {
+            return;
+        }
+
+        _thumbs[e.Page - FirstPage].Apply(e.Image);
     }
 
     private TreeViewItem CreateBookmark(PdfBookmark bookmark)
@@ -1492,6 +1527,7 @@ public partial class SurfaceHostWindow : Window
         var bounds = WindowBounds.Read(this);
         var paneWidth = CurrentPaneWidth();
         var splitRatio = CurrentSplitRatio();
+        DetachThumbnails();
         _session?.Dispose();
         _session = null;
         _placementSaved = SaveCloseAsync(bounds, paneWidth, splitRatio);

@@ -48,4 +48,5 @@
     <SolidColorBrush x:Key="App.PropertySeparatorBrush" Color="#FF555555" />
     <SolidColorBrush x:Key="App.ActiveTool" Color="#D9D3C5" />
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.ThumbPlaceholder" Color="#B4B4B4" />
 </ResourceDictionary>

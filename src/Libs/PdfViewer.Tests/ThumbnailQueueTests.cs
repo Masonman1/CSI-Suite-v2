@@ -1,0 +1,226 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using Common.Core;
+using PdfLibrary.Builder;
+using PdfViewer;
+using PdfViewer.Surface;
+using Xunit;
+
+namespace PdfViewer.Tests;
+
+public sealed class ThumbnailQueueTests
+{
+    [Fact]
+    public void Open_enqueues_every_page_and_raises_ready_as_each_snapshot_finishes()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Three", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                var ready = new List<int>();
+                session.Thumbnails.Ready += (_, e) => ready.Add(e.Page);
+                ViewerTestHost.Open(session, path);
+                Assert.Single(session.Pages);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.False(session.Pages.ContainsKey(2));
+                ViewerTestHost.Until(() => ready.Count == 3, 10000);
+                Assert.Equal(new[] { 1, 2, 3 }, ready);
+                Assert.True(session.Thumbnails.TryGet(1, out var first));
+                Assert.True(session.Thumbnails.TryGet(2, out var second));
+                Assert.True(session.Thumbnails.TryGet(3, out var third));
+                Assert.True(first.IsFrozen);
+                Assert.True(second.PixelWidth > 0);
+                Assert.True(third.PixelHeight > 0);
+                Assert.Single(session.Pages);
+                Assert.False(session.Pages.ContainsKey(2));
+                Assert.False(session.Pages.ContainsKey(3));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Snapshots_use_the_existing_page_renderer_at_thumbnail_dpi()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                BitmapSource? snapshot = null;
+                queue.Ready += (_, e) => snapshot = e.Image;
+                queue.Start(pdf, 1);
+                ViewerTestHost.Until(() => snapshot is not null, 10000);
+                var expected = PageBitmap.Render(pdf, 1, BitmapDpi.Thumbnail).Image;
+                var full = PageBitmap.Render(pdf, 1, BitmapDpi.Default).Image;
+                Assert.Equal(expected.PixelWidth, snapshot!.PixelWidth);
+                Assert.Equal(expected.PixelHeight, snapshot.PixelHeight);
+                Assert.True(snapshot.PixelWidth < full.PixelWidth);
+                Assert.True(snapshot.PixelHeight < full.PixelHeight);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Snapshots_are_taken_once_and_stay_after_later_markups()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = Path.Combine(Path.GetTempPath(), "csi-thumb-" + Guid.NewGuid().ToString("N"), "ui.json");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                ViewerTestHost.Until(() => session.Thumbnails.TryGet(1, out _), 10000);
+                Assert.True(session.Thumbnails.TryGet(1, out var before));
+                var surface = session.Pages[1];
+                var defaults = ViewerTestHost.Await(SurfaceToolDefaults.OpenAsync(new UIPersistence(storePath), SurfaceToolKind.Rectangle));
+                surface.Attach(new RectangleTool(session.Markup, surface.Overlay, defaults));
+                surface.PointerDown(new Point(40, 50));
+                surface.PointerMove(new Point(90, 100));
+                surface.PointerUp(new Point(140, 180));
+                Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                Assert.True(session.Thumbnails.TryGet(1, out var after));
+                Assert.Same(before, after);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            var folder = Path.GetDirectoryName(storePath);
+            if (folder is not null && Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Document_change_cancels_the_previous_queue()
+    {
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(first);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Next", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Doc", 72, 520, "Helvetica", 12))
+                .Save(second);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                var ready = new List<int>();
+                var switched = false;
+                session.Thumbnails.Ready += (_, e) =>
+                {
+                    if (switched)
+                    {
+                        Assert.InRange(e.Page, 1, 2);
+                    }
+
+                    ready.Add(e.Page);
+                };
+                ViewerTestHost.Open(session, first);
+                ViewerTestHost.Until(() => ready.Count > 0, 10000);
+                switched = true;
+                ready.Clear();
+                ViewerTestHost.Open(session, second);
+                ViewerTestHost.Until(() => session.Thumbnails.TryGet(1, out _) && session.Thumbnails.TryGet(2, out _), 10000);
+                Assert.Equal(2, session.PageCount);
+                Assert.True(session.Thumbnails.TryGet(1, out _));
+                Assert.True(session.Thumbnails.TryGet(2, out _));
+                Assert.False(session.Thumbnails.TryGet(3, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(first))
+            {
+                File.Delete(first);
+            }
+
+            if (File.Exists(second))
+            {
+                File.Delete(second);
+            }
+        }
+    }
+
+    [Fact]
+    public void Close_cancels_the_queue_cleanly()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                var session = new DocumentSession();
+                var ready = 0;
+                session.Thumbnails.Ready += (_, _) => ready++;
+                ViewerTestHost.Open(session, path);
+                ViewerTestHost.Until(() => ready > 0, 10000);
+                session.Dispose();
+                var after = ready;
+                var deadline = Environment.TickCount64 + 300;
+                ViewerTestHost.Until(() => Environment.TickCount64 >= deadline, 1000);
+                Assert.Equal(after, ready);
+                Assert.False(session.Thumbnails.TryGet(1, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+}
