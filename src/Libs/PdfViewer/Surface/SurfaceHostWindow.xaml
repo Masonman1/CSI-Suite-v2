@@ -569,6 +569,7 @@
         </Border>
         <Grid>
             <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="PaneColumn" Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
@@ -583,7 +584,7 @@
                             Content="Hide"
                             Style="{StaticResource NavButton}"
                             Click="OnTogglePane" />
-                    <Border x:Name="SidePane" Width="{StaticResource App.PaneWidth}">
+                    <Border x:Name="SidePane">
                         <TabControl Background="{StaticResource App.PaneBackground}" BorderThickness="0">
                             <TabItem Header="Pages">
                                 <ListBox x:Name="PageList"
@@ -614,7 +615,15 @@
                     </Border>
                 </DockPanel>
             </Border>
-            <Border Grid.Column="1"
+            <GridSplitter x:Name="PaneSplitter"
+                          Grid.Column="1"
+                          Width="{StaticResource App.SplitterWidth}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          Background="{StaticResource App.Border}"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext" />
+            <Border Grid.Column="2"
                     ClipToBounds="True"
                     Background="{StaticResource App.DocumentBackground}">
                 <Grid x:Name="DocumentGrid">

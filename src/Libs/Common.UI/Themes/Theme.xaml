@@ -37,6 +37,7 @@
     <sys:Double x:Key="App.ChromeFontSize">13</sys:Double>
     <sys:Double x:Key="App.MarkupLabelFontSize">10</sys:Double>
     <sys:Double x:Key="App.PaneWidth">168</sys:Double>
+    <sys:Double x:Key="App.SplitterWidth">4</sys:Double>
     <sys:Double x:Key="App.ThumbWidth">96</sys:Double>
     <sys:Double x:Key="App.ThumbHeight">128</sys:Double>
     <sys:Double x:Key="App.PageRowHeight">176</sys:Double>

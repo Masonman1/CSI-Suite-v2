@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -22,6 +23,7 @@ public partial class SurfaceHostWindow : Window
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
     private readonly StampLibrary _stamps;
+    private readonly SplitterPositions _splitters = new();
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
@@ -35,6 +37,10 @@ public partial class SurfaceHostWindow : Window
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
     private int _pageNumber;
+    private double _paneWidth;
+    private double _splitRatio;
+    private bool _splitVertical = true;
+    private bool _splittersLoaded;
     private bool _refreshing;
     private bool _textMode;
     private bool _zoomMode;
@@ -55,6 +61,10 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
+        _paneWidth = ThemeSize("App.PaneWidth");
+        _splitRatio = _splitters.SplitRatio;
+        ApplyPaneSplitter(true);
+        PaneSplitter.DragCompleted += OnPaneSplitterDragCompleted;
         _properties = new SurfacePropertyBar(
             TextBoxPropertyBar,
             TypewriterPropertyBar,
@@ -103,6 +113,23 @@ public partial class SurfaceHostWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        try
+        {
+            await _splitters.LoadAsync(_persistence);
+            if (_splitters.HasPaneWidth)
+            {
+                _paneWidth = _splitters.PaneWidth;
+            }
+
+            _splitRatio = _splitters.SplitRatio;
+            ApplyPaneSplitter(SidePane.Visibility == Visibility.Visible);
+            _splittersLoaded = true;
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+        }
+
         await SwitchToolAsync(SurfaceToolKind.Select);
         try
         {
@@ -410,8 +437,14 @@ public partial class SurfaceHostWindow : Window
     private void OnTogglePane(object sender, RoutedEventArgs e)
     {
         var open = SidePane.Visibility != Visibility.Visible;
+        if (!open)
+        {
+            _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
+        }
+
         SidePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         PaneToggle.Content = open ? "Hide" : "Pages";
+        ApplyPaneSplitter(open);
     }
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
@@ -586,25 +619,25 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        DocumentGrid.RowDefinitions.Clear();
-        DocumentGrid.ColumnDefinitions.Clear();
-        if (vertical)
+        if (DocumentSplitLayout.Find(DocumentGrid) is not null)
         {
-            DocumentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            DocumentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(_primary.Root, 0);
-            Grid.SetColumn(_second.Root, 1);
-            Grid.SetRow(_primary.Root, 0);
-            Grid.SetRow(_second.Root, 0);
-            return;
+            CaptureSplitRatio();
         }
 
-        DocumentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        DocumentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(_primary.Root, 0);
-        Grid.SetRow(_second.Root, 1);
-        Grid.SetColumn(_primary.Root, 0);
-        Grid.SetColumn(_second.Root, 0);
+        _splitVertical = vertical;
+        DocumentSplitLayout.Show(
+            DocumentGrid,
+            _primary.Root,
+            _second.Root,
+            vertical,
+            _splitRatio,
+            ThemeSize("App.SplitterWidth"),
+            (Brush)FindResource("App.Border"));
+        if (DocumentSplitLayout.Find(DocumentGrid) is GridSplitter splitter)
+        {
+            splitter.DragCompleted -= OnSplitSplitterDragCompleted;
+            splitter.DragCompleted += OnSplitSplitterDragCompleted;
+        }
     }
 
     private void CloseSplit()
@@ -619,12 +652,15 @@ public partial class SurfaceHostWindow : Window
         _second.SelectionChanged -= OnSelectionChanged;
         _second.DrawCaptureLost -= OnDrawCaptureLost;
         _second.EditorEscape -= OnEditorEscape;
+        CaptureSplitRatio();
+        if (DocumentSplitLayout.Find(DocumentGrid) is GridSplitter splitter)
+        {
+            splitter.DragCompleted -= OnSplitSplitterDragCompleted;
+        }
+
         _second.Reset();
         DocumentGrid.Children.Remove(_second.Root);
-        DocumentGrid.RowDefinitions.Clear();
-        DocumentGrid.ColumnDefinitions.Clear();
-        Grid.SetRow(_primary.Root, 0);
-        Grid.SetColumn(_primary.Root, 0);
+        DocumentSplitLayout.Hide(DocumentGrid, _primary.Root);
         _second = null;
         if (_focus != _primary)
         {
@@ -1452,11 +1488,76 @@ public partial class SurfaceHostWindow : Window
         }
 
         CloseSplit();
+        PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
         var bounds = WindowBounds.Read(this);
+        var paneWidth = CurrentPaneWidth();
+        var splitRatio = CurrentSplitRatio();
         _session?.Dispose();
         _session = null;
-        _placementSaved = WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, Report);
+        _placementSaved = SaveCloseAsync(bounds, paneWidth, splitRatio);
         await _placementSaved;
+    }
+
+    private async Task SaveCloseAsync(
+        (double Left, double Top, double Width, double Height, string State) bounds,
+        double paneWidth,
+        double splitRatio)
+    {
+        if (_splittersLoaded)
+        {
+            await SplitterPositionsSave.SaveAsync(_persistence, _splitters, paneWidth, splitRatio, Report);
+        }
+
+        await WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, Report);
+    }
+
+    private void ApplyPaneSplitter(bool open)
+    {
+        var minWidth = open ? ThemeSize("App.ThumbWidth") : 0;
+        PaneSplitterLayout.Apply(PaneColumn, PaneSplitter, _paneWidth, minWidth, open);
+    }
+
+    private void OnPaneSplitterDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
+        ApplyPaneSplitter(SidePane.Visibility == Visibility.Visible);
+    }
+
+    private void OnSplitSplitterDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        CaptureSplitRatio();
+        LayoutSplit(_splitVertical);
+    }
+
+    private void CaptureSplitRatio()
+    {
+        if (_primary is null || _second is null)
+        {
+            return;
+        }
+
+        _splitRatio = DocumentSplitLayout.ReadRatio(DocumentGrid, _primary.Root, _second.Root, _splitVertical, _splitRatio);
+    }
+
+    private double CurrentPaneWidth()
+    {
+        if (SidePane.Visibility == Visibility.Visible)
+        {
+            return PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
+        }
+
+        return _paneWidth;
+    }
+
+    private double CurrentSplitRatio()
+    {
+        CaptureSplitRatio();
+        return _splitRatio;
+    }
+
+    private double ThemeSize(string key)
+    {
+        return (double)FindResource(key);
     }
 
     private void ShowFault(Exception exception)

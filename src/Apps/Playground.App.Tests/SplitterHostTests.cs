@@ -1,0 +1,252 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using Common.Core;
+using PdfLibrary.Builder;
+using PdfViewer;
+using PdfViewer.Surface;
+using PdfViewer.Tests;
+using Xunit;
+
+namespace Playground.App.Tests;
+
+public sealed class SplitterHostTests
+{
+    [Fact]
+    public void Pane_splitter_sits_between_the_navigation_panel_and_the_page_area()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    window.UpdateLayout();
+
+                    var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
+                    var splitter = Assert.IsType<GridSplitter>(window.FindName("PaneSplitter"));
+                    var side = Assert.IsType<Border>(window.FindName("SidePane"));
+                    var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var width = Assert.IsType<double>(window.FindResource("App.PaneWidth"));
+                    var splitterWidth = Assert.IsType<double>(window.FindResource("App.SplitterWidth"));
+
+                    Assert.Equal(Visibility.Visible, side.Visibility);
+                    Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    Assert.Equal(1, Grid.GetColumn(splitter));
+                    Assert.Equal(2, Grid.GetColumn(Assert.IsType<Border>(VisualTreeHelper.GetParent(page))));
+                    Assert.Equal(width, pane.Width.Value);
+                    Assert.Equal(splitterWidth, splitter.Width);
+                    Assert.True(page.ActualWidth > 0);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Pane_splitter_resizes_the_navigation_panel_and_remembers_the_width()
+    {
+        var settings = TempFiles.NewPath();
+        try
+        {
+            double moved = 0;
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    window.UpdateLayout();
+                    var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
+                    var splitter = Assert.IsType<GridSplitter>(window.FindName("PaneSplitter"));
+                    var start = pane.ActualWidth;
+                    Drag(splitter, 40, 0);
+                    window.UpdateLayout();
+                    Assert.True(pane.ActualWidth > start + 20);
+                    moved = pane.ActualWidth;
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+
+                var restored = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    restored.Show();
+                    WaitForSelect(restored);
+                    restored.UpdateLayout();
+                    var pane = Assert.IsType<ColumnDefinition>(restored.FindName("PaneColumn"));
+                    Assert.Equal(moved, pane.Width.Value, 1);
+                }
+                finally
+                {
+                    restored.Close();
+                    ViewerTestHost.Await(restored.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+        }
+    }
+
+    [Fact]
+    public void Hiding_the_navigation_panel_collapses_the_pane_splitter()
+    {
+        var path = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    window.UpdateLayout();
+                    var splitter = Assert.IsType<GridSplitter>(window.FindName("PaneSplitter"));
+                    var side = Assert.IsType<Border>(window.FindName("SidePane"));
+                    var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var openWidth = page.ActualWidth;
+                    Assert.IsType<Button>(window.FindName("PaneToggle")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Collapsed, side.Visibility);
+                    Assert.Equal(Visibility.Collapsed, splitter.Visibility);
+                    Assert.True(page.ActualWidth > openWidth);
+                    Assert.IsType<Button>(window.FindName("PaneToggle")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Visible, side.Visibility);
+                    Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    Assert.Equal(openWidth, page.ActualWidth, 1);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Split_view_adds_a_splitter_between_the_page_panes_and_remembers_the_ratio()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            double ratio = 0;
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.Equal(3, grid.Children.Count);
+                    Assert.Equal(3, grid.ColumnDefinitions.Count);
+                    var splitter = Assert.IsType<GridSplitter>(grid.Children[2]);
+                    Assert.Equal(1, Grid.GetColumn(splitter));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var second = Assert.IsType<Grid>(grid.Children[1]);
+                    Assert.Equal(primary.ActualWidth, second.ActualWidth, 1);
+                    Drag(splitter, 50, 0);
+                    window.UpdateLayout();
+                    Assert.True(primary.ActualWidth > second.ActualWidth + 20);
+                    ratio = primary.ActualWidth / (primary.ActualWidth + second.ActualWidth);
+
+                    Assert.IsType<Button>(window.FindName("SplitHorizontalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.Equal(3, grid.RowDefinitions.Count);
+                    Assert.Empty(grid.ColumnDefinitions);
+                    Assert.Equal(1, Grid.GetRow(splitter));
+                    Assert.Equal(ratio, primary.ActualHeight / (primary.ActualHeight + second.ActualHeight), 2);
+
+                    Assert.IsType<Button>(window.FindName("UnsplitButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.Single(grid.Children);
+                    Assert.Null(grid.Children.OfType<GridSplitter>().FirstOrDefault());
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+
+                var restored = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    restored.Show();
+                    WaitForSelect(restored);
+                    var opening = restored.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    Assert.IsType<Button>(restored.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    restored.UpdateLayout();
+                    var grid = Assert.IsType<Grid>(restored.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var second = Assert.IsType<Grid>(grid.Children[1]);
+                    Assert.Equal(ratio, primary.ActualWidth / (primary.ActualWidth + second.ActualWidth), 2);
+                }
+                finally
+                {
+                    restored.Close();
+                    ViewerTestHost.Await(restored.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    private static void Drag(GridSplitter splitter, double horizontal, double vertical)
+    {
+        splitter.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });
+        splitter.RaiseEvent(new DragDeltaEventArgs(horizontal, vertical) { RoutedEvent = Thumb.DragDeltaEvent });
+        splitter.RaiseEvent(new DragCompletedEventArgs(horizontal, vertical, false) { RoutedEvent = Thumb.DragCompletedEvent });
+    }
+
+    private static void WaitForSelect(SurfaceHostWindow window)
+    {
+        var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+        var active = Assert.IsType<System.Windows.Media.SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+    }
+}
