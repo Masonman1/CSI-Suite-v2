@@ -3282,12 +3282,14 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Views.TryGet(2, out _));
                     previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", field.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered && Math.Abs(view.Zoom() - camera.Zoom) < 0.001);
                     var restored = view.Camera();
                     Assert.Equal(camera.Zoom, restored.Zoom);
                     Assert.Equal(camera.PanX, restored.PanX);
                     Assert.Equal(camera.PanY, restored.PanY);
                     next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                 }
                 finally
                 {

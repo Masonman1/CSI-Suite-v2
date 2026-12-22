@@ -453,7 +453,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        pane.Show(session, page, record: true, applyView: _second is null);
+        pane.Show(session, page, record: true);
         ShowPropertyBar();
         EnableNavigation();
         pane.FocusPage();
@@ -548,7 +548,6 @@ public partial class SurfaceHostWindow : Window
         {
             _second = CreatePane();
             DocumentGrid.Children.Add(_second.Root);
-            _second.Seed(_focus.Read());
             _second.Show(session, _focus.Number, record: true);
             _focus = _second;
             SyncChrome();

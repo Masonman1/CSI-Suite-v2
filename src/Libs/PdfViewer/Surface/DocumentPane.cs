@@ -5,7 +5,6 @@ namespace PdfViewer;
 
 internal sealed class DocumentPane
 {
-    private readonly Dictionary<int, PageViewState> _memory = [];
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private bool _quiet;
@@ -14,7 +13,6 @@ internal sealed class DocumentPane
     private bool _text;
     private bool _zoomTool;
     private bool _space;
-    private bool _applyView;
     private bool _record;
     private int _page;
 
@@ -67,16 +65,9 @@ internal sealed class DocumentPane
         DropHeld();
         _session = null;
         _page = 0;
-        _applyView = false;
         _record = false;
-        _memory.Clear();
         History.Clear();
         _quiet = false;
-    }
-
-    public void Seed(PageViewState state)
-    {
-        _memory[state.Page] = state;
     }
 
     public PageViewState Read()
@@ -84,7 +75,7 @@ internal sealed class DocumentPane
         return new PageViewState(_page, Page.Zoom(), Page.Center());
     }
 
-    public void Show(DocumentSession session, int page, bool record, bool applyView = false)
+    public void Show(DocumentSession session, int page, bool record)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (page < 1 || page > session.PageCount)
@@ -93,17 +84,15 @@ internal sealed class DocumentPane
         }
 
         _session = session;
-        PresentSingle(session, page, record, applyView);
+        PresentSingle(session, page, record);
     }
 
     public void Restore(DocumentSession session, PageViewState state)
     {
         ArgumentNullException.ThrowIfNull(session);
         _session = session;
-        _quiet = true;
-        _memory[state.Page] = state;
-        PresentSingle(session, state.Page, record: false, applyView: false);
-        _quiet = false;
+        session.Views.Write(state);
+        PresentSingle(session, state.Page, record: false);
     }
 
     public void ShowFitted(DocumentSession session)
@@ -219,7 +208,7 @@ internal sealed class DocumentPane
         Page.Focus();
     }
 
-    private void PresentSingle(DocumentSession session, int page, bool record, bool applyView)
+    private void PresentSingle(DocumentSession session, int page, bool record)
     {
         if (_page != page)
         {
@@ -233,28 +222,9 @@ internal sealed class DocumentPane
         }
 
         var surface = session.Page(page);
-        if (!applyView && _memory.TryGetValue(page, out var state))
-        {
-            surface.SetZoom(state.Scale);
-            surface.Pan(
-                (Page.RenderSize.Width / 2) - (state.Center.X * state.Scale),
-                (Page.RenderSize.Height / 2) - (state.Center.Y * state.Scale));
-        }
-
         Page.Show(surface);
         _page = page;
         _record = record;
-        _applyView = applyView;
-        if (!applyView)
-        {
-            Remember();
-        }
-
-        if (record && !applyView)
-        {
-            History.Push(Read());
-        }
-
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
         _render = new CancellationTokenSource();
@@ -288,28 +258,14 @@ internal sealed class DocumentPane
             }
 
             Attach?.Invoke(page, surface);
-            if (_applyView)
+            ApplyView(session);
+            if (_record)
             {
-                ApplyView(session);
-                Remember();
-                if (_record)
-                {
-                    History.Push(Read());
-                }
+                History.Push(Read());
             }
 
             Ready = Task.CompletedTask;
         }).Task.ConfigureAwait(true);
-    }
-
-    private void Remember()
-    {
-        if (_page < 1)
-        {
-            return;
-        }
-
-        _memory[_page] = Read();
     }
 
     private void OnViewChanged(object? sender, EventArgs e)
@@ -319,7 +275,11 @@ internal sealed class DocumentPane
             return;
         }
 
-        Remember();
+        if (_session is not null && _page > 0)
+        {
+            _session.Views.Write(Read());
+        }
+
         History.Push(Read());
     }
 
