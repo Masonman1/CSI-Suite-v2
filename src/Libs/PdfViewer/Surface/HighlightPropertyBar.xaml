@@ -23,7 +23,10 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="OpacityBox" Style="{StaticResource PropertyBar.NumericBox}" Text="0.35"/>
+            <Grid Style="{StaticResource PropertyBar.FillGrid}">
+                <TextBox x:Name="OpacityBox" Style="{StaticResource PropertyBar.FillOpacityBox}" Text="35"/>
+                <TextBlock Text="%" IsHitTestVisible="False" Foreground="#FF555555" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="{StaticResource App.AlignButtonMargin}"/>
+            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

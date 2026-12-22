@@ -1225,7 +1225,10 @@ public sealed class SurfaceHostTests
                     Assert.Equal(Visibility.Collapsed, callout.Visibility);
                     var swatch = Assert.IsType<SolidColorBrush>(Assert.IsType<Button>(highlight.FindName("ColorSwatch")).Background);
                     Assert.Equal(Colors.Yellow, swatch.Color);
-                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity), Assert.IsType<TextBox>(highlight.FindName("OpacityBox")).Text);
+                    var opacityBox = Assert.IsType<TextBox>(highlight.FindName("OpacityBox"));
+                    Assert.False(opacityBox.IsReadOnly);
+                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.Percent(SurfaceHighlightDefaults.FallbackOpacity)), opacityBox.Text);
+                    AssertFillPercent(highlight, "OpacityBox");
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Visible);
@@ -1243,6 +1246,84 @@ public sealed class SurfaceHostTests
         finally
         {
             TempFiles.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Selected_highlight_opacity_commits_as_percent_and_keeps_the_saved_fraction()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+
+                    Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var highlightBar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
+                    ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible && session.FragmentReads > 0);
+                    var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                    var hello = Assert.Single(fragments);
+                    var start = ViewPoint(view, new Point(hello.Bounds.Left, Center(hello.Bounds).Y));
+                    var end = ViewPoint(view, new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
+                    ArmHighlight(view, session.Pages[1], start);
+                    view.Move(end);
+                    view.Release(end);
+                    var markup = Assert.IsType<HighlightMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Equal(SurfaceHighlightDefaults.FallbackOpacity, markup.Opacity);
+
+                    Assert.IsType<Button>(window.FindName("NavSelectButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Collapsed);
+                    var band = Assert.Single(markup.Bands);
+                    var select = ViewPoint(view, Center(band));
+                    view.Press(select, 1);
+                    view.Release(select);
+                    Assert.Same(markup, session.Pages[1].Selected);
+                    ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible);
+                    var opacityBox = Assert.IsType<TextBox>(highlightBar.FindName("OpacityBox"));
+                    Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.Percent(SurfaceHighlightDefaults.FallbackOpacity)), opacityBox.Text);
+                    AssertFillPercent(highlightBar, "OpacityBox");
+                    opacityBox.Text = InvariantNumber.Text(80);
+                    opacityBox.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => markup.Opacity == 0.8);
+                    Assert.Equal(0.8, markup.Opacity);
+                    Assert.Equal(InvariantNumber.Text(80), opacityBox.Text);
+                    if (File.Exists(settings))
+                    {
+                        Assert.DoesNotContain("\"Surface.Highlight.Opacity\":\"0.8\"", File.ReadAllText(settings), StringComparison.Ordinal);
+                    }
+
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -1341,8 +1422,8 @@ public sealed class SurfaceHostTests
                     var highlightBar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var highlightOpacity = Assert.IsType<TextBox>(highlightBar.FindName("OpacityBox"));
                     ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible
-                        && highlightOpacity.Text == InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity));
-                    highlightOpacity.Text = InvariantNumber.Text(0.8);
+                        && highlightOpacity.Text == InvariantNumber.Text(SurfaceHighlightDefaults.Percent(SurfaceHighlightDefaults.FallbackOpacity)));
+                    highlightOpacity.Text = InvariantNumber.Text(80);
                     highlightOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Highlight.Opacity", InvariantNumber.Text(0.8)), 10000);
 
@@ -1941,11 +2022,18 @@ public sealed class SurfaceHostTests
                     var highlightBar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
                     var highlightOpacity = Assert.IsType<TextBox>(highlightBar.FindName("OpacityBox"));
                     ViewerTestHost.Until(() => highlightBar.Visibility == Visibility.Visible);
+                    window.UpdateLayout();
+                    AssertFillPercent(highlightBar, "OpacityBox");
+                    Assert.False(highlightOpacity.IsReadOnly);
                     highlightOpacity.Focus();
                     Assert.True(highlightOpacity.IsKeyboardFocused);
-                    highlightOpacity.Text = InvariantNumber.Text(0.5);
+                    highlightOpacity.Text = InvariantNumber.Text(50);
                     RaiseKey(highlightOpacity, Key.Enter);
                     ViewerTestHost.Until(() => SavedThickness(path, "Surface.Highlight.Opacity", InvariantNumber.Text(0.5)), 10000);
+                    highlightOpacity.Text = InvariantNumber.Text(101);
+                    highlightOpacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() => highlightOpacity.Text == InvariantNumber.Text(50));
+                    Assert.Equal(InvariantNumber.Text(0.5), ReadSaved(path, "Surface.Highlight.Opacity"));
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -4904,9 +4992,9 @@ public sealed class SurfaceHostTests
         return null;
     }
 
-    private static void AssertFillPercent(FrameworkElement bar)
+    private static void AssertFillPercent(FrameworkElement bar, string boxName = "FillOpacityBox")
     {
-        var box = Assert.IsType<TextBox>(bar.FindName("FillOpacityBox"));
+        var box = Assert.IsType<TextBox>(bar.FindName(boxName));
         var grid = Assert.IsType<Grid>(box.Parent);
         var percent = Assert.Single(grid.Children.OfType<TextBlock>());
         Assert.Equal("%", percent.Text);

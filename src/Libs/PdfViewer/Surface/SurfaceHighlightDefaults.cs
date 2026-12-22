@@ -19,6 +19,8 @@ internal static class SurfaceHighlightDefaults
 
     internal const double MaximumOpacity = 1;
 
+    internal const double MaximumPercent = 100;
+
     internal static async Task<(Color Color, double Opacity)> LoadAsync(
         UIPersistence store,
         CancellationToken cancellationToken = default)
@@ -48,5 +50,20 @@ internal static class SurfaceHighlightDefaults
     internal static bool IsOpacity(double opacity)
     {
         return double.IsFinite(opacity) && opacity >= MinimumOpacity && opacity <= MaximumOpacity;
+    }
+
+    internal static double Percent(double opacity)
+    {
+        return opacity * MaximumPercent;
+    }
+
+    internal static double FromPercent(double percent)
+    {
+        return percent / MaximumPercent;
+    }
+
+    internal static bool IsPercent(double percent)
+    {
+        return double.IsFinite(percent) && IsOpacity(FromPercent(percent));
     }
 }

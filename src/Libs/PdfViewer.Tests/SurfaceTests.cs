@@ -4519,6 +4519,10 @@ public sealed class SurfaceTests
             var highlightStore = new UIPersistence(highlightPath);
             Assert.Equal(Colors.Yellow, highlight.Color);
             Assert.Equal(SurfaceHighlightDefaults.FallbackOpacity, highlight.HighlightOpacity);
+            Assert.Equal(SurfaceHighlightDefaults.MaximumPercent * SurfaceHighlightDefaults.FallbackOpacity, SurfaceHighlightDefaults.Percent(highlight.HighlightOpacity));
+            Assert.Equal(SurfaceHighlightDefaults.FallbackOpacity, SurfaceHighlightDefaults.FromPercent(SurfaceHighlightDefaults.Percent(highlight.HighlightOpacity)));
+            Assert.True(SurfaceHighlightDefaults.IsPercent(SurfaceHighlightDefaults.Percent(highlight.HighlightOpacity)));
+            Assert.False(SurfaceHighlightDefaults.IsPercent(SurfaceHighlightDefaults.MaximumPercent + 1));
             Assert.Equal(Colors.Yellow.ToString(), Read(highlightStore, SurfaceHighlightDefaults.ColorKey));
             Assert.Equal(InvariantNumber.Text(SurfaceHighlightDefaults.FallbackOpacity), Read(highlightStore, SurfaceHighlightDefaults.OpacityKey));
             Assert.Equal(string.Empty, Read(highlightStore, SurfaceDefaults.ThicknessKey(SurfaceToolKind.Highlight)));

@@ -1,4 +1,4 @@
-Last completed: Make the page background solid white to the edge of the page. The panel surrounding the page uses the current theme background.
+Last completed: Make the Highlighter opacity box editable and commit like the other opacity boxes. Add the same overlaid grey “%” used on the fill-opacity boxes.
 Next allowed: stay on rewrite/viewer-surface for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml, src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs
 Deviation: none

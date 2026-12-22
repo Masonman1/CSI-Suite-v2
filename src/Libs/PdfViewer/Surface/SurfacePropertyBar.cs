@@ -162,7 +162,7 @@ internal sealed class SurfacePropertyBar
             if (_view.ShowsHighlightBar(_page(), _active())
                 && _view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
-                _highlightBar.Show(highlightColor, highlightOpacity);
+                _highlightBar.Show(highlightColor, SurfaceHighlightDefaults.Percent(highlightOpacity));
                 return _highlightBar;
             }
 
@@ -480,18 +480,19 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        if (!InvariantNumber.TryRead(_highlightBar.OpacityText, out var entered) || !SurfaceHighlightDefaults.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(_highlightBar.OpacityText, out var entered) || !SurfaceHighlightDefaults.IsPercent(entered))
         {
             Show();
             return;
         }
 
-        if (entered == opacity)
+        var next = SurfaceHighlightDefaults.FromPercent(entered);
+        if (next == opacity)
         {
             return;
         }
 
-        await _persist(() => _commit.HighlightOpacityAsync(_page(), _active(), entered));
+        await _persist(() => _commit.HighlightOpacityAsync(_page(), _active(), next));
     }
 
     private async Task OnCalloutFontSize()
