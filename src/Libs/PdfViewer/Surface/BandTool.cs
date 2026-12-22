@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace PdfViewer;
@@ -27,6 +28,8 @@ internal abstract class BandTool : ISurfaceTool
     }
 
     public event Action<IMarkup>? Committed;
+
+    public Cursor Cursor => Cursors.Cross;
 
     protected SurfaceToolDefaults Defaults { get; }
 

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace PdfViewer;
@@ -29,6 +30,8 @@ internal abstract class SurfaceTool : ISurfaceTool
     protected SurfaceText Text => _defaults.Text;
 
     public event Action<IMarkup>? Committed;
+
+    public Cursor Cursor => Cursors.Cross;
 
     public bool Pending => _origin is not null;
 

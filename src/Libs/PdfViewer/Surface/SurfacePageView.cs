@@ -106,6 +106,7 @@ public sealed class SurfacePageView : FrameworkElement
         _page.SelectionChanged += OnPageSelectionChanged;
         _page.EditChanged += OnEditChanged;
         _page.Rendered += OnPageRendered;
+        _page.ToolChanged += OnToolChanged;
         DrawPage();
         ClearSelection();
         ClearBand();
@@ -405,6 +406,7 @@ public sealed class SurfacePageView : FrameworkElement
         _page.SelectionChanged -= OnPageSelectionChanged;
         _page.EditChanged -= OnEditChanged;
         _page.Rendered -= OnPageRendered;
+        _page.ToolChanged -= OnToolChanged;
         CloseEditor();
         if (_page.IsEditing)
         {
@@ -425,6 +427,11 @@ public sealed class SurfacePageView : FrameworkElement
     private void OnPageRendered(object? sender, EventArgs e)
     {
         DrawPage();
+    }
+
+    private void OnToolChanged(object? sender, EventArgs e)
+    {
+        UpdateCursor();
     }
 
     private void DrawPage()
@@ -986,17 +993,29 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_space || _hand || _panning)
         {
-            Cursor = Cursors.Hand;
+            Cursor = HandTool.Cursor;
             return;
         }
 
         if (_textSelect)
         {
-            Cursor = Cursors.IBeam;
+            Cursor = TextSelectTool.Cursor;
             return;
         }
 
-        Cursor = _select ? Cursors.Arrow : Cursors.Cross;
+        if (_zoomTool)
+        {
+            Cursor = ZoomTool.Cursor;
+            return;
+        }
+
+        if (_page.Tool is ISurfaceTool tool)
+        {
+            Cursor = tool.Cursor;
+            return;
+        }
+
+        Cursor = _select ? SurfacePointerTool.Declared : Cursors.Cross;
     }
 
     private void DrawPageContent()

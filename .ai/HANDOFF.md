@@ -1,7 +1,7 @@
-Success: Verify whether a pointer event can still reach both page panes at once. If it can, introduce a single PointerRouter that hit-tests the pane under the cursor and routes the event only to that pane. Tools continue to report the cursor they want; the existing cursor owner applies it. If isolation is already correct, make no production change. No change to view-state ownership, markup tools, selection range, or splitter behavior. Visible behavior of every other surface element must remain identical to the current rewrite/viewer-surface state.
-Files: .ai/HANDOFF.md, .ai/STATUS.md
+Success: Give every tool a single place to declare the cursor it wants. The existing cursor owner reads that declaration and applies it. No tool sets Cursor itself. Zoom receives its own cursor. No change to event routing, view-state ownership, markup tools’ behavior, or splitter behavior. Visible behavior of every other surface element must remain identical to the current rewrite/viewer-surface state.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/CursorHostTests.cs, src/Libs/PdfViewer.Tests/CursorTests.cs, src/Libs/PdfViewer/Assets/Cursors/zoom.cur, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/CalloutTool.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/HandTool.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/StampTool.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfacePointerTool.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/TextSelectTool.cs, src/Libs/PdfViewer/Surface/TypewriterTool.cs, src/Libs/PdfViewer/Surface/ZoomTool.cs
 Deviation: none
 Notes for next session:
-- Split page panes do not overlap; hit-testing returns only the pane under the cursor, including pane edges.
-- A parked click or move reaches only that pane. Mouse capture keeps drag events on the originating pane even when the cursor crosses into the other pane.
-- Isolation was already correct, so no PointerRouter was added. SurfacePageView remains the cursor owner.
+- SurfacePageView remains the only cursor apply point. Tools declare Cursor; they do not set FrameworkElement.Cursor.
+- Hand, Text Select, and Zoom declare on HandTool, TextSelectTool, and ZoomTool because those modes do not replace the attached markup tool.
+- Zoom uses Assets/Cursors/zoom.cur. Select stays Arrow, Hand stays Hand, Text Select stays IBeam, markup tools stay Cross.

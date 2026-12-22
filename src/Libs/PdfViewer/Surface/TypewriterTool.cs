@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace PdfViewer;
@@ -21,6 +22,8 @@ internal sealed class TypewriterTool : ISurfaceTool
     }
 
     public event Action<IMarkup>? Committed;
+
+    public Cursor Cursor => Cursors.Cross;
 
     public bool Pending => _draft is not null;
 

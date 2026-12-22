@@ -163,6 +163,7 @@ internal sealed class PageSurface
 
         ClearSelection();
         SurfaceTool.ClearPreview(Overlay);
+        ToolChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Stop()
@@ -174,6 +175,7 @@ internal sealed class PageSurface
 
         _tool?.Cancel();
         _tool = null;
+        ToolChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void ClearSelection()
@@ -518,6 +520,10 @@ internal sealed class PageSurface
         _selection.Show(Adorners);
         return true;
     }
+
+    internal event EventHandler? ToolChanged;
+
+    internal ISurfaceTool? Tool => _tool;
 
     internal bool Pending => _tool?.Pending == true;
 

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace PdfViewer;
@@ -19,6 +20,8 @@ internal sealed class StampTool : ISurfaceTool
     }
 
     public event Action<IMarkup>? Committed;
+
+    public Cursor Cursor => Cursors.Cross;
 
     public void PointerDown(Point point)
     {

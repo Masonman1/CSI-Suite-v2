@@ -1,10 +1,13 @@
 using System.Windows;
+using System.Windows.Input;
 
 namespace PdfViewer;
 
 internal interface ISurfaceTool
 {
     event Action<IMarkup>? Committed;
+
+    Cursor Cursor { get; }
 
     void PointerDown(Point point);
 
