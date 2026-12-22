@@ -22,35 +22,8 @@ internal sealed class SurfacePropertyBar
     private readonly HighlightPropertyBar _highlightBar;
     private readonly StrikePropertyBar _strikeBar;
     private readonly TextBox _calloutFontSizeBox;
-    private readonly TextBox _shapeThicknessBox;
-    private readonly TextBox _rectCloudThicknessBox;
-    private readonly TextBox _strikeThicknessBox;
-    private readonly TextBox _highlightOpacityBox;
-    private readonly TextBox _rectCloudFillOpacityBox;
     private readonly TextBox _calloutFillOpacityBox;
-    private readonly TextBox _rectCloudScallopBox;
-    private readonly TextBox _shapeArrowSizeBox;
     private readonly TextBox _calloutBorderThicknessBox;
-    private readonly Button _shapeColor;
-    private readonly Line _shapeColorMark;
-    private readonly Brush _shapeColorBorder;
-    private readonly Button _rectCloudColor;
-    private readonly Line _rectCloudColorMark;
-    private readonly Brush _rectCloudColorBorder;
-    private readonly Button _rectCloudFillColor;
-    private readonly Line _rectCloudFillColorMark;
-    private readonly Brush _rectCloudFillColorBorder;
-    private readonly Border _rectCloudScallopSeparator;
-    private readonly StackPanel _rectCloudScallopGroup;
-    private readonly Button _rectCloudInvertButton;
-    private readonly Border _shapeArrowSizeSeparator;
-    private readonly StackPanel _shapeArrowSizeGroup;
-    private readonly Button _strikeColor;
-    private readonly Line _strikeColorMark;
-    private readonly Brush _strikeColorBorder;
-    private readonly Button _highlightColor;
-    private readonly Line _highlightColorMark;
-    private readonly Brush _highlightColorBorder;
     private readonly Button _calloutTextColor;
     private readonly Line _calloutTextColorMark;
     private readonly Brush _calloutTextColorBorder;
@@ -114,33 +87,16 @@ internal sealed class SurfacePropertyBar
             OnTypewriterItalic,
             OnTypewriterUnderline,
             OnTypewriterAlign);
-        _shapeColor = Required<Button>(_shapeBar, "ColorSwatch");
-        _shapeColorMark = Required<Line>(_shapeBar, "ColorSwatchTransparentMark");
-        _shapeColorBorder = _shapeColor.BorderBrush;
-        _shapeThicknessBox = Required<TextBox>(_shapeBar, "ThicknessBox");
-        _shapeArrowSizeBox = Required<TextBox>(_shapeBar, "ArrowSizeBox");
-        _shapeArrowSizeSeparator = Required<Border>(_shapeBar, "ArrowSizeSeparator");
-        _shapeArrowSizeGroup = Required<StackPanel>(_shapeBar, "ArrowSizeGroup");
-        _rectCloudColor = Required<Button>(_rectCloudBar, "ColorSwatch");
-        _rectCloudColorMark = Required<Line>(_rectCloudBar, "ColorSwatchTransparentMark");
-        _rectCloudColorBorder = _rectCloudColor.BorderBrush;
-        _rectCloudThicknessBox = Required<TextBox>(_rectCloudBar, "ThicknessBox");
-        _rectCloudFillColor = Required<Button>(_rectCloudBar, "FillColorSwatch");
-        _rectCloudFillColorMark = Required<Line>(_rectCloudBar, "FillColorSwatchTransparentMark");
-        _rectCloudFillColorBorder = _rectCloudFillColor.BorderBrush;
-        _rectCloudFillOpacityBox = Required<TextBox>(_rectCloudBar, "FillOpacityBox");
-        _rectCloudScallopBox = Required<TextBox>(_rectCloudBar, "ScallopBox");
-        _rectCloudScallopSeparator = Required<Border>(_rectCloudBar, "ScallopSeparator");
-        _rectCloudScallopGroup = Required<StackPanel>(_rectCloudBar, "ScallopGroup");
-        _rectCloudInvertButton = Required<Button>(_rectCloudBar, "InvertButton");
-        _strikeColor = Required<Button>(_strikeBar, "ColorSwatch");
-        _strikeColorMark = Required<Line>(_strikeBar, "ColorSwatchTransparentMark");
-        _strikeColorBorder = _strikeColor.BorderBrush;
-        _strikeThicknessBox = Required<TextBox>(_strikeBar, "ThicknessBox");
-        _highlightColor = Required<Button>(_highlightBar, "ColorSwatch");
-        _highlightColorMark = Required<Line>(_highlightBar, "ColorSwatchTransparentMark");
-        _highlightColorBorder = _highlightColor.BorderBrush;
-        _highlightOpacityBox = Required<TextBox>(_highlightBar, "OpacityBox");
+        _shapeBar.Attach(OnShapeColor, OnShapeThickness, OnShapeArrowSize);
+        _rectCloudBar.Attach(
+            OnRectCloudColor,
+            OnRectCloudThickness,
+            OnRectCloudFillColor,
+            OnRectCloudFillOpacity,
+            OnRectCloudScallop,
+            OnRectCloudInvert);
+        _highlightBar.Attach(OnHighlightColor, OnHighlightOpacity);
+        _strikeBar.Attach(OnStrikeColor, OnStrikeThickness);
         _calloutTextColor = Required<Button>(_calloutBar, "TextColorSwatch");
         _calloutTextColorMark = Required<Line>(_calloutBar, "TextColorSwatchTransparentMark");
         _calloutTextColorBorder = _calloutTextColor.BorderBrush;
@@ -161,23 +117,10 @@ internal sealed class SurfacePropertyBar
         _calloutFillColorBorder = _calloutFillColor.BorderBrush;
         _calloutFillOpacityBox = Required<TextBox>(_calloutBar, "FillOpacityBox");
         _calloutFontSizeBox.LostFocus += OnFontSize;
-        _shapeColor.Click += OnStrokeColor;
-        _rectCloudColor.Click += OnStrokeColor;
-        _strikeColor.Click += OnStrokeColor;
-        _highlightColor.Click += OnHighlightColor;
-        _rectCloudFillColor.Click += OnFillColor;
         _calloutFillColor.Click += OnFillColor;
         _calloutBorderColor.Click += OnCalloutBorderColor;
         _calloutTextColor.Click += OnCalloutTextColor;
-        _shapeThicknessBox.LostFocus += OnThickness;
-        _rectCloudThicknessBox.LostFocus += OnThickness;
-        _strikeThicknessBox.LostFocus += OnThickness;
-        _highlightOpacityBox.LostFocus += OnHighlightOpacity;
-        _rectCloudFillOpacityBox.LostFocus += OnFillOpacity;
         _calloutFillOpacityBox.LostFocus += OnFillOpacity;
-        _rectCloudScallopBox.LostFocus += OnScallop;
-        _shapeArrowSizeBox.LostFocus += OnArrowSize;
-        _rectCloudInvertButton.Click += OnInvert;
         _calloutBorderThicknessBox.LostFocus += OnBorderThickness;
         _calloutBoldButton.Click += OnCalloutBold;
         _calloutItalicButton.Click += OnCalloutItalic;
@@ -189,14 +132,7 @@ internal sealed class SurfacePropertyBar
         foreach (var box in new[]
         {
             _calloutFontSizeBox,
-            _shapeThicknessBox,
-            _rectCloudThicknessBox,
-            _strikeThicknessBox,
-            _highlightOpacityBox,
-            _rectCloudFillOpacityBox,
             _calloutFillOpacityBox,
-            _rectCloudScallopBox,
-            _shapeArrowSizeBox,
             _calloutBorderThicknessBox
         })
         {
@@ -266,8 +202,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
                 _highlightBar.Visibility = Visibility.Visible;
-                PropertyBarColor.Show(_highlightColor, _highlightColorMark, _highlightColorBorder, highlightColor);
-                _highlightOpacityBox.Text = InvariantNumber.Text(highlightOpacity);
+                _highlightBar.Show(highlightColor, highlightOpacity);
                 return;
             }
 
@@ -275,8 +210,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var strikeColor, out var strikeThickness))
             {
                 _strikeBar.Visibility = Visibility.Visible;
-                PropertyBarColor.Show(_strikeColor, _strikeColorMark, _strikeColorBorder, strikeColor);
-                _strikeThicknessBox.Text = InvariantNumber.Text(strikeThickness);
+                _strikeBar.Show(strikeColor, strikeThickness);
                 return;
             }
 
@@ -284,22 +218,14 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var rectColor, out var rectThickness))
             {
                 _rectCloudBar.Visibility = Visibility.Visible;
-                PropertyBarColor.Show(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, rectColor);
-                _rectCloudThicknessBox.Text = InvariantNumber.Text(rectThickness);
+                _rectCloudBar.ShowStroke(rectColor, rectThickness);
                 if (_view.TryViewFill(_page(), _active(), out var rectFill, out var rectFillOpacity))
                 {
-                    PropertyBarColor.Show(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, rectFill);
-                    _rectCloudFillOpacityBox.Text = InvariantNumber.Text(rectFillOpacity);
+                    _rectCloudBar.ShowFill(rectFill, rectFillOpacity);
                 }
 
                 var showScallop = _view.TryViewScallop(_page(), _active(), out var scallop);
-                _rectCloudScallopSeparator.Visibility = showScallop ? Visibility.Visible : Visibility.Collapsed;
-                _rectCloudScallopGroup.Visibility = showScallop ? Visibility.Visible : Visibility.Collapsed;
-                if (showScallop)
-                {
-                    _rectCloudScallopBox.Text = InvariantNumber.Text(scallop);
-                }
-
+                _rectCloudBar.ShowScallop(showScallop, scallop);
                 return;
             }
 
@@ -307,15 +233,8 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var shapeColor, out var shapeThickness))
             {
                 _shapeBar.Visibility = Visibility.Visible;
-                PropertyBarColor.Show(_shapeColor, _shapeColorMark, _shapeColorBorder, shapeColor);
-                _shapeThicknessBox.Text = InvariantNumber.Text(shapeThickness);
                 var showArrowSize = _view.TryViewArrowSize(_page(), _active(), out var arrowSize);
-                _shapeArrowSizeSeparator.Visibility = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
-                _shapeArrowSizeGroup.Visibility = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
-                if (showArrowSize)
-                {
-                    _shapeArrowSizeBox.Text = InvariantNumber.Text(arrowSize);
-                }
+                _shapeBar.Show(shapeColor, shapeThickness, showArrowSize, arrowSize);
             }
         }
         finally
@@ -324,31 +243,43 @@ internal sealed class SurfacePropertyBar
         }
     }
 
-    private void OnHighlightColor(object sender, RoutedEventArgs e)
+    private void OnHighlightColor()
     {
         if (_refreshing || !_view.TryViewHighlight(_page(), _active(), out var color, out _))
         {
             return;
         }
 
-        MarkupColorPalette.Open(_highlightColor, color, chosen =>
+        _highlightBar.OpenColor(color, chosen =>
         {
-            PropertyBarColor.Show(_highlightColor, _highlightColorMark, _highlightColorBorder, chosen);
             _ = _persist(() => _commit.HighlightAsync(_page(), _active(), chosen));
         });
     }
 
-    private void OnStrokeColor(object sender, RoutedEventArgs e)
+    private void OnShapeColor()
+    {
+        OpenStrokeColor(_shapeBar.OpenColor);
+    }
+
+    private void OnRectCloudColor()
+    {
+        OpenStrokeColor(_rectCloudBar.OpenColor);
+    }
+
+    private void OnStrikeColor()
+    {
+        OpenStrokeColor(_strikeBar.OpenColor);
+    }
+
+    private void OpenStrokeColor(Action<Color, Action<Color>> open)
     {
         if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
         {
             return;
         }
 
-        var button = ActiveStrokeColor();
-        MarkupColorPalette.Open(button, color, chosen =>
+        open(color, chosen =>
         {
-            ShowStrokeColor(chosen);
             _ = _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
         });
     }
@@ -393,9 +324,8 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        MarkupColorPalette.Open(_calloutBorderColor, callout.Border, chosen =>
+        PropertyBarColor.Open(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, callout.Border, chosen =>
         {
-            PropertyBarColor.Show(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, chosen);
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
         });
     }
@@ -407,9 +337,8 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        MarkupColorPalette.Open(_calloutTextColor, callout.Text, chosen =>
+        PropertyBarColor.Open(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, callout.Text, chosen =>
         {
-            PropertyBarColor.Show(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, chosen);
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
         });
     }
@@ -421,10 +350,21 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        var button = ActiveFillColor();
-        MarkupColorPalette.Open(button, fill, chosen =>
+        PropertyBarColor.Open(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, fill, chosen =>
         {
-            ShowFillColor(chosen);
+            _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
+        });
+    }
+
+    private void OnRectCloudFillColor()
+    {
+        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
+        {
+            return;
+        }
+
+        _rectCloudBar.OpenFillColor(fill, chosen =>
+        {
             _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
         });
     }
@@ -446,8 +386,28 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        var opacityBox = ActiveFillOpacityBox();
-        if (!InvariantNumber.TryRead(opacityBox.Text, out var entered) || !SurfaceCallout.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(_calloutFillOpacityBox.Text, out var entered) || !SurfaceCallout.IsOpacity(entered))
+        {
+            Show();
+            return;
+        }
+
+        if (entered == opacity)
+        {
+            return;
+        }
+
+        await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
+    }
+
+    private async Task OnRectCloudFillOpacity()
+    {
+        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(_rectCloudBar.FillOpacityText, out var entered) || !SurfaceCallout.IsOpacity(entered))
         {
             Show();
             return;
@@ -482,14 +442,14 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
     }
 
-    private async void OnScallop(object sender, RoutedEventArgs e)
+    private async Task OnRectCloudScallop()
     {
         if (_refreshing || !_view.TryViewScallop(_page(), _active(), out var scallop))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_rectCloudScallopBox.Text, out var entered) || !SurfaceStroke.IsScallop(entered))
+        if (!InvariantNumber.TryRead(_rectCloudBar.ScallopText, out var entered) || !SurfaceStroke.IsScallop(entered))
         {
             Show();
             return;
@@ -503,14 +463,14 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.ScallopAsync(_page(), _active(), entered));
     }
 
-    private async void OnArrowSize(object sender, RoutedEventArgs e)
+    private async Task OnShapeArrowSize()
     {
         if (_refreshing || !_view.TryViewArrowSize(_page(), _active(), out var arrowSize))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_shapeArrowSizeBox.Text, out var entered) || !SurfaceStroke.IsArrowSize(entered))
+        if (!InvariantNumber.TryRead(_shapeBar.ArrowSizeText, out var entered) || !SurfaceStroke.IsArrowSize(entered))
         {
             Show();
             return;
@@ -524,7 +484,7 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.ArrowSizeAsync(_page(), _active(), entered));
     }
 
-    private async void OnInvert(object sender, RoutedEventArgs e)
+    private async Task OnRectCloudInvert()
     {
         if (_refreshing || !_view.TryViewInvert(_page(), _active(), out var invert))
         {
@@ -576,14 +536,14 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
     }
 
-    private async void OnHighlightOpacity(object sender, RoutedEventArgs e)
+    private async Task OnHighlightOpacity()
     {
         if (_refreshing || !_view.TryViewHighlight(_page(), _active(), out _, out var opacity))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_highlightOpacityBox.Text, out var entered) || !SurfaceHighlightDefaults.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(_highlightBar.OpacityText, out var entered) || !SurfaceHighlightDefaults.IsOpacity(entered))
         {
             Show();
             return;
@@ -660,15 +620,29 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
-    private async void OnThickness(object sender, RoutedEventArgs e)
+    private Task OnShapeThickness()
+    {
+        return CommitStrokeThickness(_shapeBar.ThicknessText);
+    }
+
+    private Task OnRectCloudThickness()
+    {
+        return CommitStrokeThickness(_rectCloudBar.ThicknessText);
+    }
+
+    private Task OnStrikeThickness()
+    {
+        return CommitStrokeThickness(_strikeBar.ThicknessText);
+    }
+
+    private async Task CommitStrokeThickness(string text)
     {
         if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
         {
             return;
         }
 
-        var thicknessBox = ActiveStrokeThickness();
-        if (!InvariantNumber.TryRead(thicknessBox.Text, out var entered) || !SurfaceStroke.IsThickness(entered))
+        if (!InvariantNumber.TryRead(text, out var entered) || !SurfaceStroke.IsThickness(entered))
         {
             Show();
             return;
@@ -691,79 +665,6 @@ internal sealed class SurfacePropertyBar
         _calloutBar.Visibility = Visibility.Collapsed;
         _highlightBar.Visibility = Visibility.Collapsed;
         _strikeBar.Visibility = Visibility.Collapsed;
-    }
-
-    private TextBox ActiveStrokeThickness()
-    {
-        if (_view.ShowsShapeBar(_page(), _active()))
-        {
-            return _shapeThicknessBox;
-        }
-
-        if (_view.ShowsStrikeBar(_page(), _active()))
-        {
-            return _strikeThicknessBox;
-        }
-
-        return _rectCloudThicknessBox;
-    }
-
-    private Button ActiveStrokeColor()
-    {
-        if (_view.ShowsShapeBar(_page(), _active()))
-        {
-            return _shapeColor;
-        }
-
-        if (_view.ShowsStrikeBar(_page(), _active()))
-        {
-            return _strikeColor;
-        }
-
-        return _rectCloudColor;
-    }
-
-    private Button ActiveFillColor()
-    {
-        return _view.ShowsCalloutBar(_page(), _active()) ? _calloutFillColor : _rectCloudFillColor;
-    }
-
-    private TextBox ActiveFillOpacityBox()
-    {
-        if (_view.ShowsCalloutBar(_page(), _active()))
-        {
-            return _calloutFillOpacityBox;
-        }
-
-        return _rectCloudFillOpacityBox;
-    }
-
-    private void ShowStrokeColor(Color color)
-    {
-        if (_view.ShowsShapeBar(_page(), _active()))
-        {
-            PropertyBarColor.Show(_shapeColor, _shapeColorMark, _shapeColorBorder, color);
-            return;
-        }
-
-        if (_view.ShowsStrikeBar(_page(), _active()))
-        {
-            PropertyBarColor.Show(_strikeColor, _strikeColorMark, _strikeColorBorder, color);
-            return;
-        }
-
-        PropertyBarColor.Show(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, color);
-    }
-
-    private void ShowFillColor(Color color)
-    {
-        if (_view.ShowsCalloutBar(_page(), _active()))
-        {
-            PropertyBarColor.Show(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, color);
-            return;
-        }
-
-        PropertyBarColor.Show(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, color);
     }
 
     private void ShowVertical(ComboBox box)

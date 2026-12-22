@@ -125,42 +125,22 @@ public partial class TextBoxPropertyBar : UserControl
 
     internal void OpenTextColor(Color current, Action<Color> picked)
     {
-        ArgumentNullException.ThrowIfNull(picked);
-        MarkupColorPalette.Open(TextColorSwatch, current, chosen =>
-        {
-            ShowTextColor(chosen);
-            picked(chosen);
-        });
+        PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _textColorBorder, current, picked);
     }
 
     internal void OpenBorderColor(Color current, Action<Color> picked)
     {
-        ArgumentNullException.ThrowIfNull(picked);
-        MarkupColorPalette.Open(BorderColorSwatch, current, chosen =>
-        {
-            ShowBorderColor(chosen);
-            picked(chosen);
-        });
+        PropertyBarColor.Open(BorderColorSwatch, BorderColorSwatchTransparentMark, _borderColorBorder, current, picked);
     }
 
     internal void OpenFillColor(Color current, Action<Color> picked)
     {
-        ArgumentNullException.ThrowIfNull(picked);
-        MarkupColorPalette.Open(FillColorSwatch, current, chosen =>
-        {
-            ShowFillColor(chosen);
-            picked(chosen);
-        });
+        PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _fillColorBorder, current, picked);
     }
 
     internal bool TryReadVertical(out VerticalAlignment vertical)
     {
         return PropertyComboAlignment.TryRead(VerticalAlignmentBox, out vertical);
-    }
-
-    private void ShowFillColor(Color color)
-    {
-        PropertyBarColor.Show(FillColorSwatch, FillColorSwatchTransparentMark, _fillColorBorder, color);
     }
 
     private void OnTextColor(object sender, RoutedEventArgs e)

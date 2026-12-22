@@ -63,12 +63,7 @@ public partial class TypewriterPropertyBar : UserControl
 
     internal void OpenColor(Color current, Action<Color> picked)
     {
-        ArgumentNullException.ThrowIfNull(picked);
-        MarkupColorPalette.Open(ColorSwatch, current, chosen =>
-        {
-            ShowColor(chosen);
-            picked(chosen);
-        });
+        PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _solidBorder, current, picked);
     }
 
     private void ShowColor(Color color)
