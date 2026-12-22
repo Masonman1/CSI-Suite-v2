@@ -261,6 +261,100 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
+    public void History_restore_applies_only_to_the_restoring_pane_and_does_not_write_the_store()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var left = LaidOutPane();
+                var right = LaidOutPane();
+                left.Show(session, 1, record: true);
+                ViewerTestHost.Await(left.Ready);
+                var historical = left.Read();
+                right.Show(session, 1, record: true);
+                ViewerTestHost.Await(right.Ready);
+                left.Page.ZoomIn();
+                Assert.True(session.Views.TryGet(1, out var saved));
+                Assert.True(left.History.TryPrevious(out var state));
+                Assert.Equal(historical, state);
+                left.Restore(session, state);
+                ViewerTestHost.Await(left.Ready);
+                Assert.Equal(historical.Scale, left.Page.Zoom());
+                Assert.Equal(historical.Center.X, left.Page.Center().X, 3);
+                Assert.Equal(historical.Center.Y, left.Page.Center().Y, 3);
+                Assert.Equal(saved.Scale, right.Page.Zoom());
+                Assert.Equal(saved.Center.X, right.Page.Center().X, 3);
+                Assert.Equal(saved.Center.Y, right.Page.Center().Y, 3);
+                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.Equal(saved, after);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void History_restore_preserves_the_saved_view_the_other_pane_later_shows()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var left = LaidOutPane();
+                var right = LaidOutPane();
+                left.Show(session, 1, record: true);
+                ViewerTestHost.Await(left.Ready);
+                var historical = left.Read();
+                left.Page.ZoomIn();
+                Assert.True(session.Views.TryGet(1, out var saved));
+                right.Show(session, 2, record: true);
+                ViewerTestHost.Await(right.Ready);
+                Assert.True(left.History.TryPrevious(out var state));
+                Assert.Equal(historical, state);
+                left.Restore(session, state);
+                ViewerTestHost.Await(left.Ready);
+                Assert.Equal(historical.Scale, left.Page.Zoom());
+                Assert.Equal(historical.Center.X, left.Page.Center().X, 3);
+                Assert.Equal(historical.Center.Y, left.Page.Center().Y, 3);
+                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.Equal(saved, after);
+                right.Show(session, 1, record: false);
+                ViewerTestHost.Await(right.Ready);
+                Assert.Equal(saved.Scale, right.Page.Zoom());
+                Assert.Equal(saved.Center.X, right.Page.Center().X, 3);
+                Assert.Equal(saved.Center.Y, right.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Pan_or_zoom_leaves_panes_showing_a_different_page_unchanged()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

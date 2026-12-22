@@ -1,7 +1,7 @@
-Success: When one pane pans or zooms a page, any other pane currently showing the same page updates its view to match. Panes showing different pages are unaffected. ApplyView and the document store remain the single path. No change to markup tools, property bars, selection range, or markup persistence.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/ViewStateHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentViewStates.cs
+Success: History Restore in one pane applies that historical view only to the pane that is restoring. It does not write the historical state into DocumentViewStates, so the other pane’s saved view for the page is preserved. No change to markup tools, property bars, selection range, or markup persistence.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/ViewStateHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
 Deviation: none
 Notes for next session:
-- Pan and zoom still write the shown page’s scale and center into DocumentViewStates.
-- Other panes showing that same page ApplyView from the store; panes on a different page are left alone.
-- ApplyView remains the single apply point and still restores a saved state or fits extents.
+- Restore presents the historical page and ApplyView places that historical scale and center on the restoring pane only.
+- Restore does not write DocumentViewStates, so the saved page view remains for the other pane.
+- Pan and zoom still write the store and still update other panes showing the same page.

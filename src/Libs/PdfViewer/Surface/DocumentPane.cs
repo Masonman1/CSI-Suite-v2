@@ -92,8 +92,7 @@ internal sealed class DocumentPane
     {
         ArgumentNullException.ThrowIfNull(session);
         Bind(session);
-        session.Views.Write(state);
-        PresentSingle(session, state.Page, record: false);
+        PresentSingle(session, state.Page, record: false, state);
     }
 
     public void ShowFitted(DocumentSession session)
@@ -114,7 +113,7 @@ internal sealed class DocumentPane
         Page.Fit(session.PageSize(_page), view);
     }
 
-    public void ApplyView(DocumentSession session)
+    public void ApplyView(DocumentSession session, PageViewState? historical = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (_page < 1)
@@ -128,9 +127,15 @@ internal sealed class DocumentPane
         _quiet = true;
         try
         {
-            if (session.Views.TryGet(_page, out var state))
+            if (historical is { } state)
             {
                 Page.PlaceCenter(state.Scale, state.Center);
+                return;
+            }
+
+            if (session.Views.TryGet(_page, out var saved))
+            {
+                Page.PlaceCenter(saved.Scale, saved.Center);
                 return;
             }
 
@@ -209,7 +214,7 @@ internal sealed class DocumentPane
         Page.Focus();
     }
 
-    private void PresentSingle(DocumentSession session, int page, bool record)
+    private void PresentSingle(DocumentSession session, int page, bool record, PageViewState? historical = null)
     {
         if (_page != page)
         {
@@ -229,10 +234,10 @@ internal sealed class DocumentPane
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
         _render = new CancellationTokenSource();
-        Ready = FinishShowAsync(session, page, surface, _render.Token);
+        Ready = FinishShowAsync(session, page, surface, _render.Token, historical);
     }
 
-    private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken)
+    private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, PageViewState? historical)
     {
         await session.EnsureRenderedAsync(page, cancellationToken);
         if (cancellationToken.IsCancellationRequested || _page != page)
@@ -259,7 +264,7 @@ internal sealed class DocumentPane
             }
 
             Attach?.Invoke(page, surface);
-            ApplyView(session);
+            ApplyView(session, historical);
             if (_record)
             {
                 History.Push(Read());

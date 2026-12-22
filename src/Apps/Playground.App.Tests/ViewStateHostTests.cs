@@ -247,6 +247,69 @@ public sealed class ViewStateHostTests
     }
 
     [Fact]
+    public void History_restore_applies_only_to_the_focused_pane_and_leaves_the_saved_view()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+                    var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var primary = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Views.TryGet(1, out _));
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered && second.Zoom() > 0);
+                    var historicalZoom = second.Zoom();
+                    var historicalCenter = second.Center();
+                    second.ZoomIn();
+                    Assert.True(session.Views.TryGet(1, out var saved));
+                    Assert.Equal(saved.Scale, primary.Zoom());
+                    Assert.IsType<Button>(window.FindName("PreviousViewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Math.Abs(second.Zoom() - historicalZoom) < 0.001);
+                    Assert.Equal(historicalZoom, second.Zoom());
+                    Assert.Equal(historicalCenter.X, second.Center().X, 3);
+                    Assert.Equal(historicalCenter.Y, second.Center().Y, 3);
+                    Assert.Equal(saved.Scale, primary.Zoom());
+                    Assert.Equal(saved.Center.X, primary.Center().X, 3);
+                    Assert.Equal(saved.Center.Y, primary.Center().Y, 3);
+                    Assert.True(session.Views.TryGet(1, out var after));
+                    Assert.Equal(saved, after);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Pan_or_zoom_leaves_the_other_pane_unchanged_when_pages_differ()
     {
         var settings = TempFiles.NewPath();
