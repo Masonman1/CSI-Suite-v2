@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Common.Core;
 using Common.UI;
 using Microsoft.Win32;
+using PdfViewer.Surface;
 
 namespace PdfViewer;
 
@@ -54,7 +55,19 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _properties = new SurfacePropertyBar(this, new SurfacePropertyCommit(), new SurfacePropertyView(), PersistAsync, CurrentPage, () => _active);
+        _properties = new SurfacePropertyBar(
+            TextBoxPropertyBar,
+            TypewriterPropertyBar,
+            ShapePropertyBar,
+            RectCloudPropertyBar,
+            CalloutPropertyBar,
+            HighlightPropertyBar,
+            StrikePropertyBar,
+            new SurfacePropertyCommit(),
+            new SurfacePropertyView(),
+            PersistAsync,
+            CurrentPage,
+            () => _active);
         WindowBounds.Apply(this, placement);
         _primary = new DocumentPane(PrimaryPane, PageView);
         _primary.Attach = AttachShown;
@@ -435,7 +448,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         pane.Show(session, page, record: true);
-        _properties.Show();
+        ShowPropertyBar();
         EnableNavigation();
         pane.FocusPage();
     }
@@ -464,7 +477,7 @@ public partial class SurfaceHostWindow : Window
 
         _focus = pane;
         SyncChrome();
-        _properties.Show();
+        ShowPropertyBar();
         pane.FocusPage();
     }
 
@@ -612,7 +625,7 @@ public partial class SurfaceHostWindow : Window
         {
             _focus = _primary;
             SyncChrome();
-            _properties.Show();
+            ShowPropertyBar();
         }
     }
 
@@ -806,7 +819,7 @@ public partial class SurfaceHostWindow : Window
             _zoomMode = false;
             ApplyInteraction();
             AttachTool();
-            _properties.Show();
+            ShowPropertyBar();
             Fault.Text = string.Empty;
             return true;
         }
@@ -832,13 +845,13 @@ public partial class SurfaceHostWindow : Window
         try
         {
             await work();
-            _properties.Show();
+            ShowPropertyBar();
             Fault.Text = string.Empty;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Fault.Text = ex.Message;
-            _properties.Show();
+            ShowPropertyBar();
         }
     }
 
@@ -854,7 +867,7 @@ public partial class SurfaceHostWindow : Window
             ExitToIdle();
         }
 
-        _properties.Show();
+        ShowPropertyBar();
     }
 
     private void OnDrawCaptureLost(object? sender, EventArgs e)
@@ -897,7 +910,7 @@ public partial class SurfaceHostWindow : Window
             _idle = true;
             _active = null;
             ApplyInteraction();
-            _properties.Show();
+            ShowPropertyBar();
         }
         finally
         {
@@ -1184,6 +1197,20 @@ public partial class SurfaceHostWindow : Window
         return kind is SurfaceToolKind.Highlight or SurfaceToolKind.StrikeThrough;
     }
 
+    private void ShowPropertyBar()
+    {
+        TextBoxPropertyBar.Visibility = Visibility.Collapsed;
+        TypewriterPropertyBar.Visibility = Visibility.Collapsed;
+        ShapePropertyBar.Visibility = Visibility.Collapsed;
+        RectCloudPropertyBar.Visibility = Visibility.Collapsed;
+        CalloutPropertyBar.Visibility = Visibility.Collapsed;
+        HighlightPropertyBar.Visibility = Visibility.Collapsed;
+        StrikePropertyBar.Visibility = Visibility.Collapsed;
+        if (_properties.Show() is UserControl bar)
+        {
+            bar.Visibility = Visibility.Visible;
+        }
+    }
 
     private PageSurface? CurrentPage()
     {

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Common.Core;
 using PdfViewer.Surface;
@@ -22,14 +23,26 @@ internal sealed class SurfacePropertyBar
     private bool _refreshing;
 
     public SurfacePropertyBar(
-        FrameworkElement root,
+        TextBoxPropertyBar textBoxBar,
+        TypewriterPropertyBar typewriterBar,
+        ShapePropertyBar shapeBar,
+        RectCloudPropertyBar rectCloudBar,
+        CalloutPropertyBar calloutBar,
+        HighlightPropertyBar highlightBar,
+        StrikePropertyBar strikeBar,
         SurfacePropertyCommit commit,
         SurfacePropertyView view,
         Func<Func<Task>, Task> persist,
         Func<PageSurface?> page,
         Func<SurfaceToolDefaults?> active)
     {
-        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(textBoxBar);
+        ArgumentNullException.ThrowIfNull(typewriterBar);
+        ArgumentNullException.ThrowIfNull(shapeBar);
+        ArgumentNullException.ThrowIfNull(rectCloudBar);
+        ArgumentNullException.ThrowIfNull(calloutBar);
+        ArgumentNullException.ThrowIfNull(highlightBar);
+        ArgumentNullException.ThrowIfNull(strikeBar);
         ArgumentNullException.ThrowIfNull(commit);
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(persist);
@@ -40,13 +53,13 @@ internal sealed class SurfacePropertyBar
         _persist = persist;
         _page = page;
         _active = active;
-        _textBoxBar = Required<TextBoxPropertyBar>(root, "TextBoxPropertyBar");
-        _typewriterBar = Required<TypewriterPropertyBar>(root, "TypewriterPropertyBar");
-        _shapeBar = Required<ShapePropertyBar>(root, "ShapePropertyBar");
-        _rectCloudBar = Required<RectCloudPropertyBar>(root, "RectCloudPropertyBar");
-        _calloutBar = Required<CalloutPropertyBar>(root, "CalloutPropertyBar");
-        _highlightBar = Required<HighlightPropertyBar>(root, "HighlightPropertyBar");
-        _strikeBar = Required<StrikePropertyBar>(root, "StrikePropertyBar");
+        _textBoxBar = textBoxBar;
+        _typewriterBar = typewriterBar;
+        _shapeBar = shapeBar;
+        _rectCloudBar = rectCloudBar;
+        _calloutBar = calloutBar;
+        _highlightBar = highlightBar;
+        _strikeBar = strikeBar;
         _textBoxBar.Attach(
             OnTextColor,
             OnTextBoxFontSize,
@@ -90,16 +103,14 @@ internal sealed class SurfacePropertyBar
             OnCalloutFillOpacity);
     }
 
-    public void Show()
+    public UserControl? Show()
     {
         _refreshing = true;
         try
         {
-            HidePropertyBars();
             if (_view.ShowsTextBoxBar(_page(), _active())
                 && _view.TryViewText(_page(), _active(), out var textBoxSize, out var textBoxColor))
             {
-                _textBoxBar.Visibility = Visibility.Visible;
                 _textBoxBar.ShowTextColor(textBoxColor);
                 if (_view.TryViewTextBorder(_page(), _active(), out var textBoxBorder))
                 {
@@ -122,21 +133,19 @@ internal sealed class SurfacePropertyBar
                     _textBoxBar.ShowBorderThickness(textBoxThickness);
                 }
 
-                return;
+                return _textBoxBar;
             }
 
             if (_view.ShowsTypewriterBar(_page(), _active())
                 && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
             {
-                _typewriterBar.Visibility = Visibility.Visible;
                 _typewriterBar.Show(typewriterSize, typewriterColor);
-                return;
+                return _typewriterBar;
             }
 
             if (_view.ShowsCalloutBar(_page(), _active())
                 && _view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
             {
-                _calloutBar.Visibility = Visibility.Visible;
                 _calloutBar.ShowTextColor(callout.Text);
                 _calloutBar.ShowBorderColor(callout.Border);
                 _calloutBar.ShowFill(callout.Fill, callout.FillOpacity);
@@ -147,29 +156,26 @@ internal sealed class SurfacePropertyBar
                     _calloutBar.ShowVertical(calloutVertical);
                 }
 
-                return;
+                return _calloutBar;
             }
 
             if (_view.ShowsHighlightBar(_page(), _active())
                 && _view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
-                _highlightBar.Visibility = Visibility.Visible;
                 _highlightBar.Show(highlightColor, highlightOpacity);
-                return;
+                return _highlightBar;
             }
 
             if (_view.ShowsStrikeBar(_page(), _active())
                 && _view.TryViewStroke(_page(), _active(), out var strikeColor, out var strikeThickness))
             {
-                _strikeBar.Visibility = Visibility.Visible;
                 _strikeBar.Show(strikeColor, strikeThickness);
-                return;
+                return _strikeBar;
             }
 
             if (_view.ShowsRectCloudBar(_page(), _active())
                 && _view.TryViewStroke(_page(), _active(), out var rectColor, out var rectThickness))
             {
-                _rectCloudBar.Visibility = Visibility.Visible;
                 _rectCloudBar.ShowStroke(rectColor, rectThickness);
                 if (_view.TryViewFill(_page(), _active(), out var rectFill, out var rectFillOpacity))
                 {
@@ -178,16 +184,18 @@ internal sealed class SurfacePropertyBar
 
                 var showScallop = _view.TryViewScallop(_page(), _active(), out var scallop);
                 _rectCloudBar.ShowScallop(showScallop, scallop);
-                return;
+                return _rectCloudBar;
             }
 
             if (_view.ShowsShapeBar(_page(), _active())
                 && _view.TryViewStroke(_page(), _active(), out var shapeColor, out var shapeThickness))
             {
-                _shapeBar.Visibility = Visibility.Visible;
                 var showArrowSize = _view.TryViewArrowSize(_page(), _active(), out var arrowSize);
                 _shapeBar.Show(shapeColor, shapeThickness, showArrowSize, arrowSize);
+                return _shapeBar;
             }
+
+            return null;
         }
         finally
         {
@@ -585,17 +593,6 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.StrokeAsync(_page(), _active(), color, entered));
     }
 
-    private void HidePropertyBars()
-    {
-        _textBoxBar.Visibility = Visibility.Collapsed;
-        _typewriterBar.Visibility = Visibility.Collapsed;
-        _shapeBar.Visibility = Visibility.Collapsed;
-        _rectCloudBar.Visibility = Visibility.Collapsed;
-        _calloutBar.Visibility = Visibility.Collapsed;
-        _highlightBar.Visibility = Visibility.Collapsed;
-        _strikeBar.Visibility = Visibility.Collapsed;
-    }
-
     private async Task OnTextBoxBold()
     {
         await CommitTextStyleAsync(true, false, false, null, _textBoxBar.TryReadVertical);
@@ -722,12 +719,6 @@ internal sealed class SurfacePropertyBar
     private async Task OnTypewriterAlign(HorizontalAlignment? horizontal)
     {
         await CommitTextStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal, tryReadVertical: null);
-    }
-
-    private static T Required<T>(FrameworkElement root, string name)
-        where T : class
-    {
-        return root.FindName(name) as T ?? throw new InvalidOperationException(name);
     }
 
     private delegate bool TryReadVerticalAlignment(out VerticalAlignment vertical);
