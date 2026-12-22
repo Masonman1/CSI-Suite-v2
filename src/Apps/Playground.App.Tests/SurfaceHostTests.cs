@@ -3751,6 +3751,129 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Capture_lost_cancels_an_active_markup_move_and_callout_tip_drag()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    var rectangleButton = Assert.IsType<Button>(window.FindName("RectangleButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+
+                    rectangleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(rectangleButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(90, 100)));
+                    view.Release(ViewPoint(view, new Point(140, 180)));
+                    var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(session.Markup.Items));
+                    var origin = new Point(90, 110);
+                    var moved = origin + new Vector(30, 20);
+                    var originalBounds = rectangle.Bounds;
+                    view.Press(ViewPoint(view, origin), 1);
+                    view.Move(ViewPoint(view, moved));
+                    AssertRect(Rect.Offset(originalBounds, new Vector(30, 20)), rectangle.Bounds);
+                    view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    {
+                        RoutedEvent = Mouse.LostMouseCaptureEvent
+                    });
+                    ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
+                    var heldBounds = rectangle.Bounds;
+                    view.Move(ViewPoint(view, moved + new Vector(18, 12)));
+                    session.Pages[1].PointerMove(moved + new Vector(18, 12));
+                    AssertRect(heldBounds, rectangle.Bounds);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+
+                    view.Press(ViewPoint(view, moved), 1);
+                    var completed = moved + new Vector(8, -6);
+                    view.Move(ViewPoint(view, completed));
+                    view.Release(ViewPoint(view, completed));
+                    AssertRect(Rect.Offset(heldBounds, new Vector(8, -6)), rectangle.Bounds);
+                    view.Move(ViewPoint(view, completed + new Vector(20, 20)));
+                    session.Pages[1].PointerMove(completed + new Vector(20, 20));
+                    AssertRect(Rect.Offset(heldBounds, new Vector(8, -6)), rectangle.Bounds);
+
+                    var calloutProperties = Assert.IsType<CalloutPropertyBar>(window.FindName("CalloutPropertyBar"));
+                    var calloutButton = Assert.IsType<Button>(window.FindName("CalloutButton"));
+                    calloutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Visible
+                        && ReferenceEquals(calloutButton.Background, activeTool));
+                    var tip = new Point(40, 280);
+                    var boxOrigin = new Point(180, 220);
+                    view.Press(ViewPoint(view, tip), 1);
+                    view.Release(ViewPoint(view, tip));
+                    view.Press(ViewPoint(view, boxOrigin), 1);
+                    view.Release(ViewPoint(view, boxOrigin));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Note";
+                    view.Press(ViewPoint(view, new Point(320, 80)), 1);
+                    ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
+                    var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Markup.Items[1]);
+                    Assert.Equal("Note", callout.Text);
+                    var startTip = callout.LeaderTip(0);
+                    var startBox = callout.Box;
+                    var draggedTip = startTip + new Vector(14, -9);
+                    view.Press(ViewPoint(view, startTip), 1);
+                    view.Move(ViewPoint(view, draggedTip));
+                    AssertPoint(draggedTip, callout.LeaderTip(0));
+                    AssertRect(startBox, callout.Box);
+                    view.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    {
+                        RoutedEvent = Mouse.LostMouseCaptureEvent
+                    });
+                    ViewerTestHost.Until(() => calloutProperties.Visibility == Visibility.Collapsed);
+                    var heldTip = callout.LeaderTip(0);
+                    view.Move(ViewPoint(view, draggedTip + new Vector(12, 8)));
+                    session.Pages[1].PointerMove(draggedTip + new Vector(12, 8));
+                    AssertPoint(heldTip, callout.LeaderTip(0));
+                    AssertRect(startBox, callout.Box);
+                    Assert.Empty(session.Pages[1].Overlay.Children);
+
+                    view.Press(ViewPoint(view, heldTip), 1);
+                    var completedTip = heldTip + new Vector(6, 4);
+                    view.Move(ViewPoint(view, completedTip));
+                    view.Release(ViewPoint(view, completedTip));
+                    AssertPoint(completedTip, callout.LeaderTip(0));
+                    AssertRect(startBox, callout.Box);
+                    view.Move(ViewPoint(view, completedTip + new Vector(16, 10)));
+                    session.Pages[1].PointerMove(completedTip + new Vector(16, 10));
+                    AssertPoint(completedTip, callout.LeaderTip(0));
+                    AssertRect(startBox, callout.Box);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Line_tool_commits_selects_and_returns_to_idle()
     {
         var settings = TempFiles.NewPath();

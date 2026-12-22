@@ -524,6 +524,16 @@ internal sealed class PageSurface
     public bool Cancel()
     {
         _handleDrag.Cancel();
+        if (_move.Active)
+        {
+            _move.End();
+        }
+
+        if (_tipCallout is not null)
+        {
+            EndTip();
+        }
+
         if (_tool is null)
         {
             return false;

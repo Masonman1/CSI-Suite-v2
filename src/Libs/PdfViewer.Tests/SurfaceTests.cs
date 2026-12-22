@@ -2837,6 +2837,85 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Cancel_stops_an_active_markup_move_and_callout_tip_drag()
+    {
+        var path = CreatePdf();
+        var storePath = NewStorePath();
+        try
+        {
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var layer = session.Markup;
+
+                surface.Attach(new RectangleTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Rectangle)));
+                Draw(surface, new Point(40, 50), new Point(140, 180));
+                var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(layer.Items));
+                surface.Stop();
+                var origin = new Point(90, 110);
+                var moved = origin + new Vector(30, 20);
+                var movedBounds = Rect.Offset(rectangle.Bounds, new Vector(30, 20));
+                surface.PointerDown(origin);
+                surface.PointerMove(moved);
+                Assert.Equal(movedBounds, rectangle.Bounds);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.False(surface.Cancel());
+                Assert.Equal(movedBounds, rectangle.Bounds);
+                Assert.Empty(surface.Overlay.Children);
+                surface.PointerMove(moved + new Vector(18, 12));
+                Assert.Equal(movedBounds, rectangle.Bounds);
+
+                var complete = moved + new Vector(8, -6);
+                var completeBounds = Rect.Offset(movedBounds, new Vector(8, -6));
+                surface.PointerDown(moved);
+                surface.PointerMove(complete);
+                surface.PointerUp(complete);
+                Assert.Equal(completeBounds, rectangle.Bounds);
+                surface.PointerMove(complete + new Vector(20, 20));
+                Assert.Equal(completeBounds, rectangle.Bounds);
+
+                surface.Attach(new CalloutTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Callout)));
+                PlaceCallout(surface, new Point(220, 320), new Point(280, 300));
+                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                surface.CommitEdit("Callout");
+                surface.Stop();
+                var tip = callout.LeaderTip(0);
+                var box = callout.Box;
+                var movedTip = tip + new Vector(14, -9);
+                surface.PointerDown(tip);
+                surface.PointerMove(movedTip);
+                Assert.Equal(movedTip, callout.LeaderTip(0));
+                Assert.Equal(box, callout.Box);
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.False(surface.Cancel());
+                Assert.Equal(movedTip, callout.LeaderTip(0));
+                Assert.Equal(box, callout.Box);
+                Assert.Empty(surface.Overlay.Children);
+                surface.PointerMove(movedTip + new Vector(12, 8));
+                Assert.Equal(movedTip, callout.LeaderTip(0));
+                Assert.Equal(box, callout.Box);
+
+                var completedTip = movedTip + new Vector(6, 4);
+                surface.PointerDown(movedTip);
+                surface.PointerMove(completedTip);
+                surface.PointerUp(completedTip);
+                Assert.Equal(completedTip, callout.LeaderTip(0));
+                Assert.Equal(box, callout.Box);
+                surface.PointerMove(completedTip + new Vector(16, 10));
+                Assert.Equal(completedTip, callout.LeaderTip(0));
+                Assert.Equal(box, callout.Box);
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Callout_fill_defaults_to_transparent_and_edits_one_callout()
     {
         var path = CreatePdf();
