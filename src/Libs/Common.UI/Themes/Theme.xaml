@@ -41,6 +41,7 @@
     <sys:Double x:Key="App.ThumbWidth">96</sys:Double>
     <sys:Double x:Key="App.ThumbHeight">128</sys:Double>
     <sys:Double x:Key="App.ThumbColumns">3</sys:Double>
+    <sys:Double x:Key="App.ThumbGap">16</sys:Double>
     <sys:Double x:Key="App.PageRowHeight">176</sys:Double>
     <SolidColorBrush x:Key="App.ChromeBackground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.PaneBackground" Color="#F7F5F0" />

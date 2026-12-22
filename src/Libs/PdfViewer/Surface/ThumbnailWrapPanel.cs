@@ -25,6 +25,12 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         typeof(ThumbnailWrapPanel),
         new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    public static readonly DependencyProperty ItemGapProperty = DependencyProperty.Register(
+        nameof(ItemGap),
+        typeof(double),
+        typeof(ThumbnailWrapPanel),
+        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
     private Size _extent;
     private Size _viewport;
     private Point _offset;
@@ -54,6 +60,12 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         set => SetValue(MaxColumnsProperty, value);
     }
 
+    public double ItemGap
+    {
+        get => (double)GetValue(ItemGapProperty);
+        set => SetValue(ItemGapProperty, value);
+    }
+
     public bool CanHorizontallyScroll { get; set; }
 
     public bool CanVerticallyScroll { get; set; }
@@ -78,12 +90,12 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
 
     public void LineUp()
     {
-        SetVerticalOffset(VerticalOffset - ItemHeight);
+        SetVerticalOffset(VerticalOffset - RowStride());
     }
 
     public void LineDown()
     {
-        SetVerticalOffset(VerticalOffset + ItemHeight);
+        SetVerticalOffset(VerticalOffset + RowStride());
     }
 
     public void LineLeft()
@@ -199,10 +211,11 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
 
         var viewportWidth = ViewportConstraint(availableSize.Width, _viewport.Width, slotWidth);
         var viewportHeight = ViewportConstraint(availableSize.Height, _viewport.Height, slotHeight);
-        _columns = ThumbnailReflow.Columns(viewportWidth, slotWidth, MaxColumnCount());
+        var gap = Gap();
+        _columns = ThumbnailReflow.Columns(viewportWidth, slotWidth, gap, MaxColumnCount());
         var count = items.Items.Count;
         var rows = count == 0 ? 0 : (count + _columns - 1) / _columns;
-        var extent = new Size(Math.Max(viewportWidth, _columns * slotWidth), rows * slotHeight);
+        var extent = new Size(Math.Max(viewportWidth, ContentWidth(_columns, slotWidth, gap)), ContentHeight(rows, slotHeight, gap));
         UpdateScrollInfo(new Size(viewportWidth, viewportHeight), extent);
 
         if (count == 0)
@@ -211,8 +224,8 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
             return Desired(availableSize, extent);
         }
 
-        var firstIndex = FirstVisibleIndex(count, slotHeight);
-        var lastIndex = LastVisibleIndex(count, slotHeight);
+        var firstIndex = FirstVisibleIndex(count, slotHeight, gap);
+        var lastIndex = LastVisibleIndex(count, slotHeight, gap);
         Realize(firstIndex, lastIndex, slotWidth, slotHeight);
         CleanUp(firstIndex, lastIndex);
         return Desired(availableSize, extent);
@@ -223,7 +236,8 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         var generator = ItemContainerGenerator;
         var slotWidth = ItemWidth;
         var slotHeight = ItemHeight;
-        var originX = Math.Max(0, (finalSize.Width - _columns * slotWidth) / 2);
+        var gap = Gap();
+        var originX = Math.Max(0, (finalSize.Width - ContentWidth(_columns, slotWidth, gap)) / 2);
         for (var childIndex = 0; childIndex < InternalChildren.Count; childIndex++)
         {
             var child = InternalChildren[childIndex];
@@ -235,8 +249,8 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
 
             var row = itemIndex / _columns;
             var column = itemIndex % _columns;
-            var x = originX + column * slotWidth - HorizontalOffset;
-            var y = row * slotHeight - VerticalOffset;
+            var x = originX + column * (slotWidth + gap) - HorizontalOffset;
+            var y = row * (slotHeight + gap) - VerticalOffset;
             child.Arrange(new Rect(x, y, slotWidth, slotHeight));
         }
 
@@ -259,7 +273,7 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
 
         var columns = _columns < ThumbnailReflow.MinColumns ? ThumbnailReflow.MinColumns : _columns;
         var row = index / columns;
-        var top = row * slotHeight;
+        var top = row * (slotHeight + Gap());
         var bottom = top + slotHeight;
         if (top < VerticalOffset)
         {
@@ -343,9 +357,9 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         }
     }
 
-    private int FirstVisibleIndex(int count, double slotHeight)
+    private int FirstVisibleIndex(int count, double slotHeight, double gap)
     {
-        var firstRow = (int)Math.Floor(VerticalOffset / slotHeight);
+        var firstRow = (int)Math.Floor(VerticalOffset / (slotHeight + gap));
         if (firstRow < 0)
         {
             firstRow = 0;
@@ -360,9 +374,9 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         return firstIndex;
     }
 
-    private int LastVisibleIndex(int count, double slotHeight)
+    private int LastVisibleIndex(int count, double slotHeight, double gap)
     {
-        var lastRow = (int)Math.Ceiling((VerticalOffset + ViewportHeight) / slotHeight);
+        var lastRow = (int)Math.Ceiling((VerticalOffset + ViewportHeight) / (slotHeight + gap));
         if (lastRow < 0)
         {
             lastRow = 0;
@@ -404,6 +418,48 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
     {
         var max = (int)Math.Floor(MaxColumns);
         return max < ThumbnailReflow.MinColumns ? ThumbnailReflow.MinColumns : max;
+    }
+
+    private double Gap()
+    {
+        var gap = ItemGap;
+        if (!double.IsFinite(gap) || gap < 0)
+        {
+            return 0;
+        }
+
+        return gap;
+    }
+
+    private double RowStride()
+    {
+        var slotHeight = ItemHeight;
+        if (!double.IsFinite(slotHeight) || slotHeight <= 0)
+        {
+            return 0;
+        }
+
+        return slotHeight + Gap();
+    }
+
+    private static double ContentWidth(int columns, double slotWidth, double gap)
+    {
+        if (columns <= 0)
+        {
+            return 0;
+        }
+
+        return columns * slotWidth + (columns - 1) * gap;
+    }
+
+    private static double ContentHeight(int rows, double slotHeight, double gap)
+    {
+        if (rows <= 0)
+        {
+            return 0;
+        }
+
+        return rows * slotHeight + (rows - 1) * gap;
     }
 
     private static double ViewportConstraint(double available, double previous, double fallback)

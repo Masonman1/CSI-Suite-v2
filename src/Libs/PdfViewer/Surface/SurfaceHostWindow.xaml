@@ -600,6 +600,7 @@
                                         <ItemsPanelTemplate>
                                             <surface:ThumbnailWrapPanel ItemWidth="{StaticResource App.ThumbWidth}"
                                                                         ItemHeight="{StaticResource App.PageRowHeight}"
+                                                                        ItemGap="{StaticResource App.ThumbGap}"
                                                                         MaxColumns="{StaticResource App.ThumbColumns}" />
                                         </ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>

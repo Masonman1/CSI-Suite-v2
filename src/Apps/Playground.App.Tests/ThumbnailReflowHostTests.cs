@@ -52,6 +52,8 @@ public sealed class ThumbnailReflowHostTests
                     var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
                     var thumbWidth = Assert.IsType<double>(window.FindResource("App.ThumbWidth"));
                     var thumbHeight = Assert.IsType<double>(window.FindResource("App.ThumbHeight"));
+                    var rowHeight = Assert.IsType<double>(window.FindResource("App.PageRowHeight"));
+                    var gap = Assert.IsType<double>(window.FindResource("App.ThumbGap"));
                     if (waitForSnapshots)
                     {
                         ViewerTestHost.Until(() => HasImages(list, pageCount), 20000);
@@ -63,11 +65,11 @@ public sealed class ThumbnailReflowHostTests
 
                     ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem, 10000);
 
-                    AssertColumns(list, 1, thumbWidth, thumbHeight);
-                    WidenUntil(window, pane, list, 2, thumbWidth);
-                    AssertColumns(list, 2, thumbWidth, thumbHeight);
-                    WidenUntil(window, pane, list, 3, thumbWidth);
-                    AssertColumns(list, 3, thumbWidth, thumbHeight);
+                    AssertColumns(list, 1, thumbWidth, thumbHeight, rowHeight, gap);
+                    WidenUntil(window, pane, list, 2, thumbWidth, gap);
+                    AssertColumns(list, 2, thumbWidth, thumbHeight, rowHeight, gap);
+                    WidenUntil(window, pane, list, 3, thumbWidth, gap);
+                    AssertColumns(list, 3, thumbWidth, thumbHeight, rowHeight, gap);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -92,10 +94,12 @@ public sealed class ThumbnailReflowHostTests
         ColumnDefinition pane,
         ListBox list,
         int columns,
-        double thumbWidth)
+        double thumbWidth,
+        double gap)
     {
+        var needed = columns * thumbWidth + (columns - 1) * gap;
         var limit = window.ActualWidth - thumbWidth;
-        while (list.ActualWidth < columns * thumbWidth && pane.ActualWidth < limit)
+        while (list.ActualWidth < needed && pane.ActualWidth < limit)
         {
             pane.Width = new GridLength(pane.ActualWidth + thumbWidth);
             window.UpdateLayout();
@@ -108,7 +112,9 @@ public sealed class ThumbnailReflowHostTests
         ListBox list,
         int columns,
         double thumbWidth,
-        double thumbHeight)
+        double thumbHeight,
+        double rowHeight,
+        double gap)
     {
         list.UpdateLayout();
         for (var index = 0; index < columns; index++)
@@ -128,19 +134,19 @@ public sealed class ThumbnailReflowHostTests
         {
             var next = Origin(list, index);
             Assert.Equal(first.Y, next.Y, 1);
-            Assert.True(next.X > first.X);
+            Assert.Equal(first.X + index * (thumbWidth + gap), next.X, 1);
         }
 
         if (columns == 1)
         {
             var second = Origin(list, 1);
-            Assert.True(second.Y > first.Y);
+            Assert.Equal(first.Y + rowHeight + gap, second.Y, 1);
             Assert.Equal(first.X, second.X, 1);
         }
         else
         {
             var wrapped = Origin(list, columns);
-            Assert.True(wrapped.Y > first.Y);
+            Assert.Equal(first.Y + rowHeight + gap, wrapped.Y, 1);
             Assert.Equal(first.X, wrapped.X, 1);
         }
     }

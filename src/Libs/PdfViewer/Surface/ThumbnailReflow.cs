@@ -4,11 +4,16 @@ internal static class ThumbnailReflow
 {
     internal const int MinColumns = 1;
 
-    internal static int Columns(double availableWidth, double slotWidth, int maxColumns)
+    internal static int Columns(double availableWidth, double slotWidth, double gap, int maxColumns)
     {
         if (!double.IsFinite(slotWidth) || slotWidth <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(slotWidth));
+        }
+
+        if (!double.IsFinite(gap) || gap < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gap));
         }
 
         if (maxColumns < MinColumns)
@@ -21,7 +26,8 @@ internal static class ThumbnailReflow
             return MinColumns;
         }
 
-        var columns = (int)Math.Floor(availableWidth / slotWidth);
+        var stride = slotWidth + gap;
+        var columns = (int)Math.Floor((availableWidth + gap) / stride);
         if (columns < MinColumns)
         {
             return MinColumns;
