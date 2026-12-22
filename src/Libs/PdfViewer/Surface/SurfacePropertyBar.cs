@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Common.Core;
@@ -23,7 +22,6 @@ internal sealed class SurfacePropertyBar
     private readonly HighlightPropertyBar _highlightBar;
     private readonly StrikePropertyBar _strikeBar;
     private readonly TextBox _textBoxFontSizeBox;
-    private readonly TextBox _typewriterFontSizeBox;
     private readonly TextBox _calloutFontSizeBox;
     private readonly TextBox _shapeThicknessBox;
     private readonly TextBox _rectCloudThicknessBox;
@@ -52,15 +50,6 @@ internal sealed class SurfacePropertyBar
     private readonly Button _textBoxAlignCenterButton;
     private readonly Button _textBoxAlignRightButton;
     private readonly ComboBox _textBoxVerticalAlignmentBox;
-    private readonly Button _typewriterColor;
-    private readonly Line _typewriterTransparentMark;
-    private readonly Brush _typewriterSolidBorder;
-    private readonly Button _typewriterBoldButton;
-    private readonly Button _typewriterItalicButton;
-    private readonly Button _typewriterUnderlineButton;
-    private readonly Button _typewriterAlignLeftButton;
-    private readonly Button _typewriterAlignCenterButton;
-    private readonly Button _typewriterAlignRightButton;
     private readonly Button _shapeColor;
     private readonly Line _shapeColorMark;
     private readonly Brush _shapeColorBorder;
@@ -144,16 +133,13 @@ internal sealed class SurfacePropertyBar
         _textBoxFillColorMark = Required<Line>(_textBoxBar, "FillColorSwatchTransparentMark");
         _textBoxFillColorBorder = _textBoxFillColor.BorderBrush;
         _textBoxFillOpacityBox = Required<TextBox>(_textBoxBar, "FillOpacityBox");
-        _typewriterColor = Required<Button>(_typewriterBar, "ColorSwatch");
-        _typewriterTransparentMark = Required<Line>(_typewriterBar, "ColorSwatchTransparentMark");
-        _typewriterSolidBorder = _typewriterColor.BorderBrush;
-        _typewriterFontSizeBox = Required<TextBox>(_typewriterBar, "FontSizeBox");
-        _typewriterBoldButton = Required<Button>(_typewriterBar, "BoldButton");
-        _typewriterItalicButton = Required<Button>(_typewriterBar, "ItalicButton");
-        _typewriterUnderlineButton = Required<Button>(_typewriterBar, "UnderlineButton");
-        _typewriterAlignLeftButton = Required<Button>(_typewriterBar, "AlignLeftButton");
-        _typewriterAlignCenterButton = Required<Button>(_typewriterBar, "AlignCenterButton");
-        _typewriterAlignRightButton = Required<Button>(_typewriterBar, "AlignRightButton");
+        _typewriterBar.Attach(
+            OnTypewriterTextColor,
+            OnTypewriterFontSize,
+            OnTypewriterBold,
+            OnTypewriterItalic,
+            OnTypewriterUnderline,
+            OnTypewriterAlign);
         _shapeColor = Required<Button>(_shapeBar, "ColorSwatch");
         _shapeColorMark = Required<Line>(_shapeBar, "ColorSwatchTransparentMark");
         _shapeColorBorder = _shapeColor.BorderBrush;
@@ -201,12 +187,10 @@ internal sealed class SurfacePropertyBar
         _calloutFillColorBorder = _calloutFillColor.BorderBrush;
         _calloutFillOpacityBox = Required<TextBox>(_calloutBar, "FillOpacityBox");
         _textBoxFontSizeBox.LostFocus += OnFontSize;
-        _typewriterFontSizeBox.LostFocus += OnFontSize;
         _calloutFontSizeBox.LostFocus += OnFontSize;
         _textBoxColor.Click += OnTextColor;
         _textBoxBorderColor.Click += OnTextBoxBorderColor;
         _textBoxFillColor.Click += OnTextBoxFillColor;
-        _typewriterColor.Click += OnTypewriterTextColor;
         _shapeColor.Click += OnStrokeColor;
         _rectCloudColor.Click += OnStrokeColor;
         _strikeColor.Click += OnStrokeColor;
@@ -234,12 +218,6 @@ internal sealed class SurfacePropertyBar
         _textBoxAlignCenterButton.Click += OnTextBoxAlign;
         _textBoxAlignRightButton.Click += OnTextBoxAlign;
         _textBoxVerticalAlignmentBox.SelectionChanged += OnTextBoxVerticalAlignment;
-        _typewriterBoldButton.Click += OnTypewriterBold;
-        _typewriterItalicButton.Click += OnTypewriterItalic;
-        _typewriterUnderlineButton.Click += OnTypewriterUnderline;
-        _typewriterAlignLeftButton.Click += OnTypewriterAlign;
-        _typewriterAlignCenterButton.Click += OnTypewriterAlign;
-        _typewriterAlignRightButton.Click += OnTypewriterAlign;
         _calloutBoldButton.Click += OnCalloutBold;
         _calloutItalicButton.Click += OnCalloutItalic;
         _calloutUnderlineButton.Click += OnCalloutUnderline;
@@ -250,7 +228,6 @@ internal sealed class SurfacePropertyBar
         foreach (var box in new[]
         {
             _textBoxFontSizeBox,
-            _typewriterFontSizeBox,
             _calloutFontSizeBox,
             _shapeThicknessBox,
             _rectCloudThicknessBox,
@@ -265,7 +242,7 @@ internal sealed class SurfacePropertyBar
             _calloutBorderThicknessBox
         })
         {
-            box.PreviewKeyDown += OnNumericEnter;
+            PropertyNumericEnter.Attach(box);
             PropertyTextSelect.Attach(box);
         }
     }
@@ -280,17 +257,17 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewText(_page(), _active(), out var textBoxSize, out var textBoxColor))
             {
                 _textBoxBar.Visibility = Visibility.Visible;
-                ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, textBoxColor);
+                PropertyBarColor.Show(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, textBoxColor);
                 if (_view.TryViewTextBorder(_page(), _active(), out var textBoxBorder))
                 {
-                    ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, textBoxBorder);
+                    PropertyBarColor.Show(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, textBoxBorder);
                 }
 
                 _textBoxFontSizeBox.Text = InvariantNumber.Text(textBoxSize);
                 ShowVertical(_textBoxVerticalAlignmentBox);
                 if (_view.TryViewFill(_page(), _active(), out var textBoxFill, out var textBoxFillOpacity))
                 {
-                    ShowColor(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, textBoxFill);
+                    PropertyBarColor.Show(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, textBoxFill);
                     _textBoxFillOpacityBox.Text = InvariantNumber.Text(textBoxFillOpacity);
                 }
 
@@ -306,8 +283,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
             {
                 _typewriterBar.Visibility = Visibility.Visible;
-                ShowColor(_typewriterColor, _typewriterTransparentMark, _typewriterSolidBorder, typewriterColor);
-                _typewriterFontSizeBox.Text = InvariantNumber.Text(typewriterSize);
+                _typewriterBar.Show(typewriterSize, typewriterColor);
                 return;
             }
 
@@ -315,9 +291,9 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
             {
                 _calloutBar.Visibility = Visibility.Visible;
-                ShowColor(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, callout.Text);
-                ShowColor(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, callout.Border);
-                ShowColor(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, callout.Fill);
+                PropertyBarColor.Show(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, callout.Text);
+                PropertyBarColor.Show(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, callout.Border);
+                PropertyBarColor.Show(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, callout.Fill);
                 _calloutFontSizeBox.Text = InvariantNumber.Text(calloutSize);
                 _calloutFillOpacityBox.Text = InvariantNumber.Text(callout.FillOpacity);
                 _calloutBorderThicknessBox.Text = InvariantNumber.Text(callout.Thickness);
@@ -329,7 +305,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
             {
                 _highlightBar.Visibility = Visibility.Visible;
-                ShowColor(_highlightColor, _highlightColorMark, _highlightColorBorder, highlightColor);
+                PropertyBarColor.Show(_highlightColor, _highlightColorMark, _highlightColorBorder, highlightColor);
                 _highlightOpacityBox.Text = InvariantNumber.Text(highlightOpacity);
                 return;
             }
@@ -338,7 +314,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var strikeColor, out var strikeThickness))
             {
                 _strikeBar.Visibility = Visibility.Visible;
-                ShowColor(_strikeColor, _strikeColorMark, _strikeColorBorder, strikeColor);
+                PropertyBarColor.Show(_strikeColor, _strikeColorMark, _strikeColorBorder, strikeColor);
                 _strikeThicknessBox.Text = InvariantNumber.Text(strikeThickness);
                 return;
             }
@@ -347,11 +323,11 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var rectColor, out var rectThickness))
             {
                 _rectCloudBar.Visibility = Visibility.Visible;
-                ShowColor(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, rectColor);
+                PropertyBarColor.Show(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, rectColor);
                 _rectCloudThicknessBox.Text = InvariantNumber.Text(rectThickness);
                 if (_view.TryViewFill(_page(), _active(), out var rectFill, out var rectFillOpacity))
                 {
-                    ShowColor(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, rectFill);
+                    PropertyBarColor.Show(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, rectFill);
                     _rectCloudFillOpacityBox.Text = InvariantNumber.Text(rectFillOpacity);
                 }
 
@@ -370,7 +346,7 @@ internal sealed class SurfacePropertyBar
                 && _view.TryViewStroke(_page(), _active(), out var shapeColor, out var shapeThickness))
             {
                 _shapeBar.Visibility = Visibility.Visible;
-                ShowColor(_shapeColor, _shapeColorMark, _shapeColorBorder, shapeColor);
+                PropertyBarColor.Show(_shapeColor, _shapeColorMark, _shapeColorBorder, shapeColor);
                 _shapeThicknessBox.Text = InvariantNumber.Text(shapeThickness);
                 var showArrowSize = _view.TryViewArrowSize(_page(), _active(), out var arrowSize);
                 _shapeArrowSizeSeparator.Visibility = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
@@ -396,7 +372,7 @@ internal sealed class SurfacePropertyBar
 
         MarkupColorPalette.Open(_highlightColor, color, chosen =>
         {
-            ShowColor(_highlightColor, _highlightColorMark, _highlightColorBorder, chosen);
+            PropertyBarColor.Show(_highlightColor, _highlightColorMark, _highlightColorBorder, chosen);
             _ = _persist(() => _commit.HighlightAsync(_page(), _active(), chosen));
         });
     }
@@ -435,19 +411,19 @@ internal sealed class SurfacePropertyBar
 
         MarkupColorPalette.Open(_textBoxBorderColor, border, chosen =>
         {
-            ShowColor(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, chosen);
+            PropertyBarColor.Show(_textBoxBorderColor, _textBoxBorderColorMark, _textBoxBorderColorBorder, chosen);
             _ = _persist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
         });
     }
 
-    private void OnTypewriterTextColor(object sender, RoutedEventArgs e)
+    private void OnTypewriterTextColor()
     {
         if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
         {
             return;
         }
 
-        MarkupColorPalette.Open(_typewriterColor, color, chosen => CommitTypewriterColor(fontSize, chosen));
+        _typewriterBar.OpenColor(color, chosen => CommitTypewriterColor(fontSize, chosen));
     }
 
     private void OnCalloutBorderColor(object sender, RoutedEventArgs e)
@@ -459,7 +435,7 @@ internal sealed class SurfacePropertyBar
 
         MarkupColorPalette.Open(_calloutBorderColor, callout.Border, chosen =>
         {
-            ShowColor(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, chosen);
+            PropertyBarColor.Show(_calloutBorderColor, _calloutBorderColorMark, _calloutBorderColorBorder, chosen);
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
         });
     }
@@ -473,7 +449,7 @@ internal sealed class SurfacePropertyBar
 
         MarkupColorPalette.Open(_calloutTextColor, callout.Text, chosen =>
         {
-            ShowColor(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, chosen);
+            PropertyBarColor.Show(_calloutTextColor, _calloutTextColorMark, _calloutTextColorBorder, chosen);
             _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
         });
     }
@@ -501,20 +477,6 @@ internal sealed class SurfacePropertyBar
         }
 
         MarkupColorPalette.Open(_textBoxFillColor, fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
-    }
-
-    private void OnNumericEnter(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || sender is not TextBox box)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        if (!box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)))
-        {
-            box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-        }
     }
 
     private async void OnFillOpacity(object sender, RoutedEventArgs e)
@@ -656,6 +618,27 @@ internal sealed class SurfacePropertyBar
         await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
+    private async Task OnTypewriterFontSize()
+    {
+        if (_refreshing || !_view.TryViewText(_page(), _active(), out var fontSize, out var color))
+        {
+            return;
+        }
+
+        if (!InvariantNumber.TryRead(_typewriterBar.FontSizeText, out var entered) || !SurfaceText.IsFontSize(entered))
+        {
+            Show();
+            return;
+        }
+
+        if (entered == fontSize)
+        {
+            return;
+        }
+
+        await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
+    }
+
     private async void OnThickness(object sender, RoutedEventArgs e)
     {
         if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
@@ -694,11 +677,6 @@ internal sealed class SurfacePropertyBar
         if (_view.ShowsTextBoxBar(_page(), _active()))
         {
             return _textBoxFontSizeBox;
-        }
-
-        if (_view.ShowsTypewriterBar(_page(), _active()))
-        {
-            return _typewriterFontSizeBox;
         }
 
         return _calloutFontSizeBox;
@@ -758,28 +736,28 @@ internal sealed class SurfacePropertyBar
     {
         if (_view.ShowsShapeBar(_page(), _active()))
         {
-            ShowColor(_shapeColor, _shapeColorMark, _shapeColorBorder, color);
+            PropertyBarColor.Show(_shapeColor, _shapeColorMark, _shapeColorBorder, color);
             return;
         }
 
         if (_view.ShowsStrikeBar(_page(), _active()))
         {
-            ShowColor(_strikeColor, _strikeColorMark, _strikeColorBorder, color);
+            PropertyBarColor.Show(_strikeColor, _strikeColorMark, _strikeColorBorder, color);
             return;
         }
 
-        ShowColor(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, color);
+        PropertyBarColor.Show(_rectCloudColor, _rectCloudColorMark, _rectCloudColorBorder, color);
     }
 
     private void ShowFillColor(Color color)
     {
         if (_view.ShowsCalloutBar(_page(), _active()))
         {
-            ShowColor(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, color);
+            PropertyBarColor.Show(_calloutFillColor, _calloutFillColorMark, _calloutFillColorBorder, color);
             return;
         }
 
-        ShowColor(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, color);
+        PropertyBarColor.Show(_rectCloudFillColor, _rectCloudFillColorMark, _rectCloudFillColorBorder, color);
     }
 
     private void ShowVertical(ComboBox box)
@@ -951,19 +929,18 @@ internal sealed class SurfacePropertyBar
 
     private void CommitTextColor(double fontSize, Color chosen)
     {
-        ShowColor(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, chosen);
+        PropertyBarColor.Show(_textBoxColor, _textBoxColorMark, _textBoxColorBorder, chosen);
         _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
     private void CommitTypewriterColor(double fontSize, Color chosen)
     {
-        ShowColor(_typewriterColor, _typewriterTransparentMark, _typewriterSolidBorder, chosen);
         _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
     private void CommitTextBoxFill(Color chosen, double opacity)
     {
-        ShowColor(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, chosen);
+        PropertyBarColor.Show(_textBoxFillColor, _textBoxFillColorMark, _textBoxFillColorBorder, chosen);
         _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
     }
 
@@ -977,57 +954,23 @@ internal sealed class SurfacePropertyBar
         return SurfaceCallout.MaximumOpacity;
     }
 
-    private static void ShowColor(Button button, Line mark, Brush solidBorder, Color color)
-    {
-        if (color.A == 0)
-        {
-            button.Background = Brushes.Transparent;
-            button.BorderBrush = Brushes.Black;
-            mark.Visibility = Visibility.Visible;
-            return;
-        }
-
-        button.Background = new SolidColorBrush(color);
-        button.BorderBrush = solidBorder;
-        mark.Visibility = Visibility.Collapsed;
-    }
-
-    private async void OnTypewriterBold(object sender, RoutedEventArgs e)
+    private async Task OnTypewriterBold()
     {
         await CommitTypewriterStyleAsync(toggleBold: true, toggleItalic: false, toggleUnderline: false, horizontal: null);
     }
 
-    private async void OnTypewriterItalic(object sender, RoutedEventArgs e)
+    private async Task OnTypewriterItalic()
     {
         await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: true, toggleUnderline: false, horizontal: null);
     }
 
-    private async void OnTypewriterUnderline(object sender, RoutedEventArgs e)
+    private async Task OnTypewriterUnderline()
     {
         await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: true, horizontal: null);
     }
 
-    private async void OnTypewriterAlign(object sender, RoutedEventArgs e)
+    private async Task OnTypewriterAlign(HorizontalAlignment? horizontal)
     {
-        if (sender is not Button clicked)
-        {
-            return;
-        }
-
-        HorizontalAlignment? horizontal = null;
-        if (ReferenceEquals(clicked, _typewriterAlignLeftButton))
-        {
-            horizontal = HorizontalAlignment.Left;
-        }
-        else if (ReferenceEquals(clicked, _typewriterAlignCenterButton))
-        {
-            horizontal = HorizontalAlignment.Center;
-        }
-        else if (ReferenceEquals(clicked, _typewriterAlignRightButton))
-        {
-            horizontal = HorizontalAlignment.Right;
-        }
-
         await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal);
     }
 
