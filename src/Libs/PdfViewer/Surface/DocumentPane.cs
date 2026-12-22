@@ -8,6 +8,7 @@ internal sealed class DocumentPane
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private bool _quiet;
+    private bool _writing;
     private bool _hand;
     private bool _select;
     private bool _text;
@@ -63,7 +64,7 @@ internal sealed class DocumentPane
         _quiet = true;
         CancelRender();
         DropHeld();
-        _session = null;
+        Bind(null);
         _page = 0;
         _record = false;
         History.Clear();
@@ -83,14 +84,14 @@ internal sealed class DocumentPane
             return;
         }
 
-        _session = session;
+        Bind(session);
         PresentSingle(session, page, record);
     }
 
     public void Restore(DocumentSession session, PageViewState state)
     {
         ArgumentNullException.ThrowIfNull(session);
-        _session = session;
+        Bind(session);
         session.Views.Write(state);
         PresentSingle(session, state.Page, record: false);
     }
@@ -103,7 +104,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        _session = session;
+        Bind(session);
         var view = Page.RenderSize;
         if (view.Width <= 0 || view.Height <= 0)
         {
@@ -121,7 +122,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        _session = session;
+        Bind(session);
         Root.UpdateLayout();
         Page.UpdateLayout();
         _quiet = true;
@@ -277,10 +278,47 @@ internal sealed class DocumentPane
 
         if (_session is not null && _page > 0)
         {
-            _session.Views.Write(Read());
+            _writing = true;
+            try
+            {
+                _session.Views.Write(Read());
+            }
+            finally
+            {
+                _writing = false;
+            }
         }
 
         History.Push(Read());
+    }
+
+    private void OnStoreChanged(int page)
+    {
+        if (_quiet || _writing || _session is null || _page < 1 || page != _page)
+        {
+            return;
+        }
+
+        ApplyView(_session);
+    }
+
+    private void Bind(DocumentSession? session)
+    {
+        if (ReferenceEquals(_session, session))
+        {
+            return;
+        }
+
+        if (_session is not null)
+        {
+            _session.Views.Changed -= OnStoreChanged;
+        }
+
+        _session = session;
+        if (_session is not null)
+        {
+            _session.Views.Changed += OnStoreChanged;
+        }
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

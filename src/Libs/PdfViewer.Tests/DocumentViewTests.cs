@@ -219,6 +219,90 @@ public sealed class DocumentViewTests
         }
     }
 
+    [Fact]
+    public void Pan_or_zoom_updates_other_panes_showing_the_same_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var left = LaidOutPane();
+                var right = LaidOutPane();
+                left.Show(session, 1, record: false);
+                ViewerTestHost.Await(left.Ready);
+                right.Show(session, 1, record: false);
+                ViewerTestHost.Await(right.Ready);
+                left.Page.ZoomIn();
+                left.Page.SetHand(true);
+                left.Page.Press(new Point(8, 6), 1);
+                left.Page.Move(new Point(28, 26));
+                left.Page.Release(new Point(28, 26));
+                Assert.True(session.Views.TryGet(1, out var written));
+                Assert.Equal(written.Scale, left.Page.Zoom());
+                Assert.Equal(written.Scale, right.Page.Zoom());
+                Assert.Equal(written.Center.X, right.Page.Center().X, 3);
+                Assert.Equal(written.Center.Y, right.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pan_or_zoom_leaves_panes_showing_a_different_page_unchanged()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var left = LaidOutPane();
+                var right = LaidOutPane();
+                left.Show(session, 1, record: false);
+                ViewerTestHost.Await(left.Ready);
+                right.Show(session, 2, record: false);
+                ViewerTestHost.Await(right.Ready);
+                var otherZoom = right.Page.Zoom();
+                var otherCenter = right.Page.Center();
+                left.Page.ZoomIn();
+                left.Page.SetHand(true);
+                left.Page.Press(new Point(8, 6), 1);
+                left.Page.Move(new Point(28, 26));
+                left.Page.Release(new Point(28, 26));
+                Assert.True(session.Views.TryGet(1, out var written));
+                Assert.Equal(written.Scale, left.Page.Zoom());
+                Assert.Equal(otherZoom, right.Page.Zoom());
+                Assert.Equal(otherCenter.X, right.Page.Center().X, 3);
+                Assert.Equal(otherCenter.Y, right.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static DocumentPane LaidOutPane()
     {
         var page = new SurfacePageView();
