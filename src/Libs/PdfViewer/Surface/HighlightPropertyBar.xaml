@@ -23,7 +23,7 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="OpacityBox" Width="{StaticResource App.NumericWidth}" Text="0.35" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox x:Name="OpacityBox" Style="{StaticResource PropertyBar.NumericBox}" Text="0.35"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

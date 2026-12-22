@@ -23,16 +23,13 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="ThicknessBox" Width="{StaticResource App.NumericWidth}" Text="3" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox x:Name="ThicknessBox" Style="{StaticResource PropertyBar.NumericBox}" Text="3"/>
         </StackPanel>
-        <Border x:Name="ArrowSizeSeparator" BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}" Visibility="Collapsed"/>
+        <Border x:Name="ArrowSizeSeparator" Style="{StaticResource PropertyBar.Separator}" Visibility="Collapsed"/>
         <StackPanel x:Name="ArrowSizeGroup" Orientation="Horizontal" Visibility="Collapsed">
-            <TextBlock Text="Arrow Size"
-                       FontSize="{StaticResource App.MarkupLabelFontSize}"
-                       VerticalAlignment="Center"
-                       Margin="{StaticResource App.PropertyLabelMargin}"/>
+            <TextBlock Text="Arrow Size" Style="{StaticResource PropertyBar.Label}"/>
             <StackPanel>
-                <TextBox x:Name="ArrowSizeBox" Width="{StaticResource App.NumericWidth}" Text="10" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+                <TextBox x:Name="ArrowSizeBox" Style="{StaticResource PropertyBar.NumericBox}" Text="10"/>
             </StackPanel>
         </StackPanel>
     </StackPanel>

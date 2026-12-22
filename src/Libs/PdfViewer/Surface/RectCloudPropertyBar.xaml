@@ -2,10 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock Text="Border"
-                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                   VerticalAlignment="Center"
-                   Margin="{StaticResource App.PropertyLabelMargin}"/>
+        <TextBlock Text="Border" Style="{StaticResource PropertyBar.Label}"/>
         <StackPanel>
             <Button x:Name="ColorSwatch"
                     Width="{Binding ActualHeight, ElementName=ThicknessBox}"
@@ -26,13 +23,10 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="ThicknessBox" Width="{StaticResource App.NumericWidth}" Text="3" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox x:Name="ThicknessBox" Style="{StaticResource PropertyBar.NumericBox}" Text="3"/>
         </StackPanel>
-        <Border BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}"/>
-        <TextBlock Text="Fill"
-                   FontSize="{StaticResource App.MarkupLabelFontSize}"
-                   VerticalAlignment="Center"
-                   Margin="{StaticResource App.PropertyLabelMargin}"/>
+        <Border Style="{StaticResource PropertyBar.Separator}"/>
+        <TextBlock Text="Fill" Style="{StaticResource PropertyBar.Label}"/>
         <StackPanel>
             <Button x:Name="FillColorSwatch"
                     Width="{Binding ActualHeight, ElementName=ThicknessBox}"
@@ -53,25 +47,18 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <Grid Width="{StaticResource App.NumericWidth}" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}">
-                <TextBox x:Name="FillOpacityBox" Text="0" HorizontalContentAlignment="Center" Padding="{StaticResource App.PropertyLabelMargin}" Height="{StaticResource App.PropertyControlHeight}"/>
+            <Grid Style="{StaticResource PropertyBar.FillGrid}">
+                <TextBox x:Name="FillOpacityBox" Style="{StaticResource PropertyBar.FillOpacityBox}" Text="0"/>
                 <TextBlock Text="%" IsHitTestVisible="False" Foreground="#FF555555" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="{StaticResource App.AlignButtonMargin}"/>
             </Grid>
         </StackPanel>
-        <Border x:Name="ScallopSeparator" BorderBrush="#FF555555" BorderThickness="1" Width="1" Margin="{StaticResource App.PropertySeparatorMargin}" Visibility="Collapsed"/>
+        <Border x:Name="ScallopSeparator" Style="{StaticResource PropertyBar.Separator}" Visibility="Collapsed"/>
         <StackPanel x:Name="ScallopGroup" Orientation="Horizontal" Visibility="Collapsed">
-            <TextBlock Text="Scallop"
-                       FontSize="{StaticResource App.MarkupLabelFontSize}"
-                       VerticalAlignment="Center"
-                       Margin="{StaticResource App.PropertyLabelMargin}"/>
+            <TextBlock Text="Scallop" Style="{StaticResource PropertyBar.Label}"/>
             <StackPanel>
-                <TextBox x:Name="ScallopBox" Width="{StaticResource App.NumericWidth}" Text="12" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+                <TextBox x:Name="ScallopBox" Style="{StaticResource PropertyBar.NumericBox}" Text="12"/>
             </StackPanel>
-            <Button x:Name="InvertButton"
-                    Width="{StaticResource App.PropertyControlHeight}"
-                    Height="{StaticResource App.PropertyControlHeight}"
-                    Margin="{StaticResource App.ItemMargin}"
-                    Padding="0">
+            <Button x:Name="InvertButton" Style="{StaticResource PropertyBar.InvertButton}">
                 <Path Data="M 3,7 L 9,3 L 9,6 L 17,6 L 17,8 L 9,8 L 9,11 Z M 19,15 L 13,11 L 13,14 L 5,14 L 5,16 L 13,16 L 13,19 Z"
                       Fill="{StaticResource App.Foreground}"
                       Stretch="Uniform"/>

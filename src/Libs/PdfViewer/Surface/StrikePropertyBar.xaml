@@ -23,7 +23,7 @@
             </Button>
         </StackPanel>
         <StackPanel>
-            <TextBox x:Name="ThicknessBox" Width="{StaticResource App.NumericWidth}" Text="3" HorizontalContentAlignment="Center" Height="{StaticResource App.PropertyControlHeight}" Margin="{StaticResource App.ItemMargin}"/>
+            <TextBox x:Name="ThicknessBox" Style="{StaticResource PropertyBar.NumericBox}" Text="3"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

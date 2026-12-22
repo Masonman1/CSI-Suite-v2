@@ -44,6 +44,18 @@ public sealed class ThemeManagerTests
             Assert.Equal(70d, Assert.IsType<double>(resources["App.AlignWidth"]));
             Assert.Equal(new Thickness(0, 0, 2, 0), resources["App.AlignButtonMargin"]);
             Assert.Equal(new Thickness(16), resources["App.Padding"]);
+            var separator = Assert.IsType<SolidColorBrush>(resources["App.PropertySeparatorBrush"]);
+            Assert.Equal(Color.FromRgb(0x55, 0x55, 0x55), separator.Color);
+            Assert.IsType<Style>(resources["PropertyBar.Separator"]);
+            Assert.IsType<Style>(resources["PropertyBar.Label"]);
+            Assert.IsType<Style>(resources["PropertyBar.Icon"]);
+            Assert.IsType<Style>(resources["PropertyBar.IconButton"]);
+            Assert.IsType<Style>(resources["PropertyBar.IconButtonSpaced"]);
+            Assert.IsType<Style>(resources["PropertyBar.NumericBox"]);
+            Assert.IsType<Style>(resources["PropertyBar.FillOpacityBox"]);
+            Assert.IsType<Style>(resources["PropertyBar.ComboBox"]);
+            Assert.IsType<Style>(resources["PropertyBar.FillGrid"]);
+            Assert.IsType<Style>(resources["PropertyBar.InvertButton"]);
         });
     }
 

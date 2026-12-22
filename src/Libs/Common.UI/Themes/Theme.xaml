@@ -44,6 +44,7 @@
     <SolidColorBrush x:Key="App.PaneBackground" Color="#F7F5F0" />
     <SolidColorBrush x:Key="App.DocumentBackground" Color="#E4E0D6" />
     <SolidColorBrush x:Key="App.Border" Color="#D0CBC0" />
+    <SolidColorBrush x:Key="App.PropertySeparatorBrush" Color="#FF555555" />
     <SolidColorBrush x:Key="App.ActiveTool" Color="#D9D3C5" />
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
 </ResourceDictionary>
