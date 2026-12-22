@@ -137,7 +137,7 @@ public sealed class SurfaceTests
                 new PageFragment("Hello", new Rect(10, 10, 40, 12), new Rect(10, 10, 90, 12), "Helvetica", 12),
                 new PageFragment("World", new Rect(60, 10, 40, 12), new Rect(10, 10, 90, 12), "Helvetica", 12)
             };
-            var selected = TextSelection.Hit(fragments, new Rect(0, 0, 55, 30));
+            var selected = TextSelection.Hit(fragments, new Point(0, 0), new Point(55, 30));
             Assert.Equal("Hello", selected.Text);
             Assert.Equal(fragments[0].Bounds, Assert.Single(selected.Bands));
 
@@ -164,6 +164,120 @@ public sealed class SurfaceTests
             Assert.Equal(-20, camera.PanY);
             Assert.Empty(surface.Content.Children);
         });
+    }
+
+    [Fact]
+    public void Text_drag_covers_only_the_words_in_the_drag_range()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page =>
+                {
+                    page.AddText("Alpha", 72, 520, "Helvetica", 12);
+                    page.AddText("Bravo", 160, 520, "Helvetica", 12);
+                    page.AddText("Charlie", 250, 520, "Helvetica", 12);
+                    page.AddText("Delta", 72, 400, "Helvetica", 12);
+                    page.AddText("Echo", 160, 400, "Helvetica", 12);
+                    page.AddText("Foxtrot", 250, 400, "Helvetica", 12);
+                })
+                .Save(path);
+            var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            var strikeDefaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                Assert.Equal(6, fragments.Count);
+                var alpha = fragments[0];
+                var bravo = fragments[1];
+                var charlie = fragments[2];
+                var delta = fragments[3];
+                var echo = fragments[4];
+                var foxtrot = fragments[5];
+                Assert.Equal("Alpha", alpha.Text);
+                Assert.Equal("Bravo", bravo.Text);
+                Assert.Equal("Charlie", charlie.Text);
+                Assert.Equal("Delta", delta.Text);
+                Assert.Equal("Echo", echo.Text);
+                Assert.Equal("Foxtrot", foxtrot.Text);
+                Assert.Equal(alpha.LineBox, bravo.LineBox);
+                Assert.Equal(bravo.LineBox, charlie.LineBox);
+                Assert.Equal(delta.LineBox, echo.LineBox);
+                Assert.Equal(echo.LineBox, foxtrot.LineBox);
+                Assert.NotEqual(alpha.LineBox, delta.LineBox);
+
+                var oneWord = TextSelection.Hit(fragments, Center(alpha.Bounds), new Point(alpha.Bounds.Right, Center(alpha.Bounds).Y));
+                Assert.Equal("Alpha", oneWord.Text);
+                Assert.Equal(alpha.Bounds, Assert.Single(oneWord.Bands));
+
+                var reverse = TextSelection.Hit(fragments, new Point(bravo.Bounds.Right, Center(bravo.Bounds).Y), Center(alpha.Bounds));
+                Assert.Equal("Alpha Bravo", reverse.Text);
+                Assert.Equal(2, reverse.Bands.Count);
+                Assert.Equal(alpha.Bounds, reverse.Bands[0]);
+                Assert.Equal(bravo.Bounds, reverse.Bands[1]);
+
+                var across = TextSelection.Hit(fragments, Center(bravo.Bounds), Center(echo.Bounds));
+                Assert.Equal("Bravo Charlie\nDelta Echo", across.Text);
+                Assert.Equal(4, across.Bands.Count);
+                Assert.Equal(bravo.Bounds, across.Bands[0]);
+                Assert.Equal(charlie.Bounds, across.Bands[1]);
+                Assert.Equal(delta.Bounds, across.Bands[2]);
+                Assert.Equal(echo.Bounds, across.Bands[3]);
+
+                var view = new SurfacePageView();
+                var surface = session.Page(1);
+                view.SetFragments(fragments);
+                view.SetTextSelect(true);
+                view.Show(surface);
+                view.Press(Center(bravo.Bounds), 1);
+                view.Move(Center(echo.Bounds));
+                view.Release(Center(echo.Bounds));
+                Assert.Equal("Bravo Charlie\nDelta Echo", view.SelectedText);
+
+                var highlightBands = HighlightBand.Lines(fragments, Center(bravo.Bounds), Center(echo.Bounds));
+                Assert.Equal(2, highlightBands.Count);
+                AssertLineBand(highlightBands[0], bravo, charlie);
+                AssertLineBand(highlightBands[1], delta, echo);
+                Assert.False(highlightBands[0].IntersectsWith(alpha.Bounds));
+                Assert.False(highlightBands[1].IntersectsWith(foxtrot.Bounds));
+
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments));
+                Draw(surface, Center(alpha.Bounds), new Point(alpha.Bounds.Right, Center(alpha.Bounds).Y));
+                var oneHighlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                AssertGlyphBand(alpha, Assert.Single(oneHighlight.Bands));
+                Assert.False(oneHighlight.HitTest(Center(bravo.Bounds)));
+                Assert.False(oneHighlight.HitTest(Center(charlie.Bounds)));
+
+                surface.Layer.Clear();
+                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments));
+                Draw(surface, Center(bravo.Bounds), Center(echo.Bounds));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal<Rect>(highlightBands, highlight.Bands);
+                Assert.False(highlight.HitTest(Center(alpha.Bounds)));
+                Assert.False(highlight.HitTest(Center(foxtrot.Bounds)));
+                Assert.True(highlight.HitTest(Center(bravo.Bounds)));
+                Assert.True(highlight.HitTest(Center(charlie.Bounds)));
+                Assert.True(highlight.HitTest(Center(delta.Bounds)));
+                Assert.True(highlight.HitTest(Center(echo.Bounds)));
+
+                surface.Layer.Clear();
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
+                Draw(surface, Center(bravo.Bounds), Center(echo.Bounds));
+                var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal<Rect>(highlightBands, strike.Bands);
+                Assert.False(strike.HitTest(Center(alpha.Bounds)));
+                Assert.False(strike.HitTest(Center(foxtrot.Bounds)));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
     }
 
     [Fact]
@@ -3502,7 +3616,7 @@ public sealed class SurfaceTests
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
-                var bands = HighlightBand.Lines(fragments, drag);
+                var bands = HighlightBand.Lines(fragments, start, end);
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
@@ -3560,7 +3674,7 @@ public sealed class SurfaceTests
                 var end = new Point(hello.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
                 Assert.False(world.Bounds.IntersectsWith(drag));
-                var bands = HighlightBand.Lines(fragments, drag);
+                var bands = HighlightBand.Lines(fragments, start, end);
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
@@ -3666,11 +3780,11 @@ public sealed class SurfaceTests
                 surface.PointerDown(start);
                 var mid = new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2);
                 surface.PointerMove(mid);
-                var midBands = HighlightBand.Lines(fragments, new Rect(start, mid));
+                var midBands = HighlightBand.Lines(fragments, start, mid);
                 Assert.NotEmpty(midBands);
                 AssertHighlightPreview(surface.Overlay, midBands, defaults.Color);
                 surface.PointerMove(end);
-                var bands = HighlightBand.Lines(fragments, new Rect(start, end));
+                var bands = HighlightBand.Lines(fragments, start, end);
                 Assert.Equal(40, bands.Count);
                 AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
                 surface.PointerUp(end);
@@ -3745,7 +3859,7 @@ public sealed class SurfaceTests
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
-                var bands = HighlightBand.Lines(fragments, drag);
+                var bands = HighlightBand.Lines(fragments, start, end);
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);

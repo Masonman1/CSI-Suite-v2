@@ -136,6 +136,16 @@ internal static class PageFragments
         return result;
     }
 
+    internal static bool SameLine(PageFragment left, PageFragment right)
+    {
+        if (!left.LineBox.IsEmpty && !right.LineBox.IsEmpty)
+        {
+            return left.LineBox == right.LineBox;
+        }
+
+        return SameTextLine(left.Bounds, right.Bounds);
+    }
+
     internal static bool SameTextLine(Rect left, Rect right)
     {
         var overlap = Math.Min(left.Bottom, right.Bottom) - Math.Max(left.Top, right.Top);

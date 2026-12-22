@@ -61,7 +61,7 @@ internal abstract class BandTool : ISurfaceTool
             return;
         }
 
-        var bands = HighlightBand.Lines(_fragments, Drag(origin, point));
+        var bands = HighlightBand.Lines(_fragments, origin, point);
         if (bands.Count == 0)
         {
             return;
@@ -90,7 +90,7 @@ internal abstract class BandTool : ISurfaceTool
             return;
         }
 
-        var bands = HighlightBand.Lines(_fragments, drag);
+        var bands = HighlightBand.Lines(_fragments, origin, point);
         if (bands.Count == 0)
         {
             return;

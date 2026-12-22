@@ -671,7 +671,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     private void ContinueText(Point viewPoint)
     {
-        var hit = TextSelection.Hit(_fragments, PageRect(_textOrigin, viewPoint));
+        var hit = TextSelection.Hit(_fragments, ToPage(_textOrigin), ToPage(viewPoint));
         _selectedText = hit.Text;
         DrawBands(hit.Bands);
     }

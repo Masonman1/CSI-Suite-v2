@@ -4,14 +4,21 @@ namespace PdfViewer;
 
 internal static class HighlightBand
 {
-    internal static IReadOnlyList<Rect> Lines(IReadOnlyList<PageFragment> fragments, Rect drag)
+    internal static IReadOnlyList<Rect> Lines(IReadOnlyList<PageFragment> fragments, Point start, Point end)
     {
         ArgumentNullException.ThrowIfNull(fragments);
+        var chosen = TextSelection.Selected(fragments, start, end);
+        var selected = new bool[fragments.Count];
+        foreach (var index in chosen)
+        {
+            selected[index] = true;
+        }
+
         var bands = new List<Rect>();
         var taken = new bool[fragments.Count];
         for (var index = 0; index < fragments.Count; index++)
         {
-            if (taken[index] || !Hits(fragments[index].Bounds, drag))
+            if (taken[index] || !selected[index])
             {
                 continue;
             }
@@ -26,7 +33,7 @@ internal static class HighlightBand
                 joined = false;
                 for (var other = 0; other < fragments.Count; other++)
                 {
-                    if (taken[other] || !SameLineAs(fragments, lineTaken, other))
+                    if (taken[other] || !selected[other] || !SameLineAs(fragments, lineTaken, other))
                     {
                         continue;
                     }
@@ -64,31 +71,16 @@ internal static class HighlightBand
         return bounds.Height <= fragment.Bounds.Height * 2 && bounds.Width <= Math.Max(fragment.Bounds.Width, fragment.Bounds.Height) * 2;
     }
 
-    private static bool Hits(Rect bounds, Rect drag)
-    {
-        return !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0 && bounds.IntersectsWith(drag);
-    }
-
     private static bool SameLineAs(IReadOnlyList<PageFragment> fragments, bool[] lineTaken, int other)
     {
         for (var member = 0; member < fragments.Count; member++)
         {
-            if (lineTaken[member] && SameLine(fragments[member], fragments[other]))
+            if (lineTaken[member] && PageFragments.SameLine(fragments[member], fragments[other]))
             {
                 return true;
             }
         }
 
         return false;
-    }
-
-    private static bool SameLine(PageFragment left, PageFragment right)
-    {
-        if (!left.LineBox.IsEmpty && !right.LineBox.IsEmpty)
-        {
-            return left.LineBox == right.LineBox;
-        }
-
-        return PageFragments.SameTextLine(left.Bounds, right.Bounds);
     }
 }

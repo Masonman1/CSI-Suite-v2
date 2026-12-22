@@ -1,7 +1,7 @@
-Success: Verify every property bar matches the locked visual rules under all tool switches, and confirm each bar can be dropped into another host without pulling extra concerns from SurfaceHostWindow or DocumentPane, with identical visible property-bar behavior.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/PropertyBarVisualTests.cs, src/Libs/PdfViewer.Tests/PropertyBarHostTests.cs
+Success: Fix Select, Highlight, and Strike-through so a drag covers only the characters the pointer actually passes over, not entire text lines outside the drag.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/PageFragments.cs, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/TextSelection.cs
 Deviation: none
 Notes for next session:
-- The seven property bars already match 22 px height, sharp 22×22 icons, separator-owned spacing, left margin 0 after a separator, and the approved inline labels.
-- Each bar UserControl loads in a plain Window after ThemeManager.Apply and does not reference SurfaceHostWindow or DocumentPane.
-- SurfaceHostWindow.ShowPropertyBar remains the only visibility apply point.
+- TextSelection.Selected is the drag-range owner; HighlightBand.Lines unions that same range into one band per line.
+- Single-line range is the words between drag start and end; multi-line is partial start line, full middle lines, and partial end line.
+- PageFragments.SameLine is the shared line-identity check for Select and highlight bands.
