@@ -3095,6 +3095,11 @@ public sealed class SurfaceHostTests
                     Assert.Equal(first.Image.PixelHeight, firstShown.PixelHeight);
                     Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(FindPlaceholder(firstRoot)).Visibility);
                     ViewerTestHost.Until(() => last.HasImage, 20000);
+                    list.ScrollIntoView(list.Items[39]);
+                    list.UpdateLayout();
+                    ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(39) is ListBoxItem, 10000);
+                    lastRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(39));
+                    lastRoot = Assert.IsType<StackPanel>(FindThumbRoot(lastRow));
                     var lastShown = Assert.IsAssignableFrom<BitmapSource>(Assert.IsType<Image>(FindThumbImage(lastRoot)).Source);
                     Assert.Equal(last.Image!.PixelWidth, lastShown.PixelWidth);
                     Assert.Equal(last.Image.PixelHeight, lastShown.PixelHeight);

@@ -1,7 +1,7 @@
-Success: Add a background ThumbnailQueue owned by the document. On open it enqueues every page, renders a low-DPI snapshot off the UI thread using the existing page renderer, and raises a ready event as each snapshot finishes. The pages panel shows a gray placeholder with the page number until the snapshot arrives, then swaps in the image. The queue cancels cleanly on document change or close. Snapshots are taken once and never updated for later markups. No change to the main page view, view-state store, markup tools, or splitters.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/BitmapDpi.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageThumbnail.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs, src/Libs/PdfViewer/Surface/ThumbnailReadyEventArgs.cs
+Success: Make the pages panel reflow its thumbnails by available width: 1 column when narrow, 2 columns when wider, 3 columns when wide enough. Thumbnail size stays constant. Placeholders and finished snapshots both reflow. No change to ThumbnailQueue, the page renderer, view-state store, or markup tools.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App.Tests/ThumbnailReflowHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ThumbnailReflowTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/ThumbnailReflow.cs, src/Libs/PdfViewer/Surface/ThumbnailWrapPanel.cs
 Deviation: none
 Notes for next session:
-- DocumentSession owns ThumbnailQueue and starts it after page 1 is rendered. Snapshots use PageBitmap at BitmapDpi.Thumbnail.
-- The pages panel binds PageThumbnail items. Apply is the single swap from the gray placeholder to the snapshot.
-- Thumbnail work pauses while a main page render is in flight and runs below normal priority so the main page view race is unchanged.
+- ThumbnailWrapPanel is the single apply point. It reads available width and ThumbnailReflow.Columns, capped by App.ThumbColumns.
+- Thumbnail size stays App.ThumbWidth by App.ThumbHeight. The pages list stays virtualized.
+- ThumbnailQueue, the page renderer, view-state store, and markup tools were not changed.

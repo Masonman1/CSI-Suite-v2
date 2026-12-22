@@ -593,8 +593,16 @@
                                          BorderThickness="0"
                                          HorizontalContentAlignment="Center"
                                          ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          VirtualizingPanel.IsVirtualizing="True"
                                          VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <surface:ThumbnailWrapPanel ItemWidth="{StaticResource App.ThumbWidth}"
+                                                                        ItemHeight="{StaticResource App.PageRowHeight}"
+                                                                        MaxColumns="{StaticResource App.ThumbColumns}" />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
