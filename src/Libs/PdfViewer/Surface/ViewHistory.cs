@@ -1,7 +1,5 @@
 namespace PdfViewer;
 
-internal readonly record struct PageViewState(int Page, double Zoom, double PanX, double PanY);
-
 internal sealed class ViewHistory
 {
     private readonly List<PageViewState> _states = [];

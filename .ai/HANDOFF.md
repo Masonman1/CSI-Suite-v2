@@ -1,7 +1,7 @@
-Success: On app start the Select tool is active and the current page is zoomed to extents, centered in the window. No change to markup tools, property bars, or persistence. Visible behavior after the initial view must remain identical to the current rewrite/viewer-surface state.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/PdfViewer.App.Tests/MainWindowSurfaceTests.cs, src/Apps/Playground.App.Tests/PropertyBarVisualTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Add PageViewState (scale and center) and DocumentViewStates owned by the document. Surface ApplyView restores a page’s saved state or, if none exists, zooms to extents, centers the page, and writes that state back. Startup and single-pane page change use ApplyView. No pan or zoom write-back yet. No change to markup tools, property bars, selection range, or markup persistence. Visible behavior of every other surface element must remain identical to the current rewrite/viewer-surface state.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App.Tests/ViewStateHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentViewStates.cs, src/Libs/PdfViewer/Surface/PageViewState.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/ViewHistory.cs
 Deviation: none
 Notes for next session:
-- OnLoaded switches to Select. OpenDocumentAsync fits the current page through DocumentPane.ShowFitted and collapses view history to that fitted state.
-- Select has no property bar. Markup tools, property bars, and persistence stay the same after the initial view.
-- Host tests convert page-space pointer coordinates through the SurfacePageView camera because the page starts fitted rather than at zoom 1.
+- DocumentSession owns DocumentViewStates. ApplyView restores a saved scale and center, or fits extents, centers the page, and writes that state back.
+- Startup and single-pane page change call ApplyView. Pan and zoom do not write DocumentViewStates yet.
+- Split page changes still restore the pane memory camera. View history still records and restores scale and center.

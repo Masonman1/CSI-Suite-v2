@@ -3278,6 +3278,8 @@ public sealed class SurfaceHostTests
                     Assert.NotEqual(0, camera.PanX);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", field.Text);
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Views.TryGet(2, out _));
                     previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", field.Text);
                     var restored = view.Camera();

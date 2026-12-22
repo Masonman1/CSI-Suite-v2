@@ -121,6 +121,24 @@ public sealed class SurfacePageView : FrameworkElement
         return (_zoom, _panX, _panY);
     }
 
+    internal Point Center()
+    {
+        var zoom = Zoom();
+        return new Point(
+            ((RenderSize.Width / 2) - _panX) / zoom,
+            ((RenderSize.Height / 2) - _panY) / zoom);
+    }
+
+    internal void PlaceCenter(double scale, Point center)
+    {
+        var zoom = ClampZoom(scale);
+        ApplyCamera(
+            zoom,
+            (RenderSize.Width / 2) - (center.X * zoom),
+            (RenderSize.Height / 2) - (center.Y * zoom),
+            notify: false);
+    }
+
     internal void SetFragments(IReadOnlyList<PageFragment> fragments)
     {
         ArgumentNullException.ThrowIfNull(fragments);

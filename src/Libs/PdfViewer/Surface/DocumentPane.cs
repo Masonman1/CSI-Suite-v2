@@ -14,6 +14,8 @@ internal sealed class DocumentPane
     private bool _text;
     private bool _zoomTool;
     private bool _space;
+    private bool _applyView;
+    private bool _record;
     private int _page;
 
     public DocumentPane(Grid root, SurfacePageView page)
@@ -65,6 +67,8 @@ internal sealed class DocumentPane
         DropHeld();
         _session = null;
         _page = 0;
+        _applyView = false;
+        _record = false;
         _memory.Clear();
         History.Clear();
         _quiet = false;
@@ -77,11 +81,10 @@ internal sealed class DocumentPane
 
     public PageViewState Read()
     {
-        var camera = Page.Camera();
-        return new PageViewState(_page, camera.Zoom, camera.PanX, camera.PanY);
+        return new PageViewState(_page, Page.Zoom(), Page.Center());
     }
 
-    public void Show(DocumentSession session, int page, bool record)
+    public void Show(DocumentSession session, int page, bool record, bool applyView = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (page < 1 || page > session.PageCount)
@@ -90,7 +93,7 @@ internal sealed class DocumentPane
         }
 
         _session = session;
-        PresentSingle(session, page, record);
+        PresentSingle(session, page, record, applyView);
     }
 
     public void Restore(DocumentSession session, PageViewState state)
@@ -99,7 +102,7 @@ internal sealed class DocumentPane
         _session = session;
         _quiet = true;
         _memory[state.Page] = state;
-        PresentSingle(session, state.Page, record: false);
+        PresentSingle(session, state.Page, record: false, applyView: false);
         _quiet = false;
     }
 
@@ -119,6 +122,42 @@ internal sealed class DocumentPane
         }
 
         Page.Fit(session.PageSize(_page), view);
+    }
+
+    public void ApplyView(DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (_page < 1)
+        {
+            return;
+        }
+
+        _session = session;
+        Root.UpdateLayout();
+        Page.UpdateLayout();
+        _quiet = true;
+        try
+        {
+            if (session.Views.TryGet(_page, out var state))
+            {
+                Page.PlaceCenter(state.Scale, state.Center);
+                return;
+            }
+
+            ShowFitted(session);
+            var view = Page.RenderSize;
+            if (view.Width <= 0 || view.Height <= 0)
+            {
+                return;
+            }
+
+            var size = session.PageSize(_page);
+            session.Views.Write(new PageViewState(_page, Page.Zoom(), new Point(size.Width / 2, size.Height / 2)));
+        }
+        finally
+        {
+            _quiet = false;
+        }
     }
 
     public void ZoomIn()
@@ -180,7 +219,7 @@ internal sealed class DocumentPane
         Page.Focus();
     }
 
-    private void PresentSingle(DocumentSession session, int page, bool record)
+    private void PresentSingle(DocumentSession session, int page, bool record, bool applyView)
     {
         if (_page != page)
         {
@@ -194,16 +233,24 @@ internal sealed class DocumentPane
         }
 
         var surface = session.Page(page);
-        if (_memory.TryGetValue(page, out var state))
+        if (!applyView && _memory.TryGetValue(page, out var state))
         {
-            surface.SetZoom(state.Zoom);
-            surface.Pan(state.PanX, state.PanY);
+            surface.SetZoom(state.Scale);
+            surface.Pan(
+                (Page.RenderSize.Width / 2) - (state.Center.X * state.Scale),
+                (Page.RenderSize.Height / 2) - (state.Center.Y * state.Scale));
         }
 
         Page.Show(surface);
         _page = page;
-        Remember();
-        if (record)
+        _record = record;
+        _applyView = applyView;
+        if (!applyView)
+        {
+            Remember();
+        }
+
+        if (record && !applyView)
         {
             History.Push(Read());
         }
@@ -241,6 +288,16 @@ internal sealed class DocumentPane
             }
 
             Attach?.Invoke(page, surface);
+            if (_applyView)
+            {
+                ApplyView(session);
+                Remember();
+                if (_record)
+                {
+                    History.Push(Read());
+                }
+            }
+
             Ready = Task.CompletedTask;
         }).Task.ConfigureAwait(true);
     }
@@ -252,8 +309,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        var camera = Page.Camera();
-        _memory[_page] = new PageViewState(_page, camera.Zoom, camera.PanX, camera.PanY);
+        _memory[_page] = Read();
     }
 
     private void OnViewChanged(object? sender, EventArgs e)

@@ -181,10 +181,8 @@ public partial class SurfaceHostWindow : Window
                 await _primary.Ready;
             }
 
-            if (_session is DocumentSession shown && _primary is DocumentPane pane)
+            if (_primary is DocumentPane pane)
             {
-                UpdateLayout();
-                pane.ShowFitted(shown);
                 pane.History.Clear();
                 pane.History.Push(pane.Read());
             }
@@ -455,7 +453,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        pane.Show(session, page, record: true);
+        pane.Show(session, page, record: true, applyView: _second is null);
         ShowPropertyBar();
         EnableNavigation();
         pane.FocusPage();

@@ -1,0 +1,198 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using PdfLibrary.Builder;
+using PdfViewer;
+using Xunit;
+
+namespace PdfViewer.Tests;
+
+public sealed class DocumentViewTests
+{
+    [Fact]
+    public void Document_owns_page_view_states()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            using var session = new DocumentSession();
+            Assert.False(session.Views.TryGet(1, out _));
+            var state = new PageViewState(1, 1.5, new Point(10, 20));
+            session.Views.Write(state);
+            Assert.True(session.Views.TryGet(1, out var saved));
+            Assert.Equal(state, saved);
+            session.Views.Clear();
+            Assert.False(session.Views.TryGet(1, out _));
+        });
+    }
+
+    [Fact]
+    public void ApplyView_fits_and_writes_state_when_none_exists()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ApplyView(session);
+                AssertFitted(pane, session, 1);
+                Assert.True(session.Views.TryGet(1, out var state));
+                Assert.Equal(1, state.Page);
+                Assert.Equal(pane.Page.Zoom(), state.Scale);
+                var size = session.PageSize(1);
+                Assert.Equal(size.Width / 2, state.Center.X, 3);
+                Assert.Equal(size.Height / 2, state.Center.Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void ApplyView_restores_saved_scale_and_center()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var size = session.PageSize(1);
+                var saved = new PageViewState(1, 1.25, new Point(size.Width / 2, size.Height / 2));
+                session.Views.Write(saved);
+                pane.ApplyView(session);
+                Assert.Equal(saved.Scale, pane.Page.Zoom());
+                Assert.Equal(saved.Center.X, pane.Page.Center().X, 3);
+                Assert.Equal(saved.Center.Y, pane.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pan_and_zoom_do_not_write_view_state()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false, applyView: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.True(session.Views.TryGet(1, out var saved));
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 26));
+                pane.Page.Release(new Point(28, 26));
+                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.Equal(saved, after);
+                Assert.NotEqual(saved.Scale, pane.Page.Zoom());
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void ApplyView_on_page_change_fits_a_new_page_and_restores_a_saved_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false, applyView: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.True(session.Views.TryGet(1, out var first));
+                pane.Page.ZoomIn();
+                pane.Show(session, 2, record: false, applyView: true);
+                ViewerTestHost.Await(pane.Ready);
+                AssertFitted(pane, session, 2);
+                Assert.True(session.Views.TryGet(2, out _));
+                pane.Show(session, 1, record: false, applyView: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(first.Scale, pane.Page.Zoom());
+                Assert.Equal(first.Center.X, pane.Page.Center().X, 3);
+                Assert.Equal(first.Center.Y, pane.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    private static DocumentPane LaidOutPane()
+    {
+        var page = new SurfacePageView();
+        var root = new Grid();
+        root.Children.Add(page);
+        root.Measure(new Size(400, 500));
+        root.Arrange(new Rect(0, 0, 400, 500));
+        page.Measure(new Size(400, 500));
+        page.Arrange(new Rect(0, 0, 400, 500));
+        return new DocumentPane(root, page);
+    }
+
+    private static void AssertFitted(DocumentPane pane, DocumentSession session, int page)
+    {
+        var size = session.PageSize(page);
+        var zoom = pane.Page.Zoom();
+        var fittedWidth = zoom * size.Width;
+        var fittedHeight = zoom * size.Height;
+        Assert.True(fittedWidth <= pane.Page.RenderSize.Width + 1);
+        Assert.True(fittedHeight <= pane.Page.RenderSize.Height + 1);
+        Assert.True(Math.Abs(fittedWidth - pane.Page.RenderSize.Width) < 1.5
+            || Math.Abs(fittedHeight - pane.Page.RenderSize.Height) < 1.5);
+        var camera = pane.Page.Camera();
+        Assert.Equal((pane.Page.RenderSize.Width - fittedWidth) / 2, camera.PanX, 3);
+        Assert.Equal((pane.Page.RenderSize.Height - fittedHeight) / 2, camera.PanY, 3);
+    }
+}
