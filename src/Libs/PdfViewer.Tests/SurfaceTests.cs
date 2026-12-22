@@ -1440,6 +1440,58 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Page_background_is_solid_white_to_the_page_edge()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                var size = session.PageSize(1);
+                Assert.Equal(size, surface.Size);
+                Assert.True(surface.Content.Bounds.Width < size.Width);
+                Assert.True(surface.Content.Bounds.Height < size.Height);
+
+                var view = new SurfacePageView();
+                view.Measure(new Size(400, 500));
+                view.Arrange(new Rect(0, 0, 400, 500));
+                view.Show(surface);
+                view.Fit(size, view.RenderSize);
+                view.UpdateLayout();
+
+                var camera = view.Camera();
+                var page = new Rect(camera.PanX, camera.PanY, size.Width * camera.Zoom, size.Height * camera.Zoom);
+                var bitmap = new RenderTargetBitmap(400, 500, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(view);
+
+                AssertWhite(bitmap, page.Left + 2, page.Top + 2);
+                AssertWhite(bitmap, page.Right - 3, page.Top + 2);
+                AssertWhite(bitmap, page.Left + 2, page.Bottom - 3);
+                AssertWhite(bitmap, page.Right - 3, page.Bottom - 3);
+                AssertWhite(bitmap, page.Left + (page.Width / 2), page.Top + 8);
+                AssertTransparent(bitmap, 2, 2);
+                AssertTransparent(bitmap, 397, 497);
+
+                view.FitWidth();
+                Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / surface.Content.Bounds.Width), view.Zoom());
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Slow_vector_page_falls_back_to_a_bitmap()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -5155,6 +5207,29 @@ public sealed class SurfaceTests
         }
 
         return false;
+    }
+
+    private static void AssertWhite(RenderTargetBitmap bitmap, double x, double y)
+    {
+        var pixel = Pixel(bitmap, x, y);
+        Assert.Equal(255, pixel.A);
+        Assert.Equal(255, pixel.R);
+        Assert.Equal(255, pixel.G);
+        Assert.Equal(255, pixel.B);
+    }
+
+    private static void AssertTransparent(RenderTargetBitmap bitmap, double x, double y)
+    {
+        Assert.Equal(0, Pixel(bitmap, x, y).A);
+    }
+
+    private static Color Pixel(RenderTargetBitmap bitmap, double x, double y)
+    {
+        var px = Math.Clamp((int)Math.Floor(x), 0, bitmap.PixelWidth - 1);
+        var py = Math.Clamp((int)Math.Floor(y), 0, bitmap.PixelHeight - 1);
+        var pixels = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(px, py, 1, 1), pixels, 4, 0);
+        return Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
     }
 
     private static void DeleteFile(string path)

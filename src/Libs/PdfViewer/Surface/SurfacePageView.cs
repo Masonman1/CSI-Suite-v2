@@ -416,7 +416,7 @@ public sealed class SurfacePageView : FrameworkElement
             return;
         }
 
-        Draw(_content, _page.Content);
+        DrawPageContent();
         Draw(_highlight, _page.Highlights);
         DrawText();
         Draw(_markup, _page.Marks);
@@ -979,6 +979,26 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         Cursor = _select ? Cursors.Arrow : Cursors.Cross;
+    }
+
+    private void DrawPageContent()
+    {
+        using var context = _content.RenderOpen();
+        if (_page is null)
+        {
+            return;
+        }
+
+        var size = _page.Size;
+        if (size.Width > 0 && size.Height > 0 && double.IsFinite(size.Width) && double.IsFinite(size.Height))
+        {
+            context.DrawRectangle(
+                OverlayResources.Get<SolidColorBrush>(OverlayResources.PageFillKey),
+                null,
+                new Rect(size));
+        }
+
+        context.DrawDrawing(_page.Content);
     }
 
     private static void Draw(DrawingVisual visual, DrawingGroup group)

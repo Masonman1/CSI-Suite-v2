@@ -2998,6 +2998,77 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Page_is_white_to_the_edge_and_the_surrounding_panel_keeps_the_theme_background()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var thickness = RectCloudThickness(window);
+                    ViewerTestHost.Until(() => thickness.Text == InvariantNumber.Text(3) && thickness.IsVisible);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0);
+                    Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+
+                    var panel = Assert.IsType<Border>(VisualTreeHelper.GetParent(Assert.IsType<Grid>(window.FindName("DocumentGrid"))));
+                    var theme = Assert.IsType<SolidColorBrush>(window.FindResource("App.DocumentBackground"));
+                    var panelBrush = Assert.IsType<SolidColorBrush>(panel.Background);
+                    Assert.Equal(theme.Color, panelBrush.Color);
+
+                    using var vector = new VectorPage();
+                    vector.Open(path);
+                    Assert.True(vector.TryPage(1, out _, out var size));
+                    var camera = view.Camera();
+                    var page = new Rect(camera.PanX, camera.PanY, size.Width * camera.Zoom, size.Height * camera.Zoom);
+                    var width = Math.Max(1, (int)Math.Ceiling(window.ActualWidth));
+                    var height = Math.Max(1, (int)Math.Ceiling(window.ActualHeight));
+                    var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(window);
+
+                    AssertHostPixel(bitmap, view, window, page.Left + 2, page.Top + 2, Colors.White);
+                    AssertHostPixel(bitmap, view, window, page.Right - 3, page.Top + 2, Colors.White);
+                    AssertHostPixel(bitmap, view, window, page.Left + 2, page.Bottom - 3, Colors.White);
+                    AssertHostPixel(bitmap, view, window, page.Right - 3, page.Bottom - 3, Colors.White);
+
+                    var surround = page.Left > 8
+                        ? new Point(page.Left / 2, view.RenderSize.Height / 2)
+                        : new Point(view.RenderSize.Width / 2, page.Top / 2);
+                    Assert.True(surround.X >= 0 && surround.Y >= 0);
+                    Assert.False(page.Contains(surround));
+                    AssertHostPixel(bitmap, view, window, surround.X, surround.Y, theme.Color);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Zoom_controls_change_scale_without_replacing_the_page_drawing()
     {
         var settings = TempFiles.NewPath();
@@ -5160,5 +5231,22 @@ public sealed class SurfaceHostTests
         }
 
         return null;
+    }
+
+    private static void AssertHostPixel(
+        RenderTargetBitmap bitmap,
+        SurfacePageView view,
+        Window window,
+        double x,
+        double y,
+        Color expected)
+    {
+        var point = view.TranslatePoint(new Point(x, y), window);
+        var px = Math.Clamp((int)Math.Floor(point.X), 0, bitmap.PixelWidth - 1);
+        var py = Math.Clamp((int)Math.Floor(point.Y), 0, bitmap.PixelHeight - 1);
+        var pixels = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(px, py, 1, 1), pixels, 4, 0);
+        var actual = Color.FromRgb(pixels[2], pixels[1], pixels[0]);
+        Assert.Equal(expected, actual);
     }
 }

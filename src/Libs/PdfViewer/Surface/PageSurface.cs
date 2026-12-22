@@ -117,7 +117,9 @@ internal sealed class PageSurface
         return drawing;
     }
 
-    public void Apply(Drawing drawing, double scale, double dpi = 0)
+    internal Size Size { get; private set; }
+
+    public void Apply(Drawing drawing, double scale, Size size, double dpi = 0)
     {
         ArgumentNullException.ThrowIfNull(drawing);
         using (var context = Content.Open())
@@ -125,6 +127,7 @@ internal sealed class PageSurface
             context.DrawDrawing(drawing);
         }
 
+        Size = size;
         _scale = scale;
         _dpi = dpi;
         _bitmap = drawing is ImageDrawing;

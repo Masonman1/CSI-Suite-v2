@@ -1,7 +1,7 @@
-Success: Fix Select, Highlight, and Strike-through so a drag covers only the characters the pointer actually passes over, not entire text lines outside the drag.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/PageFragments.cs, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/HighlightBand.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/TextSelection.cs
+Success: Make the page background solid white to the edge of the page. The panel surrounding the page uses the current theme background.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none
 Notes for next session:
-- TextSelection.Selected is the drag-range owner; HighlightBand.Lines unions that same range into one band per line.
-- Single-line range is the words between drag start and end; multi-line is partial start line, full middle lines, and partial end line.
-- PageFragments.SameLine is the shared line-identity check for Select and highlight bands.
+- SurfacePageView.DrawPageContent is the single apply point for the white page fill, using Overlay.PageFill and PageSurface.Size.
+- PageSurface.Content still holds only the PDF drawing, so FitWidth still uses Content.Bounds.
+- The document panel Border still uses App.DocumentBackground around the page.

@@ -359,7 +359,7 @@ internal sealed class DocumentSession : IDisposable
             }
 
             _sizes[page] = rendered.Item2;
-            surface.Apply(rendered.Item1, rendered.Item3);
+            surface.Apply(rendered.Item1, rendered.Item3, rendered.Item2);
             Touch(page);
             Trim();
         }).ConfigureAwait(true);
@@ -405,7 +405,7 @@ internal sealed class DocumentSession : IDisposable
             }
 
             _sizes[page] = rendered.Item2;
-            surface.Apply(image, VectorPage.DipScale, rendered.Item3);
+            surface.Apply(image, VectorPage.DipScale, rendered.Item2, rendered.Item3);
             Touch(page);
             Trim();
         }).ConfigureAwait(true);
