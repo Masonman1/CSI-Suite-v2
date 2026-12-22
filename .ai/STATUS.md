@@ -1,4 +1,4 @@
-Last completed: Await every property-bar color commit the same way as numeric and style commits, with every color button on PropertyBarColor.Open and every fill-opacity box showing the overlaid grey percent.
+Last completed: Collapse the three near-copy style commit methods in SurfacePropertyBar into a single owner that TextBox, Callout, and Typewriter all call, and collapse the duplicated fill-opacity validation into one shared check, with identical visible property-bar behavior.
 Next allowed: stay on rewrite/viewer-surface for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/MarkupColorPalette.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/PropertyBarColor.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs
 Deviation: none

@@ -335,56 +335,29 @@ internal sealed class SurfacePropertyBar
         _textBoxBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
     }
 
-    private async Task OnCalloutFillOpacity()
+    private Task OnCalloutFillOpacity()
     {
-        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
-        {
-            return;
-        }
-
-        if (!InvariantNumber.TryRead(_calloutBar.FillOpacityText, out var entered) || !SurfaceCallout.IsOpacity(entered))
-        {
-            Show();
-            return;
-        }
-
-        if (entered == opacity)
-        {
-            return;
-        }
-
-        await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
+        return CommitFillOpacity(_calloutBar.FillOpacityText);
     }
 
-    private async Task OnRectCloudFillOpacity()
+    private Task OnRectCloudFillOpacity()
     {
-        if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
-        {
-            return;
-        }
-
-        if (!InvariantNumber.TryRead(_rectCloudBar.FillOpacityText, out var entered) || !SurfaceCallout.IsOpacity(entered))
-        {
-            Show();
-            return;
-        }
-
-        if (entered == opacity)
-        {
-            return;
-        }
-
-        await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
+        return CommitFillOpacity(_rectCloudBar.FillOpacityText);
     }
 
-    private async Task OnTextBoxFillOpacity()
+    private Task OnTextBoxFillOpacity()
+    {
+        return CommitFillOpacity(_textBoxBar.FillOpacityText);
+    }
+
+    private async Task CommitFillOpacity(string text)
     {
         if (_refreshing || !_view.TryViewFill(_page(), _active(), out var fill, out var opacity))
         {
             return;
         }
 
-        if (!InvariantNumber.TryRead(_textBoxBar.FillOpacityText, out var entered) || !SurfaceCallout.IsOpacity(entered))
+        if (!InvariantNumber.TryRead(text, out var entered) || !SurfaceCallout.IsOpacity(entered))
         {
             Show();
             return;
@@ -625,59 +598,60 @@ internal sealed class SurfacePropertyBar
 
     private async Task OnTextBoxBold()
     {
-        await CommitTextBoxStyleAsync(true, false, false, null);
+        await CommitTextStyleAsync(true, false, false, null, _textBoxBar.TryReadVertical);
     }
 
     private async Task OnTextBoxItalic()
     {
-        await CommitTextBoxStyleAsync(false, true, false, null);
+        await CommitTextStyleAsync(false, true, false, null, _textBoxBar.TryReadVertical);
     }
 
     private async Task OnTextBoxUnderline()
     {
-        await CommitTextBoxStyleAsync(false, false, true, null);
+        await CommitTextStyleAsync(false, false, true, null, _textBoxBar.TryReadVertical);
     }
 
     private async Task OnTextBoxAlign(HorizontalAlignment? horizontal)
     {
-        await CommitTextBoxStyleAsync(false, false, false, horizontal);
+        await CommitTextStyleAsync(false, false, false, horizontal, _textBoxBar.TryReadVertical);
     }
 
     private async Task OnTextBoxVerticalAlignment()
     {
-        await CommitTextBoxStyleAsync(false, false, false, null);
+        await CommitTextStyleAsync(false, false, false, null, _textBoxBar.TryReadVertical);
     }
 
     private async Task OnCalloutBold()
     {
-        await CommitCalloutStyleAsync(true, false, false, null);
+        await CommitTextStyleAsync(true, false, false, null, _calloutBar.TryReadVertical);
     }
 
     private async Task OnCalloutItalic()
     {
-        await CommitCalloutStyleAsync(false, true, false, null);
+        await CommitTextStyleAsync(false, true, false, null, _calloutBar.TryReadVertical);
     }
 
     private async Task OnCalloutUnderline()
     {
-        await CommitCalloutStyleAsync(false, false, true, null);
+        await CommitTextStyleAsync(false, false, true, null, _calloutBar.TryReadVertical);
     }
 
     private async Task OnCalloutAlign(HorizontalAlignment? horizontal)
     {
-        await CommitCalloutStyleAsync(false, false, false, horizontal);
+        await CommitTextStyleAsync(false, false, false, horizontal, _calloutBar.TryReadVertical);
     }
 
     private async Task OnCalloutVerticalAlignment()
     {
-        await CommitCalloutStyleAsync(false, false, false, null);
+        await CommitTextStyleAsync(false, false, false, null, _calloutBar.TryReadVertical);
     }
 
-    private async Task CommitCalloutStyleAsync(
+    private async Task CommitTextStyleAsync(
         bool toggleBold,
         bool toggleItalic,
         bool toggleUnderline,
-        HorizontalAlignment? horizontal)
+        HorizontalAlignment? horizontal,
+        TryReadVerticalAlignment? tryReadVertical)
     {
         if (_refreshing || !_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var currentHorizontal, out var vertical))
         {
@@ -688,44 +662,7 @@ internal sealed class SurfacePropertyBar
         var nextItalic = toggleItalic ? !italic : italic;
         var nextUnderline = toggleUnderline ? !underline : underline;
         var nextHorizontal = horizontal ?? currentHorizontal;
-        var nextVertical = _calloutBar.TryReadVertical(out var readVertical)
-            ? readVertical
-            : vertical;
-        if (nextBold == bold
-            && nextItalic == italic
-            && nextUnderline == underline
-            && nextHorizontal == currentHorizontal
-            && nextVertical == vertical)
-        {
-            return;
-        }
-
-        await _persist(() => _commit.TextStyleAsync(
-            _page(),
-            _active(),
-            nextBold,
-            nextItalic,
-            nextUnderline,
-            nextHorizontal,
-            nextVertical));
-    }
-
-    private async Task CommitTextBoxStyleAsync(
-        bool toggleBold,
-        bool toggleItalic,
-        bool toggleUnderline,
-        HorizontalAlignment? horizontal)
-    {
-        if (_refreshing || !_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var currentHorizontal, out var vertical))
-        {
-            return;
-        }
-
-        var nextBold = toggleBold ? !bold : bold;
-        var nextItalic = toggleItalic ? !italic : italic;
-        var nextUnderline = toggleUnderline ? !underline : underline;
-        var nextHorizontal = horizontal ?? currentHorizontal;
-        var nextVertical = _textBoxBar.TryReadVertical(out var readVertical)
+        var nextVertical = tryReadVertical is not null && tryReadVertical(out var readVertical)
             ? readVertical
             : vertical;
         if (nextBold == bold
@@ -769,55 +706,22 @@ internal sealed class SurfacePropertyBar
 
     private async Task OnTypewriterBold()
     {
-        await CommitTypewriterStyleAsync(toggleBold: true, toggleItalic: false, toggleUnderline: false, horizontal: null);
+        await CommitTextStyleAsync(toggleBold: true, toggleItalic: false, toggleUnderline: false, horizontal: null, tryReadVertical: null);
     }
 
     private async Task OnTypewriterItalic()
     {
-        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: true, toggleUnderline: false, horizontal: null);
+        await CommitTextStyleAsync(toggleBold: false, toggleItalic: true, toggleUnderline: false, horizontal: null, tryReadVertical: null);
     }
 
     private async Task OnTypewriterUnderline()
     {
-        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: true, horizontal: null);
+        await CommitTextStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: true, horizontal: null, tryReadVertical: null);
     }
 
     private async Task OnTypewriterAlign(HorizontalAlignment? horizontal)
     {
-        await CommitTypewriterStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal);
-    }
-
-    private async Task CommitTypewriterStyleAsync(
-        bool toggleBold,
-        bool toggleItalic,
-        bool toggleUnderline,
-        HorizontalAlignment? horizontal)
-    {
-        if (_refreshing || !_view.TryViewTextStyle(_page(), _active(), out var bold, out var italic, out var underline, out var currentHorizontal, out var vertical))
-        {
-            return;
-        }
-
-        var nextBold = toggleBold ? !bold : bold;
-        var nextItalic = toggleItalic ? !italic : italic;
-        var nextUnderline = toggleUnderline ? !underline : underline;
-        var nextHorizontal = horizontal ?? currentHorizontal;
-        if (nextBold == bold
-            && nextItalic == italic
-            && nextUnderline == underline
-            && nextHorizontal == currentHorizontal)
-        {
-            return;
-        }
-
-        await _persist(() => _commit.TextStyleAsync(
-            _page(),
-            _active(),
-            nextBold,
-            nextItalic,
-            nextUnderline,
-            nextHorizontal,
-            vertical));
+        await CommitTextStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal, tryReadVertical: null);
     }
 
     private static T Required<T>(FrameworkElement root, string name)
@@ -825,4 +729,6 @@ internal sealed class SurfacePropertyBar
     {
         return root.FindName(name) as T ?? throw new InvalidOperationException(name);
     }
+
+    private delegate bool TryReadVerticalAlignment(out VerticalAlignment vertical);
 }
