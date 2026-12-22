@@ -11,7 +11,7 @@ internal static class MarkupColorPalette
 {
     private static Popup? _open;
 
-    public static void Open(FrameworkElement target, Color current, Action<Color> picked)
+    public static void Open(FrameworkElement target, Color current, Func<Color, Task> picked)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(picked);
@@ -36,10 +36,10 @@ internal static class MarkupColorPalette
         _open = popup;
         popup.IsOpen = true;
 
-        void OnSelected(object? sender, SelectedBrushChangedEventArgs e)
+        async void OnSelected(object? sender, SelectedBrushChangedEventArgs e)
         {
             popup.IsOpen = false;
-            picked(e.NewColor);
+            await picked(e.NewColor);
         }
 
         void OnClosed(object? sender, EventArgs e)

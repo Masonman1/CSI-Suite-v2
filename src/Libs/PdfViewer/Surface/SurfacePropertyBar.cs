@@ -202,10 +202,12 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _highlightBar.OpenColor(color, chosen =>
-        {
-            _ = _persist(() => _commit.HighlightAsync(_page(), _active(), chosen));
-        });
+        _highlightBar.OpenColor(color, CommitHighlightColor);
+    }
+
+    private async Task CommitHighlightColor(Color chosen)
+    {
+        await _persist(() => _commit.HighlightAsync(_page(), _active(), chosen));
     }
 
     private void OnShapeColor()
@@ -223,17 +225,19 @@ internal sealed class SurfacePropertyBar
         OpenStrokeColor(_strikeBar.OpenColor);
     }
 
-    private void OpenStrokeColor(Action<Color, Action<Color>> open)
+    private void OpenStrokeColor(Action<Color, Func<Color, Task>> open)
     {
         if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
         {
             return;
         }
 
-        open(color, chosen =>
-        {
-            _ = _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
-        });
+        open(color, chosen => CommitStrokeColor(chosen, thickness));
+    }
+
+    private async Task CommitStrokeColor(Color chosen, double thickness)
+    {
+        await _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
     }
 
     private void OnTextColor()
@@ -253,10 +257,12 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _textBoxBar.OpenBorderColor(border, chosen =>
-        {
-            _ = _persist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
-        });
+        _textBoxBar.OpenBorderColor(border, CommitTextBoxBorderColor);
+    }
+
+    private async Task CommitTextBoxBorderColor(Color chosen)
+    {
+        await _persist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
     }
 
     private void OnTypewriterTextColor()
@@ -276,10 +282,12 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenBorderColor(callout.Border, chosen =>
-        {
-            _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
-        });
+        _calloutBar.OpenBorderColor(callout.Border, chosen => CommitCalloutBorderColor(callout, chosen));
+    }
+
+    private async Task CommitCalloutBorderColor(SurfaceCallout callout, Color chosen)
+    {
+        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
     }
 
     private void OnCalloutTextColor()
@@ -289,10 +297,12 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenTextColor(callout.Text, chosen =>
-        {
-            _ = _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
-        });
+        _calloutBar.OpenTextColor(callout.Text, chosen => CommitCalloutTextColor(callout, chosen));
+    }
+
+    private async Task CommitCalloutTextColor(SurfaceCallout callout, Color chosen)
+    {
+        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
     }
 
     private void OnCalloutFillColor()
@@ -302,10 +312,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenFillColor(fill, chosen =>
-        {
-            _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
-        });
+        _calloutBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
     }
 
     private void OnRectCloudFillColor()
@@ -315,10 +322,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _rectCloudBar.OpenFillColor(fill, chosen =>
-        {
-            _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, ShownFillOpacity(chosen, opacity)));
-        });
+        _rectCloudBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
     }
 
     private void OnTextBoxFillColor()
@@ -743,14 +747,14 @@ internal sealed class SurfacePropertyBar
             nextVertical));
     }
 
-    private void CommitTextColor(double fontSize, Color chosen)
+    private async Task CommitTextColor(double fontSize, Color chosen)
     {
-        _ = _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
+        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
-    private void CommitTextBoxFill(Color chosen, double opacity)
+    private async Task CommitTextBoxFill(Color chosen, double opacity)
     {
-        _ = _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
+        await _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
     }
 
     private static double ShownFillOpacity(Color chosen, double opacity)

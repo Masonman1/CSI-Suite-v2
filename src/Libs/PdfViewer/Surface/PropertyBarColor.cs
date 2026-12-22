@@ -22,7 +22,7 @@ internal static class PropertyBarColor
         mark.Visibility = Visibility.Collapsed;
     }
 
-    internal static void Open(Button button, Line mark, Brush solidBorder, Color current, Action<Color> picked)
+    internal static void Open(Button button, Line mark, Brush solidBorder, Color current, Func<Color, Task> picked)
     {
         ArgumentNullException.ThrowIfNull(button);
         ArgumentNullException.ThrowIfNull(mark);
@@ -31,7 +31,7 @@ internal static class PropertyBarColor
         MarkupColorPalette.Open(button, current, chosen =>
         {
             Show(button, mark, solidBorder, chosen);
-            picked(chosen);
+            return picked(chosen);
         });
     }
 }

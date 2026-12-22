@@ -85,12 +85,12 @@ public partial class RectCloudPropertyBar : UserControl
         }
     }
 
-    internal void OpenColor(Color current, Action<Color> picked)
+    internal void OpenColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _rectCloudColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Action<Color> picked)
+    internal void OpenFillColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _rectCloudFillColorBorder, current, picked);
     }

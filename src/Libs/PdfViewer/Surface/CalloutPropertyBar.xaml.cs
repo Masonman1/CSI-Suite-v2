@@ -123,17 +123,17 @@ public partial class CalloutPropertyBar : UserControl
         BorderThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
-    internal void OpenTextColor(Color current, Action<Color> picked)
+    internal void OpenTextColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _calloutTextColorBorder, current, picked);
     }
 
-    internal void OpenBorderColor(Color current, Action<Color> picked)
+    internal void OpenBorderColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(BorderColorSwatch, BorderColorSwatchTransparentMark, _calloutBorderColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Action<Color> picked)
+    internal void OpenFillColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _calloutFillColorBorder, current, picked);
     }

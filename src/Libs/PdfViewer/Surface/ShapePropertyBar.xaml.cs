@@ -51,7 +51,7 @@ public partial class ShapePropertyBar : UserControl
         }
     }
 
-    internal void OpenColor(Color current, Action<Color> picked)
+    internal void OpenColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _shapeColorBorder, current, picked);
     }

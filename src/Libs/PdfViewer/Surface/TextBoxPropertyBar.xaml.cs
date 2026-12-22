@@ -123,17 +123,17 @@ public partial class TextBoxPropertyBar : UserControl
         BorderThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
-    internal void OpenTextColor(Color current, Action<Color> picked)
+    internal void OpenTextColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _textColorBorder, current, picked);
     }
 
-    internal void OpenBorderColor(Color current, Action<Color> picked)
+    internal void OpenBorderColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(BorderColorSwatch, BorderColorSwatchTransparentMark, _borderColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Action<Color> picked)
+    internal void OpenFillColor(Color current, Func<Color, Task> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _fillColorBorder, current, picked);
     }
