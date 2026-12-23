@@ -42,6 +42,24 @@ internal sealed class ThumbnailQueue : IDisposable
             _images.Clear();
         }
 
+        Begin(pdf, pageCount, pause);
+    }
+
+    public void Continue(byte[] pdf, int pageCount, Func<bool>? pause = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(pdf);
+        if (pageCount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageCount));
+        }
+
+        Cancel();
+        Begin(pdf, pageCount, pause);
+    }
+
+    private void Begin(byte[] pdf, int pageCount, Func<bool>? pause)
+    {
         if (pageCount == 0)
         {
             return;
@@ -105,6 +123,11 @@ internal sealed class ThumbnailQueue : IDisposable
             if (!WaitTurn(cancellationToken))
             {
                 return;
+            }
+
+            if (TryGet(page, out _))
+            {
+                continue;
             }
 
             var image = PageBitmap.Render(pdf, page, BitmapDpi.Thumbnail).Image;

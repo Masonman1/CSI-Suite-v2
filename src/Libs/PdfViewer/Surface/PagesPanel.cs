@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -23,6 +24,7 @@ internal sealed class PagesPanel
     private int _insertion = -1;
     private bool _pressed;
     private bool _dragging;
+    private bool _external;
     private ListBoxItem? _sourceItem;
     private double _sourceOpacity = 1;
 
@@ -49,16 +51,21 @@ internal sealed class PagesPanel
             IsHitTestVisible = false,
             Child = _ghostFrame
         };
+        _list.AllowDrop = true;
         _list.PreviewMouseLeftButtonDown += OnPointerDown;
         _list.PreviewMouseMove += OnPointerMove;
         _list.PreviewMouseLeftButtonUp += OnPointerUp;
         _list.LostMouseCapture += OnCaptureLost;
+        _list.PreviewDragEnter += OnFileDrag;
+        _list.PreviewDragOver += OnFileDrag;
+        _list.PreviewDragLeave += OnFileDragLeave;
+        _list.PreviewDrop += OnFileDrop;
         _window.PreviewKeyDown += OnPreviewKeyDown;
     }
 
     public event EventHandler? Moved;
 
-    internal bool Dragging => _dragging;
+    internal bool Dragging => _dragging || _external;
 
     internal int InsertionIndex => _insertion;
 
@@ -139,15 +146,67 @@ internal sealed class PagesPanel
         return true;
     }
 
+    internal void FileOver(Point point, IReadOnlyList<string> files)
+    {
+        if (_dragging || !SinglePdf(files) || _session() is not DocumentSession)
+        {
+            if (_external)
+            {
+                ClearExternal();
+            }
+
+            return;
+        }
+
+        if (!_external)
+        {
+            _selected = SelectedIdentity();
+        }
+
+        _external = true;
+        ShowInsertion(point);
+    }
+
+    internal async Task<bool> FileDrop(Point point, IReadOnlyList<string> files, bool inside)
+    {
+        var selected = SelectedIdentity();
+        if (inside)
+        {
+            FileOver(point, files);
+            if (_external)
+            {
+                ShowInsertion(point);
+            }
+        }
+
+        var insertion = _insertion;
+        var path = SinglePdf(files) ? files[0] : null;
+        Clear();
+        RestoreSelection(selected);
+        if (!inside || path is null || insertion < 0 || _session() is not DocumentSession session)
+        {
+            return false;
+        }
+
+        if (!await session.InsertPagesAsync(path, insertion).ConfigureAwait(true))
+        {
+            return false;
+        }
+
+        Moved?.Invoke(this, EventArgs.Empty);
+        RestoreSelection(selected);
+        return true;
+    }
+
     internal void Cancel()
     {
-        if (!_pressed && !_dragging)
+        if (!_pressed && !_dragging && !_external)
         {
             return;
         }
 
         var selected = _selected;
-        var dragged = _dragging;
+        var dragged = _dragging || _external;
         Clear();
         if (_list.IsMouseCaptured)
         {
@@ -218,12 +277,58 @@ internal sealed class PagesPanel
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || !_dragging)
+        if (e.Key != Key.Escape || (!_dragging && !_external))
         {
             return;
         }
 
         Cancel();
+        e.Handled = true;
+    }
+
+    private void OnFileDrag(object sender, DragEventArgs e)
+    {
+        var files = Files(e);
+        FileOver(e.GetPosition(_list), files);
+        e.Effects = _external ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnFileDragLeave(object sender, DragEventArgs e)
+    {
+        var point = e.GetPosition(_list);
+        if (!Inside(point))
+        {
+            ClearExternal();
+        }
+
+        e.Handled = true;
+    }
+
+    private async void OnFileDrop(object sender, DragEventArgs e)
+    {
+        var point = e.GetPosition(_list);
+        try
+        {
+            await FileDrop(point, Files(e), Inside(point)).ConfigureAwait(true);
+        }
+        catch (IOException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (InvalidDataException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Report(ex.Message);
+        }
+
         e.Handled = true;
     }
 
@@ -318,9 +423,44 @@ internal sealed class PagesPanel
         _bar?.Hide();
         _pressed = false;
         _dragging = false;
+        _external = false;
         _source = -1;
         _insertion = -1;
         _selected = -1;
+    }
+
+    private void ClearExternal()
+    {
+        if (!_external)
+        {
+            return;
+        }
+
+        Clear();
+    }
+
+    private void Report(string message)
+    {
+        if (_window is SurfaceHostWindow host)
+        {
+            host.Report(message);
+        }
+    }
+
+    private static bool SinglePdf(IReadOnlyList<string> files)
+    {
+        return files.Count == 1
+            && string.Equals(Path.GetExtension(files[0]), ".pdf", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string[] Files(DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
+        {
+            return [];
+        }
+
+        return files;
     }
 
     private void SelectSource(int source)

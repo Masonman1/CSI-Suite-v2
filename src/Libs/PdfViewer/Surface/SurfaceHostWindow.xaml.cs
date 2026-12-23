@@ -470,6 +470,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPagesMoved(object? sender, EventArgs e)
     {
+        EnsureThumbs();
         ApplyPageOrder();
         _refreshing = true;
         FillBookmarks();
@@ -1363,6 +1364,30 @@ public partial class SurfaceHostWindow : Window
         {
             ShowPage(next);
         }
+    }
+
+    private void EnsureThumbs()
+    {
+        if (_session is not DocumentSession session || _thumbs.Length == session.PageCount)
+        {
+            return;
+        }
+
+        var thumbs = new PageThumbnail[session.PageCount];
+        var copy = Math.Min(_thumbs.Length, thumbs.Length);
+        Array.Copy(_thumbs, thumbs, copy);
+        for (var identity = copy + FirstPage; identity <= session.PageCount; identity++)
+        {
+            var thumb = new PageThumbnail(identity);
+            if (session.Thumbnails.TryGet(identity, out var image))
+            {
+                thumb.Apply(image);
+            }
+
+            thumbs[identity - FirstPage] = thumb;
+        }
+
+        _thumbs = thumbs;
     }
 
     private void ApplyPageOrder()

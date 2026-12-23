@@ -62,6 +62,50 @@ internal sealed class DocumentSession : IDisposable
         return true;
     }
 
+    public async Task<bool> InsertPagesAsync(string path, int insertionIndex)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (insertionIndex < 0 || insertionIndex > _pageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(insertionIndex));
+        }
+
+        var current = _pdf;
+        if (current is null)
+        {
+            return false;
+        }
+
+        var imported = await OnSta(() =>
+        {
+            var source = File.ReadAllBytes(path);
+            var count = PdfPageImport.PageCount(source);
+            if (count <= 0)
+            {
+                return (merged: (byte[]?)null, count: 0, bookmarks: (IReadOnlyList<PdfBookmark>)[]);
+            }
+
+            return (merged: PdfPageImport.Append(current, source), count, bookmarks: PdfPageImport.Bookmarks(source));
+        }).ConfigureAwait(true);
+
+        if (imported.merged is null || imported.count <= 0)
+        {
+            return false;
+        }
+
+        await OnUi(() =>
+        {
+            _pdf = imported.merged;
+            _vector.Open(imported.merged);
+            _order.Insert(insertionIndex, imported.count);
+            _pageCount += imported.count;
+            Bookmarks = BookmarkDestinations.Insert(Bookmarks, imported.bookmarks, insertionIndex, imported.count);
+            _thumbnails.Continue(imported.merged, _pageCount, PageRenderBusy);
+        }).ConfigureAwait(true);
+        return true;
+    }
+
     public IReadOnlyDictionary<int, PageSurface> Pages => _pages;
 
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = [];
@@ -275,16 +319,22 @@ internal sealed class DocumentSession : IDisposable
         }
 
         var path = _path;
+        var pdf = _pdf;
+        if (pdf is null)
+        {
+            return;
+        }
+
         var bookmarks = BookmarkDestinations.PdfPages(Bookmarks, _order);
         var captured = Capture();
-        await OnSta(() =>
+        var written = await OnSta(() =>
         {
-            var written = SurfaceMarkupFile.Write(PdfOutlineWriter.Write(File.ReadAllBytes(path), bookmarks), captured);
-            File.WriteAllBytes(path, written);
-            _vector.Open(written);
-            return 0;
+            var saved = SurfaceMarkupFile.Write(PdfOutlineWriter.Write(pdf, bookmarks), captured);
+            File.WriteAllBytes(path, saved);
+            _vector.Open(saved);
+            return saved;
         }).ConfigureAwait(true);
-        await OnUi(() => { }).ConfigureAwait(true);
+        await OnUi(() => { _pdf = written; }).ConfigureAwait(true);
     }
 
     public void Dispose()

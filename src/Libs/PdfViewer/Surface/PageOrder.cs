@@ -102,4 +102,28 @@ internal sealed class PageOrder
         _identities[insertionIndex] = identity;
         return true;
     }
+
+    public void Insert(int insertionIndex, int count)
+    {
+        if (count <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
+
+        if (insertionIndex < 0 || insertionIndex > _identities.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(insertionIndex));
+        }
+
+        var grown = new int[_identities.Length + count];
+        Array.Copy(_identities, 0, grown, 0, insertionIndex);
+        var next = _identities.Length;
+        for (var offset = 0; offset < count; offset++)
+        {
+            grown[insertionIndex + offset] = next + offset + 1;
+        }
+
+        Array.Copy(_identities, insertionIndex, grown, insertionIndex + count, _identities.Length - insertionIndex);
+        _identities = grown;
+    }
 }

@@ -165,6 +165,152 @@ public sealed class PageReorderHostTests
         }, bookmarkPage: 1);
     }
 
+    [Fact]
+    public void Drop_inserts_pdf_pages_and_keeps_the_current_identity_selected()
+    {
+        var extra = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Four", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Five", 72, 520, "Helvetica", 12))
+                .AddBookmark("Imported", 0)
+                .Save(extra);
+            RunHost(3, (window, list, session, pages) =>
+            {
+                ViewerTestHost.Until(() => HasImages(list, 3), 10000);
+                var firstImage = Assert.IsType<PageThumbnail>(FindThumb(list, 1)).Image;
+                Assert.NotNull(firstImage);
+                session.Views.Write(new PageViewState(1, 1.25, new Point(12, 18)));
+
+                var drop = InsertPoint(list, 1);
+                pages.FileOver(drop, [extra]);
+                Assert.True(pages.Dragging);
+                Assert.False(pages.Ghost.IsOpen);
+                Assert.Equal(1, pages.InsertionIndex);
+                Assert.NotNull(pages.Bar);
+                var source = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+                Assert.Equal(1, source.Opacity);
+
+                ViewerTestHost.Await(pages.FileDrop(drop, [extra], inside: true));
+
+                Assert.False(pages.Dragging);
+                Assert.Equal(5, session.PageCount);
+                Assert.Equal(new[] { 1, 4, 5, 2, 3 }, Identities(session));
+                Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
+                Assert.Equal(2, Assert.IsType<PageThumbnail>(list.Items[1]).Number);
+                Assert.Equal(5, Assert.IsType<PageThumbnail>(list.Items[4]).Number);
+                Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Identity);
+                Assert.Equal(4, Assert.IsType<PageThumbnail>(list.Items[1]).Identity);
+                Assert.Same(firstImage, Assert.IsType<PageThumbnail>(list.Items[0]).Image);
+                Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                Assert.Equal("/ 5", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                Assert.Equal(0, list.SelectedIndex);
+                Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
+                Assert.True(session.Views.TryGet(1, out var saved));
+                Assert.Equal(1.25, saved.Scale);
+
+                var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+                Assert.Equal(2, tree.Items.Count);
+                Assert.Equal(2, session.Bookmarks[0].Page);
+                Assert.Equal(4, session.Bookmarks[1].Page);
+                var imported = Assert.IsType<TreeViewItem>(tree.Items[0]);
+                imported.IsSelected = true;
+                Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                Assert.Equal(4, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
+            }, bookmarkPage: 1);
+        }
+        finally
+        {
+            if (File.Exists(extra))
+            {
+                File.Delete(extra);
+            }
+        }
+    }
+
+    [Fact]
+    public void Escape_drop_outside_and_invalid_files_leave_pages_unchanged()
+    {
+        var extra = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Four", 72, 520, "Helvetica", 12))
+                .Save(extra);
+            RunHost(3, (window, list, session, pages) =>
+            {
+                var drop = InsertPoint(list, 0);
+                pages.FileOver(drop, [extra]);
+                Assert.True(pages.Dragging);
+                RaiseEscape(window);
+                Assert.False(pages.Dragging);
+                Assert.Equal(3, session.PageCount);
+                Assert.Equal(new[] { 1, 2, 3 }, Identities(session));
+
+                pages.FileOver(drop, [extra]);
+                ViewerTestHost.Await(pages.FileDrop(new Point(-20, -20), [extra], inside: false));
+                Assert.Equal(3, session.PageCount);
+
+                pages.FileOver(drop, [extra, extra]);
+                Assert.False(pages.Dragging);
+                ViewerTestHost.Await(pages.FileDrop(drop, [extra, extra], inside: true));
+                Assert.Equal(3, session.PageCount);
+
+                var text = Path.ChangeExtension(extra, ".txt");
+                pages.FileOver(drop, [text]);
+                Assert.False(pages.Dragging);
+                ViewerTestHost.Await(pages.FileDrop(drop, [text], inside: true));
+                Assert.Equal(new[] { 1, 2, 3 }, Identities(session));
+                Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+            });
+        }
+        finally
+        {
+            if (File.Exists(extra))
+            {
+                File.Delete(extra);
+            }
+        }
+    }
+
+    [Fact]
+    public void Multi_column_file_drop_uses_one_linear_insertion_index()
+    {
+        var extra = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Five", 72, 520, "Helvetica", 12))
+                .Save(extra);
+            RunHost(4, (window, list, session, pages) =>
+            {
+                var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
+                var thumbWidth = Assert.IsType<double>(window.FindResource("App.ThumbWidth"));
+                var gap = Assert.IsType<double>(window.FindResource("App.ThumbGap"));
+                WidenUntil(window, pane, list, 2, thumbWidth, gap);
+                var wrap = FindWrap(list);
+                Assert.Equal(2, wrap.ReadLayout().Columns);
+
+                var drop = InsertPoint(list, 1);
+                pages.FileOver(drop, [extra]);
+                Assert.Equal(1, pages.InsertionIndex);
+                ViewerTestHost.Await(pages.FileDrop(drop, [extra], inside: true));
+                Assert.Equal(new[] { 1, 5, 2, 3, 4 }, Identities(session));
+                Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Identity);
+                Assert.Equal(5, Assert.IsType<PageThumbnail>(list.Items[1]).Identity);
+            });
+        }
+        finally
+        {
+            if (File.Exists(extra))
+            {
+                File.Delete(extra);
+            }
+        }
+    }
+
     private static void RunHost(
         int pageCount,
         Action<SurfaceHostWindow, ListBox, DocumentSession, PagesPanel> body,

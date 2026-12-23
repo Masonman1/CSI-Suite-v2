@@ -28,6 +28,19 @@ public sealed class PageOrderTests
     }
 
     [Fact]
+    public void Insert_adds_new_identities_at_the_insertion_index()
+    {
+        var order = new PageOrder();
+        order.Reset(3);
+        order.Insert(1, 2);
+        Assert.Equal(new[] { 1, 4, 5, 2, 3 }, Identities(order));
+        order.Insert(0, 1);
+        Assert.Equal(new[] { 6, 1, 4, 5, 2, 3 }, Identities(order));
+        order.Insert(order.Count, 1);
+        Assert.Equal(new[] { 6, 1, 4, 5, 2, 3, 7 }, Identities(order));
+    }
+
+    [Fact]
     public void Session_move_keeps_view_state_and_page_identity()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
