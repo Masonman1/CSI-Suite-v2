@@ -293,7 +293,7 @@ public sealed class DocumentTabHostTests
                     var mark = Assert.IsType<System.Windows.Shapes.Path>(close.Content);
                     window.UpdateLayout();
                     Assert.Equal(new Thickness(0), close.BorderThickness);
-                    Assert.Equal(new Thickness(0), close.Margin);
+                    Assert.Equal(new Thickness(8, 0, 0, 0), close.Margin);
                     Assert.Equal(new Thickness(8, 4, 7, 4), tab.Padding);
                     Assert.Equal(Assert.IsType<double>(window.FindResource("App.CloseButtonSize")), close.Width);
                     Assert.Equal(Assert.IsType<double>(window.FindResource("App.CloseButtonSize")), close.Height);
@@ -314,6 +314,7 @@ public sealed class DocumentTabHostTests
                     Assert.Equal(7, (tab.Height - close.Height) / 2);
                     Assert.Equal(top, bottom, 3);
                     Assert.Equal(top, right, 3);
+                    Assert.Equal(8, close.TranslatePoint(new Point(0, 0), tab).X - Title(tab).TranslatePoint(new Point(Title(tab).ActualWidth, 0), tab).X, 3);
                     var replacement = new SolidColorBrush(Color.FromRgb(0x11, 0x22, 0x33));
                     window.Resources["App.CloseButtonBackground"] = replacement;
                     Assert.Equal(replacement.Color, Assert.IsType<SolidColorBrush>(close.Background).Color);
@@ -328,6 +329,8 @@ public sealed class DocumentTabHostTests
                     view.Release(ViewPoint(view, new Point(140, 130)));
                     ViewerTestHost.Until(() => session.IsDirty && session.Pages[1].Layer.Items.Count == 1);
                     Assert.Equal(Visibility.Visible, DirtyMark(tab).Visibility);
+                    window.UpdateLayout();
+                    Assert.Equal(8, close.TranslatePoint(new Point(0, 0), tab).X - DirtyMark(tab).TranslatePoint(new Point(DirtyMark(tab).ActualWidth, 0), tab).X, 3);
                     Assert.IsType<MenuItem>(window.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     ViewerTestHost.Until(() => !session.IsDirty);
                     Assert.Equal(Visibility.Collapsed, DirtyMark(tab).Visibility);
@@ -443,6 +446,12 @@ public sealed class DocumentTabHostTests
     {
         var row = Assert.IsType<StackPanel>(tab.Child);
         return Assert.IsType<Button>(row.Children[2]);
+    }
+
+    private static TextBlock Title(DocumentTab tab)
+    {
+        var row = Assert.IsType<StackPanel>(tab.Child);
+        return Assert.IsType<TextBlock>(row.Children[0]);
     }
 
     private static TextBlock DirtyMark(DocumentTab tab)
