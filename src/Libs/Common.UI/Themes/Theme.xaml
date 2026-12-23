@@ -17,10 +17,11 @@
     <sys:Double x:Key="App.AlignWidth">70</sys:Double>
     <sys:Double x:Key="App.SwatchSize">20</sys:Double>
     <sys:Double x:Key="App.CloseButtonSize">16</sys:Double>
+    <sys:Double x:Key="App.CloseButtonGlyphSize">10</sys:Double>
     <sys:Double x:Key="App.IconSize">32</sys:Double>
     <Thickness x:Key="App.Padding">16</Thickness>
-    <Thickness x:Key="App.CloseButtonMargin">0,0,4,0</Thickness>
-    <Thickness x:Key="App.BarPadding">8,4,8,4</Thickness>
+    <Thickness x:Key="App.CloseButtonMargin">0,0,0,0</Thickness>
+    <Thickness x:Key="App.BarPadding">8,4,7,4</Thickness>
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>
     <Thickness x:Key="App.PropertyLabelMargin">0,0,6,0</Thickness>
     <Thickness x:Key="App.AlignButtonMargin">0,0,2,0</Thickness>
@@ -56,5 +57,6 @@
     <SolidColorBrush x:Key="App.ThumbPlaceholder" Color="#B4B4B4" />
     <SolidColorBrush x:Key="App.ThumbInsert" Color="#C2410C" />
     <SolidColorBrush x:Key="App.CloseButtonForeground" Color="#1A1A1A" />
-    <SolidColorBrush x:Key="App.CloseButtonBackground" Color="#00FFFFFF" />
+    <SolidColorBrush x:Key="App.CloseButtonBackground" Color="#E8E8E8" />
+    <Geometry x:Key="App.CloseButtonGlyph">M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5</Geometry>
 </ResourceDictionary>

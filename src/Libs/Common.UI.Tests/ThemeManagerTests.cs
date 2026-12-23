@@ -44,6 +44,11 @@ public sealed class ThemeManagerTests
             Assert.Equal(70d, Assert.IsType<double>(resources["App.AlignWidth"]));
             Assert.Equal(new Thickness(0, 0, 2, 0), resources["App.AlignButtonMargin"]);
             Assert.Equal(new Thickness(16), resources["App.Padding"]);
+            Assert.Equal(new Thickness(0, 0, 0, 0), resources["App.CloseButtonMargin"]);
+            Assert.Equal(new Thickness(8, 4, 7, 4), resources["App.BarPadding"]);
+            Assert.Equal(10d, Assert.IsType<double>(resources["App.CloseButtonGlyphSize"]));
+            Assert.Equal(Color.FromRgb(0xE8, 0xE8, 0xE8), Assert.IsType<SolidColorBrush>(resources["App.CloseButtonBackground"]).Color);
+            Assert.IsAssignableFrom<Geometry>(resources["App.CloseButtonGlyph"]);
             var separator = Assert.IsType<SolidColorBrush>(resources["App.PropertySeparatorBrush"]);
             Assert.Equal(Color.FromRgb(0x55, 0x55, 0x55), separator.Color);
             Assert.IsType<Style>(resources["PropertyBar.Separator"]);

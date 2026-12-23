@@ -32,19 +32,17 @@ internal sealed class DocumentTab : Border
         };
         _close = new Button
         {
-            Content = "×",
+            Content = CloseMark(),
             Width = ThemeSize("App.CloseButtonSize"),
             Height = ThemeSize("App.CloseButtonSize"),
             Margin = ThemeThickness("App.CloseButtonMargin"),
             Padding = new Thickness(0),
             BorderThickness = new Thickness(0),
-            Background = ThemeBrush("App.CloseButtonBackground"),
-            Foreground = ThemeBrush("App.CloseButtonForeground"),
-            FontSize = ThemeSize("App.ChromeFontSize"),
             VerticalAlignment = VerticalAlignment.Center,
             Focusable = false,
             Template = CloseTemplate()
         };
+        _close.SetResourceReference(Control.BackgroundProperty, "App.CloseButtonBackground");
         _close.Click += OnClose;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(_title);
@@ -95,12 +93,33 @@ internal sealed class DocumentTab : Border
         e.Handled = true;
     }
 
+    private System.Windows.Shapes.Path CloseMark()
+    {
+        var mark = new System.Windows.Shapes.Path
+        {
+            Data = ThemeGeometry("App.CloseButtonGlyph"),
+            Width = ThemeSize("App.CloseButtonGlyphSize"),
+            Height = ThemeSize("App.CloseButtonGlyphSize"),
+            StrokeThickness = 1,
+            Stretch = Stretch.None,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            SnapsToDevicePixels = true
+        };
+        mark.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "App.CloseButtonForeground");
+        return mark;
+    }
+
     private static ControlTemplate CloseTemplate()
     {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(0));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
         presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        return new ControlTemplate(typeof(Button)) { VisualTree = presenter };
+        border.AppendChild(presenter);
+        return new ControlTemplate(typeof(Button)) { VisualTree = border };
     }
 
     private static string Title(DocumentSession session)
@@ -127,6 +146,11 @@ internal sealed class DocumentTab : Border
     private Brush ThemeBrush(string key)
     {
         return (Brush)Theme(key);
+    }
+
+    private Geometry ThemeGeometry(string key)
+    {
+        return (Geometry)Theme(key);
     }
 
     private object Theme(string key)
