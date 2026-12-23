@@ -49,6 +49,9 @@ internal sealed class DocumentPane
         Page.PreviewMouseDown += OnPreviewMouseDown;
         Continuous.Scroll.PreviewMouseDown += OnPreviewMouseDown;
         Continuous.ViewportChanged += OnContinuousViewport;
+        Root.SizeChanged += OnRootSizeChanged;
+        Page.SizeChanged += OnRootSizeChanged;
+        Continuous.Scroll.SizeChanged += OnRootSizeChanged;
     }
 
     public Grid Root { get; }
@@ -128,15 +131,20 @@ internal sealed class DocumentPane
         return SavePendingAsync(pending);
     }
 
-    public PageViewState Read()
+    public Position Read()
     {
         if (_view.Mode == DocumentViewMode.Continuous)
         {
-            var zoom = _view.Zoom > 0 ? _view.Zoom : Continuous.Zoom;
-            return new PageViewState(_view.Page, zoom, default);
+            return _view.Position;
         }
 
-        return new PageViewState(_view.Page, Page.Zoom(), Page.Center());
+        return Position.SinglePage(_view.Page, Page.Zoom(), Page.Center());
+    }
+
+    public void SetPosition(Position position)
+    {
+        _view.SetPosition(position);
+        ApplyPosition(position);
     }
 
     public void ToggleMode()
@@ -297,7 +305,7 @@ internal sealed class DocumentPane
         ActivateTab(session);
     }
 
-    public void Restore(DocumentSession session, PageViewState state)
+    public void Restore(DocumentSession session, Position state)
     {
         ArgumentNullException.ThrowIfNull(session);
         Bind(session);
@@ -314,16 +322,18 @@ internal sealed class DocumentPane
         }
 
         Bind(session);
-        var view = Page.RenderSize;
-        if (view.Width <= 0 || view.Height <= 0)
+        var position = SinglePosition(session, _view.Page);
+        if (position.Zoom <= 0)
         {
-            view = Root.RenderSize;
+            return;
         }
 
-        Page.Fit(session.PageSize(_view.Page), view);
+        SetPosition(position);
+        _view.Write(new PageViewState(position.Page, position.Zoom, position.Center));
+        History.Push(Read());
     }
 
-    public void ApplyView(DocumentSession session, PageViewState? historical = null)
+    public void ApplyView(DocumentSession session, Position? historical = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (_view.Page < 1)
@@ -334,35 +344,19 @@ internal sealed class DocumentPane
         Bind(session);
         Root.UpdateLayout();
         Page.UpdateLayout();
-        _quiet = true;
-        try
+        if (historical is { } state)
         {
-            if (historical is { } state)
-            {
-                Page.PlaceCenter(state.Scale, state.Center);
-                return;
-            }
-
-            if (_view.TryGet(_view.Page, out var saved))
-            {
-                Page.PlaceCenter(saved.Scale, saved.Center);
-                return;
-            }
-
-            ShowFitted(session);
-            var view = Page.RenderSize;
-            if (view.Width <= 0 || view.Height <= 0)
-            {
-                return;
-            }
-
-            var size = session.PageSize(_view.Page);
-            _view.Write(new PageViewState(_view.Page, Page.Zoom(), new Point(size.Width / 2, size.Height / 2)));
+            SetPosition(state);
+            return;
         }
-        finally
+
+        if (_view.TryGet(_view.Page, out var saved))
         {
-            _quiet = false;
+            SetPosition(Position.SinglePage(saved.Page, saved.Scale, saved.Center));
+            return;
         }
+
+        ShowFitted(session);
     }
 
     public void ZoomIn()
@@ -373,7 +367,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        Page.ZoomIn();
+        ZoomSingle(SurfacePageView.WheelZoom(1));
     }
 
     public void ZoomOut()
@@ -384,7 +378,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        Page.ZoomOut();
+        ZoomSingle(SurfacePageView.WheelZoom(-1));
     }
 
     public void FitWidth(DocumentSession session)
@@ -396,7 +390,18 @@ internal sealed class DocumentPane
             return;
         }
 
-        Page.FitWidth();
+        var width = session.PageSize(_view.Page).Width;
+        var view = Page.RenderSize.Width;
+        if (width <= 0 || view <= 0)
+        {
+            return;
+        }
+
+        var zoom = SurfacePageView.ClampZoom(view / width);
+        var height = Page.RenderSize.Height;
+        SetPosition(Position.SinglePage(_view.Page, zoom, new Point(view / (2 * zoom), height / (2 * zoom))));
+        _view.Write(new PageViewState(_view.Page, zoom, Page.Center()));
+        History.Push(Read());
     }
 
     public void ApplyTools(bool hand, bool select, bool text, bool zoom)
@@ -457,11 +462,11 @@ internal sealed class DocumentPane
 
         if (_view.Mode == DocumentViewMode.Continuous)
         {
-            RememberContinuous();
             return;
         }
 
-        _view.Write(Read());
+        var position = Read();
+        _view.Write(new PageViewState(position.Page, position.Zoom, position.Center));
     }
 
     public void Forget(DocumentSession session)
@@ -511,7 +516,11 @@ internal sealed class DocumentPane
 
         if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
         {
-            await PresentSingle(session, state.Page, record: false, state).ConfigureAwait(true);
+            await PresentSingle(
+                session,
+                state.Page,
+                record: false,
+                Position.SinglePage(state.Page, state.Scale, state.Center)).ConfigureAwait(true);
             ActivateTab(session);
             SessionChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -542,8 +551,6 @@ internal sealed class DocumentPane
         {
             _quiet = true;
             DropHeld();
-            var page = _view.Page >= 1 ? _view.Page : 1;
-            _view.SetMode(DocumentViewMode.Continuous);
             if (!Root.Children.Contains(Continuous.Scroll))
             {
                 Root.Children.Add(Continuous.Scroll);
@@ -552,43 +559,15 @@ internal sealed class DocumentPane
 
             Page.Visibility = Visibility.Collapsed;
             var items = ItemsOf(session);
-            var zoom = ContinuousZoom(session, page);
-            Continuous.Show(items, zoom, PageGap());
+            var position = ContinuousPosition(session);
+            Continuous.Show(items, position.Zoom, PageGap());
             Root.UpdateLayout();
             Continuous.Scroll.UpdateLayout();
-            var offset = _view.AnchorPage >= 1
-                ? ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, _view.AnchorPage, _view.AnchorOffset, zoom, Continuous.Gap)
-                : ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, page, 0, zoom, Continuous.Gap);
-            if (_view.Offset > 0 && _view.AnchorPage < 1)
-            {
-                offset = _view.Offset;
-            }
-
-            Continuous.ScrollTo(offset);
-            Continuous.Scroll.UpdateLayout();
-            if (offset > 0 && Continuous.Offset < 1)
-            {
-                Continuous.ScrollTo(offset);
-            }
-
-            _view.Show(page);
-            RememberContinuous();
+            SetPosition(position);
             PageChanged?.Invoke(this, EventArgs.Empty);
             _quiet = false;
         }).Task.ConfigureAwait(true);
         await RenderVisibleClipsAsync(session).ConfigureAwait(true);
-        await Root.Dispatcher.InvokeAsync(() =>
-        {
-            var page = _view.Page >= 1 ? _view.Page : 1;
-            var offset = ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, page, 0, Continuous.Zoom, Continuous.Gap);
-            if (Math.Abs(Continuous.Offset - offset) > 1)
-            {
-                Continuous.ScrollTo(offset);
-            }
-
-            RememberContinuous();
-            PageChanged?.Invoke(this, EventArgs.Empty);
-        }).Task.ConfigureAwait(true);
     }
 
     private async Task ShowContinuousAsync(DocumentSession session, int page, bool record)
@@ -596,17 +575,13 @@ internal sealed class DocumentPane
         await HydrateAsync(session).ConfigureAwait(true);
         if (_view.Mode != DocumentViewMode.Continuous || Continuous.Scroll.Visibility != Visibility.Visible)
         {
-            _view.Show(page);
             await EnterContinuousAsync(session).ConfigureAwait(true);
         }
 
         await Root.Dispatcher.InvokeAsync(() =>
         {
-            var zoom = Continuous.Zoom;
-            var offset = ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, page, 0, zoom, Continuous.Gap);
-            Continuous.ScrollTo(offset);
-            _view.Show(page);
-            RememberContinuous();
+            var zoom = _view.Zoom > 0 ? _view.Zoom : Continuous.Zoom;
+            SetPosition(Position.Continuous(page, zoom, 0));
             _record = record;
             PageChanged?.Invoke(this, EventArgs.Empty);
             if (_record)
@@ -619,12 +594,10 @@ internal sealed class DocumentPane
 
     private void LeaveContinuous(DocumentSession session)
     {
-        RememberContinuous();
         DropHeld();
         Continuous.Hide();
         Root.Children.Remove(Continuous.Scroll);
         Page.Visibility = Visibility.Visible;
-        _view.SetMode(DocumentViewMode.SinglePage);
         var page = _view.Page >= 1 ? _view.Page : 1;
         Ready = PresentSingle(session, page, record: false);
     }
@@ -636,17 +609,16 @@ internal sealed class DocumentPane
             return;
         }
 
-        var previous = Continuous.Zoom;
+        var previous = _view.Zoom > 0 ? _view.Zoom : Continuous.Zoom;
         var next = SurfacePageView.ClampZoom(previous * factor);
         if (next == previous)
         {
             return;
         }
 
-        var anchor = ViewportPages.Anchor(Continuous.PageIds, Continuous.Sizes, Continuous.Offset, previous, Continuous.Gap);
-        Continuous.SetZoom(next);
-        Continuous.ScrollTo(ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, anchor.Page, anchor.Offset * (next / previous), next, Continuous.Gap));
-        RememberContinuous();
+        var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
+        var within = _view.Position.OffsetWithinPage * (next / previous);
+        SetPosition(Position.Continuous(anchorPage, next, within));
         History.Push(Read());
         _ = RenderVisibleClipsAsync(session);
     }
@@ -666,10 +638,8 @@ internal sealed class DocumentPane
         }
 
         var next = SurfacePageView.ClampZoom(view / width);
-        var anchor = ViewportPages.Anchor(Continuous.PageIds, Continuous.Sizes, Continuous.Offset, Continuous.Zoom, Continuous.Gap);
-        Continuous.SetZoom(next);
-        Continuous.ScrollTo(ViewportPages.OffsetOf(Continuous.PageIds, Continuous.Sizes, anchor.Page, 0, next, Continuous.Gap));
-        RememberContinuous();
+        var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
+        SetPosition(Position.Continuous(anchorPage, next, 0));
         _ = RenderVisibleClipsAsync(session);
     }
 
@@ -680,14 +650,15 @@ internal sealed class DocumentPane
             return;
         }
 
-        var page = Continuous.CurrentPage();
-        if (page > 0 && page != _view.Page)
+        var previous = _view.Page;
+        var zoom = Continuous.Zoom;
+        var anchor = ViewportPages.Anchor(Continuous.PageIds, Continuous.Sizes, Continuous.Offset, zoom, Continuous.Gap);
+        SetPosition(Position.Continuous(anchor.Page, zoom, anchor.Offset));
+        if (_view.Page > 0 && _view.Page != previous)
         {
-            _view.Show(page);
             PageChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        RememberContinuous();
         _ = RenderVisibleClipsAsync(_session);
     }
 
@@ -748,23 +719,19 @@ internal sealed class DocumentPane
         _held.RemoveWhere(page => !next.Contains(page));
     }
 
-    private void RememberContinuous()
+    private Position ContinuousPosition(DocumentSession session)
     {
-        if (_session is null || Continuous.PageIds.Count == 0)
+        var current = _view.Position;
+        if (current.Mode == DocumentViewMode.Continuous && current.AnchorPage >= 1)
         {
-            return;
+            var storedZoom = current.Zoom > 0 && double.IsFinite(current.Zoom)
+                ? SurfacePageView.ClampZoom(current.Zoom)
+                : ContinuousZoom(session, current.AnchorPage);
+            return Position.Continuous(current.AnchorPage, storedZoom, current.OffsetWithinPage);
         }
 
-        var zoom = Continuous.Zoom;
-        var offset = Continuous.Offset;
-        var anchor = ViewportPages.Anchor(Continuous.PageIds, Continuous.Sizes, offset, zoom, Continuous.Gap);
-        var page = Continuous.CurrentPage();
-        if (page < 1)
-        {
-            page = _view.Page;
-        }
-
-        _view.WriteContinuous(page, zoom, offset, anchor.Page, anchor.Offset);
+        var page = current.Page >= 1 ? current.Page : 1;
+        return Position.Continuous(page, ContinuousZoom(session, page), 0);
     }
 
     private List<ContinuousPageItem> ItemsOf(DocumentSession session)
@@ -817,18 +784,30 @@ internal sealed class DocumentPane
         return Math.Max(BitmapDpi.Default, PdfUnits.DipPerInch * scale);
     }
 
-    private async Task RestoreAsync(DocumentSession session, PageViewState state)
+    private async Task RestoreAsync(DocumentSession session, Position state)
     {
         await HydrateAsync(session).ConfigureAwait(true);
+        if (state.Mode == DocumentViewMode.Continuous)
+        {
+            if (_view.Mode != DocumentViewMode.Continuous || Continuous.Scroll.Visibility != Visibility.Visible)
+            {
+                await EnterContinuousAsync(session).ConfigureAwait(true);
+            }
+
+            await Root.Dispatcher.InvokeAsync(() => SetPosition(state)).Task.ConfigureAwait(true);
+            await RenderVisibleClipsAsync(session).ConfigureAwait(true);
+            return;
+        }
+
         await PresentSingle(session, state.Page, record: false, state).ConfigureAwait(true);
     }
 
-    private async Task PresentSingle(DocumentSession session, int page, bool record, PageViewState? historical = null)
+    private async Task PresentSingle(DocumentSession session, int page, bool record, Position? historical = null)
     {
         var outgoingSession = _session;
         var outgoingPage = _view.Page;
         Bind(session);
-        _view.Show(page);
+        _view.SetPosition(historical ?? Position.SinglePage(page, _view.Zoom, _view.Center));
         if (!ReferenceEquals(outgoingSession, session) || outgoingPage != page)
         {
             if (outgoingSession is not null && outgoingPage > 0)
@@ -837,19 +816,19 @@ internal sealed class DocumentPane
                 outgoingSession.Abandon(outgoingPage);
             }
 
-            session.Hold(_view.Page);
+            session.Hold(page);
         }
 
-        var surface = session.Page(_view.Page);
+        var surface = session.Page(page);
         Page.Show(surface);
         _record = record;
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
         _render = new CancellationTokenSource();
-        await FinishShowAsync(session, _view.Page, surface, _render.Token, historical).ConfigureAwait(true);
+        await FinishShowAsync(session, page, surface, _render.Token, historical).ConfigureAwait(true);
     }
 
-    private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, PageViewState? historical)
+    private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, Position? historical)
     {
         await session.EnsureRenderedAsync(page, cancellationToken);
         if (cancellationToken.IsCancellationRequested || _view.Page != page)
@@ -894,11 +873,130 @@ internal sealed class DocumentPane
 
         if (_session is not null && _view.Page > 0)
         {
-            _view.Write(Read());
-            Remember();
+            var position = Read();
+            SetPosition(position);
+            _view.Write(new PageViewState(position.Page, position.Zoom, position.Center));
         }
 
         History.Push(Read());
+    }
+
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_quiet || _session is not DocumentSession session)
+        {
+            return;
+        }
+
+        if (_view.Mode == DocumentViewMode.Continuous)
+        {
+            if (_view.Position.AnchorPage < 1)
+            {
+                return;
+            }
+
+            SetPosition(_view.Position);
+            _ = RenderVisibleClipsAsync(session);
+            return;
+        }
+
+        if (_view.Page < 1 || _view.Zoom <= 0)
+        {
+            return;
+        }
+
+        SetPosition(_view.Position);
+    }
+
+    private void ApplyPosition(Position position)
+    {
+        var quiet = _quiet;
+        _quiet = true;
+        try
+        {
+            if (position.Mode == DocumentViewMode.Continuous)
+            {
+                ApplyContinuous(position);
+                return;
+            }
+
+            if (position.Zoom > 0 && double.IsFinite(position.Zoom))
+            {
+                Page.PlaceCenter(position.Zoom, position.Center);
+            }
+        }
+        finally
+        {
+            _quiet = quiet;
+        }
+    }
+
+    private void ApplyContinuous(Position position)
+    {
+        if (Continuous.PageIds.Count == 0)
+        {
+            return;
+        }
+
+        var zoom = position.Zoom > 0 && double.IsFinite(position.Zoom)
+            ? SurfacePageView.ClampZoom(position.Zoom)
+            : Continuous.Zoom;
+        if (Continuous.Zoom != zoom)
+        {
+            Continuous.SetZoom(zoom);
+        }
+
+        var page = position.AnchorPage >= 1 ? position.AnchorPage : 1;
+        Continuous.ScrollTo(ViewportPages.OffsetOf(
+            Continuous.PageIds,
+            Continuous.Sizes,
+            page,
+            position.OffsetWithinPage,
+            zoom,
+            Continuous.Gap));
+    }
+
+    private void ZoomSingle(double factor)
+    {
+        if (_view.Page < 1)
+        {
+            return;
+        }
+
+        var previous = Page.Zoom();
+        var next = SurfacePageView.ClampZoom(previous * factor);
+        if (next == previous)
+        {
+            return;
+        }
+
+        var center = Page.Center();
+        SetPosition(Position.SinglePage(_view.Page, next, center));
+        _view.Write(new PageViewState(_view.Page, next, center));
+        History.Push(Read());
+    }
+
+    private Position SinglePosition(DocumentSession session, int page)
+    {
+        if (_view.TryGet(page, out var saved))
+        {
+            return Position.SinglePage(saved.Page, saved.Scale, saved.Center);
+        }
+
+        var view = Page.RenderSize;
+        if (view.Width <= 0 || view.Height <= 0)
+        {
+            view = Root.RenderSize;
+        }
+
+        var size = session.PageSize(page);
+        if (size.Width <= 0 || size.Height <= 0 || view.Width <= 0 || view.Height <= 0)
+        {
+            return Position.SinglePage(page, 1, default);
+        }
+
+        var zoom = SurfacePageView.ClampZoom(Math.Min(view.Width / size.Width, view.Height / size.Height));
+        return Position.SinglePage(page, zoom, new Point(size.Width / 2, size.Height / 2));
     }
 
     private void Bind(DocumentSession? session)
@@ -954,7 +1052,7 @@ internal sealed class DocumentPane
     private static DocumentViewState Copy(DocumentViewState view)
     {
         var copy = new DocumentViewState();
-        copy.Load(view.Page, view.Zoom, view.Center, view.Snapshot(), view.Mode, view.Offset, view.AnchorPage, view.AnchorOffset);
+        copy.Load(view.Position, view.Snapshot());
         return copy;
     }
 

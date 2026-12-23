@@ -1,7 +1,7 @@
-Success: Add continuous vertical scrolling on the existing pane-owned DocumentViewState.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentViewStoreTests.cs, src/Libs/PdfViewer.Tests/ViewportPagesTests.cs, src/Libs/PdfViewer/Surface/ContinuousPageItem.cs, src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs, src/Libs/PdfViewer/Surface/ContinuousPages.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentViewMode.cs, src/Libs/PdfViewer/Surface/DocumentViewState.cs, src/Libs/PdfViewer/Surface/DocumentViewStore.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, src/Libs/PdfViewer/Surface/PageClip.cs, src/Libs/PdfViewer/Surface/PageClipImage.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ViewportPages.cs
+Success: Replace dual position writes with a single Position value and a single SetPosition writer on the pane.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentViewStoreTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentViewState.cs, src/Libs/PdfViewer/Surface/DocumentViewStore.cs, src/Libs/PdfViewer/Surface/Position.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ViewHistory.cs
 Deviation: none
 Notes for next session:
-- ScrollingPagesButton toggles the focused pane between SinglePage and Continuous.
-- Continuous mode hosts a ScrollViewer with an ItemsControl and vertical VirtualizingStackPanel; page gap is App.PageGap.
-- DocumentViewState stores mode, uniform zoom, and continuous offset or anchor page plus offset; visible page clips use PageBitmap.RenderClip.
+- DocumentViewState stores one Position: Mode, uniform Zoom, and either Continuous AnchorPage plus OffsetWithinPage or SinglePage Page plus Center.
+- DocumentPane.SetPosition is the only writer; it updates DocumentViewState and applies ContinuousPages.ScrollTo or the single-page camera.
+- History restore of a continuous record calls SetPosition and stays on the continuous surface.

@@ -18,7 +18,7 @@ public sealed class DocumentViewStoreTests
             var written = new DocumentViewState();
             written.Write(new PageViewState(1, 1.5, new Point(10, 20)));
             written.Write(new PageViewState(2, 2.25, new Point(30, 40)));
-            written.WriteContinuous(2, 1.75, 120, 2, 16);
+            written.SetPosition(Position.Continuous(2, 1.75, 16));
             await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "doc.pdf", written);
 
             var loaded = new DocumentViewState();
@@ -26,10 +26,9 @@ public sealed class DocumentViewStoreTests
             Assert.Equal(2, loaded.Page);
             Assert.Equal(1.75, loaded.Zoom);
             Assert.Equal(DocumentViewMode.Continuous, loaded.Mode);
-            Assert.Equal(120, loaded.Offset);
-            Assert.Equal(2, loaded.AnchorPage);
-            Assert.Equal(16, loaded.AnchorOffset);
-            Assert.Equal(new Point(30, 40), loaded.Center);
+            Assert.Equal(2, loaded.Position.AnchorPage);
+            Assert.Equal(16, loaded.Position.OffsetWithinPage);
+            Assert.Equal(Position.Continuous(2, 1.75, 16), loaded.Position);
             Assert.True(loaded.TryGet(1, out var first));
             Assert.Equal(new PageViewState(1, 1.5, new Point(10, 20)), first);
             Assert.True(loaded.TryGet(2, out var second));

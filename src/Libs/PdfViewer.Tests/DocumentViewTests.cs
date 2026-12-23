@@ -308,7 +308,7 @@ public sealed class DocumentViewTests
                 Assert.Equal(historical, state);
                 left.Restore(session, state);
                 ViewerTestHost.Await(left.Ready);
-                Assert.Equal(historical.Scale, left.Page.Zoom());
+                Assert.Equal(historical.Zoom, left.Page.Zoom());
                 Assert.Equal(historical.Center.X, left.Page.Center().X, 3);
                 Assert.Equal(historical.Center.Y, left.Page.Center().Y, 3);
                 Assert.Equal(otherZoom, right.Page.Zoom());
@@ -354,7 +354,7 @@ public sealed class DocumentViewTests
                 Assert.Equal(historical, state);
                 left.Restore(session, state);
                 ViewerTestHost.Await(left.Ready);
-                Assert.Equal(historical.Scale, left.Page.Zoom());
+                Assert.Equal(historical.Zoom, left.Page.Zoom());
                 Assert.Equal(historical.Center.X, left.Page.Center().X, 3);
                 Assert.Equal(historical.Center.Y, left.Page.Center().Y, 3);
                 Assert.True(left.View.TryGet(1, out var after));

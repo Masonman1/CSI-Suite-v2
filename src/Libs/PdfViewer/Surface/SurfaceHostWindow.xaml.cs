@@ -445,7 +445,7 @@ public partial class SurfaceHostWindow : Window
 
         ExitToIdle();
         pane.Restore(session, state);
-        _focus.FocusPage();
+        pane.FocusPage();
     }
 
     private void OnNextView(object sender, RoutedEventArgs e)
@@ -457,7 +457,7 @@ public partial class SurfaceHostWindow : Window
 
         ExitToIdle();
         pane.Restore(session, state);
-        _focus.FocusPage();
+        pane.FocusPage();
     }
 
     private void OnTogglePane(object sender, RoutedEventArgs e)

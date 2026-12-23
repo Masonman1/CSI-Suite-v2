@@ -39,12 +39,69 @@ public sealed class ContinuousViewTests
                 Assert.True(pane.Continuous.Offset > 0);
                 Assert.Equal(2, pane.View.Page);
                 Assert.Equal(pane.Continuous.Zoom, pane.View.Zoom);
-                Assert.Equal(pane.Continuous.Offset, pane.View.Offset, 3);
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Position.Mode);
+                Assert.Equal(2, pane.View.Position.AnchorPage);
+                Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
                 Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(2, pane.View.Position.AnchorPage);
+                Assert.True(pane.Continuous.Offset > 0);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void SetPosition_is_the_only_continuous_writer_and_history_restore_uses_it()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 1, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                var first = pane.Read();
+                pane.Show(session, 2, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(2, pane.View.Position.AnchorPage);
+                Assert.True(pane.History.TryPrevious(out var state));
+                Assert.Equal(first, state);
+                Assert.Equal(DocumentViewMode.Continuous, state.Mode);
+                pane.Restore(session, state);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(1, pane.View.Position.AnchorPage);
+                Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
+                Assert.True(pane.Continuous.Offset < 1);
+                pane.SetPosition(Position.Continuous(2, pane.View.Zoom, 12));
+                Assert.Equal(2, pane.View.Position.AnchorPage);
+                Assert.Equal(12, pane.View.Position.OffsetWithinPage, 3);
+                Assert.True(pane.Continuous.Offset > 0);
             });
         }
         finally

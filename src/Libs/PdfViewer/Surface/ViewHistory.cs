@@ -2,7 +2,7 @@ namespace PdfViewer;
 
 internal sealed class ViewHistory
 {
-    private readonly List<PageViewState> _states = [];
+    private readonly List<Position> _states = [];
     private int _index = -1;
 
     public void Clear()
@@ -11,7 +11,7 @@ internal sealed class ViewHistory
         _index = -1;
     }
 
-    public void Push(PageViewState state)
+    public void Push(Position state)
     {
         if (_index >= 0 && _states[_index].Equals(state))
         {
@@ -28,7 +28,7 @@ internal sealed class ViewHistory
         _index = _states.Count - 1;
     }
 
-    public bool TryPrevious(out PageViewState state)
+    public bool TryPrevious(out Position state)
     {
         if (_index <= 0)
         {
@@ -41,7 +41,7 @@ internal sealed class ViewHistory
         return true;
     }
 
-    public bool TryNext(out PageViewState state)
+    public bool TryNext(out Position state)
     {
         if (_index < 0 || _index >= _states.Count - 1)
         {

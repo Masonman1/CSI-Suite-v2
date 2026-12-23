@@ -57,15 +57,10 @@ internal static class DocumentViewStore
         var mode = record.Mode == (int)DocumentViewMode.Continuous
             ? DocumentViewMode.Continuous
             : DocumentViewMode.SinglePage;
-        view.Load(
-            record.Page,
-            record.Zoom,
-            new Point(record.CenterX, record.CenterY),
-            pages,
-            mode,
-            record.Offset,
-            record.AnchorPage,
-            record.AnchorOffset);
+        var position = mode == DocumentViewMode.Continuous
+            ? Position.Continuous(record.AnchorPage, record.Zoom, record.OffsetWithinPage)
+            : Position.SinglePage(record.Page, record.Zoom, new Point(record.CenterX, record.CenterY));
+        view.Load(position, pages);
     }
 
     public static Task SaveAsync(
@@ -91,16 +86,16 @@ internal static class DocumentViewStore
             };
         }
 
+        var position = view.Position;
         var record = new StoredView
         {
-            Page = view.Page,
-            Zoom = view.Zoom,
-            CenterX = view.Center.X,
-            CenterY = view.Center.Y,
-            Mode = (int)view.Mode,
-            Offset = view.Offset,
-            AnchorPage = view.AnchorPage,
-            AnchorOffset = view.AnchorOffset,
+            Page = position.Page,
+            Zoom = position.Zoom,
+            CenterX = position.Center.X,
+            CenterY = position.Center.Y,
+            Mode = (int)position.Mode,
+            AnchorPage = position.AnchorPage,
+            OffsetWithinPage = position.OffsetWithinPage,
             Pages = storedPages
         };
         return store.SaveAsync(Key(pane, session), JsonSerializer.Serialize(record), cancellationToken);
@@ -118,11 +113,9 @@ internal static class DocumentViewStore
 
         public int Mode { get; set; }
 
-        public double Offset { get; set; }
-
         public int AnchorPage { get; set; }
 
-        public double AnchorOffset { get; set; }
+        public double OffsetWithinPage { get; set; }
 
         public StoredPage[]? Pages { get; set; }
     }

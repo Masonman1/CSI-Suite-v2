@@ -6,19 +6,17 @@ internal sealed class DocumentViewState
 {
     private readonly Dictionary<int, PageViewState> _pages = [];
 
-    public int Page { get; private set; }
+    public Position Position { get; private set; }
 
-    public double Zoom { get; private set; }
+    public int Page => Position.Mode == DocumentViewMode.Continuous
+        ? Position.AnchorPage
+        : Position.Page;
 
-    public Point Center { get; private set; }
+    public double Zoom => Position.Zoom;
 
-    public DocumentViewMode Mode { get; private set; }
+    public Point Center => Position.Center;
 
-    public double Offset { get; private set; }
-
-    public int AnchorPage { get; private set; }
-
-    public double AnchorOffset { get; private set; }
+    public DocumentViewMode Mode => Position.Mode;
 
     public bool TryGet(int page, out PageViewState state)
     {
@@ -27,30 +25,13 @@ internal sealed class DocumentViewState
 
     public void Write(PageViewState state)
     {
-        Page = state.Page;
-        Zoom = state.Scale;
-        Center = state.Center;
+        Position = Position.SinglePage(state.Page, state.Scale, state.Center);
         _pages[state.Page] = state;
     }
 
-    public void Show(int page)
+    public void SetPosition(Position position)
     {
-        Page = page;
-    }
-
-    public void SetMode(DocumentViewMode mode)
-    {
-        Mode = mode;
-    }
-
-    public void WriteContinuous(int page, double zoom, double offset, int anchorPage, double anchorOffset)
-    {
-        Page = page;
-        Zoom = zoom;
-        Offset = offset;
-        AnchorPage = anchorPage;
-        AnchorOffset = anchorOffset;
-        Mode = DocumentViewMode.Continuous;
+        Position = position;
     }
 
     public IReadOnlyList<PageViewState> Snapshot()
@@ -66,15 +47,7 @@ internal sealed class DocumentViewState
         return pages;
     }
 
-    public void Load(
-        int page,
-        double zoom,
-        Point center,
-        IReadOnlyList<PageViewState> pages,
-        DocumentViewMode mode = DocumentViewMode.SinglePage,
-        double offset = 0,
-        int anchorPage = 0,
-        double anchorOffset = 0)
+    public void Load(Position position, IReadOnlyList<PageViewState> pages)
     {
         ArgumentNullException.ThrowIfNull(pages);
         Clear();
@@ -83,24 +56,12 @@ internal sealed class DocumentViewState
             _pages[state.Page] = state;
         }
 
-        Page = page;
-        Zoom = zoom;
-        Center = center;
-        Mode = mode;
-        Offset = offset;
-        AnchorPage = anchorPage;
-        AnchorOffset = anchorOffset;
+        Position = position;
     }
 
     public void Clear()
     {
         _pages.Clear();
-        Page = 0;
-        Zoom = 0;
-        Center = default;
-        Mode = DocumentViewMode.SinglePage;
-        Offset = 0;
-        AnchorPage = 0;
-        AnchorOffset = 0;
+        Position = default;
     }
 }
