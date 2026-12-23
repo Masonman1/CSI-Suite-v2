@@ -69,6 +69,45 @@ public sealed class PageOrderTests
         }
     }
 
+    [Fact]
+    public void Session_move_keeps_bookmark_destinations_on_the_same_content()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Three", 72, 520, "Helvetica", 12))
+                .AddBookmark("Two", 1)
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                Assert.Equal(2, session.Bookmarks[0].Page);
+                Assert.True(session.MovePage(2, 0));
+                Assert.Equal(3, session.IdentityAt(0));
+                Assert.Equal(1, session.IdentityAt(1));
+                Assert.Equal(2, session.IdentityAt(2));
+                Assert.Equal(3, session.Bookmarks[0].Page);
+                Assert.Equal(2, session.IdentityAt(session.Bookmarks[0].Page!.Value - 1));
+                ViewerTestHost.Await(session.SaveAsync());
+
+                using var loaded = new DocumentSession();
+                ViewerTestHost.Open(loaded, path);
+                Assert.Equal(2, loaded.Bookmarks[0].Page);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static int[] Identities(PageOrder order)
     {
         var identities = new int[order.Count];

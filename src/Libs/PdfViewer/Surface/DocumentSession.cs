@@ -52,7 +52,14 @@ internal sealed class DocumentSession : IDisposable
     public bool MovePage(int sourceIndex, int insertionIndex)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _order.Move(sourceIndex, insertionIndex);
+        var previous = Identities();
+        if (!_order.Move(sourceIndex, insertionIndex))
+        {
+            return false;
+        }
+
+        Bookmarks = BookmarkDestinations.Remap(Bookmarks, previous, _order);
+        return true;
     }
 
     public IReadOnlyDictionary<int, PageSurface> Pages => _pages;
@@ -268,7 +275,7 @@ internal sealed class DocumentSession : IDisposable
         }
 
         var path = _path;
-        var bookmarks = Bookmarks;
+        var bookmarks = BookmarkDestinations.PdfPages(Bookmarks, _order);
         var captured = Capture();
         await OnSta(() =>
         {
@@ -474,6 +481,17 @@ internal sealed class DocumentSession : IDisposable
 
         _cancel.Clear();
         _rendering.Clear();
+    }
+
+    private int[] Identities()
+    {
+        var identities = new int[_pageCount];
+        for (var index = 0; index < _pageCount; index++)
+        {
+            identities[index] = _order.IdentityAt(index);
+        }
+
+        return identities;
     }
 
     private bool PageRenderBusy()

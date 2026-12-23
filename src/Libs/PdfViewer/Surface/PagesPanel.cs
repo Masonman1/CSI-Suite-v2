@@ -353,7 +353,7 @@ internal sealed class PagesPanel
     {
         if (_list.SelectedItem is PageThumbnail thumb)
         {
-            return thumb.Number;
+            return thumb.Identity;
         }
 
         return -1;

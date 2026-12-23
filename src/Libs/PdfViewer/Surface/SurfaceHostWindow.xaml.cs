@@ -465,12 +465,15 @@ public partial class SurfaceHostWindow : Window
         }
 
         ExitToIdle();
-        ShowPage(thumb.Number);
+        ShowPage(thumb.Identity);
     }
 
     private void OnPagesMoved(object? sender, EventArgs e)
     {
         ApplyPageOrder();
+        _refreshing = true;
+        FillBookmarks();
+        _refreshing = false;
         SyncChrome();
     }
 
@@ -481,8 +484,13 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount)
+        {
+            return;
+        }
+
         ExitToIdle();
-        ShowPage(page);
+        ShowPage(session.IdentityAt(page - FirstPage));
     }
 
     private void ShowPage(int page)
@@ -554,9 +562,9 @@ public partial class SurfaceHostWindow : Window
         var page = pane.Number;
         _pageNumber = page;
         _refreshing = true;
-        PageField.Text = page.ToString(CultureInfo.InvariantCulture);
-        PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
         var selected = session.IndexOf(page);
+        PageField.Text = (selected + FirstPage).ToString(CultureInfo.InvariantCulture);
+        PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
         if (selected >= 0 && selected < PageList.Items.Count)
         {
             PageList.SelectedIndex = selected;
@@ -1329,16 +1337,17 @@ public partial class SurfaceHostWindow : Window
             || page < FirstPage
             || page > session.PageCount)
         {
-            PageField.Text = _pageNumber.ToString(CultureInfo.InvariantCulture);
+            PageField.Text = (session.IndexOf(_pageNumber) + FirstPage).ToString(CultureInfo.InvariantCulture);
             return;
         }
 
-        if (page == _pageNumber)
+        var identity = session.IdentityAt(page - FirstPage);
+        if (identity == _pageNumber)
         {
             return;
         }
 
-        ShowPage(page);
+        ShowPage(identity);
     }
 
     private static string PageNumberText(string text)
@@ -1373,7 +1382,9 @@ public partial class SurfaceHostWindow : Window
         var ordered = new PageThumbnail[session.PageCount];
         for (var index = 0; index < session.PageCount; index++)
         {
-            ordered[index] = _thumbs[session.IdentityAt(index) - FirstPage];
+            var thumb = _thumbs[session.IdentityAt(index) - FirstPage];
+            thumb.Renumber(index + FirstPage);
+            ordered[index] = thumb;
         }
 
         return ordered;
@@ -1403,13 +1414,24 @@ public partial class SurfaceHostWindow : Window
             _thumbs = thumbs;
             session.Thumbnails.Ready += OnThumbnailReady;
             PageList.ItemsSource = OrderedThumbs(session);
-            foreach (var bookmark in session.Bookmarks)
-            {
-                BookmarkTree.Items.Add(CreateBookmark(bookmark));
-            }
+            FillBookmarks();
         }
 
         _refreshing = false;
+    }
+
+    private void FillBookmarks()
+    {
+        BookmarkTree.Items.Clear();
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        foreach (var bookmark in session.Bookmarks)
+        {
+            BookmarkTree.Items.Add(CreateBookmark(bookmark));
+        }
     }
 
     private void DetachThumbnails()

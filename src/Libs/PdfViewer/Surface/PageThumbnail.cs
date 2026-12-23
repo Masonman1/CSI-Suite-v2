@@ -7,17 +7,26 @@ internal sealed class PageThumbnail : ObservableObject
 {
     private BitmapSource? _image;
     private bool _hasImage;
+    private int _number;
 
-    public PageThumbnail(int number)
+    public PageThumbnail(int identity)
     {
-        Number = number;
+        Identity = identity;
+        _number = identity;
     }
 
-    public int Number { get; }
+    public int Identity { get; }
+
+    public int Number => _number;
 
     public BitmapSource? Image => _image;
 
     public bool HasImage => _hasImage;
+
+    public void Renumber(int number)
+    {
+        SetField(ref _number, number, nameof(Number));
+    }
 
     public void Apply(BitmapSource image)
     {

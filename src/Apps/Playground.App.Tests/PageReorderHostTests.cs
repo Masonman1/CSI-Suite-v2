@@ -46,14 +46,18 @@ public sealed class PageReorderHostTests
             Assert.Equal(3, session.IdentityAt(0));
             Assert.Equal(1, session.IdentityAt(1));
             Assert.Equal(2, session.IdentityAt(2));
-            Assert.Equal(3, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
-            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[1]).Number);
-            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.Items[2]).Number);
+            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
+            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.Items[1]).Number);
+            Assert.Equal(3, Assert.IsType<PageThumbnail>(list.Items[2]).Number);
+            Assert.Equal(3, Assert.IsType<PageThumbnail>(list.Items[0]).Identity);
+            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[1]).Identity);
+            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.Items[2]).Identity);
             Assert.Same(thirdImage, Assert.IsType<PageThumbnail>(list.Items[0]).Image);
             Assert.Same(firstImage, Assert.IsType<PageThumbnail>(list.Items[1]).Image);
-            Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+            Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
             Assert.Equal(1, list.SelectedIndex);
-            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Number);
+            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
+            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.SelectedItem).Number);
             Assert.True(session.Views.TryGet(1, out var saved));
             Assert.Equal(1.25, saved.Scale);
             Assert.Equal(1, source.Opacity);
@@ -129,10 +133,42 @@ public sealed class PageReorderHostTests
             Assert.Equal(new[] { 1, 4, 2, 3 }, Identities(session));
             Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
             Assert.Equal(0, list.SelectedIndex);
+            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
+            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.Items[1]).Number);
+            Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Identity);
+            Assert.Equal(4, Assert.IsType<PageThumbnail>(list.Items[1]).Identity);
         });
     }
 
-    private static void RunHost(int pageCount, Action<SurfaceHostWindow, ListBox, DocumentSession, PagesPanel> body)
+    [Fact]
+    public void Bookmark_still_opens_the_same_page_after_reorder()
+    {
+        RunHost(3, (window, list, session, pages) =>
+        {
+            var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+            var bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
+            Assert.Equal(2, session.Bookmarks[0].Page);
+
+            var start = SlotCenter(list, 2);
+            pages.PointerDown(2, start);
+            pages.PointerMove(DragPoint(start));
+            var drop = InsertPoint(list, 0);
+            pages.PointerMove(drop);
+            pages.PointerUp(drop, inside: true);
+
+            Assert.Equal(3, session.Bookmarks[0].Page);
+            bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
+            bookmark.IsSelected = true;
+            Assert.Equal("3", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+            Assert.Equal(2, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
+            Assert.Equal(2, session.IdentityAt(2));
+        }, bookmarkPage: 1);
+    }
+
+    private static void RunHost(
+        int pageCount,
+        Action<SurfaceHostWindow, ListBox, DocumentSession, PagesPanel> body,
+        int? bookmarkPage = null)
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -142,6 +178,11 @@ public sealed class PageReorderHostTests
             for (var page = 1; page <= pageCount; page++)
             {
                 builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            if (bookmarkPage is int pageIndex)
+            {
+                builder.AddBookmark("Notes", pageIndex);
             }
 
             builder.Save(path);
@@ -260,7 +301,7 @@ public sealed class PageReorderHostTests
         for (var index = 0; index < list.Items.Count; index++)
         {
             var thumb = Assert.IsType<PageThumbnail>(list.Items[index]);
-            if (thumb.Number == identity)
+            if (thumb.Identity == identity)
             {
                 return thumb;
             }
