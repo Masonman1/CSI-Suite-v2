@@ -30,6 +30,33 @@ internal sealed class DocumentViewState
         Page = page;
     }
 
+    public IReadOnlyList<PageViewState> Snapshot()
+    {
+        var pages = new PageViewState[_pages.Count];
+        var index = 0;
+        foreach (var pair in _pages)
+        {
+            pages[index] = pair.Value;
+            index++;
+        }
+
+        return pages;
+    }
+
+    public void Load(int page, double zoom, Point center, IReadOnlyList<PageViewState> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        Clear();
+        foreach (var state in pages)
+        {
+            _pages[state.Page] = state;
+        }
+
+        Page = page;
+        Zoom = zoom;
+        Center = center;
+    }
+
     public void Clear()
     {
         _pages.Clear();

@@ -36,6 +36,7 @@ public partial class SurfaceHostWindow : Window
     private Task _switching = Task.CompletedTask;
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
+    private Task _secondSave = Task.CompletedTask;
     private string? _afterTools;
     private readonly ThumbnailList _thumbs = new();
     private PagesPanel? _pages;
@@ -88,7 +89,7 @@ public partial class SurfaceHostWindow : Window
             CurrentPage,
             () => _active);
         WindowBounds.Apply(this, placement);
-        _primary = new DocumentPane(PrimaryPane, PageView);
+        _primary = new DocumentPane(PrimaryPane, PageView, _persistence, DocumentViewStore.Primary);
         _primary.Attach = AttachShown;
         _primary.Activated += OnPaneActivated;
         _primary.PageChanged += OnPaneChanged;
@@ -246,6 +247,10 @@ public partial class SurfaceHostWindow : Window
         catch (InvalidOperationException ex)
         {
             ShowFault(ex);
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
         }
         finally
         {
@@ -698,7 +703,7 @@ public partial class SurfaceHostWindow : Window
         var page = new SurfacePageView();
         var root = new Grid();
         root.Children.Add(page);
-        var pane = new DocumentPane(root, page);
+        var pane = new DocumentPane(root, page, _persistence, DocumentViewStore.Second);
         pane.Attach = AttachShown;
         pane.Activated += OnPaneActivated;
         pane.PageChanged += OnPaneChanged;
@@ -766,6 +771,7 @@ public partial class SurfaceHostWindow : Window
             splitter.DragCompleted -= OnSplitSplitterDragCompleted;
         }
 
+        _secondSave = SavePaneAsync(_second);
         _second.Reset();
         DocumentGrid.Children.Remove(_second.Root);
         DocumentSplitLayout.Hide(DocumentGrid, _primary.Root);
@@ -1690,13 +1696,32 @@ public partial class SurfaceHostWindow : Window
             _primary.TabClosed -= OnTabClosed;
         }
 
+        var bounds = WindowBounds.Read(this);
+        var paneWidth = CurrentPaneWidth();
+        var splitRatio = CurrentSplitRatio();
+        _placementSaved = CloseWindowAsync(bounds, paneWidth, splitRatio);
+        await _placementSaved;
+    }
+
+    private async Task CloseWindowAsync(
+        (double Left, double Top, double Width, double Height, string State) bounds,
+        double paneWidth,
+        double splitRatio)
+    {
+        try
+        {
+            await _secondSave;
+            await SavePaneViewsAsync();
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+        }
+
         CloseSplit();
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
-        var bounds = WindowBounds.Read(this);
-        var paneWidth = CurrentPaneWidth();
-        var splitRatio = CurrentSplitRatio();
         if (_pages is not null)
         {
             _pages.Moved -= OnPagesMoved;
@@ -1712,8 +1737,7 @@ public partial class SurfaceHostWindow : Window
 
         _documents.Dispose();
         _session = null;
-        _placementSaved = SaveCloseAsync(bounds, paneWidth, splitRatio);
-        await _placementSaved;
+        await SaveCloseAsync(bounds, paneWidth, splitRatio);
     }
 
     private async Task SaveCloseAsync(
@@ -1727,6 +1751,31 @@ public partial class SurfaceHostWindow : Window
         }
 
         await WindowPlacementSave.SaveAsync(_persistence, _placement, bounds, Report);
+    }
+
+    private async Task SavePaneViewsAsync()
+    {
+        if (_primary is not null)
+        {
+            await _primary.SaveAsync();
+        }
+
+        if (_second is not null)
+        {
+            await _second.SaveAsync();
+        }
+    }
+
+    private async Task SavePaneAsync(DocumentPane pane)
+    {
+        try
+        {
+            await pane.SaveAsync();
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Fault.Text = ex.Message;
+        }
     }
 
     private void ApplyPaneSplitter(bool open)

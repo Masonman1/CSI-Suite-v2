@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
 using Xunit;
@@ -428,7 +429,8 @@ public sealed class DocumentViewTests
         root.Arrange(new Rect(0, 0, 400, 500));
         page.Measure(new Size(400, 500));
         page.Arrange(new Rect(0, 0, 400, 500));
-        return new DocumentPane(root, page);
+        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+        return new DocumentPane(root, page, store, DocumentViewStore.Primary);
     }
 
     private static void AssertFitted(DocumentPane pane, DocumentSession session, int page)

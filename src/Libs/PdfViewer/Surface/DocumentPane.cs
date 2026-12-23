@@ -2,15 +2,20 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Common.Core;
 
 namespace PdfViewer;
 
 internal sealed class DocumentPane
 {
     private readonly Dictionary<DocumentSession, DocumentViewState> _views = [];
+    private readonly HashSet<DocumentSession> _hydrated = [];
+    private readonly UIPersistence _store;
+    private readonly string _key;
     private DocumentViewState _view = new();
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
+    private Task _persist = Task.CompletedTask;
     private bool _quiet;
     private bool _hand;
     private bool _select;
@@ -19,12 +24,16 @@ internal sealed class DocumentPane
     private bool _space;
     private bool _record;
 
-    public DocumentPane(Grid root, SurfacePageView page)
+    public DocumentPane(Grid root, SurfacePageView page, UIPersistence store, string key)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentException.ThrowIfNullOrEmpty(key);
         Root = root;
         Page = page;
+        _store = store;
+        _key = key;
         Tabs = CreateTabs();
         Place(root, page, Tabs);
         Tabs.SelectionChanged += OnTabSelectionChanged;
@@ -89,11 +98,25 @@ internal sealed class DocumentPane
         _record = false;
         History.Clear();
         _views.Clear();
+        _hydrated.Clear();
         _view.Clear();
         ClearTabs();
         Page.Clear();
         ActivateTab(null);
+        Ready = Task.CompletedTask;
         _quiet = false;
+    }
+
+    public Task SaveAsync()
+    {
+        Remember();
+        var pending = new List<(DocumentSession Session, DocumentViewState View)>();
+        foreach (var pair in _views)
+        {
+            pending.Add((pair.Key, Copy(pair.Value)));
+        }
+
+        return SavePendingAsync(pending);
     }
 
     public PageViewState Read()
@@ -152,7 +175,18 @@ internal sealed class DocumentPane
         var showing = ReferenceEquals(_session, session);
         session.DirtyChanged -= OnDirtyChanged;
         RemoveTabItem(session);
+        if (showing)
+        {
+            Remember();
+        }
+
+        if (_views.TryGetValue(session, out var dropping))
+        {
+            QueuePersist(session, Copy(dropping));
+        }
+
         _views.Remove(session);
+        _hydrated.Remove(session);
         if (!showing)
         {
             return;
@@ -187,19 +221,12 @@ internal sealed class DocumentPane
             return;
         }
 
+        var outgoing = _session;
         Remember();
-        var saved = StateFor(session);
-        if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
-        {
-            Restore(session, state);
-            ActivateTab(session);
-            SessionChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        Show(session, 1, record: true);
+        Bind(session);
         ActivateTab(session);
         SessionChanged?.Invoke(this, EventArgs.Empty);
+        Ready = SelectAsync(session, outgoing);
     }
 
     public void Show(DocumentSession session, int page, bool record)
@@ -210,14 +237,24 @@ internal sealed class DocumentPane
             return;
         }
 
-        PresentSingle(session, page, record);
+        Bind(session);
+        if (_hydrated.Contains(session))
+        {
+            Ready = PresentSingle(session, page, record);
+        }
+        else
+        {
+            Ready = ShowAsync(session, page, record);
+        }
+
         ActivateTab(session);
     }
 
     public void Restore(DocumentSession session, PageViewState state)
     {
         ArgumentNullException.ThrowIfNull(session);
-        PresentSingle(session, state.Page, record: false, state);
+        Bind(session);
+        Ready = RestoreAsync(session, state);
         ActivateTab(session);
     }
 
@@ -354,7 +391,18 @@ internal sealed class DocumentPane
     {
         ArgumentNullException.ThrowIfNull(session);
         session.DirtyChanged -= OnDirtyChanged;
+        if (ReferenceEquals(_session, session))
+        {
+            Remember();
+        }
+
+        if (_views.TryGetValue(session, out var dropping))
+        {
+            QueuePersist(session, Copy(dropping));
+        }
+
         _views.Remove(session);
+        _hydrated.Remove(session);
         RemoveTabItem(session);
         if (ReferenceEquals(_session, session))
         {
@@ -367,11 +415,46 @@ internal sealed class DocumentPane
         }
     }
 
-    private void PresentSingle(DocumentSession session, int page, bool record, PageViewState? historical = null)
+    private async Task SelectAsync(DocumentSession session, DocumentSession? outgoing)
+    {
+        if (outgoing is not null && _views.TryGetValue(outgoing, out var previous))
+        {
+            await PersistAsync(outgoing, previous).ConfigureAwait(true);
+        }
+
+        await HydrateAsync(session).ConfigureAwait(true);
+        var saved = StateFor(session);
+        if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
+        {
+            await PresentSingle(session, state.Page, record: false, state).ConfigureAwait(true);
+            ActivateTab(session);
+            SessionChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        await PresentSingle(session, 1, record: true).ConfigureAwait(true);
+        ActivateTab(session);
+        SessionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task ShowAsync(DocumentSession session, int page, bool record)
+    {
+        await HydrateAsync(session).ConfigureAwait(true);
+        await PresentSingle(session, page, record).ConfigureAwait(true);
+    }
+
+    private async Task RestoreAsync(DocumentSession session, PageViewState state)
+    {
+        await HydrateAsync(session).ConfigureAwait(true);
+        await PresentSingle(session, state.Page, record: false, state).ConfigureAwait(true);
+    }
+
+    private async Task PresentSingle(DocumentSession session, int page, bool record, PageViewState? historical = null)
     {
         var outgoingSession = _session;
         var outgoingPage = _view.Page;
         Bind(session);
+        _view.Show(page);
         if (!ReferenceEquals(outgoingSession, session) || outgoingPage != page)
         {
             if (outgoingSession is not null && outgoingPage > 0)
@@ -380,17 +463,16 @@ internal sealed class DocumentPane
                 outgoingSession.Abandon(outgoingPage);
             }
 
-            session.Hold(page);
+            session.Hold(_view.Page);
         }
 
-        var surface = session.Page(page);
+        var surface = session.Page(_view.Page);
         Page.Show(surface);
-        _view.Show(page);
         _record = record;
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
         _render = new CancellationTokenSource();
-        Ready = FinishShowAsync(session, page, surface, _render.Token, historical);
+        await FinishShowAsync(session, _view.Page, surface, _render.Token, historical).ConfigureAwait(true);
     }
 
     private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, PageViewState? historical)
@@ -426,7 +508,6 @@ internal sealed class DocumentPane
                 History.Push(Read());
             }
 
-            Ready = Task.CompletedTask;
         }).Task.ConfigureAwait(true);
     }
 
@@ -461,6 +542,57 @@ internal sealed class DocumentPane
         }
 
         return state;
+    }
+
+    private async Task HydrateAsync(DocumentSession session)
+    {
+        var state = StateFor(session);
+        if (!_hydrated.Add(session))
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(session.Path))
+        {
+            await DocumentViewStore.LoadAsync(_store, _key, session.Path, state).ConfigureAwait(true);
+        }
+    }
+
+    private async Task SavePendingAsync(List<(DocumentSession Session, DocumentViewState View)> pending)
+    {
+        await _persist.ConfigureAwait(true);
+        foreach (var item in pending)
+        {
+            await PersistAsync(item.Session, item.View).ConfigureAwait(true);
+        }
+    }
+
+    private Task PersistAsync(DocumentSession session, DocumentViewState view)
+    {
+        if (string.IsNullOrWhiteSpace(session.Path))
+        {
+            return Task.CompletedTask;
+        }
+
+        return DocumentViewStore.SaveAsync(_store, _key, session.Path, view);
+    }
+
+    private static DocumentViewState Copy(DocumentViewState view)
+    {
+        var copy = new DocumentViewState();
+        copy.Load(view.Page, view.Zoom, view.Center, view.Snapshot());
+        return copy;
+    }
+
+    private void QueuePersist(DocumentSession session, DocumentViewState view)
+    {
+        _persist = PersistAfterAsync(_persist, session, view);
+    }
+
+    private async Task PersistAfterAsync(Task previous, DocumentSession session, DocumentViewState view)
+    {
+        await previous.ConfigureAwait(true);
+        await PersistAsync(session, view).ConfigureAwait(true);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

@@ -374,6 +374,175 @@ public sealed class ViewStateHostTests
         }
     }
 
+    [Fact]
+    public void Restart_restores_the_primary_pane_page_zoom_and_center()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            double savedZoom = 0;
+            Point savedCenter = default;
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+                    var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered && view.Zoom() > 0);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    view.ZoomIn();
+                    view.SetHand(true);
+                    view.Press(new Point(8, 6), 1);
+                    view.Move(new Point(28, 26));
+                    view.Release(new Point(28, 26));
+                    savedZoom = view.Zoom();
+                    savedCenter = view.Center();
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+
+                var restored = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    restored.Show();
+                    var select = Assert.IsType<Button>(restored.FindName("NavSelectButton"));
+                    var active = Assert.IsType<SolidColorBrush>(restored.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+                    var opening = restored.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(restored.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(restored.Session);
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(restored.FindName("PageField")).Text == "2" && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    ViewerTestHost.Until(() => Math.Abs(view.Zoom() - savedZoom) < 0.001);
+                    Assert.Equal(savedZoom, view.Zoom());
+                    Assert.Equal(savedCenter.X, view.Center().X, 3);
+                    Assert.Equal(savedCenter.Y, view.Center().Y, 3);
+                }
+                finally
+                {
+                    restored.Close();
+                    ViewerTestHost.Await(restored.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Rebinding_a_pane_loads_that_session_view_or_the_default()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(first);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Other", 72, 520, "Helvetica", 12))
+                .Save(second);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+                    var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+                    var opening = window.OpenDocumentAsync(first);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Pages[1].IsRendered && view.Zoom() > 0);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered && Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    view.ZoomIn();
+                    var savedZoom = view.Zoom();
+                    var savedCenter = view.Center();
+                    var openingSecond = window.OpenDocumentAsync(second);
+                    ViewerTestHost.Until(() => openingSecond.IsCompleted, 10000);
+                    openingSecond.GetAwaiter().GetResult();
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.NotSame(firstSession, secondSession);
+                    ViewerTestHost.Until(() => secondSession.Pages[1].IsRendered && Assert.IsType<TextBox>(window.FindName("PageField")).Text == "1");
+                    AssertFitted(view, secondSession, 1);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    ClickTab(strip, 0);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    ViewerTestHost.Until(() => Math.Abs(view.Zoom() - savedZoom) < 0.001);
+                    Assert.Equal(savedZoom, view.Zoom());
+                    Assert.Equal(savedCenter.X, view.Center().X, 3);
+                    Assert.Equal(savedCenter.Y, view.Center().Y, 3);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(first))
+            {
+                File.Delete(first);
+            }
+
+            if (File.Exists(second))
+            {
+                File.Delete(second);
+            }
+        }
+    }
+
+    private static TabControl Strip(Grid pane)
+    {
+        foreach (UIElement child in pane.Children)
+        {
+            if (child is TabControl tabs)
+            {
+                return tabs;
+            }
+        }
+
+        throw new InvalidOperationException("The pane has no tab strip.");
+    }
+
+    private static void ClickTab(TabControl tabs, int index)
+    {
+        tabs.SelectedIndex = index;
+    }
+
     private static void AssertFitted(SurfacePageView view, DocumentSession session, int page)
     {
         var size = session.PageSize(page);

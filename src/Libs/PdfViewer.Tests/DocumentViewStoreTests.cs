@@ -1,0 +1,102 @@
+using System.IO;
+using System.Windows;
+using Common.Core;
+using PdfViewer;
+using Xunit;
+
+namespace PdfViewer.Tests;
+
+public sealed class DocumentViewStoreTests
+{
+    [Fact]
+    public async Task Save_and_load_round_trip_page_zoom_center_and_per_page_views()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var store = new UIPersistence(path);
+            var written = new DocumentViewState();
+            written.Write(new PageViewState(1, 1.5, new Point(10, 20)));
+            written.Write(new PageViewState(2, 2.25, new Point(30, 40)));
+            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "doc.pdf", written);
+
+            var loaded = new DocumentViewState();
+            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "doc.pdf", loaded);
+            Assert.Equal(2, loaded.Page);
+            Assert.Equal(2.25, loaded.Zoom);
+            Assert.Equal(new Point(30, 40), loaded.Center);
+            Assert.True(loaded.TryGet(1, out var first));
+            Assert.Equal(new PageViewState(1, 1.5, new Point(10, 20)), first);
+            Assert.True(loaded.TryGet(2, out var second));
+            Assert.Equal(new PageViewState(2, 2.25, new Point(30, 40)), second);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Load_missing_key_leaves_the_default_view()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var store = new UIPersistence(path);
+            var loaded = new DocumentViewState();
+            loaded.Write(new PageViewState(1, 1.5, new Point(10, 20)));
+            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "missing.pdf", loaded);
+            Assert.Equal(0, loaded.Page);
+            Assert.False(loaded.TryGet(1, out _));
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Keys_keep_pane_and_session_views_apart()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var store = new UIPersistence(path);
+            var primary = new DocumentViewState();
+            primary.Write(new PageViewState(1, 1.1, new Point(4, 5)));
+            var second = new DocumentViewState();
+            second.Write(new PageViewState(2, 2.2, new Point(6, 7)));
+            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "a.pdf", primary);
+            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Second, "a.pdf", second);
+            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "b.pdf", second);
+
+            var loadedPrimary = new DocumentViewState();
+            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "a.pdf", loadedPrimary);
+            Assert.Equal(1, loadedPrimary.Page);
+            Assert.Equal(1.1, loadedPrimary.Zoom);
+
+            var loadedSecond = new DocumentViewState();
+            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Second, "a.pdf", loadedSecond);
+            Assert.Equal(2, loadedSecond.Page);
+            Assert.Equal(2.2, loadedSecond.Zoom);
+
+            var loadedOther = new DocumentViewState();
+            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "b.pdf", loadedOther);
+            Assert.Equal(2, loadedOther.Page);
+            Assert.Equal(2.2, loadedOther.Zoom);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+}

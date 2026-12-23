@@ -5010,7 +5010,8 @@ public sealed class SurfaceTests
 
     private static DocumentPane Pane()
     {
-        return new DocumentPane(new Grid(), new SurfacePageView());
+        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+        return new DocumentPane(new Grid(), new SurfacePageView(), store, DocumentViewStore.Primary);
     }
 
     private static string CreatePdf()
