@@ -608,8 +608,8 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSessionDirty(object? sender, EventArgs e)
     {
-        _primary?.Tabs.Refresh();
-        _second?.Tabs.Refresh();
+        _primary?.RefreshTabs();
+        _second?.RefreshTabs();
     }
 
     private void SyncChrome()
@@ -748,9 +748,9 @@ public partial class SurfaceHostWindow : Window
         _second.SessionChanged -= OnPaneSessionChanged;
         _second.TabClosed -= OnTabClosed;
         var held = new List<DocumentSession>();
-        for (var index = 0; index < _second.Tabs.Count; index++)
+        for (var index = 0; index < _second.TabCount; index++)
         {
-            if (_second.Tabs.SessionAt(index) is DocumentSession tab)
+            if (_second.SessionAt(index) is DocumentSession tab)
             {
                 held.Add(tab);
             }

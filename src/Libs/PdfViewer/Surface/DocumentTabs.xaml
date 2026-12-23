@@ -1,0 +1,91 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTemplate x:Key="DocumentTabCloseTemplate" TargetType="Button">
+        <Border Background="{TemplateBinding Background}"
+                BorderThickness="0"
+                SnapsToDevicePixels="True">
+            <ContentPresenter HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+        </Border>
+    </ControlTemplate>
+    <DataTemplate x:Key="DocumentTabHeader">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Title}"
+                       VerticalAlignment="Center"
+                       FontSize="{StaticResource App.ChromeFontSize}" />
+            <TextBlock Text="*"
+                       VerticalAlignment="Center"
+                       FontSize="{StaticResource App.ChromeFontSize}"
+                       Margin="{StaticResource App.ItemMargin}"
+                       Visibility="Collapsed" />
+            <Button Width="{StaticResource App.CloseButtonSize}"
+                    Height="{StaticResource App.CloseButtonSize}"
+                    Margin="{StaticResource App.CloseButtonMargin}"
+                    Padding="0"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    Focusable="False"
+                    Background="{DynamicResource App.CloseButtonBackground}"
+                    Template="{StaticResource DocumentTabCloseTemplate}">
+                <Path Data="{StaticResource App.CloseButtonGlyph}"
+                      Width="{StaticResource App.CloseButtonGlyphSize}"
+                      Height="{StaticResource App.CloseButtonGlyphSize}"
+                      Stroke="{StaticResource App.CloseButtonForeground}"
+                      StrokeThickness="1"
+                      Stretch="None"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      SnapsToDevicePixels="True" />
+            </Button>
+        </StackPanel>
+    </DataTemplate>
+    <Style x:Key="DocumentTabItem" TargetType="TabItem">
+        <Setter Property="HeaderTemplate" Value="{StaticResource DocumentTabHeader}" />
+        <Setter Property="Padding" Value="{StaticResource App.BarPadding}" />
+        <Setter Property="BorderBrush" Value="{StaticResource App.Border}" />
+        <Setter Property="BorderThickness" Value="{StaticResource App.SwatchBorder}" />
+        <Setter Property="Background" Value="{StaticResource App.ToolBackground}" />
+        <Setter Property="Foreground" Value="{StaticResource App.Foreground}" />
+        <Setter Property="FontSize" Value="{StaticResource App.ChromeFontSize}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter ContentSource="Header"
+                                          RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="{StaticResource App.ActiveTool}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="DocumentTabControl" TargetType="TabControl">
+        <Setter Property="Background" Value="{StaticResource App.ChromeBackground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource App.Border}" />
+        <Setter Property="BorderThickness" Value="{StaticResource App.PaneTabBorder}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource DocumentTabItem}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <TabPanel IsItemsHost="True"
+                                  Background="Transparent" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

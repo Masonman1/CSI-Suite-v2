@@ -34,6 +34,20 @@ internal sealed class DocumentSession : IDisposable
 
     public string? Path => _path;
 
+    public string Title
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_path))
+            {
+                return "Document";
+            }
+
+            var name = System.IO.Path.GetFileName(_path);
+            return string.IsNullOrWhiteSpace(name) ? "Document" : name;
+        }
+    }
+
     public int PageCount => _pageCount;
 
     public bool IsDirty { get; private set; }

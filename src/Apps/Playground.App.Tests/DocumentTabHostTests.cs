@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
@@ -34,8 +33,11 @@ public sealed class DocumentTabHostTests
                     var secondSession = Assert.IsType<DocumentSession>(window.Session);
                     Assert.NotSame(firstSession, secondSession);
                     var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
-                    Assert.Equal(2, strip.Count);
-                    Assert.Same(secondSession, strip.SessionAt(1));
+                    Assert.Equal(2, strip.Items.Count);
+                    Assert.Same(secondSession, SessionAt(strip, 1));
+                    window.UpdateLayout();
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground")).Color, Assert.IsType<SolidColorBrush>(TabAt(strip, 0).Background).Color);
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool")).Color, Assert.IsType<SolidColorBrush>(TabAt(strip, 1).Background).Color);
                     ClickTab(strip, 0);
                     ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
                     Assert.Same(firstSession, window.Session);
@@ -81,8 +83,8 @@ public sealed class DocumentTabHostTests
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var primary = Assert.IsType<Grid>(grid.Children[0]);
                     var other = Assert.IsType<Grid>(grid.Children[1]);
-                    Assert.Equal(2, Strip(primary).Count);
-                    Assert.Equal(2, Strip(other).Count);
+                    Assert.Equal(2, Strip(primary).Items.Count);
+                    Assert.Equal(2, Strip(other).Items.Count);
                     var secondView = ViewerTestHost.PaneView(other);
                     ViewerTestHost.Until(() => secondView.RenderSize.Width > 0 && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
@@ -129,7 +131,7 @@ public sealed class DocumentTabHostTests
                     ViewerTestHost.Until(() => firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
                     Assert.Equal(otherZoom, otherView.Zoom());
                     Assert.True(secondSession.Pages[1].IsRendered);
-                    Assert.Same(secondSession, Strip(other).SessionAt(1));
+                    Assert.Same(secondSession, SessionAt(Strip(other), 1));
                 }
                 finally
                 {
@@ -167,8 +169,8 @@ public sealed class DocumentTabHostTests
                     Open(window, second);
                     var secondSession = Assert.IsType<DocumentSession>(window.Session);
                     Assert.Equal(3, grid.Children.Count);
-                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[0])).Count);
-                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[1])).Count);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[0])).Items.Count);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[1])).Items.Count);
                     Assert.Same(secondSession, window.Session);
                     Assert.True(firstSession.Pages[1].IsRendered);
                     Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
@@ -210,14 +212,14 @@ public sealed class DocumentTabHostTests
                     ClickTab(Strip(primary), 0);
                     ViewerTestHost.Until(() => firstSession.Pages[1].IsRendered);
                     CloseTab(Strip(other), 1);
-                    Assert.Equal(1, Strip(other).Count);
-                    Assert.Equal(2, Strip(primary).Count);
+                    Assert.Equal(1, Strip(other).Items.Count);
+                    Assert.Equal(2, Strip(primary).Items.Count);
                     Assert.Same(secondSession.Path, secondSession.Path);
                     Assert.Equal(1, secondSession.PageCount);
                     CloseTab(Strip(primary), 1);
-                    ViewerTestHost.Until(() => Strip(primary).Count == 1);
-                    Assert.Equal(1, Strip(primary).Count);
-                    Assert.Equal(1, Strip(other).Count);
+                    ViewerTestHost.Until(() => Strip(primary).Items.Count == 1);
+                    Assert.Equal(1, Strip(primary).Items.Count);
+                    Assert.Equal(1, Strip(other).Items.Count);
                     Assert.Null(secondSession.Path);
                     Assert.Equal(0, secondSession.PageCount);
                 }
@@ -247,9 +249,9 @@ public sealed class DocumentTabHostTests
                 try
                 {
                     var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
-                    Assert.Equal(1, strip.Count);
+                    Assert.Equal(1, strip.Items.Count);
                     CloseTab(strip, 0);
-                    ViewerTestHost.Until(() => window.Session is null && strip.Count == 0);
+                    ViewerTestHost.Until(() => window.Session is null && strip.Items.Count == 0);
                     Assert.Null(window.Session);
                     Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
                     Assert.Equal(string.Empty, Assert.IsType<TextBox>(window.FindName("PageField")).Text);
@@ -313,7 +315,10 @@ public sealed class DocumentTabHostTests
                     var right = tab.ActualWidth - close.TranslatePoint(new Point(close.ActualWidth, 0), tab).X;
                     Assert.Equal(7, (tab.Height - close.Height) / 2);
                     Assert.Equal(top, bottom, 3);
-                    Assert.Equal(top, right, 3);
+                    Assert.Equal(7, top, 3);
+                    Assert.Equal(7, right - tab.BorderThickness.Right, 3);
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(window.FindResource("App.Border")).Color, Assert.IsType<SolidColorBrush>(tab.BorderBrush).Color);
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool")).Color, Assert.IsType<SolidColorBrush>(tab.Background).Color);
                     Assert.Equal(8, close.TranslatePoint(new Point(0, 0), tab).X - Title(tab).TranslatePoint(new Point(Title(tab).ActualWidth, 0), tab).X, 3);
                     var replacement = new SolidColorBrush(Color.FromRgb(0x11, 0x22, 0x33));
                     window.Resources["App.CloseButtonBackground"] = replacement;
@@ -417,47 +422,71 @@ public sealed class DocumentTabHostTests
         ViewerTestHost.Await(window.PlacementSaved);
     }
 
-    private static DocumentTabStrip Strip(Grid pane)
+    private static TabControl Strip(Grid pane)
     {
-        return Assert.Single(pane.Children.OfType<DocumentTabStrip>());
+        return Assert.Single(pane.Children.OfType<TabControl>());
     }
 
-    private static DocumentTab TabAt(DocumentTabStrip strip, int index)
+    private static TabItem TabAt(TabControl strip, int index)
     {
-        var tabs = Assert.IsType<StackPanel>(strip.Child);
-        return Assert.IsType<DocumentTab>(tabs.Children[index]);
+        return Assert.IsType<TabItem>(strip.Items[index]);
     }
 
-    private static void ClickTab(DocumentTabStrip strip, int index)
+    private static DocumentSession SessionAt(TabControl strip, int index)
     {
-        var tab = TabAt(strip, index);
-        tab.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-        {
-            RoutedEvent = UIElement.MouseLeftButtonDownEvent
-        });
+        return Assert.IsType<DocumentSession>(TabAt(strip, index).Tag);
     }
 
-    private static void CloseTab(DocumentTabStrip strip, int index)
+    private static void ClickTab(TabControl strip, int index)
+    {
+        TabAt(strip, index).IsSelected = true;
+    }
+
+    private static void CloseTab(TabControl strip, int index)
     {
         CloseButton(TabAt(strip, index)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    private static Button CloseButton(DocumentTab tab)
+    private static Button CloseButton(TabItem tab)
     {
-        var row = Assert.IsType<StackPanel>(tab.Child);
-        return Assert.IsType<Button>(row.Children[2]);
+        return Assert.IsType<Button>(Header(tab).Children[2]);
     }
 
-    private static TextBlock Title(DocumentTab tab)
+    private static TextBlock Title(TabItem tab)
     {
-        var row = Assert.IsType<StackPanel>(tab.Child);
-        return Assert.IsType<TextBlock>(row.Children[0]);
+        return Assert.IsType<TextBlock>(Header(tab).Children[0]);
     }
 
-    private static TextBlock DirtyMark(DocumentTab tab)
+    private static TextBlock DirtyMark(TabItem tab)
     {
-        var row = Assert.IsType<StackPanel>(tab.Child);
-        return Assert.IsType<TextBlock>(row.Children[1]);
+        return Assert.IsType<TextBlock>(Header(tab).Children[1]);
+    }
+
+    private static StackPanel Header(TabItem tab)
+    {
+        tab.ApplyTemplate();
+        tab.UpdateLayout();
+        return Assert.IsType<StackPanel>(FindHeader(tab));
+    }
+
+    private static StackPanel? FindHeader(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is StackPanel panel && panel.Children.Count >= 3)
+            {
+                return panel;
+            }
+
+            if (FindHeader(child) is StackPanel nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static Point ViewPoint(SurfacePageView view, Point page)

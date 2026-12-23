@@ -3216,8 +3216,8 @@ public sealed class SurfaceHostTests
                     Assert.NotSame(firstSession, window.Session);
                     Assert.Equal(3, firstSession.PageCount);
                     var pane = Assert.IsType<Grid>(window.FindName("PrimaryPane"));
-                    var tabs = Assert.Single(pane.Children.OfType<PdfViewer.DocumentTabStrip>());
-                    Assert.Equal(2, tabs.Count);
+                    var tabs = Assert.Single(pane.Children.OfType<TabControl>());
+                    Assert.Equal(2, tabs.Items.Count);
                 }
                 finally
                 {

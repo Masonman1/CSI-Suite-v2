@@ -1,7 +1,7 @@
-Success: Add space between the tab title and the close button.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml
+Success: Replace the custom DocumentTab and DocumentTabStrip with a WPF TabControl per pane.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentTab.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/DocumentTabs.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- App.CloseButtonMargin is 8,0,0,0 so there is 8 px between the title or dirty indicator and the close button.
-- Right, top, and bottom close-button clearances stay 7 px.
-- Close-button appearance, dirty indicator, tab height, and click-to-close are unchanged.
+- Each DocumentPane owns one TabControl; TabItems use the DocumentTabs.xaml header template for title, dirty asterisk, and close button.
+- The host still owns open DocumentSessions. A session may appear in more than one pane TabControl; each pane keeps its own view state.
+- Closing the last TabItem that references a session closes that session immediately. Opening a PDF adds a TabItem to every pane and binds only the focused pane.
