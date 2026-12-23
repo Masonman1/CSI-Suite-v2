@@ -74,8 +74,10 @@ public sealed class DocumentViewStoreTests
             var store = new UIPersistence(path);
             var primary = new DocumentViewState();
             primary.Write(new PageViewState(1, 1.1, new Point(4, 5)));
+            primary.SetPosition(Position.SinglePage(1, 1.1, new Point(4, 5)));
             var second = new DocumentViewState();
             second.Write(new PageViewState(2, 2.2, new Point(6, 7)));
+            second.SetPosition(Position.SinglePage(2, 2.2, new Point(6, 7)));
             await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "a.pdf", primary);
             await DocumentViewStore.SaveAsync(store, DocumentViewStore.Second, "a.pdf", second);
             await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "b.pdf", second);

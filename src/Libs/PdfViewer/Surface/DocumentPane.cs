@@ -466,6 +466,7 @@ internal sealed class DocumentPane
         }
 
         var position = Read();
+        SetPosition(position);
         _view.Write(new PageViewState(position.Page, position.Zoom, position.Center));
     }
 
@@ -807,7 +808,7 @@ internal sealed class DocumentPane
         var outgoingSession = _session;
         var outgoingPage = _view.Page;
         Bind(session);
-        _view.SetPosition(historical ?? Position.SinglePage(page, _view.Zoom, _view.Center));
+        SetPosition(historical ?? Position.SinglePage(page, _view.Zoom, _view.Center));
         if (!ReferenceEquals(outgoingSession, session) || outgoingPage != page)
         {
             if (outgoingSession is not null && outgoingPage > 0)

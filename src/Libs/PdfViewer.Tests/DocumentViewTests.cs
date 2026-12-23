@@ -19,6 +19,7 @@ public sealed class DocumentViewTests
             Assert.Equal(0, pane.View.Page);
             Assert.False(pane.View.TryGet(1, out _));
             var state = new PageViewState(1, 1.5, new Point(10, 20));
+            pane.SetPosition(Position.SinglePage(state.Page, state.Scale, state.Center));
             pane.View.Write(state);
             Assert.Equal(1, pane.View.Page);
             Assert.Equal(1.5, pane.View.Zoom);
@@ -29,6 +30,65 @@ public sealed class DocumentViewTests
             Assert.Equal(0, pane.View.Page);
             Assert.False(pane.View.TryGet(1, out _));
         });
+    }
+
+    [Fact]
+    public void SetPosition_is_the_only_single_page_writer_and_fit_width_uses_it()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(1, pane.View.Position.Page);
+                Assert.Equal(pane.Page.Zoom(), pane.View.Zoom);
+                Assert.Equal(pane.Page.Center().X, pane.View.Center.X, 3);
+                Assert.Equal(pane.Page.Center().Y, pane.View.Center.Y, 3);
+                pane.FitWidth(session);
+                var width = session.PageSize(1).Width;
+                var zoom = SurfacePageView.ClampZoom(pane.Page.RenderSize.Width / width);
+                Assert.Equal(zoom, pane.Page.Zoom());
+                Assert.Equal(zoom, pane.View.Zoom);
+                Assert.Equal(pane.Page.Center().X, pane.View.Center.X, 3);
+                Assert.Equal(pane.Page.Center().Y, pane.View.Center.Y, 3);
+                Assert.True(pane.View.TryGet(1, out var fittedWidth));
+                Assert.Equal(pane.Page.Zoom(), fittedWidth.Scale);
+                Assert.Equal(pane.Page.Center().X, fittedWidth.Center.X, 3);
+                Assert.Equal(pane.Page.Center().Y, fittedWidth.Center.Y, 3);
+                var afterFit = pane.Read();
+                pane.SetPosition(Position.SinglePage(1, 1.25, pane.View.Center));
+                Assert.Equal(1.25, pane.Page.Zoom());
+                Assert.Equal(1.25, pane.View.Zoom);
+                pane.ZoomIn();
+                Assert.True(pane.View.TryGet(1, out var saved));
+                Assert.True(pane.History.TryPrevious(out var previous));
+                Assert.Equal(afterFit, previous);
+                pane.Restore(session, previous);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(afterFit.Zoom, pane.Page.Zoom());
+                Assert.Equal(afterFit.Center.X, pane.Page.Center().X, 3);
+                Assert.Equal(afterFit.Center.Y, pane.Page.Center().Y, 3);
+                Assert.True(pane.View.TryGet(1, out var after));
+                Assert.Equal(saved, after);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]

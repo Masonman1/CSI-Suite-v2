@@ -25,7 +25,6 @@ internal sealed class DocumentViewState
 
     public void Write(PageViewState state)
     {
-        Position = Position.SinglePage(state.Page, state.Scale, state.Center);
         _pages[state.Page] = state;
     }
 
