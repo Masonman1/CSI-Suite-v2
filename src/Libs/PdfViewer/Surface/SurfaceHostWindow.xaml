@@ -578,12 +578,10 @@
                     BorderBrush="{StaticResource App.Border}"
                     BorderThickness="{StaticResource App.RightRule}"
                     TextElement.FontSize="{StaticResource App.ChromeFontSize}">
-                <DockPanel>
-                    <Button x:Name="PaneToggle"
-                            DockPanel.Dock="Top"
-                            Content="Hide"
-                            Style="{StaticResource NavButton}"
-                            Click="OnTogglePane" />
+                <Expander x:Name="PaneExpander"
+                          Header="Hide"
+                          IsExpanded="True"
+                          Background="{StaticResource App.PaneBackground}">
                     <Border x:Name="SidePane">
                         <TabControl Background="{StaticResource App.PaneBackground}" BorderThickness="0">
                             <TabItem Header="Pages">
@@ -662,7 +660,7 @@
                             </TabItem>
                         </TabControl>
                     </Border>
-                </DockPanel>
+                </Expander>
             </Border>
             <GridSplitter x:Name="PaneSplitter"
                           Grid.Column="1"

@@ -71,6 +71,8 @@ public partial class SurfaceHostWindow : Window
         _paneWidth = ThemeSize("App.PaneWidth");
         _splitRatio = _splitters.SplitRatio;
         ApplyPaneSplitter(true);
+        PaneExpander.Expanded += OnPaneExpanded;
+        PaneExpander.Collapsed += OnPaneCollapsed;
         PaneSplitter.DragCompleted += OnPaneSplitterDragCompleted;
         _properties = new SurfacePropertyBar(
             TextBoxPropertyBar,
@@ -131,7 +133,7 @@ public partial class SurfaceHostWindow : Window
             }
 
             _splitRatio = _splitters.SplitRatio;
-            ApplyPaneSplitter(SidePane.Visibility == Visibility.Visible);
+            ApplyPaneSplitter(PaneExpander.IsExpanded);
             _splittersLoaded = true;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
@@ -443,14 +445,23 @@ public partial class SurfaceHostWindow : Window
 
     private void OnTogglePane(object sender, RoutedEventArgs e)
     {
-        var open = SidePane.Visibility != Visibility.Visible;
-        if (!open)
-        {
-            _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
-        }
+        PaneExpander.IsExpanded = !PaneExpander.IsExpanded;
+    }
 
-        SidePane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        PaneToggle.Content = open ? "Hide" : "Pages";
+    private void OnPaneExpanded(object sender, RoutedEventArgs e)
+    {
+        ApplyPaneChrome(true);
+    }
+
+    private void OnPaneCollapsed(object sender, RoutedEventArgs e)
+    {
+        _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
+        ApplyPaneChrome(false);
+    }
+
+    private void ApplyPaneChrome(bool open)
+    {
+        PaneExpander.Header = open ? "Hide" : "Pages";
         ApplyPaneSplitter(open);
     }
 
@@ -1686,6 +1697,8 @@ public partial class SurfaceHostWindow : Window
         }
 
         CloseSplit();
+        PaneExpander.Expanded -= OnPaneExpanded;
+        PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
         var bounds = WindowBounds.Read(this);
         var paneWidth = CurrentPaneWidth();
@@ -1731,7 +1744,7 @@ public partial class SurfaceHostWindow : Window
     private void OnPaneSplitterDragCompleted(object sender, DragCompletedEventArgs e)
     {
         _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
-        ApplyPaneSplitter(SidePane.Visibility == Visibility.Visible);
+        ApplyPaneSplitter(PaneExpander.IsExpanded);
     }
 
     private void OnSplitSplitterDragCompleted(object sender, DragCompletedEventArgs e)
@@ -1752,7 +1765,7 @@ public partial class SurfaceHostWindow : Window
 
     private double CurrentPaneWidth()
     {
-        if (SidePane.Visibility == Visibility.Visible)
+        if (PaneExpander.IsExpanded)
         {
             return PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
         }

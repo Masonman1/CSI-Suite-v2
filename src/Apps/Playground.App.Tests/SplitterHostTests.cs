@@ -31,12 +31,17 @@ public sealed class SplitterHostTests
 
                     var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
                     var splitter = Assert.IsType<GridSplitter>(window.FindName("PaneSplitter"));
+                    var expander = Assert.IsType<Expander>(window.FindName("PaneExpander"));
                     var side = Assert.IsType<Border>(window.FindName("SidePane"));
                     var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var width = Assert.IsType<double>(window.FindResource("App.PaneWidth"));
                     var splitterWidth = Assert.IsType<double>(window.FindResource("App.SplitterWidth"));
 
-                    Assert.Equal(Visibility.Visible, side.Visibility);
+                    Assert.True(expander.IsExpanded);
+                    Assert.Equal("Hide", expander.Header);
+                    Assert.Same(expander, side.Parent);
+                    Assert.True(side.IsVisible);
+                    Assert.NotNull(HeaderToggle(expander));
                     Assert.Equal(Visibility.Visible, splitter.Visibility);
                     Assert.Equal(1, Grid.GetColumn(splitter));
                     Assert.Equal(2, Grid.GetColumn(Assert.IsType<Border>(VisualTreeHelper.GetParent(page))));
@@ -114,6 +119,7 @@ public sealed class SplitterHostTests
         var path = TempFiles.NewPath();
         try
         {
+            double moved = 0;
             ViewerTestHost.Run(() =>
             {
                 var window = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
@@ -123,24 +129,71 @@ public sealed class SplitterHostTests
                     WaitForSelect(window);
                     window.UpdateLayout();
                     var splitter = Assert.IsType<GridSplitter>(window.FindName("PaneSplitter"));
+                    var expander = Assert.IsType<Expander>(window.FindName("PaneExpander"));
                     var side = Assert.IsType<Border>(window.FindName("SidePane"));
                     var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
                     var openWidth = page.ActualWidth;
-                    Assert.IsType<Button>(window.FindName("PaneToggle")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var paneWidth = pane.Width.Value;
+                    ClickHeader(expander);
                     window.UpdateLayout();
-                    Assert.Equal(Visibility.Collapsed, side.Visibility);
+                    Assert.False(expander.IsExpanded);
+                    Assert.Equal("Pages", expander.Header);
+                    Assert.False(side.IsVisible);
                     Assert.Equal(Visibility.Collapsed, splitter.Visibility);
                     Assert.True(page.ActualWidth > openWidth);
-                    Assert.IsType<Button>(window.FindName("PaneToggle")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ClickHeader(expander);
                     window.UpdateLayout();
-                    Assert.Equal(Visibility.Visible, side.Visibility);
+                    Assert.True(expander.IsExpanded);
+                    Assert.Equal("Hide", expander.Header);
+                    Assert.True(side.IsVisible);
                     Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    Assert.Equal(paneWidth, pane.Width.Value, 1);
                     Assert.Equal(openWidth, page.ActualWidth, 1);
+                    PagesMenu(window).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.False(expander.IsExpanded);
+                    Assert.Equal("Pages", expander.Header);
+                    Assert.False(side.IsVisible);
+                    Assert.Equal(Visibility.Collapsed, splitter.Visibility);
+                    PagesMenu(window).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    window.UpdateLayout();
+                    Assert.True(expander.IsExpanded);
+                    Assert.Equal("Hide", expander.Header);
+                    Assert.True(side.IsVisible);
+                    Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    Assert.Equal(paneWidth, pane.Width.Value, 1);
+                    Assert.Equal(openWidth, page.ActualWidth, 1);
+                    Drag(splitter, 40, 0);
+                    window.UpdateLayout();
+                    moved = pane.ActualWidth;
+                    Assert.True(moved > paneWidth + 20);
+                    ClickHeader(expander);
+                    window.UpdateLayout();
+                    Assert.False(expander.IsExpanded);
                 }
                 finally
                 {
                     window.Close();
                     ViewerTestHost.Await(window.PlacementSaved);
+                }
+
+                var restored = new SurfaceHostWindow(new UIPersistence(path), new WindowPlacement(), HostStampLibrary.Open(path));
+                try
+                {
+                    restored.Show();
+                    WaitForSelect(restored);
+                    restored.UpdateLayout();
+                    var restoredExpander = Assert.IsType<Expander>(restored.FindName("PaneExpander"));
+                    var restoredPane = Assert.IsType<ColumnDefinition>(restored.FindName("PaneColumn"));
+                    Assert.True(restoredExpander.IsExpanded);
+                    Assert.Equal("Hide", restoredExpander.Header);
+                    Assert.Equal(moved, restoredPane.Width.Value, 1);
+                }
+                finally
+                {
+                    restored.Close();
+                    ViewerTestHost.Await(restored.PlacementSaved);
                 }
             });
         }
@@ -241,6 +294,60 @@ public sealed class SplitterHostTests
         splitter.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });
         splitter.RaiseEvent(new DragDeltaEventArgs(horizontal, vertical) { RoutedEvent = Thumb.DragDeltaEvent });
         splitter.RaiseEvent(new DragCompletedEventArgs(horizontal, vertical, false) { RoutedEvent = Thumb.DragCompletedEvent });
+    }
+
+    private static void ClickHeader(Expander expander)
+    {
+        var header = HeaderToggle(expander);
+        header.IsChecked = header.IsChecked != true;
+    }
+
+    private static ToggleButton HeaderToggle(Expander expander)
+    {
+        expander.ApplyTemplate();
+        return Assert.IsType<ToggleButton>(expander.Template.FindName("HeaderSite", expander));
+    }
+
+    private static MenuItem PagesMenu(SurfaceHostWindow window)
+    {
+        foreach (var menu in Find<Menu>(window))
+        {
+            foreach (var view in menu.Items.OfType<MenuItem>())
+            {
+                if (!Equals(view.Header, "View"))
+                {
+                    continue;
+                }
+
+                foreach (var item in view.Items.OfType<MenuItem>())
+                {
+                    if (Equals(item.Header, "Pages"))
+                    {
+                        return item;
+                    }
+                }
+            }
+        }
+
+        throw new InvalidOperationException("View Pages menu item was not found.");
+    }
+
+    private static IEnumerable<T> Find<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        if (root is T match)
+        {
+            yield return match;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            foreach (var child in Find<T>(VisualTreeHelper.GetChild(root, index)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static void WaitForSelect(SurfaceHostWindow window)
