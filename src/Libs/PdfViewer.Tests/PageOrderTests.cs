@@ -1,5 +1,4 @@
 using System.IO;
-using System.Windows;
 using PdfLibrary.Builder;
 using Xunit;
 
@@ -41,7 +40,7 @@ public sealed class PageOrderTests
     }
 
     [Fact]
-    public void Session_move_keeps_view_state_and_page_identity()
+    public void Session_move_keeps_page_identity()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -55,8 +54,6 @@ public sealed class PageOrderTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var state = new PageViewState(2, 1.5, new Point(10, 20));
-                session.Views.Write(state);
                 Assert.Equal(1, session.IdentityAt(0));
                 Assert.Equal(2, session.IdentityAt(1));
                 Assert.Equal(3, session.IdentityAt(2));
@@ -65,8 +62,6 @@ public sealed class PageOrderTests
                 Assert.Equal(1, session.IdentityAt(1));
                 Assert.Equal(2, session.IdentityAt(2));
                 Assert.Equal(2, session.IndexOf(2));
-                Assert.True(session.Views.TryGet(2, out var saved));
-                Assert.Equal(state, saved);
                 Assert.False(session.MovePage(1, 1));
                 Assert.Equal(3, session.IdentityAt(0));
                 var surface = session.Page(2);

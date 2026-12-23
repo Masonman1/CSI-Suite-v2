@@ -373,7 +373,7 @@ public sealed class DocumentTabHostTests
                 {
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var firstSession = Assert.IsType<DocumentSession>(window.Session);
-                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Views.TryGet(1, out _));
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Pages[1].IsRendered && view.Zoom() > 0);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
                     view.ZoomIn();

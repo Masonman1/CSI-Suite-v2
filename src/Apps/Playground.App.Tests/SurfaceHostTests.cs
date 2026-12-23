@@ -3478,7 +3478,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", field.Text);
                     var session = Assert.IsType<DocumentSession>(window.Session);
-                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Views.TryGet(2, out _));
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && Math.Abs(view.Center().X - session.PageSize(2).Width / 2) < 1);
                     previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", field.Text);
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered && Math.Abs(view.Zoom() - camera.Zoom) < 0.001);

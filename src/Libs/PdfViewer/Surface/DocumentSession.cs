@@ -132,8 +132,6 @@ internal sealed class DocumentSession : IDisposable
 
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = [];
 
-    public DocumentViewStates Views { get; } = new();
-
     public MarkupLayer Markup => _markup;
 
     public ThumbnailQueue Thumbnails => _thumbnails;
@@ -197,7 +195,6 @@ internal sealed class DocumentSession : IDisposable
         _used.Clear();
         _rendering.Clear();
         _markup.Clear();
-        Views.Clear();
         _order.Clear();
         Bookmarks = [];
         _path = null;
@@ -392,7 +389,6 @@ internal sealed class DocumentSession : IDisposable
         _holds.Clear();
         _used.Clear();
         _rendering.Clear();
-        Views.Clear();
         _order.Clear();
         Bookmarks = [];
         _path = null;

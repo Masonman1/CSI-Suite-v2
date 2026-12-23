@@ -24,7 +24,6 @@ public sealed class PageReorderHostTests
             var thirdImage = Assert.IsType<PageThumbnail>(FindThumb(list, 3)).Image;
             Assert.NotNull(firstImage);
             Assert.NotNull(thirdImage);
-            session.Views.Write(new PageViewState(1, 1.25, new Point(12, 18)));
 
             var start = SlotCenter(list, 2);
             pages.PointerDown(2, start);
@@ -58,8 +57,6 @@ public sealed class PageReorderHostTests
             Assert.Equal(1, list.SelectedIndex);
             Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
             Assert.Equal(2, Assert.IsType<PageThumbnail>(list.SelectedItem).Number);
-            Assert.True(session.Views.TryGet(1, out var saved));
-            Assert.Equal(1.25, saved.Scale);
             Assert.Equal(1, source.Opacity);
         });
     }
@@ -181,7 +178,6 @@ public sealed class PageReorderHostTests
                 ViewerTestHost.Until(() => HasImages(list, 3), 10000);
                 var firstImage = Assert.IsType<PageThumbnail>(FindThumb(list, 1)).Image;
                 Assert.NotNull(firstImage);
-                session.Views.Write(new PageViewState(1, 1.25, new Point(12, 18)));
 
                 var drop = InsertPoint(list, 1);
                 pages.FileOver(drop, [extra]);
@@ -207,8 +203,6 @@ public sealed class PageReorderHostTests
                 Assert.Equal("/ 5", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
                 Assert.Equal(0, list.SelectedIndex);
                 Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
-                Assert.True(session.Views.TryGet(1, out var saved));
-                Assert.Equal(1.25, saved.Scale);
 
                 var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
                 Assert.Equal(2, tree.Items.Count);

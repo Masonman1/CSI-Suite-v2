@@ -10,18 +10,23 @@ namespace PdfViewer.Tests;
 public sealed class DocumentViewTests
 {
     [Fact]
-    public void Document_owns_page_view_states()
+    public void Pane_owns_document_view_state()
     {
         ViewerTestHost.RunSta(() =>
         {
-            using var session = new DocumentSession();
-            Assert.False(session.Views.TryGet(1, out _));
+            var pane = LaidOutPane();
+            Assert.Equal(0, pane.View.Page);
+            Assert.False(pane.View.TryGet(1, out _));
             var state = new PageViewState(1, 1.5, new Point(10, 20));
-            session.Views.Write(state);
-            Assert.True(session.Views.TryGet(1, out var saved));
+            pane.View.Write(state);
+            Assert.Equal(1, pane.View.Page);
+            Assert.Equal(1.5, pane.View.Zoom);
+            Assert.Equal(new Point(10, 20), pane.View.Center);
+            Assert.True(pane.View.TryGet(1, out var saved));
             Assert.Equal(state, saved);
-            session.Views.Clear();
-            Assert.False(session.Views.TryGet(1, out _));
+            pane.View.Clear();
+            Assert.Equal(0, pane.View.Page);
+            Assert.False(pane.View.TryGet(1, out _));
         });
     }
 
@@ -43,7 +48,7 @@ public sealed class DocumentViewTests
                 ViewerTestHost.Await(pane.Ready);
                 pane.ApplyView(session);
                 AssertFitted(pane, session, 1);
-                Assert.True(session.Views.TryGet(1, out var state));
+                Assert.True(pane.View.TryGet(1, out var state));
                 Assert.Equal(1, state.Page);
                 Assert.Equal(pane.Page.Zoom(), state.Scale);
                 var size = session.PageSize(1);
@@ -78,7 +83,7 @@ public sealed class DocumentViewTests
                 ViewerTestHost.Await(pane.Ready);
                 var size = session.PageSize(1);
                 var saved = new PageViewState(1, 1.25, new Point(size.Width / 2, size.Height / 2));
-                session.Views.Write(saved);
+                pane.View.Write(saved);
                 pane.ApplyView(session);
                 Assert.Equal(saved.Scale, pane.Page.Zoom());
                 Assert.Equal(saved.Center.X, pane.Page.Center().X, 3);
@@ -110,13 +115,13 @@ public sealed class DocumentViewTests
                 var pane = LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.True(session.Views.TryGet(1, out var saved));
+                Assert.True(pane.View.TryGet(1, out var saved));
                 pane.Page.ZoomIn();
                 pane.Page.SetHand(true);
                 pane.Page.Press(new Point(8, 6), 1);
                 pane.Page.Move(new Point(28, 26));
                 pane.Page.Release(new Point(28, 26));
-                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.True(pane.View.TryGet(1, out var after));
                 Assert.NotEqual(saved, after);
                 Assert.Equal(pane.Page.Zoom(), after.Scale);
                 Assert.Equal(pane.Page.Center().X, after.Center.X, 3);
@@ -154,11 +159,11 @@ public sealed class DocumentViewTests
                 pane.Page.Press(new Point(8, 6), 1);
                 pane.Page.Move(new Point(28, 26));
                 pane.Page.Release(new Point(28, 26));
-                Assert.True(session.Views.TryGet(1, out var first));
+                Assert.True(pane.View.TryGet(1, out var first));
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 AssertFitted(pane, session, 2);
-                Assert.True(session.Views.TryGet(2, out _));
+                Assert.True(pane.View.TryGet(2, out _));
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(first.Scale, pane.Page.Zoom());
@@ -176,7 +181,7 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
-    public void Split_panes_restore_the_page_view_last_written_by_either_pane()
+    public void Split_panes_keep_independent_page_views_for_the_same_session()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -195,19 +200,24 @@ public sealed class DocumentViewTests
                 ViewerTestHost.Await(left.Ready);
                 right.Show(session, 1, record: false);
                 ViewerTestHost.Await(right.Ready);
+                Assert.True(right.View.TryGet(1, out var rightFirst));
                 left.Page.ZoomIn();
                 left.Page.SetHand(true);
                 left.Page.Press(new Point(8, 6), 1);
                 left.Page.Move(new Point(28, 26));
                 left.Page.Release(new Point(28, 26));
-                Assert.True(session.Views.TryGet(1, out var written));
+                Assert.True(left.View.TryGet(1, out var written));
+                Assert.NotEqual(written, rightFirst);
                 right.Show(session, 2, record: false);
                 ViewerTestHost.Await(right.Ready);
                 right.Show(session, 1, record: false);
                 ViewerTestHost.Await(right.Ready);
-                Assert.Equal(written.Scale, right.Page.Zoom());
-                Assert.Equal(written.Center.X, right.Page.Center().X, 3);
-                Assert.Equal(written.Center.Y, right.Page.Center().Y, 3);
+                Assert.Equal(rightFirst.Scale, right.Page.Zoom());
+                Assert.Equal(rightFirst.Center.X, right.Page.Center().X, 3);
+                Assert.Equal(rightFirst.Center.Y, right.Page.Center().Y, 3);
+                Assert.Equal(written.Scale, left.Page.Zoom());
+                Assert.Equal(written.Center.X, left.Page.Center().X, 3);
+                Assert.Equal(written.Center.Y, left.Page.Center().Y, 3);
             });
         }
         finally
@@ -246,13 +256,17 @@ public sealed class DocumentViewTests
                 left.Page.Press(new Point(8, 6), 1);
                 left.Page.Move(new Point(28, 26));
                 left.Page.Release(new Point(28, 26));
-                Assert.True(session.Views.TryGet(1, out var written));
+                Assert.True(left.View.TryGet(1, out var written));
                 Assert.Equal(written.Scale, left.Page.Zoom());
                 Assert.Equal(written.Center.X, left.Page.Center().X, 3);
                 Assert.Equal(written.Center.Y, left.Page.Center().Y, 3);
                 Assert.Equal(otherZoom, right.Page.Zoom());
                 Assert.Equal(otherCenter.X, right.Page.Center().X, 3);
                 Assert.Equal(otherCenter.Y, right.Page.Center().Y, 3);
+                Assert.True(right.View.TryGet(1, out var otherSaved));
+                Assert.Equal(otherZoom, otherSaved.Scale);
+                Assert.Equal(otherCenter.X, otherSaved.Center.X, 3);
+                Assert.Equal(otherCenter.Y, otherSaved.Center.Y, 3);
             });
         }
         finally
@@ -288,7 +302,7 @@ public sealed class DocumentViewTests
                 var otherZoom = right.Page.Zoom();
                 var otherCenter = right.Page.Center();
                 left.Page.ZoomIn();
-                Assert.True(session.Views.TryGet(1, out var saved));
+                Assert.True(left.View.TryGet(1, out var saved));
                 Assert.True(left.History.TryPrevious(out var state));
                 Assert.Equal(historical, state);
                 left.Restore(session, state);
@@ -299,7 +313,7 @@ public sealed class DocumentViewTests
                 Assert.Equal(otherZoom, right.Page.Zoom());
                 Assert.Equal(otherCenter.X, right.Page.Center().X, 3);
                 Assert.Equal(otherCenter.Y, right.Page.Center().Y, 3);
-                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.True(left.View.TryGet(1, out var after));
                 Assert.Equal(saved, after);
             });
         }
@@ -313,7 +327,7 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
-    public void History_restore_preserves_the_saved_view_the_other_pane_later_shows()
+    public void History_restore_preserves_the_saved_view_the_same_pane_later_shows()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -332,7 +346,7 @@ public sealed class DocumentViewTests
                 ViewerTestHost.Await(left.Ready);
                 var historical = left.Read();
                 left.Page.ZoomIn();
-                Assert.True(session.Views.TryGet(1, out var saved));
+                Assert.True(left.View.TryGet(1, out var saved));
                 right.Show(session, 2, record: true);
                 ViewerTestHost.Await(right.Ready);
                 Assert.True(left.History.TryPrevious(out var state));
@@ -342,13 +356,15 @@ public sealed class DocumentViewTests
                 Assert.Equal(historical.Scale, left.Page.Zoom());
                 Assert.Equal(historical.Center.X, left.Page.Center().X, 3);
                 Assert.Equal(historical.Center.Y, left.Page.Center().Y, 3);
-                Assert.True(session.Views.TryGet(1, out var after));
+                Assert.True(left.View.TryGet(1, out var after));
                 Assert.Equal(saved, after);
-                right.Show(session, 1, record: false);
-                ViewerTestHost.Await(right.Ready);
-                Assert.Equal(saved.Scale, right.Page.Zoom());
-                Assert.Equal(saved.Center.X, right.Page.Center().X, 3);
-                Assert.Equal(saved.Center.Y, right.Page.Center().Y, 3);
+                left.Show(session, 2, record: false);
+                ViewerTestHost.Await(left.Ready);
+                left.Show(session, 1, record: false);
+                ViewerTestHost.Await(left.Ready);
+                Assert.Equal(saved.Scale, left.Page.Zoom());
+                Assert.Equal(saved.Center.X, left.Page.Center().X, 3);
+                Assert.Equal(saved.Center.Y, left.Page.Center().Y, 3);
             });
         }
         finally
@@ -387,7 +403,7 @@ public sealed class DocumentViewTests
                 left.Page.Press(new Point(8, 6), 1);
                 left.Page.Move(new Point(28, 26));
                 left.Page.Release(new Point(28, 26));
-                Assert.True(session.Views.TryGet(1, out var written));
+                Assert.True(left.View.TryGet(1, out var written));
                 Assert.Equal(written.Scale, left.Page.Zoom());
                 Assert.Equal(otherZoom, right.Page.Zoom());
                 Assert.Equal(otherCenter.X, right.Page.Center().X, 3);

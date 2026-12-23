@@ -7,7 +7,8 @@ namespace PdfViewer;
 
 internal sealed class DocumentPane
 {
-    private readonly Dictionary<DocumentSession, PageViewState> _views = [];
+    private readonly Dictionary<DocumentSession, DocumentViewState> _views = [];
+    private DocumentViewState _view = new();
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private bool _quiet;
@@ -17,7 +18,6 @@ internal sealed class DocumentPane
     private bool _zoomTool;
     private bool _space;
     private bool _record;
-    private int _page;
 
     public DocumentPane(Grid root, SurfacePageView page)
     {
@@ -50,7 +50,9 @@ internal sealed class DocumentPane
 
     public DocumentSession? Session => _session;
 
-    public int Number => _page;
+    public DocumentViewState View => _view;
+
+    public int Number => _view.Page;
 
     public Task Ready { get; private set; } = Task.CompletedTask;
 
@@ -84,10 +86,10 @@ internal sealed class DocumentPane
         DropHeld();
         Remember();
         Bind(null);
-        _page = 0;
         _record = false;
         History.Clear();
         _views.Clear();
+        _view.Clear();
         ClearTabs();
         Page.Clear();
         ActivateTab(null);
@@ -96,7 +98,7 @@ internal sealed class DocumentPane
 
     public PageViewState Read()
     {
-        return new PageViewState(_page, Page.Zoom(), Page.Center());
+        return new PageViewState(_view.Page, Page.Zoom(), Page.Center());
     }
 
     public void AddTab(DocumentSession session)
@@ -159,7 +161,6 @@ internal sealed class DocumentPane
         CancelRender();
         DropHeld();
         Bind(null);
-        _page = 0;
         History.Clear();
         Page.Clear();
         if (SessionAt(0) is DocumentSession next)
@@ -180,16 +181,17 @@ internal sealed class DocumentPane
             AddTab(session);
         }
 
-        if (ReferenceEquals(_session, session) && _page > 0)
+        if (ReferenceEquals(_session, session) && _view.Page > 0)
         {
             ActivateTab(session);
             return;
         }
 
         Remember();
-        if (_views.TryGetValue(session, out var saved) && saved.Page >= 1 && saved.Page <= session.PageCount)
+        var saved = StateFor(session);
+        if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
         {
-            Restore(session, saved);
+            Restore(session, state);
             ActivateTab(session);
             SessionChanged?.Invoke(this, EventArgs.Empty);
             return;
@@ -208,7 +210,6 @@ internal sealed class DocumentPane
             return;
         }
 
-        Bind(session);
         PresentSingle(session, page, record);
         ActivateTab(session);
     }
@@ -216,7 +217,6 @@ internal sealed class DocumentPane
     public void Restore(DocumentSession session, PageViewState state)
     {
         ArgumentNullException.ThrowIfNull(session);
-        Bind(session);
         PresentSingle(session, state.Page, record: false, state);
         ActivateTab(session);
     }
@@ -224,7 +224,7 @@ internal sealed class DocumentPane
     public void ShowFitted(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (_page < 1)
+        if (_view.Page < 1)
         {
             return;
         }
@@ -236,13 +236,13 @@ internal sealed class DocumentPane
             view = Root.RenderSize;
         }
 
-        Page.Fit(session.PageSize(_page), view);
+        Page.Fit(session.PageSize(_view.Page), view);
     }
 
     public void ApplyView(DocumentSession session, PageViewState? historical = null)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (_page < 1)
+        if (_view.Page < 1)
         {
             return;
         }
@@ -259,7 +259,7 @@ internal sealed class DocumentPane
                 return;
             }
 
-            if (session.Views.TryGet(_page, out var saved))
+            if (_view.TryGet(_view.Page, out var saved))
             {
                 Page.PlaceCenter(saved.Scale, saved.Center);
                 return;
@@ -272,8 +272,8 @@ internal sealed class DocumentPane
                 return;
             }
 
-            var size = session.PageSize(_page);
-            session.Views.Write(new PageViewState(_page, Page.Zoom(), new Point(size.Width / 2, size.Height / 2)));
+            var size = session.PageSize(_view.Page);
+            _view.Write(new PageViewState(_view.Page, Page.Zoom(), new Point(size.Width / 2, size.Height / 2)));
         }
         finally
         {
@@ -322,12 +322,12 @@ internal sealed class DocumentPane
 
     public void AttachShown()
     {
-        if (_session is null || _page < 1)
+        if (_session is null || _view.Page < 1)
         {
             return;
         }
 
-        Attach?.Invoke(_page, _session.Page(_page));
+        Attach?.Invoke(_view.Page, _session.Page(_view.Page));
     }
 
     public string SelectedText()
@@ -342,12 +342,12 @@ internal sealed class DocumentPane
 
     public void Remember()
     {
-        if (_session is null || _page < 1)
+        if (_session is null || _view.Page < 1)
         {
             return;
         }
 
-        _views[_session] = Read();
+        _view.Write(Read());
     }
 
     public void Forget(DocumentSession session)
@@ -361,7 +361,6 @@ internal sealed class DocumentPane
             CancelRender();
             DropHeld();
             Bind(null);
-            _page = 0;
             History.Clear();
             Page.Clear();
             ActivateTab(null);
@@ -370,19 +369,15 @@ internal sealed class DocumentPane
 
     private void PresentSingle(DocumentSession session, int page, bool record, PageViewState? historical = null)
     {
-        if (_session is DocumentSession previous && !ReferenceEquals(previous, session) && _page > 0)
+        var outgoingSession = _session;
+        var outgoingPage = _view.Page;
+        Bind(session);
+        if (!ReferenceEquals(outgoingSession, session) || outgoingPage != page)
         {
-            previous.Drop(_page);
-            previous.Abandon(_page);
-            _page = 0;
-        }
-
-        if (_page != page)
-        {
-            if (_page > 0)
+            if (outgoingSession is not null && outgoingPage > 0)
             {
-                session.Drop(_page);
-                session.Abandon(_page);
+                outgoingSession.Drop(outgoingPage);
+                outgoingSession.Abandon(outgoingPage);
             }
 
             session.Hold(page);
@@ -390,7 +385,7 @@ internal sealed class DocumentPane
 
         var surface = session.Page(page);
         Page.Show(surface);
-        _page = page;
+        _view.Show(page);
         _record = record;
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
@@ -401,7 +396,7 @@ internal sealed class DocumentPane
     private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, PageViewState? historical)
     {
         await session.EnsureRenderedAsync(page, cancellationToken);
-        if (cancellationToken.IsCancellationRequested || _page != page)
+        if (cancellationToken.IsCancellationRequested || _view.Page != page)
         {
             return;
         }
@@ -414,7 +409,7 @@ internal sealed class DocumentPane
 
         await Page.Dispatcher.InvokeAsync(() =>
         {
-            if (cancellationToken.IsCancellationRequested || _page != page)
+            if (cancellationToken.IsCancellationRequested || _view.Page != page)
             {
                 return;
             }
@@ -442,9 +437,9 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (_session is not null && _page > 0)
+        if (_session is not null && _view.Page > 0)
         {
-            _session.Views.Write(Read());
+            _view.Write(Read());
             Remember();
         }
 
@@ -454,6 +449,18 @@ internal sealed class DocumentPane
     private void Bind(DocumentSession? session)
     {
         _session = session;
+        _view = session is null ? new DocumentViewState() : StateFor(session);
+    }
+
+    private DocumentViewState StateFor(DocumentSession session)
+    {
+        if (!_views.TryGetValue(session, out var state))
+        {
+            state = new DocumentViewState();
+            _views.Add(session, state);
+        }
+
+        return state;
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -544,7 +551,7 @@ internal sealed class DocumentPane
 
     private void SupplyText()
     {
-        if (_session is null || _page < 1)
+        if (_session is null || _view.Page < 1)
         {
             return;
         }
@@ -554,12 +561,12 @@ internal sealed class DocumentPane
 
     private async Task SupplyTextAsync()
     {
-        if (_session is null || _page < 1)
+        if (_session is null || _view.Page < 1)
         {
             return;
         }
 
-        var pageFragments = await _session.FragmentsAsync(_page);
+        var pageFragments = await _session.FragmentsAsync(_view.Page);
         await Page.Dispatcher.InvokeAsync(() => Page.SetFragments(pageFragments)).Task.ConfigureAwait(true);
     }
 
@@ -582,9 +589,9 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (_page > 0)
+        if (_view.Page > 0)
         {
-            _session.Drop(_page);
+            _session.Drop(_view.Page);
         }
     }
 

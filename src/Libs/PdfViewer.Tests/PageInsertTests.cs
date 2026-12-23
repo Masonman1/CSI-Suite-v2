@@ -1,5 +1,4 @@
 using System.IO;
-using System.Windows;
 using PdfLibrary.Builder;
 using Xunit;
 
@@ -8,7 +7,7 @@ namespace PdfViewer.Tests;
 public sealed class PageInsertTests
 {
     [Fact]
-    public void Session_insert_keeps_identity_view_state_and_bookmark_content()
+    public void Session_insert_keeps_identity_and_bookmark_content()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var extra = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -31,8 +30,6 @@ public sealed class PageInsertTests
                 ViewerTestHost.Open(session, path);
                 ViewerTestHost.Until(() => session.Thumbnails.TryGet(1, out _) && session.Thumbnails.TryGet(2, out _), 10000);
                 Assert.True(session.Thumbnails.TryGet(1, out var first));
-                var state = new PageViewState(2, 1.5, new Point(10, 20));
-                session.Views.Write(state);
                 Assert.True(ViewerTestHost.Await(session.InsertPagesAsync(extra, 1)));
                 Assert.Equal(5, session.PageCount);
                 Assert.Equal(1, session.IdentityAt(0));
@@ -41,8 +38,6 @@ public sealed class PageInsertTests
                 Assert.Equal(2, session.IdentityAt(3));
                 Assert.Equal(3, session.IdentityAt(4));
                 Assert.Equal(3, session.IndexOf(2));
-                Assert.True(session.Views.TryGet(2, out var saved));
-                Assert.Equal(state, saved);
                 Assert.True(session.Thumbnails.TryGet(1, out var kept));
                 Assert.Same(first, kept);
                 Assert.Equal(2, session.Bookmarks.Count);
