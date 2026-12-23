@@ -4,9 +4,11 @@ namespace PdfViewer.Surface;
 
 internal static class ThumbnailInsert
 {
+    private const int MinColumns = 1;
+
     internal static int Index(ThumbnailLayout layout, Point pointer)
     {
-        if (layout.Count <= 0 || layout.Columns < ThumbnailReflow.MinColumns)
+        if (layout.Count <= 0 || layout.Columns < MinColumns)
         {
             return 0;
         }
@@ -84,7 +86,7 @@ internal static class ThumbnailInsert
 
     internal static Rect Slot(ThumbnailLayout layout, int index)
     {
-        if (index < 0 || index >= layout.Count || layout.Columns < ThumbnailReflow.MinColumns)
+        if (index < 0 || index >= layout.Count || layout.Columns < MinColumns)
         {
             return Rect.Empty;
         }
@@ -123,7 +125,7 @@ internal static class ThumbnailInsert
             return VerticalBar(Slot(layout, layout.Count - 1), layout.Gap, thickness, before: false);
         }
 
-        if (layout.Columns > ThumbnailReflow.MinColumns && insertionIndex % layout.Columns == 0)
+        if (layout.Columns > MinColumns && insertionIndex % layout.Columns == 0)
         {
             var slot = Slot(layout, insertionIndex);
             var width = ContentWidth(layout);

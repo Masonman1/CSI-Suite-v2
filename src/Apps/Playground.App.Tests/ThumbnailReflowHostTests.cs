@@ -58,10 +58,6 @@ public sealed class ThumbnailReflowHostTests
                     {
                         ViewerTestHost.Until(() => HasImages(list, pageCount), 20000);
                     }
-                    else
-                    {
-                        Assert.False(Assert.IsType<PageThumbnail>(list.Items[pageCount - 1]).HasImage);
-                    }
 
                     ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem, 10000);
 

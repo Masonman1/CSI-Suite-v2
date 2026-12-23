@@ -121,7 +121,7 @@ public sealed class PageReorderHostTests
             var gap = Assert.IsType<double>(window.FindResource("App.ThumbGap"));
             WidenUntil(window, pane, list, 2, thumbWidth, gap);
             var wrap = FindWrap(list);
-            Assert.Equal(2, wrap.ReadLayout().Columns);
+            Assert.Equal(2, ThumbnailWrapLayout.Read(list, wrap).Columns);
 
             var start = SlotCenter(list, 3);
             pages.PointerDown(3, start);
@@ -290,7 +290,7 @@ public sealed class PageReorderHostTests
                 var gap = Assert.IsType<double>(window.FindResource("App.ThumbGap"));
                 WidenUntil(window, pane, list, 2, thumbWidth, gap);
                 var wrap = FindWrap(list);
-                Assert.Equal(2, wrap.ReadLayout().Columns);
+                Assert.Equal(2, ThumbnailWrapLayout.Read(list, wrap).Columns);
 
                 var drop = InsertPoint(list, 1);
                 pages.FileOver(drop, [extra]);
@@ -370,14 +370,14 @@ public sealed class PageReorderHostTests
     private static Point SlotCenter(ListBox list, int index)
     {
         var wrap = FindWrap(list);
-        var slot = ThumbnailInsert.Slot(wrap.ReadLayout(), index);
+        var slot = ThumbnailInsert.Slot(ThumbnailWrapLayout.Read(list, wrap), index);
         return wrap.TranslatePoint(new Point(slot.X + (slot.Width / 2), slot.Y + (slot.Height / 2)), list);
     }
 
     private static Point InsertPoint(ListBox list, int insertionIndex)
     {
         var wrap = FindWrap(list);
-        var layout = wrap.ReadLayout();
+        var layout = ThumbnailWrapLayout.Read(list, wrap);
         if (insertionIndex <= 0)
         {
             var slot = ThumbnailInsert.Slot(layout, 0);
@@ -411,35 +411,15 @@ public sealed class PageReorderHostTests
             window.UpdateLayout();
         }
 
-        ViewerTestHost.Until(() => FindWrap(list).ReadLayout().Columns >= columns, 5000);
+        ViewerTestHost.Until(() => ThumbnailWrapLayout.Read(list, FindWrap(list)).Columns >= columns, 5000);
         list.UpdateLayout();
     }
 
-    private static ThumbnailWrapPanel FindWrap(DependencyObject root)
+    private static WrapPanel FindWrap(DependencyObject root)
     {
-        var found = FindWrapOrNull(root);
+        var found = ThumbnailWrapLayout.Find(root);
         Assert.NotNull(found);
         return found;
-    }
-
-    private static ThumbnailWrapPanel? FindWrapOrNull(DependencyObject root)
-    {
-        if (root is ThumbnailWrapPanel wrap)
-        {
-            return wrap;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var found = FindWrapOrNull(VisualTreeHelper.GetChild(root, index));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 
     private static PageThumbnail FindThumb(ListBox list, int identity)

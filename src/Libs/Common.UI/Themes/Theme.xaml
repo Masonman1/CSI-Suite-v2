@@ -34,6 +34,8 @@
     <Thickness x:Key="App.TopRule">0,1,0,0</Thickness>
     <Thickness x:Key="App.RightRule">0,0,1,0</Thickness>
     <Thickness x:Key="App.ThumbCaptionMargin">0,4,0,8</Thickness>
+    <Thickness x:Key="App.ThumbItemMargin">0,0,16,16</Thickness>
+    <Thickness x:Key="App.ThumbWrapMargin">0,0,-16,-16</Thickness>
     <sys:Double x:Key="App.SeparatorWidth">1</sys:Double>
     <sys:Double x:Key="App.ChromeFontSize">13</sys:Double>
     <sys:Double x:Key="App.MarkupLabelFontSize">10</sys:Double>
@@ -41,8 +43,8 @@
     <sys:Double x:Key="App.SplitterWidth">4</sys:Double>
     <sys:Double x:Key="App.ThumbWidth">96</sys:Double>
     <sys:Double x:Key="App.ThumbHeight">128</sys:Double>
-    <sys:Double x:Key="App.ThumbColumns">3</sys:Double>
     <sys:Double x:Key="App.ThumbGap">16</sys:Double>
+    <sys:Double x:Key="App.ThumbPanelMaxWidth">336</sys:Double>
     <sys:Double x:Key="App.PageRowHeight">176</sys:Double>
     <sys:Double x:Key="App.ThumbGhostOpacity">0.65</sys:Double>
     <sys:Double x:Key="App.ThumbSourceOpacity">0.35</sys:Double>

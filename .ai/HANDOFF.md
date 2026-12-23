@@ -1,7 +1,7 @@
-Success: Replace the custom DocumentTab and DocumentTabStrip with a WPF TabControl per pane.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentTab.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/DocumentTabs.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Replace the custom pages-panel layout and reflow with an ItemsControl (or ListBox) plus WrapPanel.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/PageReorderHostTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App.Tests/ThumbnailReflowHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ThumbnailReflowTests.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/ThumbnailInsert.cs, src/Libs/PdfViewer/Surface/ThumbnailReflow.cs, src/Libs/PdfViewer/Surface/ThumbnailWrapLayout.cs, src/Libs/PdfViewer/Surface/ThumbnailWrapPanel.cs
 Deviation: none
 Notes for next session:
-- Each DocumentPane owns one TabControl; TabItems use the DocumentTabs.xaml header template for title, dirty asterisk, and close button.
-- The host still owns open DocumentSessions. A session may appear in more than one pane TabControl; each pane keeps its own view state.
-- Closing the last TabItem that references a session closes that session immediately. Opening a PDF adds a TabItem to every pane and binds only the focused pane.
+- PageList stays a ListBox; its ItemsPanel is a centered WrapPanel that reflows thumbnails to 1/2/3 columns, with item and wrap margins keeping the 16 px insertion gap.
+- PagesPanel reads live WrapPanel geometry through ThumbnailWrapLayout and still asks DocumentSession to move or insert pages.
+- Thumbnail snapshots, page-order ownership, label renumbering, and bookmark destination updates stay with ThumbnailList, PageOrder, and DocumentSession.

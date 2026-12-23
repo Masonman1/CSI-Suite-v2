@@ -592,16 +592,14 @@
                                          Background="{StaticResource App.PaneBackground}"
                                          BorderThickness="0"
                                          HorizontalContentAlignment="Center"
-                                         ScrollViewer.CanContentScroll="True"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         VirtualizingPanel.IsVirtualizing="True"
-                                         VirtualizingPanel.VirtualizationMode="Recycling">
+                                         ScrollViewer.CanContentScroll="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <surface:ThumbnailWrapPanel ItemWidth="{StaticResource App.ThumbWidth}"
-                                                                        ItemHeight="{StaticResource App.PageRowHeight}"
-                                                                        ItemGap="{StaticResource App.ThumbGap}"
-                                                                        MaxColumns="{StaticResource App.ThumbColumns}" />
+                                            <WrapPanel Orientation="Horizontal"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="{StaticResource App.ThumbWrapMargin}"
+                                                       MaxWidth="{StaticResource App.ThumbPanelMaxWidth}" />
                                         </ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
@@ -649,6 +647,8 @@
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
                                             <Setter Property="VerticalContentAlignment" Value="Center" />
                                             <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="{StaticResource App.ThumbItemMargin}" />
+                                            <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
                                             <Setter Property="Height" Value="{StaticResource App.PageRowHeight}" />
                                         </Style>
                                     </ListBox.ItemContainerStyle>

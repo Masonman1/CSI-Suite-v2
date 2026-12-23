@@ -353,13 +353,13 @@ internal sealed class PagesPanel
 
     private void ShowInsertion(Point point)
     {
-        var wrap = FindWrap(_list);
+        var wrap = ThumbnailWrapLayout.Find(_list);
         if (wrap is null)
         {
             return;
         }
 
-        var layout = wrap.ReadLayout();
+        var layout = ThumbnailWrapLayout.Read(_list, wrap);
         _insertion = ThumbnailInsert.Index(layout, _list.TranslatePoint(point, wrap));
         var thickness = ThemeSize("App.ThumbInsertThickness");
         var bar = ThumbnailInsert.Bar(layout, _insertion, thickness);
@@ -501,13 +501,13 @@ internal sealed class PagesPanel
 
     private int SourceIndex(Point point)
     {
-        var wrap = FindWrap(_list);
+        var wrap = ThumbnailWrapLayout.Find(_list);
         if (wrap is null || _session() is not DocumentSession session)
         {
             return -1;
         }
 
-        var layout = wrap.ReadLayout();
+        var layout = ThumbnailWrapLayout.Read(_list, wrap);
         var wrapPoint = _list.TranslatePoint(point, wrap);
         for (var index = 0; index < session.PageCount; index++)
         {
@@ -567,25 +567,5 @@ internal sealed class PagesPanel
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
-    }
-
-    private static ThumbnailWrapPanel? FindWrap(DependencyObject root)
-    {
-        if (root is ThumbnailWrapPanel wrap)
-        {
-            return wrap;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var found = FindWrap(VisualTreeHelper.GetChild(root, index));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 }
