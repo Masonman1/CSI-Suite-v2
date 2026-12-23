@@ -3014,15 +3014,18 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("SelectTextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.FragmentReads > 0);
                     Assert.True(session.FragmentReads > 0);
-                    var scroll = Assert.IsType<ScrollViewer>(window.FindName("PrimaryScroll"));
-                    var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));
+                    var pane = Assert.IsType<Grid>(window.FindName("PrimaryPane"));
                     Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Visible, view.Visibility);
-                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
-                    Assert.Empty(column.Children);
+                    ViewerTestHost.Until(() => TryPaneScroll(pane) is ScrollViewer found && found.Visibility == Visibility.Visible, 30000);
+                    var scroll = PaneScroll(pane);
+                    Assert.Equal(Visibility.Collapsed, view.Visibility);
+                    Assert.Equal(Visibility.Visible, scroll.Visibility);
+                    Assert.IsType<ItemsControl>(scroll.Content);
+                    Assert.IsType<VirtualizingStackPanel>(FindPanel(scroll));
                     Assert.Equal("2", field.Text);
-                    Assert.False(session.Pages.ContainsKey(3));
+                    Assert.False(session.Pages.ContainsKey(300));
                     Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Visible, 10000);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally
@@ -3566,7 +3569,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Scrolling_pages_control_leaves_single_page_presentation()
+    public void Scrolling_pages_control_toggles_continuous_vertical_scroll()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -3588,20 +3591,30 @@ public sealed class SurfaceHostTests
                     opening.GetAwaiter().GetResult();
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
-                    var scroll = Assert.IsType<ScrollViewer>(window.FindName("PrimaryScroll"));
-                    var column = Assert.IsType<StackPanel>(window.FindName("PrimaryPages"));
+                    var pane = Assert.IsType<Grid>(window.FindName("PrimaryPane"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.Null(TryPaneScroll(pane));
                     Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Visible, view.Visibility);
-                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
-                    Assert.Empty(column.Children);
-                    Assert.Equal("1", field.Text);
-                    Assert.True(session.Pages.ContainsKey(1));
-                    Assert.False(session.Pages.ContainsKey(2));
+                    ViewerTestHost.Until(() => TryPaneScroll(pane) is ScrollViewer found && found.Visibility == Visibility.Visible && view.Visibility == Visibility.Collapsed, 10000);
+                    var scroll = PaneScroll(pane);
+                    var pages = Assert.IsType<ItemsControl>(scroll.Content);
+                    Assert.Equal(2, pages.Items.Count);
+                    var panel = Assert.IsType<VirtualizingStackPanel>(FindPanel(scroll));
+                    Assert.Equal(Orientation.Vertical, panel.Orientation);
+                    var gap = (double)window.FindResource("App.PageGap");
+                    ViewerTestHost.Until(() => pages.ItemContainerGenerator.ContainerFromIndex(0) is not null, 10000);
+                    var first = Assert.IsAssignableFrom<FrameworkElement>(pages.ItemContainerGenerator.ContainerFromIndex(0));
+                    window.UpdateLayout();
+                    Assert.True(first.ActualHeight > gap);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => field.Text == "2" && scroll.VerticalOffset > 0, 10000);
+                    Assert.True(scroll.VerticalOffset > 0);
+                    Assert.IsType<Button>(window.FindName("FirstPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => field.Text == "1" && scroll.VerticalOffset < 1, 10000);
                     Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Visible, view.Visibility);
-                    Assert.Equal(Visibility.Collapsed, scroll.Visibility);
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Visible && TryPaneScroll(pane) is null, 10000);
                     Assert.Equal("1", field.Text);
+                    Assert.True(session.Pages[1].IsRendered);
                 }
                 finally
                 {
@@ -5191,6 +5204,46 @@ public sealed class SurfaceHostTests
         var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
         var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
         ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+    }
+
+    private static ScrollViewer PaneScroll(Grid pane)
+    {
+        return TryPaneScroll(pane) ?? throw new InvalidOperationException("The pane has no continuous scroll viewer.");
+    }
+
+    private static ScrollViewer? TryPaneScroll(Grid pane)
+    {
+        foreach (UIElement child in pane.Children)
+        {
+            if (child is ScrollViewer scroll)
+            {
+                return scroll;
+            }
+        }
+
+        return null;
+    }
+
+    private static VirtualizingStackPanel FindPanel(DependencyObject root)
+    {
+        if (root is VirtualizingStackPanel panel)
+        {
+            return panel;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            try
+            {
+                return FindPanel(VisualTreeHelper.GetChild(root, index));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        throw new InvalidOperationException("The continuous host has no VirtualizingStackPanel.");
     }
 
     private static TextBox RectCloudThickness(SurfaceHostWindow window)

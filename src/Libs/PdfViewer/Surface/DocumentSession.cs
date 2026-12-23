@@ -162,6 +162,73 @@ internal sealed class DocumentSession : IDisposable
         return size;
     }
 
+    public async Task EnsureSizesAsync()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_pageCount < 1)
+        {
+            return;
+        }
+
+        var missing = new List<int>();
+        await OnUi(() =>
+        {
+            for (var page = 1; page <= _pageCount; page++)
+            {
+                if (!_sizes.ContainsKey(page))
+                {
+                    missing.Add(page);
+                }
+            }
+        }).ConfigureAwait(true);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        var measured = await OnSta(() =>
+        {
+            var sizes = new Dictionary<int, Size>();
+            foreach (var page in missing)
+            {
+                var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
+                sizes[page] = new Size(geometry.PixelWidth, geometry.PixelHeight);
+            }
+
+            return sizes;
+        }).ConfigureAwait(true);
+
+        await OnUi(() =>
+        {
+            foreach (var pair in measured)
+            {
+                _sizes[pair.Key] = pair.Value;
+            }
+        }).ConfigureAwait(true);
+    }
+
+    public async Task<PageClipImage> EnsureClipAsync(int page, Rect clip, double dpi, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (page < 1 || page > _pageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        var pdf = _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        await EnsureSizesAsync().ConfigureAwait(true);
+        var rendered = await Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return PageBitmap.RenderClip(pdf, page, dpi, clip);
+            },
+            cancellationToken).ConfigureAwait(true);
+        await OnUi(() => { }).ConfigureAwait(true);
+        return new PageClipImage(page, rendered.Image, rendered.Clip);
+    }
+
     public PageSurface Page(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

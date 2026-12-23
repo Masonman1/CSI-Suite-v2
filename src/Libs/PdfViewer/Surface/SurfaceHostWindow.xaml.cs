@@ -402,12 +402,24 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        if (_focus.View.Mode == DocumentViewMode.Continuous)
+        {
+            _focus.SetMode(session, DocumentViewMode.SinglePage);
+        }
+
         _focus.ShowFitted(session);
-        _focus?.FocusPage();
+        _focus.FocusPage();
     }
 
     private void OnScrollingPages(object sender, RoutedEventArgs e)
     {
+        if (_focus?.Session is not DocumentSession)
+        {
+            return;
+        }
+
+        _focus.ToggleMode();
+        _focus.FocusPage();
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)
@@ -479,6 +491,10 @@ public partial class SurfaceHostWindow : Window
     {
         EnsureThumbs();
         ApplyPageOrder();
+        if (_focus?.Session is DocumentSession ordered && _focus.View.Mode == DocumentViewMode.Continuous)
+        {
+            _focus.SetMode(ordered, DocumentViewMode.Continuous);
+        }
         _refreshing = true;
         FillBookmarks();
         _refreshing = false;
@@ -503,7 +519,12 @@ public partial class SurfaceHostWindow : Window
 
     private void ShowPage(int page)
     {
-        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount || page == _pageNumber)
+        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount)
+        {
+            return;
+        }
+
+        if (page == _pageNumber && _focus?.View.Mode != DocumentViewMode.Continuous)
         {
             return;
         }

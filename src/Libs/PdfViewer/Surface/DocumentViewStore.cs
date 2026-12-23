@@ -54,7 +54,18 @@ internal static class DocumentViewStore
             }
         }
 
-        view.Load(record.Page, record.Zoom, new Point(record.CenterX, record.CenterY), pages);
+        var mode = record.Mode == (int)DocumentViewMode.Continuous
+            ? DocumentViewMode.Continuous
+            : DocumentViewMode.SinglePage;
+        view.Load(
+            record.Page,
+            record.Zoom,
+            new Point(record.CenterX, record.CenterY),
+            pages,
+            mode,
+            record.Offset,
+            record.AnchorPage,
+            record.AnchorOffset);
     }
 
     public static Task SaveAsync(
@@ -86,6 +97,10 @@ internal static class DocumentViewStore
             Zoom = view.Zoom,
             CenterX = view.Center.X,
             CenterY = view.Center.Y,
+            Mode = (int)view.Mode,
+            Offset = view.Offset,
+            AnchorPage = view.AnchorPage,
+            AnchorOffset = view.AnchorOffset,
             Pages = storedPages
         };
         return store.SaveAsync(Key(pane, session), JsonSerializer.Serialize(record), cancellationToken);
@@ -100,6 +115,14 @@ internal static class DocumentViewStore
         public double CenterX { get; set; }
 
         public double CenterY { get; set; }
+
+        public int Mode { get; set; }
+
+        public double Offset { get; set; }
+
+        public int AnchorPage { get; set; }
+
+        public double AnchorOffset { get; set; }
 
         public StoredPage[]? Pages { get; set; }
     }

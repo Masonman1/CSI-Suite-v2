@@ -12,6 +12,14 @@ internal sealed class DocumentViewState
 
     public Point Center { get; private set; }
 
+    public DocumentViewMode Mode { get; private set; }
+
+    public double Offset { get; private set; }
+
+    public int AnchorPage { get; private set; }
+
+    public double AnchorOffset { get; private set; }
+
     public bool TryGet(int page, out PageViewState state)
     {
         return _pages.TryGetValue(page, out state);
@@ -30,6 +38,21 @@ internal sealed class DocumentViewState
         Page = page;
     }
 
+    public void SetMode(DocumentViewMode mode)
+    {
+        Mode = mode;
+    }
+
+    public void WriteContinuous(int page, double zoom, double offset, int anchorPage, double anchorOffset)
+    {
+        Page = page;
+        Zoom = zoom;
+        Offset = offset;
+        AnchorPage = anchorPage;
+        AnchorOffset = anchorOffset;
+        Mode = DocumentViewMode.Continuous;
+    }
+
     public IReadOnlyList<PageViewState> Snapshot()
     {
         var pages = new PageViewState[_pages.Count];
@@ -43,7 +66,15 @@ internal sealed class DocumentViewState
         return pages;
     }
 
-    public void Load(int page, double zoom, Point center, IReadOnlyList<PageViewState> pages)
+    public void Load(
+        int page,
+        double zoom,
+        Point center,
+        IReadOnlyList<PageViewState> pages,
+        DocumentViewMode mode = DocumentViewMode.SinglePage,
+        double offset = 0,
+        int anchorPage = 0,
+        double anchorOffset = 0)
     {
         ArgumentNullException.ThrowIfNull(pages);
         Clear();
@@ -55,6 +86,10 @@ internal sealed class DocumentViewState
         Page = page;
         Zoom = zoom;
         Center = center;
+        Mode = mode;
+        Offset = offset;
+        AnchorPage = anchorPage;
+        AnchorOffset = anchorOffset;
     }
 
     public void Clear()
@@ -63,5 +98,9 @@ internal sealed class DocumentViewState
         Page = 0;
         Zoom = 0;
         Center = default;
+        Mode = DocumentViewMode.SinglePage;
+        Offset = 0;
+        AnchorPage = 0;
+        AnchorOffset = 0;
     }
 }

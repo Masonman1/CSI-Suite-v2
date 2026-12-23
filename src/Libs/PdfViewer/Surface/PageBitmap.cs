@@ -23,6 +23,35 @@ internal static class PageBitmap
             throw new ArgumentOutOfRangeException(nameof(dpi));
         }
 
+        var rendered = RenderCore(pdf, page, dpi, clip: null);
+        return (rendered.Image, rendered.Size);
+    }
+
+    public static (BitmapSource Image, Size Size, Rect Clip) RenderClip(byte[] pdf, int page, double dpi, Rect clip)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        if (dpi <= 0 || !double.IsFinite(dpi))
+        {
+            throw new ArgumentOutOfRangeException(nameof(dpi));
+        }
+
+        if (clip.Width <= 0 || clip.Height <= 0 || !double.IsFinite(clip.X) || !double.IsFinite(clip.Y)
+            || !double.IsFinite(clip.Width) || !double.IsFinite(clip.Height))
+        {
+            throw new ArgumentOutOfRangeException(nameof(clip));
+        }
+
+        var rendered = RenderCore(pdf, page, dpi, clip);
+        return rendered;
+    }
+
+    private static (BitmapSource Image, Size Size, Rect Clip) RenderCore(byte[] pdf, int page, double dpi, Rect? clip)
+    {
         lock (Gate)
         {
             using var document = PdfMemDocument.Open(pdf);
@@ -36,9 +65,25 @@ internal static class PageBitmap
             {
                 var widthPoints = fpdfview.FPDF_GetPageWidthF(loaded);
                 var heightPoints = fpdfview.FPDF_GetPageHeightF(loaded);
-                var scale = dpi / PdfUnits.PointsPerInch;
-                var pixelWidth = Math.Max(1, (int)Math.Ceiling(widthPoints * scale));
-                var pixelHeight = Math.Max(1, (int)Math.Ceiling(heightPoints * scale));
+                var size = new Size(PdfUnits.ToDips(widthPoints), PdfUnits.ToDips(heightPoints));
+                var area = clip ?? new Rect(size);
+                var scale = dpi / PdfUnits.DipPerInch;
+                var fullWidth = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
+                var fullHeight = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
+                var startX = Math.Max(0, (int)Math.Floor(area.X * scale));
+                var startY = Math.Max(0, (int)Math.Floor(area.Y * scale));
+                var pixelWidth = Math.Max(1, (int)Math.Ceiling(area.Width * scale));
+                var pixelHeight = Math.Max(1, (int)Math.Ceiling(area.Height * scale));
+                if (startX + pixelWidth > fullWidth)
+                {
+                    pixelWidth = Math.Max(1, fullWidth - startX);
+                }
+
+                if (startY + pixelHeight > fullHeight)
+                {
+                    pixelHeight = Math.Max(1, fullHeight - startY);
+                }
+
                 var bitmap = fpdfview.FPDFBitmapCreate(pixelWidth, pixelHeight, 1);
                 if (bitmap is null)
                 {
@@ -48,7 +93,7 @@ internal static class PageBitmap
                 try
                 {
                     fpdfview.FPDFBitmapFillRect(bitmap, 0, 0, pixelWidth, pixelHeight, 0xFFFFFFFF);
-                    fpdfview.FPDF_RenderPageBitmap(bitmap, loaded, 0, 0, pixelWidth, pixelHeight, 0, 0);
+                    fpdfview.FPDF_RenderPageBitmap(bitmap, loaded, -startX, -startY, fullWidth, fullHeight, 0, 0);
                     var stride = fpdfview.FPDFBitmapGetStride(bitmap);
                     var buffer = fpdfview.FPDFBitmapGetBuffer(bitmap);
                     var pixels = new byte[stride * pixelHeight];
@@ -63,7 +108,8 @@ internal static class PageBitmap
                         pixels,
                         stride);
                     image.Freeze();
-                    return (image, new Size(PdfUnits.ToDips(widthPoints), PdfUnits.ToDips(heightPoints)));
+                    var drawn = new Rect(startX / scale, startY / scale, pixelWidth / scale, pixelHeight / scale);
+                    return (image, size, drawn);
                 }
                 finally
                 {

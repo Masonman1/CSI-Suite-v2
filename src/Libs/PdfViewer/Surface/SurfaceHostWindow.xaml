@@ -724,13 +724,6 @@
                 <Grid x:Name="DocumentGrid">
                     <Grid x:Name="PrimaryPane">
                         <local:SurfacePageView x:Name="PageView" />
-                        <ScrollViewer x:Name="PrimaryScroll"
-                                      Visibility="Collapsed"
-                                      HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Auto"
-                                      Background="{StaticResource App.DocumentBackground}">
-                            <StackPanel x:Name="PrimaryPages" />
-                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </Border>
