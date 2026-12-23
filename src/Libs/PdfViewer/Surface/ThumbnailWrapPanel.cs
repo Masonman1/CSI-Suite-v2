@@ -36,6 +36,10 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
     private Point _offset;
     private ScrollViewer? _owner;
     private int _columns = ThumbnailReflow.MinColumns;
+    private double _originX;
+    private double _slotWidth;
+    private double _slotHeight;
+    private double _gap;
 
     public ThumbnailWrapPanel()
     {
@@ -212,6 +216,9 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         var viewportWidth = ViewportConstraint(availableSize.Width, _viewport.Width, slotWidth);
         var viewportHeight = ViewportConstraint(availableSize.Height, _viewport.Height, slotHeight);
         var gap = Gap();
+        _slotWidth = slotWidth;
+        _slotHeight = slotHeight;
+        _gap = gap;
         _columns = ThumbnailReflow.Columns(viewportWidth, slotWidth, gap, MaxColumnCount());
         var count = items.Items.Count;
         var rows = count == 0 ? 0 : (count + _columns - 1) / _columns;
@@ -238,6 +245,10 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         var slotHeight = ItemHeight;
         var gap = Gap();
         var originX = Math.Max(0, (finalSize.Width - ContentWidth(_columns, slotWidth, gap)) / 2);
+        _originX = originX;
+        _slotWidth = slotWidth;
+        _slotHeight = slotHeight;
+        _gap = gap;
         for (var childIndex = 0; childIndex < InternalChildren.Count; childIndex++)
         {
             var child = InternalChildren[childIndex];
@@ -255,6 +266,22 @@ public sealed class ThumbnailWrapPanel : VirtualizingPanel, IScrollInfo
         }
 
         return finalSize;
+    }
+
+    internal ThumbnailLayout ReadLayout()
+    {
+        var items = ItemsControl.GetItemsOwner(this);
+        var count = items?.Items.Count ?? 0;
+        var columns = _columns < ThumbnailReflow.MinColumns ? ThumbnailReflow.MinColumns : _columns;
+        return new ThumbnailLayout(
+            columns,
+            count,
+            _slotWidth,
+            _slotHeight,
+            _gap,
+            _originX,
+            HorizontalOffset,
+            VerticalOffset);
     }
 
     protected override void BringIndexIntoView(int index)

@@ -22,6 +22,7 @@ internal sealed class DocumentSession : IDisposable
     private readonly StaScheduler _sta = new();
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly ThumbnailQueue _thumbnails = new(Dispatcher.CurrentDispatcher);
+    private readonly PageOrder _order = new();
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
@@ -32,6 +33,27 @@ internal sealed class DocumentSession : IDisposable
     public string? Path => _path;
 
     public int PageCount => _pageCount;
+
+    public int IdentityAt(int index)
+    {
+        return _order.IdentityAt(index);
+    }
+
+    public int IndexOf(int identity)
+    {
+        return _order.IndexOf(identity);
+    }
+
+    public bool TryStep(int identity, int delta, out int next)
+    {
+        return _order.TryStep(identity, delta, out next);
+    }
+
+    public bool MovePage(int sourceIndex, int insertionIndex)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _order.Move(sourceIndex, insertionIndex);
+    }
 
     public IReadOnlyDictionary<int, PageSurface> Pages => _pages;
 
@@ -102,6 +124,7 @@ internal sealed class DocumentSession : IDisposable
         _rendering.Clear();
         _markup.Clear();
         Views.Clear();
+        _order.Clear();
         Bookmarks = [];
         _path = null;
         _pdf = null;
@@ -130,6 +153,7 @@ internal sealed class DocumentSession : IDisposable
             _path = path;
             _pdf = opened.pdf;
             _pageCount = opened.count;
+            _order.Reset(opened.count);
             Bookmarks = opened.bookmarks;
             if (opened.count > 0)
             {
@@ -273,6 +297,7 @@ internal sealed class DocumentSession : IDisposable
         _used.Clear();
         _rendering.Clear();
         Views.Clear();
+        _order.Clear();
         Bookmarks = [];
         _path = null;
         _pdf = null;

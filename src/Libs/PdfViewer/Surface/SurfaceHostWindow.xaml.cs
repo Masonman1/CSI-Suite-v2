@@ -37,6 +37,7 @@ public partial class SurfaceHostWindow : Window
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
     private PageThumbnail[] _thumbs = [];
+    private PagesPanel? _pages;
     private int _pageNumber;
     private double _paneWidth;
     private double _splitRatio;
@@ -53,6 +54,8 @@ public partial class SurfaceHostWindow : Window
 
     internal DocumentSession? Session => _session;
 
+    internal PagesPanel? Pages => _pages;
+
     public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
     {
         ArgumentNullException.ThrowIfNull(persistence);
@@ -62,6 +65,8 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
+        _pages = new PagesPanel(PageList, this, () => _session);
+        _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
         _splitRatio = _splitters.SplitRatio;
         ApplyPaneSplitter(true);
@@ -307,27 +312,30 @@ public partial class SurfaceHostWindow : Window
     private void OnFirstPage(object sender, RoutedEventArgs e)
     {
         ExitToIdle();
-        ShowPage(FirstPage);
+        if (_session is DocumentSession session && session.PageCount >= FirstPage)
+        {
+            ShowPage(session.IdentityAt(0));
+        }
     }
 
     private void OnPreviousPage(object sender, RoutedEventArgs e)
     {
         ExitToIdle();
-        ShowPage(_pageNumber - 1);
+        StepPage(-1);
     }
 
     private void OnNextPage(object sender, RoutedEventArgs e)
     {
         ExitToIdle();
-        ShowPage(_pageNumber + 1);
+        StepPage(1);
     }
 
     private void OnLastPage(object sender, RoutedEventArgs e)
     {
         ExitToIdle();
-        if (_session is DocumentSession session)
+        if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
-            ShowPage(session.PageCount);
+            ShowPage(session.IdentityAt(session.PageCount - 1));
         }
     }
 
@@ -451,13 +459,19 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (_refreshing || PageList.SelectedItem is not PageThumbnail thumb)
+        if (_refreshing || _pages?.Dragging == true || PageList.SelectedItem is not PageThumbnail thumb)
         {
             return;
         }
 
         ExitToIdle();
         ShowPage(thumb.Number);
+    }
+
+    private void OnPagesMoved(object? sender, EventArgs e)
+    {
+        ApplyPageOrder();
+        SyncChrome();
     }
 
     private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -542,13 +556,14 @@ public partial class SurfaceHostWindow : Window
         _refreshing = true;
         PageField.Text = page.ToString(CultureInfo.InvariantCulture);
         PageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
-        if (page - FirstPage < PageList.Items.Count)
+        var selected = session.IndexOf(page);
+        if (selected >= 0 && selected < PageList.Items.Count)
         {
-            PageList.SelectedIndex = page - FirstPage;
+            PageList.SelectedIndex = selected;
         }
 
-        var hasPrevious = page > FirstPage;
-        var hasNext = page < session.PageCount;
+        var hasPrevious = selected > 0;
+        var hasNext = selected >= 0 && selected < session.PageCount - 1;
         FirstPageButton.IsEnabled = hasPrevious;
         PreviousPageButton.IsEnabled = hasPrevious;
         NextPageButton.IsEnabled = hasNext;
@@ -1333,6 +1348,37 @@ public partial class SurfaceHostWindow : Window
         return slash < 0 ? trimmed : trimmed[..slash].Trim();
     }
 
+    private void StepPage(int delta)
+    {
+        if (_session is DocumentSession session && session.TryStep(_pageNumber, delta, out var next))
+        {
+            ShowPage(next);
+        }
+    }
+
+    private void ApplyPageOrder()
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        _refreshing = true;
+        PageList.ItemsSource = OrderedThumbs(session);
+        _refreshing = false;
+    }
+
+    private PageThumbnail[] OrderedThumbs(DocumentSession session)
+    {
+        var ordered = new PageThumbnail[session.PageCount];
+        for (var index = 0; index < session.PageCount; index++)
+        {
+            ordered[index] = _thumbs[session.IdentityAt(index) - FirstPage];
+        }
+
+        return ordered;
+    }
+
     private void FillNavigation()
     {
         _refreshing = true;
@@ -1356,7 +1402,7 @@ public partial class SurfaceHostWindow : Window
 
             _thumbs = thumbs;
             session.Thumbnails.Ready += OnThumbnailReady;
-            PageList.ItemsSource = thumbs;
+            PageList.ItemsSource = OrderedThumbs(session);
             foreach (var bookmark in session.Bookmarks)
             {
                 BookmarkTree.Items.Add(CreateBookmark(bookmark));
@@ -1463,6 +1509,13 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Escape)
         {
+            if (_pages?.Dragging == true)
+            {
+                _pages.Cancel();
+                e.Handled = true;
+                return;
+            }
+
             if (!CancelPendingStroke())
             {
                 ExitToIdle();
@@ -1485,7 +1538,7 @@ public partial class SurfaceHostWindow : Window
         if (e.Key is Key.PageDown or Key.Right)
         {
             ExitToIdle();
-            ShowPage(_pageNumber + 1);
+            StepPage(1);
             e.Handled = true;
             return;
         }
@@ -1493,7 +1546,7 @@ public partial class SurfaceHostWindow : Window
         if (e.Key is Key.PageUp or Key.Left)
         {
             ExitToIdle();
-            ShowPage(_pageNumber - 1);
+            StepPage(-1);
             e.Handled = true;
         }
     }
@@ -1527,6 +1580,12 @@ public partial class SurfaceHostWindow : Window
         var bounds = WindowBounds.Read(this);
         var paneWidth = CurrentPaneWidth();
         var splitRatio = CurrentSplitRatio();
+        if (_pages is not null)
+        {
+            _pages.Moved -= OnPagesMoved;
+            _pages.Cancel();
+        }
+
         DetachThumbnails();
         _session?.Dispose();
         _session = null;

@@ -1,0 +1,451 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace PdfViewer.Surface;
+
+internal sealed class PagesPanel
+{
+    private readonly ListBox _list;
+    private readonly Window _window;
+    private readonly Func<DocumentSession?> _session;
+    private readonly Popup _ghost;
+    private readonly Border _ghostFrame;
+    private readonly Image _ghostImage;
+    private ThumbnailInsertBar? _bar;
+    private Point _origin;
+    private int _source = -1;
+    private int _selected = -1;
+    private int _insertion = -1;
+    private bool _pressed;
+    private bool _dragging;
+    private ListBoxItem? _sourceItem;
+    private double _sourceOpacity = 1;
+
+    public PagesPanel(ListBox list, Window window, Func<DocumentSession?> session)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(session);
+        _list = list;
+        _window = window;
+        _session = session;
+        _ghostImage = new Image { Stretch = Stretch.Uniform };
+        _ghostFrame = new Border
+        {
+            Child = _ghostImage,
+            Opacity = ThemeOpacity("App.ThumbGhostOpacity"),
+            IsHitTestVisible = false
+        };
+        _ghost = new Popup
+        {
+            AllowsTransparency = true,
+            Placement = PlacementMode.Relative,
+            PlacementTarget = _window,
+            IsHitTestVisible = false,
+            Child = _ghostFrame
+        };
+        _list.PreviewMouseLeftButtonDown += OnPointerDown;
+        _list.PreviewMouseMove += OnPointerMove;
+        _list.PreviewMouseLeftButtonUp += OnPointerUp;
+        _list.LostMouseCapture += OnCaptureLost;
+        _window.PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    public event EventHandler? Moved;
+
+    internal bool Dragging => _dragging;
+
+    internal int InsertionIndex => _insertion;
+
+    internal Popup Ghost => _ghost;
+
+    internal ThumbnailInsertBar? Bar => _bar;
+
+    internal void PointerDown(int sourceIndex, Point point)
+    {
+        if (_session() is not DocumentSession session || sourceIndex < 0 || sourceIndex >= session.PageCount)
+        {
+            return;
+        }
+
+        _pressed = true;
+        _dragging = false;
+        _source = sourceIndex;
+        _origin = point;
+        _selected = SelectedIdentity();
+        _insertion = -1;
+    }
+
+    internal void PointerMove(Point point)
+    {
+        if (!_pressed)
+        {
+            return;
+        }
+
+        if (!_dragging)
+        {
+            if (!PastThreshold(point))
+            {
+                return;
+            }
+
+            StartDrag();
+        }
+
+        Follow(point);
+        ShowInsertion(point);
+    }
+
+    internal bool PointerUp(Point point, bool inside)
+    {
+        if (!_pressed)
+        {
+            return false;
+        }
+
+        if (_dragging && inside)
+        {
+            ShowInsertion(point);
+        }
+
+        var dragged = _dragging;
+        var source = _source;
+        var insertion = _insertion;
+        var selected = _selected;
+        Clear();
+        if (!dragged)
+        {
+            SelectSource(source);
+            return false;
+        }
+
+        RestoreSelection(selected);
+        if (!inside || _session() is not DocumentSession session)
+        {
+            return true;
+        }
+
+        if (session.MovePage(source, insertion))
+        {
+            Moved?.Invoke(this, EventArgs.Empty);
+        }
+
+        return true;
+    }
+
+    internal void Cancel()
+    {
+        if (!_pressed && !_dragging)
+        {
+            return;
+        }
+
+        var selected = _selected;
+        var dragged = _dragging;
+        Clear();
+        if (_list.IsMouseCaptured)
+        {
+            _list.ReleaseMouseCapture();
+        }
+
+        if (dragged)
+        {
+            RestoreSelection(selected);
+        }
+    }
+
+    private void OnPointerDown(object sender, MouseButtonEventArgs e)
+    {
+        var point = e.GetPosition(_list);
+        var source = SourceIndex(point);
+        if (source < 0)
+        {
+            return;
+        }
+
+        PointerDown(source, point);
+        _list.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnPointerMove(object sender, MouseEventArgs e)
+    {
+        if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        PointerMove(e.GetPosition(_list));
+        if (_dragging)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnPointerUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_pressed)
+        {
+            return;
+        }
+
+        var point = e.GetPosition(_list);
+        var dragged = PointerUp(point, Inside(point));
+        if (_list.IsMouseCaptured)
+        {
+            _list.ReleaseMouseCapture();
+        }
+
+        if (dragged)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnCaptureLost(object sender, MouseEventArgs e)
+    {
+        if (_pressed)
+        {
+            Cancel();
+        }
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !_dragging)
+        {
+            return;
+        }
+
+        Cancel();
+        e.Handled = true;
+    }
+
+    private void StartDrag()
+    {
+        _dragging = true;
+        RestoreSelection(_selected);
+        DimSource();
+        ShowGhost();
+    }
+
+    private void Follow(Point point)
+    {
+        var windowPoint = _list.TranslatePoint(point, _window);
+        _ghost.HorizontalOffset = windowPoint.X - (_ghostFrame.Width / 2);
+        _ghost.VerticalOffset = windowPoint.Y - (_ghostFrame.Height / 2);
+        _ghost.IsOpen = true;
+    }
+
+    private void ShowInsertion(Point point)
+    {
+        var wrap = FindWrap(_list);
+        if (wrap is null)
+        {
+            return;
+        }
+
+        var layout = wrap.ReadLayout();
+        _insertion = ThumbnailInsert.Index(layout, _list.TranslatePoint(point, wrap));
+        var thickness = ThemeSize("App.ThumbInsertThickness");
+        var bar = ThumbnailInsert.Bar(layout, _insertion, thickness);
+        var adorned = AdornerLayer.GetAdornerLayer(_list);
+        if (adorned is null)
+        {
+            return;
+        }
+
+        if (_bar is null)
+        {
+            _bar = new ThumbnailInsertBar(_list, ThemeBrush("App.ThumbInsert"));
+            adorned.Add(_bar);
+        }
+
+        var origin = wrap.TranslatePoint(new Point(0, 0), _list);
+        _bar.Show(new Rect(bar.X + origin.X, bar.Y + origin.Y, bar.Width, bar.Height));
+    }
+
+    private void ShowGhost()
+    {
+        var item = SourceContainer();
+        if (item is null)
+        {
+            return;
+        }
+
+        var width = item.ActualWidth;
+        var height = item.ActualHeight;
+        if (width <= 0 || height <= 0)
+        {
+            width = ThemeSize("App.ThumbWidth");
+            height = ThemeSize("App.PageRowHeight");
+        }
+
+        _ghostFrame.Width = width;
+        _ghostFrame.Height = height;
+        _ghostImage.Source = Snapshot(item, width, height);
+        _ghost.IsOpen = true;
+    }
+
+    private void DimSource()
+    {
+        _sourceItem = SourceContainer();
+        if (_sourceItem is null)
+        {
+            return;
+        }
+
+        _sourceOpacity = _sourceItem.Opacity;
+        _sourceItem.Opacity = ThemeOpacity("App.ThumbSourceOpacity");
+    }
+
+    private void Clear()
+    {
+        if (_sourceItem is not null)
+        {
+            _sourceItem.Opacity = _sourceOpacity;
+            _sourceItem = null;
+        }
+
+        _ghost.IsOpen = false;
+        _ghostImage.Source = null;
+        _bar?.Hide();
+        _pressed = false;
+        _dragging = false;
+        _source = -1;
+        _insertion = -1;
+        _selected = -1;
+    }
+
+    private void SelectSource(int source)
+    {
+        if (source < 0 || source >= _list.Items.Count)
+        {
+            return;
+        }
+
+        _list.SelectedIndex = source;
+    }
+
+    private void RestoreSelection(int identity)
+    {
+        if (identity < 1 || _session() is not DocumentSession session)
+        {
+            return;
+        }
+
+        var index = session.IndexOf(identity);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _list.SelectedIndex = index;
+    }
+
+    private int SelectedIdentity()
+    {
+        if (_list.SelectedItem is PageThumbnail thumb)
+        {
+            return thumb.Number;
+        }
+
+        return -1;
+    }
+
+    private int SourceIndex(Point point)
+    {
+        var wrap = FindWrap(_list);
+        if (wrap is null || _session() is not DocumentSession session)
+        {
+            return -1;
+        }
+
+        var layout = wrap.ReadLayout();
+        var wrapPoint = _list.TranslatePoint(point, wrap);
+        for (var index = 0; index < session.PageCount; index++)
+        {
+            if (ThumbnailInsert.Slot(layout, index).Contains(wrapPoint))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private ListBoxItem? SourceContainer()
+    {
+        if (_source < 0)
+        {
+            return null;
+        }
+
+        return _list.ItemContainerGenerator.ContainerFromIndex(_source) as ListBoxItem;
+    }
+
+    private bool PastThreshold(Point point)
+    {
+        return Math.Abs(point.X - _origin.X) >= SystemParameters.MinimumHorizontalDragDistance
+            || Math.Abs(point.Y - _origin.Y) >= SystemParameters.MinimumVerticalDragDistance;
+    }
+
+    private bool Inside(Point point)
+    {
+        return point.X >= 0 && point.Y >= 0 && point.X <= _list.ActualWidth && point.Y <= _list.ActualHeight;
+    }
+
+    private double ThemeSize(string key)
+    {
+        return (double)_list.FindResource(key);
+    }
+
+    private double ThemeOpacity(string key)
+    {
+        return (double)_list.FindResource(key);
+    }
+
+    private Brush ThemeBrush(string key)
+    {
+        return (Brush)_list.FindResource(key);
+    }
+
+    private static BitmapSource Snapshot(Visual visual, double width, double height)
+    {
+        var bitmap = new RenderTargetBitmap(
+            Math.Max(1, (int)Math.Ceiling(width)),
+            Math.Max(1, (int)Math.Ceiling(height)),
+            96,
+            96,
+            PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static ThumbnailWrapPanel? FindWrap(DependencyObject root)
+    {
+        if (root is ThumbnailWrapPanel wrap)
+        {
+            return wrap;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var found = FindWrap(VisualTreeHelper.GetChild(root, index));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+}

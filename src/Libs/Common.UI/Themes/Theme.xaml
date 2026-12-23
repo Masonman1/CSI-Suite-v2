@@ -43,6 +43,9 @@
     <sys:Double x:Key="App.ThumbColumns">3</sys:Double>
     <sys:Double x:Key="App.ThumbGap">16</sys:Double>
     <sys:Double x:Key="App.PageRowHeight">176</sys:Double>
+    <sys:Double x:Key="App.ThumbGhostOpacity">0.65</sys:Double>
+    <sys:Double x:Key="App.ThumbSourceOpacity">0.35</sys:Double>
+    <sys:Double x:Key="App.ThumbInsertThickness">4</sys:Double>
     <SolidColorBrush x:Key="App.ChromeBackground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.PaneBackground" Color="#F7F5F0" />
     <SolidColorBrush x:Key="App.DocumentBackground" Color="#E4E0D6" />
@@ -51,4 +54,5 @@
     <SolidColorBrush x:Key="App.ActiveTool" Color="#D9D3C5" />
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.ThumbPlaceholder" Color="#B4B4B4" />
+    <SolidColorBrush x:Key="App.ThumbInsert" Color="#C2410C" />
 </ResourceDictionary>
