@@ -37,7 +37,13 @@ internal sealed class DocumentTab : Border
             Height = ThemeSize("App.CloseButtonSize"),
             Margin = ThemeThickness("App.CloseButtonMargin"),
             Padding = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center
+            BorderThickness = new Thickness(0),
+            Background = ThemeBrush("App.CloseButtonBackground"),
+            Foreground = ThemeBrush("App.CloseButtonForeground"),
+            FontSize = ThemeSize("App.ChromeFontSize"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Focusable = false,
+            Template = CloseTemplate()
         };
         _close.Click += OnClose;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -87,6 +93,14 @@ internal sealed class DocumentTab : Border
     {
         Closed?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
+    }
+
+    private static ControlTemplate CloseTemplate()
+    {
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        return new ControlTemplate(typeof(Button)) { VisualTree = presenter };
     }
 
     private static string Title(DocumentSession session)

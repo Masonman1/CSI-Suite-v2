@@ -289,7 +289,11 @@ public sealed class DocumentTabHostTests
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
                     var tab = TabAt(strip, 0);
-                    Assert.NotNull(CloseButton(tab));
+                    var close = CloseButton(tab);
+                    Assert.Equal("×", close.Content);
+                    Assert.Equal(new Thickness(0), close.BorderThickness);
+                    Assert.Equal(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), Assert.IsType<SolidColorBrush>(close.Background).Color);
+                    Assert.Equal(Color.FromRgb(0x1A, 0x1A, 0x1A), Assert.IsType<SolidColorBrush>(close.Foreground).Color);
                     Assert.False(session.IsDirty);
                     Assert.Equal(Visibility.Collapsed, DirtyMark(tab).Visibility);
                     Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

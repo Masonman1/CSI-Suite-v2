@@ -55,4 +55,6 @@
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.ThumbPlaceholder" Color="#B4B4B4" />
     <SolidColorBrush x:Key="App.ThumbInsert" Color="#C2410C" />
+    <SolidColorBrush x:Key="App.CloseButtonForeground" Color="#1A1A1A" />
+    <SolidColorBrush x:Key="App.CloseButtonBackground" Color="#00FFFFFF" />
 </ResourceDictionary>
