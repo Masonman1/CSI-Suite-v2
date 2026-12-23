@@ -66,6 +66,52 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor" />
         </Style>
+        <ControlTemplate x:Key="PaneChevronStrip" TargetType="ToggleButton">
+            <Border Background="{StaticResource App.PaneBackground}"
+                    SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+            </Border>
+        </ControlTemplate>
+        <ControlTemplate x:Key="PaneExpanderTemplate" TargetType="Expander">
+            <DockPanel>
+                <ToggleButton x:Name="HeaderSite"
+                              DockPanel.Dock="Right"
+                              Width="{StaticResource App.PaneStripWidth}"
+                              Padding="0"
+                              Focusable="False"
+                              Background="{StaticResource App.PaneBackground}"
+                              Template="{StaticResource PaneChevronStrip}"
+                              IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                    <Path x:Name="PaneChevron"
+                          Width="{StaticResource App.PaneChevronSize}"
+                          Height="{StaticResource App.PaneChevronSize}"
+                          Stroke="{StaticResource App.Foreground}"
+                          StrokeThickness="1"
+                          Stretch="Uniform"
+                          SnapsToDevicePixels="True">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Data" Value="{StaticResource App.PaneChevronRight}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}"
+                                                 Value="True">
+                                        <Setter Property="Data" Value="{StaticResource App.PaneChevronLeft}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </ToggleButton>
+                <ContentPresenter x:Name="ExpandSite"
+                                  Visibility="Collapsed" />
+            </DockPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsExpanded" Value="True">
+                    <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
     </Window.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Top"
@@ -579,9 +625,11 @@
                     BorderThickness="{StaticResource App.RightRule}"
                     TextElement.FontSize="{StaticResource App.ChromeFontSize}">
                 <Expander x:Name="PaneExpander"
-                          Header="Hide"
+                          ExpandDirection="Left"
                           IsExpanded="True"
-                          Background="{StaticResource App.PaneBackground}">
+                          Background="{StaticResource App.PaneBackground}"
+                          Padding="0"
+                          Template="{StaticResource PaneExpanderTemplate}">
                     <Border x:Name="SidePane">
                         <TabControl Background="{StaticResource App.PaneBackground}" BorderThickness="0">
                             <TabItem Header="Pages">

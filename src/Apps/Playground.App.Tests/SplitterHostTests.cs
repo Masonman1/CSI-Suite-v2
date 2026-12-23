@@ -36,12 +36,18 @@ public sealed class SplitterHostTests
                     var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var width = Assert.IsType<double>(window.FindResource("App.PaneWidth"));
                     var splitterWidth = Assert.IsType<double>(window.FindResource("App.SplitterWidth"));
+                    var stripWidth = Assert.IsType<double>(window.FindResource("App.PaneStripWidth"));
+                    var header = HeaderToggle(expander);
+                    var chevron = PaneChevron(header);
 
                     Assert.True(expander.IsExpanded);
-                    Assert.Equal("Hide", expander.Header);
+                    Assert.Equal(ExpandDirection.Left, expander.ExpandDirection);
                     Assert.Same(expander, side.Parent);
                     Assert.True(side.IsVisible);
-                    Assert.NotNull(HeaderToggle(expander));
+                    Assert.True(header.IsVisible);
+                    Assert.Equal(stripWidth, header.ActualWidth);
+                    Assert.True(header.TranslatePoint(new Point(0, 0), expander).X >= side.TranslatePoint(new Point(side.ActualWidth, 0), expander).X - 1);
+                    Assert.Equal(window.FindResource("App.PaneChevronLeft"), chevron.Data);
                     Assert.Equal(Visibility.Visible, splitter.Visibility);
                     Assert.Equal(1, Grid.GetColumn(splitter));
                     Assert.Equal(2, Grid.GetColumn(Assert.IsType<Border>(VisualTreeHelper.GetParent(page))));
@@ -133,35 +139,24 @@ public sealed class SplitterHostTests
                     var side = Assert.IsType<Border>(window.FindName("SidePane"));
                     var page = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
+                    var stripWidth = Assert.IsType<double>(window.FindResource("App.PaneStripWidth"));
                     var openWidth = page.ActualWidth;
                     var paneWidth = pane.Width.Value;
                     ClickHeader(expander);
                     window.UpdateLayout();
-                    Assert.False(expander.IsExpanded);
-                    Assert.Equal("Pages", expander.Header);
-                    Assert.False(side.IsVisible);
-                    Assert.Equal(Visibility.Collapsed, splitter.Visibility);
+                    AssertCollapsed(window, expander, side, splitter, stripWidth);
                     Assert.True(page.ActualWidth > openWidth);
                     ClickHeader(expander);
                     window.UpdateLayout();
-                    Assert.True(expander.IsExpanded);
-                    Assert.Equal("Hide", expander.Header);
-                    Assert.True(side.IsVisible);
-                    Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    AssertExpanded(window, expander, side, splitter);
                     Assert.Equal(paneWidth, pane.Width.Value, 1);
                     Assert.Equal(openWidth, page.ActualWidth, 1);
                     PagesMenu(window).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     window.UpdateLayout();
-                    Assert.False(expander.IsExpanded);
-                    Assert.Equal("Pages", expander.Header);
-                    Assert.False(side.IsVisible);
-                    Assert.Equal(Visibility.Collapsed, splitter.Visibility);
+                    AssertCollapsed(window, expander, side, splitter, stripWidth);
                     PagesMenu(window).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     window.UpdateLayout();
-                    Assert.True(expander.IsExpanded);
-                    Assert.Equal("Hide", expander.Header);
-                    Assert.True(side.IsVisible);
-                    Assert.Equal(Visibility.Visible, splitter.Visibility);
+                    AssertExpanded(window, expander, side, splitter);
                     Assert.Equal(paneWidth, pane.Width.Value, 1);
                     Assert.Equal(openWidth, page.ActualWidth, 1);
                     Drag(splitter, 40, 0);
@@ -170,7 +165,7 @@ public sealed class SplitterHostTests
                     Assert.True(moved > paneWidth + 20);
                     ClickHeader(expander);
                     window.UpdateLayout();
-                    Assert.False(expander.IsExpanded);
+                    AssertCollapsed(window, expander, side, splitter, stripWidth);
                 }
                 finally
                 {
@@ -187,7 +182,6 @@ public sealed class SplitterHostTests
                     var restoredExpander = Assert.IsType<Expander>(restored.FindName("PaneExpander"));
                     var restoredPane = Assert.IsType<ColumnDefinition>(restored.FindName("PaneColumn"));
                     Assert.True(restoredExpander.IsExpanded);
-                    Assert.Equal("Hide", restoredExpander.Header);
                     Assert.Equal(moved, restoredPane.Width.Value, 1);
                 }
                 finally
@@ -306,6 +300,41 @@ public sealed class SplitterHostTests
     {
         expander.ApplyTemplate();
         return Assert.IsType<ToggleButton>(expander.Template.FindName("HeaderSite", expander));
+    }
+
+    private static System.Windows.Shapes.Path PaneChevron(ToggleButton header)
+    {
+        return Assert.IsType<System.Windows.Shapes.Path>(header.Content);
+    }
+
+    private static void AssertExpanded(
+        SurfaceHostWindow window,
+        Expander expander,
+        Border side,
+        GridSplitter splitter)
+    {
+        var header = HeaderToggle(expander);
+        Assert.True(expander.IsExpanded);
+        Assert.True(side.IsVisible);
+        Assert.True(header.IsVisible);
+        Assert.Equal(window.FindResource("App.PaneChevronLeft"), PaneChevron(header).Data);
+        Assert.Equal(Visibility.Visible, splitter.Visibility);
+    }
+
+    private static void AssertCollapsed(
+        SurfaceHostWindow window,
+        Expander expander,
+        Border side,
+        GridSplitter splitter,
+        double stripWidth)
+    {
+        var header = HeaderToggle(expander);
+        Assert.False(expander.IsExpanded);
+        Assert.False(side.IsVisible);
+        Assert.True(header.IsVisible);
+        Assert.Equal(stripWidth, header.ActualWidth);
+        Assert.Equal(window.FindResource("App.PaneChevronRight"), PaneChevron(header).Data);
+        Assert.Equal(Visibility.Collapsed, splitter.Visibility);
     }
 
     private static MenuItem PagesMenu(SurfaceHostWindow window)

@@ -450,19 +450,13 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPaneExpanded(object sender, RoutedEventArgs e)
     {
-        ApplyPaneChrome(true);
+        ApplyPaneSplitter(true);
     }
 
     private void OnPaneCollapsed(object sender, RoutedEventArgs e)
     {
         _paneWidth = PaneSplitterLayout.ReadWidth(PaneColumn, _paneWidth);
-        ApplyPaneChrome(false);
-    }
-
-    private void ApplyPaneChrome(bool open)
-    {
-        PaneExpander.Header = open ? "Hide" : "Pages";
-        ApplyPaneSplitter(open);
+        ApplyPaneSplitter(false);
     }
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
