@@ -36,7 +36,7 @@ public partial class SurfaceHostWindow : Window
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
-    private PageThumbnail[] _thumbs = [];
+    private readonly ThumbnailList _thumbs = new();
     private PagesPanel? _pages;
     private int _pageNumber;
     private double _paneWidth;
@@ -65,7 +65,7 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _pages = new PagesPanel(PageList, this, () => _session);
+        _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
         _splitRatio = _splitters.SplitRatio;
@@ -1368,26 +1368,12 @@ public partial class SurfaceHostWindow : Window
 
     private void EnsureThumbs()
     {
-        if (_session is not DocumentSession session || _thumbs.Length == session.PageCount)
+        if (_session is not DocumentSession session)
         {
             return;
         }
 
-        var thumbs = new PageThumbnail[session.PageCount];
-        var copy = Math.Min(_thumbs.Length, thumbs.Length);
-        Array.Copy(_thumbs, thumbs, copy);
-        for (var identity = copy + FirstPage; identity <= session.PageCount; identity++)
-        {
-            var thumb = new PageThumbnail(identity);
-            if (session.Thumbnails.TryGet(identity, out var image))
-            {
-                thumb.Apply(image);
-            }
-
-            thumbs[identity - FirstPage] = thumb;
-        }
-
-        _thumbs = thumbs;
+        _thumbs.Ensure(session);
     }
 
     private void ApplyPageOrder()
@@ -1398,21 +1384,8 @@ public partial class SurfaceHostWindow : Window
         }
 
         _refreshing = true;
-        PageList.ItemsSource = OrderedThumbs(session);
+        PageList.ItemsSource = _thumbs.Ordered(session);
         _refreshing = false;
-    }
-
-    private PageThumbnail[] OrderedThumbs(DocumentSession session)
-    {
-        var ordered = new PageThumbnail[session.PageCount];
-        for (var index = 0; index < session.PageCount; index++)
-        {
-            var thumb = _thumbs[session.IdentityAt(index) - FirstPage];
-            thumb.Renumber(index + FirstPage);
-            ordered[index] = thumb;
-        }
-
-        return ordered;
     }
 
     private void FillNavigation()
@@ -1421,24 +1394,12 @@ public partial class SurfaceHostWindow : Window
         DetachThumbnails();
         PageList.ItemsSource = null;
         BookmarkTree.Items.Clear();
-        _thumbs = [];
+        _thumbs.Clear();
         if (_session is DocumentSession session)
         {
-            var thumbs = new PageThumbnail[session.PageCount];
-            for (var number = FirstPage; number <= session.PageCount; number++)
-            {
-                var thumb = new PageThumbnail(number);
-                if (session.Thumbnails.TryGet(number, out var image))
-                {
-                    thumb.Apply(image);
-                }
-
-                thumbs[number - FirstPage] = thumb;
-            }
-
-            _thumbs = thumbs;
+            _thumbs.Reset(session);
             session.Thumbnails.Ready += OnThumbnailReady;
-            PageList.ItemsSource = OrderedThumbs(session);
+            PageList.ItemsSource = _thumbs.Ordered(session);
             FillBookmarks();
         }
 
@@ -1474,12 +1435,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        if (e.Page < FirstPage || e.Page - FirstPage >= _thumbs.Length)
-        {
-            return;
-        }
-
-        _thumbs[e.Page - FirstPage].Apply(e.Image);
+        _thumbs.Apply(e.Page, e.Image);
     }
 
     private TreeViewItem CreateBookmark(PdfBookmark bookmark)
@@ -1634,6 +1590,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         DetachThumbnails();
+        _thumbs.Clear();
         _session?.Dispose();
         _session = null;
         _placementSaved = SaveCloseAsync(bounds, paneWidth, splitRatio);

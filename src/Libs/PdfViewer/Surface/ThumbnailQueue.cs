@@ -66,9 +66,10 @@ internal sealed class ThumbnailQueue : IDisposable
         }
 
         var cancel = new CancellationTokenSource();
+        var token = cancel.Token;
         _cancel = cancel;
         _pause = pause;
-        var thread = new Thread(() => Run(pdf, pageCount, cancel.Token))
+        var thread = new Thread(() => Run(pdf, pageCount, token))
         {
             IsBackground = true,
             Name = "PdfViewer.Thumbnails",
@@ -79,8 +80,15 @@ internal sealed class ThumbnailQueue : IDisposable
 
     public void Cancel()
     {
-        _cancel?.Cancel();
+        var cancel = _cancel;
         _cancel = null;
+        if (cancel is null)
+        {
+            return;
+        }
+
+        cancel.Cancel();
+        cancel.Dispose();
     }
 
     public void Dispose()
@@ -106,14 +114,19 @@ internal sealed class ThumbnailQueue : IDisposable
         {
             RenderPages(pdf, pageCount, cancellationToken);
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
             return;
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException) when (Stopped())
         {
             return;
         }
+    }
+
+    private bool Stopped()
+    {
+        return _disposed || _dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished;
     }
 
     private void RenderPages(byte[] pdf, int pageCount, CancellationToken cancellationToken)

@@ -188,6 +188,92 @@ public sealed class ThumbnailQueueTests
     }
 
     [Fact]
+    public void Run_returns_when_the_token_is_already_cancelled()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                using var cancel = new CancellationTokenSource();
+                cancel.Cancel();
+                queue.Run(pdf, 1, cancel.Token);
+                Assert.False(queue.TryGet(1, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Run_surfaces_a_render_fault()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                var fault = Assert.Throws<InvalidOperationException>(() => queue.Run(pdf, 2, CancellationToken.None));
+                Assert.Equal(PdfPageRenderer.NoDocument, fault.Message);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cancel_disposes_the_token_source_and_a_later_start_still_renders()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                queue.Start(pdf, 1);
+                queue.Cancel();
+                queue.Cancel();
+                BitmapSource? snapshot = null;
+                queue.Ready += (_, e) => snapshot = e.Image;
+                queue.Start(pdf, 1);
+                ViewerTestHost.Until(() => snapshot is not null, 10000);
+                Assert.True(queue.TryGet(1, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Close_cancels_the_queue_cleanly()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

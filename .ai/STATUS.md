@@ -1,4 +1,4 @@
-Last completed: Add drag-to-reorder of pages and drag-and-drop of external PDF files into the pages panel, both using the same insertion line.
-Next allowed: stay on rewrite/viewer-surface for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/PageReorderHostTests.cs, src/Libs/PdfViewer.Tests/PageInsertTests.cs, src/Libs/PdfViewer.Tests/PageOrderTests.cs, src/Libs/PdfViewer/BookmarkDestinations.cs, src/Libs/PdfViewer/PdfPageImport.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageOrder.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs
+Last completed: Clean the three medium findings: surface thumbnail render faults, report pages-panel errors without a host cast, and move thumbnail-list ownership out of the host.
+Next allowed: tabs work on rewrite/viewer-surface; do not merge.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/PagesPanelTests.cs, src/Libs/PdfViewer.Tests/ThumbnailListTests.cs, src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ThumbnailList.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs
 Deviation: none

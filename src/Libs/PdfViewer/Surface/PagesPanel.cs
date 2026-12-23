@@ -14,6 +14,7 @@ internal sealed class PagesPanel
     private readonly ListBox _list;
     private readonly Window _window;
     private readonly Func<DocumentSession?> _session;
+    private readonly Action<string> _report;
     private readonly Popup _ghost;
     private readonly Border _ghostFrame;
     private readonly Image _ghostImage;
@@ -28,14 +29,16 @@ internal sealed class PagesPanel
     private ListBoxItem? _sourceItem;
     private double _sourceOpacity = 1;
 
-    public PagesPanel(ListBox list, Window window, Func<DocumentSession?> session)
+    public PagesPanel(ListBox list, Window window, Func<DocumentSession?> session, Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(report);
         _list = list;
         _window = window;
         _session = session;
+        _report = report;
         _ghostImage = new Image { Stretch = Stretch.Uniform };
         _ghostFrame = new Border
         {
@@ -441,10 +444,7 @@ internal sealed class PagesPanel
 
     private void Report(string message)
     {
-        if (_window is SurfaceHostWindow host)
-        {
-            host.Report(message);
-        }
+        _report(message);
     }
 
     private static bool SinglePdf(IReadOnlyList<string> files)
