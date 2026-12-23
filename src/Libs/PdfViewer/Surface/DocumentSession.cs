@@ -23,16 +23,22 @@ internal sealed class DocumentSession : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly ThumbnailQueue _thumbnails = new(Dispatcher.CurrentDispatcher);
     private readonly PageOrder _order = new();
+    private readonly HashSet<MarkupLayer> _watched = [];
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
     private int _renderingPages;
+    private bool _placed;
     private bool _disposed;
 
     public string? Path => _path;
 
     public int PageCount => _pageCount;
+
+    public bool IsDirty { get; private set; }
+
+    public event EventHandler? DirtyChanged;
 
     public int IdentityAt(int index)
     {
@@ -59,6 +65,7 @@ internal sealed class DocumentSession : IDisposable
         }
 
         Bookmarks = BookmarkDestinations.Remap(Bookmarks, previous, _order);
+        MarkDirty();
         return true;
     }
 
@@ -102,6 +109,7 @@ internal sealed class DocumentSession : IDisposable
             _pageCount += imported.count;
             Bookmarks = BookmarkDestinations.Insert(Bookmarks, imported.bookmarks, insertionIndex, imported.count);
             _thumbnails.Continue(imported.merged, _pageCount, PageRenderBusy);
+            MarkDirty();
         }).ConfigureAwait(true);
         return true;
     }
@@ -153,6 +161,7 @@ internal sealed class DocumentSession : IDisposable
         if (!_pages.TryGetValue(page, out var surface))
         {
             surface = page == 1 ? new PageSurface(_markup) : new PageSurface();
+            Watch(surface.Layer);
             _pages.Add(page, surface);
             ApplyPending(page, surface);
         }
@@ -180,6 +189,7 @@ internal sealed class DocumentSession : IDisposable
         _path = null;
         _pdf = null;
         _pageCount = 0;
+        ClearDirty();
 
         var opened = await OnSta(() =>
         {
@@ -334,7 +344,22 @@ internal sealed class DocumentSession : IDisposable
             _vector.Open(saved);
             return saved;
         }).ConfigureAwait(true);
-        await OnUi(() => { _pdf = written; }).ConfigureAwait(true);
+        await OnUi(() =>
+        {
+            _pdf = written;
+            ClearDirty();
+        }).ConfigureAwait(true);
+    }
+
+    public void MarkDirty()
+    {
+        if (_disposed || IsDirty)
+        {
+            return;
+        }
+
+        IsDirty = true;
+        DirtyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()
@@ -359,6 +384,13 @@ internal sealed class DocumentSession : IDisposable
         _path = null;
         _pdf = null;
         _pageCount = 0;
+        foreach (var layer in _watched)
+        {
+            layer.Changed -= OnMarkupChanged;
+        }
+
+        _watched.Clear();
+        ClearDirty();
         _sta.Run(() =>
         {
             _vector.Dispose();
@@ -676,12 +708,51 @@ internal sealed class DocumentSession : IDisposable
             return;
         }
 
-        foreach (var item in items)
+        _placed = true;
+        try
         {
-            surface.Layer.Add(item);
+            foreach (var item in items)
+            {
+                surface.Layer.Add(item);
+            }
+
+            surface.Layer.Rebuild();
+            _pending.Remove(page);
+        }
+        finally
+        {
+            _placed = false;
+        }
+    }
+
+    private void Watch(MarkupLayer layer)
+    {
+        if (!_watched.Add(layer))
+        {
+            return;
         }
 
-        surface.Layer.Rebuild();
-        _pending.Remove(page);
+        layer.Changed += OnMarkupChanged;
+    }
+
+    private void OnMarkupChanged(object? sender, EventArgs e)
+    {
+        if (_placed)
+        {
+            return;
+        }
+
+        MarkDirty();
+    }
+
+    private void ClearDirty()
+    {
+        if (!IsDirty)
+        {
+            return;
+        }
+
+        IsDirty = false;
+        DirtyChanged?.Invoke(this, EventArgs.Empty);
     }
 }

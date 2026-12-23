@@ -1,4 +1,4 @@
-Last completed: Clean the three medium findings: surface thumbnail render faults, report pages-panel errors without a host cast, and move thumbnail-list ownership out of the host.
-Next allowed: tabs work on rewrite/viewer-surface; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/PagesPanelTests.cs, src/Libs/PdfViewer.Tests/ThumbnailListTests.cs, src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ThumbnailList.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs
+Last completed: Add multi-document tabs so each pane has its own tab strip.
+Next allowed: await the next packet on rewrite/viewer-surface; do not merge.
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App.Tests/ViewStateHostTests.cs, src/Libs/PdfViewer.Tests/DocumentDirtyTests.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentSessions.cs, src/Libs/PdfViewer/Surface/DocumentTab.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/MarkupLayer.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none

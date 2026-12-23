@@ -896,7 +896,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     Assert.Equal(3, grid.Children.Count);
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
                     Activate(view);
@@ -3175,7 +3175,7 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
-    public void Opening_another_document_replaces_the_thumbnail_list()
+    public void Opening_another_document_adds_a_tab_and_shows_the_new_thumbnail_list()
     {
         var settings = TempFiles.NewPath();
         var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -3203,6 +3203,7 @@ public sealed class SurfaceHostTests
                     var list = Assert.IsType<ListBox>(window.FindName("PageList"));
                     Assert.Equal(3, list.Items.Count);
                     ViewerTestHost.Until(() => Assert.IsType<PageThumbnail>(list.Items[0]).HasImage, 10000);
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
                     var again = window.OpenDocumentAsync(second);
                     ViewerTestHost.Until(() => again.IsCompleted, 10000);
                     again.GetAwaiter().GetResult();
@@ -3212,6 +3213,11 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => thumb.HasImage, 10000);
                     Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    Assert.NotSame(firstSession, window.Session);
+                    Assert.Equal(3, firstSession.PageCount);
+                    var pane = Assert.IsType<Grid>(window.FindName("PrimaryPane"));
+                    var tabs = Assert.Single(pane.Children.OfType<PdfViewer.DocumentTabStrip>());
+                    Assert.Equal(2, tabs.Count);
                 }
                 finally
                 {
@@ -3533,7 +3539,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(3, grid.Children.Count);
                     Assert.Equal(3, grid.ColumnDefinitions.Count);
                     var second = Assert.IsType<Grid>(grid.Children[1]);
-                    Assert.IsType<SurfacePageView>(second.Children[0]);
+                    ViewerTestHost.PaneView(second);
                     horizontal.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(3, grid.RowDefinitions.Count);
                     Assert.Empty(grid.ColumnDefinitions);
@@ -4290,7 +4296,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(3, grid.Children.Count);
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
@@ -4566,7 +4572,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(3, grid.Children.Count);
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
@@ -4842,7 +4848,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(3, grid.Children.Count);
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);
@@ -5128,7 +5134,7 @@ public sealed class SurfaceHostTests
 
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(3, grid.Children.Count);
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && second.RenderSize.Width > 0);

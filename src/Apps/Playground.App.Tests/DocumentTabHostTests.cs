@@ -1,0 +1,462 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Common.Core;
+using PdfLibrary.Builder;
+using PdfViewer;
+using PdfViewer.Surface;
+using PdfViewer.Tests;
+using Xunit;
+
+namespace Playground.App.Tests;
+
+public sealed class DocumentTabHostTests
+{
+    [Fact]
+    public void Single_pane_lists_every_open_document_and_clicking_a_tab_shows_that_document()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.NotSame(firstSession, secondSession);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    Assert.Equal(2, strip.Count);
+                    Assert.Same(secondSession, strip.SessionAt(1));
+                    ClickTab(strip, 0);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    ClickTab(strip, 1);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, secondSession));
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Split_gives_each_pane_a_tab_strip_and_the_new_pane_shows_the_active_page()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    Open(window, second);
+                    ClickTab(Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))), 0);
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    Assert.Equal(2, Strip(primary).Count);
+                    Assert.Equal(2, Strip(other).Count);
+                    var secondView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => secondView.RenderSize.Width > 0 && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Same(firstSession, window.Session);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Clicking_a_tab_rebinds_only_that_pane()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    var otherView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages[1].IsRendered);
+                    var otherZoom = otherView.Zoom();
+                    ClickTab(Strip(primary), 0);
+                    ViewerTestHost.Until(() => firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.Equal(otherZoom, otherView.Zoom());
+                    Assert.True(secondSession.Pages[1].IsRendered);
+                    Assert.Same(secondSession, Strip(other).SessionAt(1));
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Opening_a_document_while_split_adds_a_tab_to_every_pane_and_binds_only_the_focused_pane()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    Assert.Equal(3, grid.Children.Count);
+                    var primaryView = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    ViewerTestHost.Until(() => primaryView.RenderSize.Width > 0 && firstSession.Pages[1].IsRendered);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.Equal(3, grid.Children.Count);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[0])).Count);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[1])).Count);
+                    Assert.Same(secondSession, window.Session);
+                    Assert.True(firstSession.Pages[1].IsRendered);
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Closing_a_tab_unbinds_that_pane_and_closes_the_session_when_no_tab_references_it()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    ClickTab(Strip(primary), 0);
+                    ViewerTestHost.Until(() => firstSession.Pages[1].IsRendered);
+                    CloseTab(Strip(other), 1);
+                    Assert.Equal(1, Strip(other).Count);
+                    Assert.Equal(2, Strip(primary).Count);
+                    Assert.Same(secondSession.Path, secondSession.Path);
+                    Assert.Equal(1, secondSession.PageCount);
+                    CloseTab(Strip(primary), 1);
+                    ViewerTestHost.Until(() => Strip(primary).Count == 1);
+                    Assert.Equal(1, Strip(primary).Count);
+                    Assert.Equal(1, Strip(other).Count);
+                    Assert.Null(secondSession.Path);
+                    Assert.Equal(0, secondSession.PageCount);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Closing_the_final_tab_shows_the_empty_state()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, path);
+                try
+                {
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    Assert.Equal(1, strip.Count);
+                    CloseTab(strip, 0);
+                    ViewerTestHost.Until(() => window.Session is null && strip.Count == 0);
+                    Assert.Null(window.Session);
+                    Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Empty(Assert.IsType<ListBox>(window.FindName("PageList")).Items);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Dirty_indicator_and_close_button_appear_on_each_tab()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, path);
+                try
+                {
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    var tab = TabAt(strip, 0);
+                    Assert.NotNull(CloseButton(tab));
+                    Assert.False(session.IsDirty);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(tab).Visibility);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(80, 90)));
+                    view.Release(ViewPoint(view, new Point(140, 130)));
+                    ViewerTestHost.Until(() => session.IsDirty && session.Pages[1].Layer.Items.Count == 1);
+                    Assert.Equal(Visibility.Visible, DirtyMark(tab).Visibility);
+                    Assert.IsType<MenuItem>(window.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    ViewerTestHost.Until(() => !session.IsDirty);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(tab).Visibility);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Tab_switch_restores_that_pane_view_state_for_the_document()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Views.TryGet(1, out _));
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
+                    view.ZoomIn();
+                    var zoom = view.Zoom();
+                    var center = view.Center();
+                    Open(window, second);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    ClickTab(strip, 0);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    ViewerTestHost.Until(() => Math.Abs(view.Zoom() - zoom) < 0.001);
+                    Assert.Equal(zoom, view.Zoom());
+                    Assert.Equal(center.X, view.Center().X, 3);
+                    Assert.Equal(center.Y, view.Center().Y, 3);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    private static SurfaceHostWindow OpenHost(string settings, string path)
+    {
+        var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+        window.Show();
+        WaitForSelect(window);
+        Open(window, path);
+        return window;
+    }
+
+    private static void Open(SurfaceHostWindow window, string path)
+    {
+        var opening = window.OpenDocumentAsync(path);
+        ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+        opening.GetAwaiter().GetResult();
+    }
+
+    private static void Close(SurfaceHostWindow window)
+    {
+        window.Close();
+        ViewerTestHost.Await(window.PlacementSaved);
+    }
+
+    private static DocumentTabStrip Strip(Grid pane)
+    {
+        return Assert.Single(pane.Children.OfType<DocumentTabStrip>());
+    }
+
+    private static DocumentTab TabAt(DocumentTabStrip strip, int index)
+    {
+        var tabs = Assert.IsType<StackPanel>(strip.Child);
+        return Assert.IsType<DocumentTab>(tabs.Children[index]);
+    }
+
+    private static void ClickTab(DocumentTabStrip strip, int index)
+    {
+        var tab = TabAt(strip, index);
+        tab.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.MouseLeftButtonDownEvent
+        });
+    }
+
+    private static void CloseTab(DocumentTabStrip strip, int index)
+    {
+        CloseButton(TabAt(strip, index)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static Button CloseButton(DocumentTab tab)
+    {
+        var row = Assert.IsType<StackPanel>(tab.Child);
+        return Assert.IsType<Button>(row.Children[2]);
+    }
+
+    private static TextBlock DirtyMark(DocumentTab tab)
+    {
+        var row = Assert.IsType<StackPanel>(tab.Child);
+        return Assert.IsType<TextBlock>(row.Children[1]);
+    }
+
+    private static Point ViewPoint(SurfacePageView view, Point page)
+    {
+        var camera = view.Camera();
+        return new Point((page.X * camera.Zoom) + camera.PanX, (page.Y * camera.Zoom) + camera.PanY);
+    }
+
+    private static void Write(string path, string text, int pages)
+    {
+        var builder = PdfDocumentBuilder.Create();
+        for (var page = 0; page < pages; page++)
+        {
+            builder.AddPage(item => item.AddText(text, 72, 520, "Helvetica", 12));
+        }
+
+        builder.Save(path);
+    }
+
+    private static void Cleanup(string settings, string first, string second)
+    {
+        TempFiles.Delete(settings);
+        if (File.Exists(first))
+        {
+            File.Delete(first);
+        }
+
+        if (File.Exists(second))
+        {
+            File.Delete(second);
+        }
+    }
+
+    private static void WaitForSelect(SurfaceHostWindow window)
+    {
+        var select = Assert.IsType<Button>(window.FindName("NavSelectButton"));
+        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(select.Background, active));
+    }
+}

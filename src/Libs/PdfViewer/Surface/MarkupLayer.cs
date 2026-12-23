@@ -19,6 +19,7 @@ internal sealed class MarkupLayer
     {
         ArgumentNullException.ThrowIfNull(item);
         _items.Add(item);
+        Notify();
     }
 
     public bool Remove(IMarkup item)
@@ -30,6 +31,7 @@ internal sealed class MarkupLayer
         }
 
         Rebuild();
+        Notify();
         return true;
     }
 
@@ -37,6 +39,13 @@ internal sealed class MarkupLayer
     {
         _items.Clear();
         Rebuild();
+    }
+
+    public event EventHandler? Changed;
+
+    public void Notify()
+    {
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public IMarkup? HitTest(Point point)

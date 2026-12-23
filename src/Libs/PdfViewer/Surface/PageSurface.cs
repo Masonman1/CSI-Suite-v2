@@ -681,6 +681,7 @@ internal sealed class PageSurface
         {
             _handleDrag.Move(point);
             _handleDrag.End();
+            _layer.Notify();
             ShowHandles();
             return;
         }
@@ -689,6 +690,7 @@ internal sealed class PageSurface
         {
             _move.Move(point);
             _move.End();
+            _layer.Notify();
             _selection.Show(Adorners);
             return;
         }
@@ -726,6 +728,11 @@ internal sealed class PageSurface
 
         _editing = null;
         _layer.Rebuild();
+        if (commit)
+        {
+            _layer.Notify();
+        }
+
         if (showAdorners)
         {
             _selection.Show(Adorners);
@@ -741,6 +748,7 @@ internal sealed class PageSurface
         SurfaceTool.ClearPreview(Overlay);
 
         _layer.Rebuild();
+        _layer.Notify();
         if (!IsEditing)
         {
             _selection.Show(Adorners);
@@ -769,6 +777,7 @@ internal sealed class PageSurface
     private void RefreshMarkup()
     {
         _layer.Rebuild();
+        _layer.Notify();
         ShowHandles();
         if (IsEditing)
         {

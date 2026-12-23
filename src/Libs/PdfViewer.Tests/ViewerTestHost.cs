@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Common.UI;
 using Common.Core;
@@ -201,6 +202,20 @@ internal static class ViewerTestHost
     {
         ArgumentNullException.ThrowIfNull(session);
         Await(session.LoadAsync(path));
+    }
+
+    internal static SurfacePageView PaneView(Grid pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        foreach (UIElement child in pane.Children)
+        {
+            if (child is SurfacePageView view)
+            {
+                return view;
+            }
+        }
+
+        throw new InvalidOperationException("The pane has no page view.");
     }
 
     internal static string SamplePath => Path.Combine(AppContext.BaseDirectory, "sample.pdf");

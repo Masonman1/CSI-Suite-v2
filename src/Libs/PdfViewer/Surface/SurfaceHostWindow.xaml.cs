@@ -24,6 +24,7 @@ public partial class SurfaceHostWindow : Window
     private readonly WindowPlacement _placement;
     private readonly StampLibrary _stamps;
     private readonly SplitterPositions _splitters = new();
+    private readonly DocumentSessions _documents = new();
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
@@ -92,6 +93,8 @@ public partial class SurfaceHostWindow : Window
         _primary.SelectionChanged += OnSelectionChanged;
         _primary.DrawCaptureLost += OnDrawCaptureLost;
         _primary.EditorEscape += OnEditorEscape;
+        _primary.SessionChanged += OnPaneSessionChanged;
+        _primary.TabClosed += OnTabClosed;
         _focus = _primary;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -201,26 +204,20 @@ public partial class SurfaceHostWindow : Window
             }
 
             var opened = session;
-            session = _session;
-            DetachThumbnails();
-            _session = opened;
-            CloseSplit();
-            _focus = _primary;
-            _primary?.Reset();
-            _pageNumber = 0;
-            FillNavigation();
-            ShowPage(FirstPage);
-            if (_primary is not null)
+            session = null;
+            _documents.Add(opened);
+            opened.DirtyChanged += OnSessionDirty;
+            AddTab(opened);
+            var pane = _focus ?? _primary;
+            pane?.Select(opened);
+            if (pane is not null)
             {
-                await _primary.Ready;
-            }
-
-            if (_primary is DocumentPane pane)
-            {
+                await pane.Ready;
                 pane.History.Clear();
                 pane.History.Push(pane.Read());
             }
 
+            BindSession();
             EnableNavigation();
             Fault.Text = string.Empty;
         }
@@ -369,9 +366,9 @@ public partial class SurfaceHostWindow : Window
 
     private void OnFitWidth(object sender, RoutedEventArgs e)
     {
-        if (_session is DocumentSession session)
+        if (_focus?.Session is DocumentSession session)
         {
-            _focus?.FitWidth(session);
+            _focus.FitWidth(session);
         }
     }
 
@@ -393,12 +390,12 @@ public partial class SurfaceHostWindow : Window
 
     private void OnOneFullPage(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session)
+        if (_focus?.Session is not DocumentSession session)
         {
             return;
         }
 
-        _focus?.ShowFitted(session);
+        _focus.ShowFitted(session);
         _focus?.FocusPage();
     }
 
@@ -422,7 +419,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPreviousView(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session || _focus is not DocumentPane pane || !pane.History.TryPrevious(out var state))
+        if (_focus is not DocumentPane pane || pane.Session is not DocumentSession session || !pane.History.TryPrevious(out var state))
         {
             return;
         }
@@ -434,7 +431,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnNextView(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session || _focus is not DocumentPane pane || !pane.History.TryNext(out var state))
+        if (_focus is not DocumentPane pane || pane.Session is not DocumentSession session || !pane.History.TryNext(out var state))
         {
             return;
         }
@@ -539,7 +536,14 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        var previous = _session;
         _focus = pane;
+        BindSession();
+        if (!ReferenceEquals(previous, _session))
+        {
+            FillNavigation();
+        }
+
         SyncChrome();
         ShowPropertyBar();
         pane.FocusPage();
@@ -551,6 +555,61 @@ public partial class SurfaceHostWindow : Window
         {
             SyncChrome();
         }
+    }
+
+    private void OnPaneSessionChanged(object? sender, EventArgs e)
+    {
+        if (sender != _focus)
+        {
+            return;
+        }
+
+        BindSession();
+        FillNavigation();
+        SyncChrome();
+        ShowPropertyBar();
+        if (_session is null)
+        {
+            ClearDocumentChrome();
+        }
+        else
+        {
+            EnableNavigation();
+        }
+    }
+
+    private void OnTabClosed(object? sender, DocumentSession session)
+    {
+        if (sender is not DocumentPane pane)
+        {
+            return;
+        }
+
+        pane.DropTab(session);
+        if (!PaneHasTab(session))
+        {
+            CloseSession(session);
+        }
+
+        BindSession();
+        if (_session is null)
+        {
+            FillNavigation();
+            ClearDocumentChrome();
+            ShowPropertyBar();
+            return;
+        }
+
+        FillNavigation();
+        SyncChrome();
+        EnableNavigation();
+        ShowPropertyBar();
+    }
+
+    private void OnSessionDirty(object? sender, EventArgs e)
+    {
+        _primary?.Tabs.Refresh();
+        _second?.Tabs.Refresh();
     }
 
     private void SyncChrome()
@@ -597,7 +656,7 @@ public partial class SurfaceHostWindow : Window
 
     private void Split(bool vertical)
     {
-        if (_session is not DocumentSession session || _focus is null || _primary is null)
+        if (_focus?.Session is not DocumentSession session || _focus is null || _primary is null)
         {
             return;
         }
@@ -607,8 +666,14 @@ public partial class SurfaceHostWindow : Window
         {
             _second = CreatePane();
             DocumentGrid.Children.Add(_second.Root);
+            foreach (var open in _documents.Items)
+            {
+                _second.AddTab(open);
+            }
+
             _second.Show(session, _focus.Number, record: true);
             _focus = _second;
+            BindSession();
             SyncChrome();
         }
 
@@ -635,6 +700,8 @@ public partial class SurfaceHostWindow : Window
         pane.SelectionChanged += OnSelectionChanged;
         pane.DrawCaptureLost += OnDrawCaptureLost;
         pane.EditorEscape += OnEditorEscape;
+        pane.SessionChanged += OnPaneSessionChanged;
+        pane.TabClosed += OnTabClosed;
         return pane;
     }
 
@@ -678,6 +745,16 @@ public partial class SurfaceHostWindow : Window
         _second.SelectionChanged -= OnSelectionChanged;
         _second.DrawCaptureLost -= OnDrawCaptureLost;
         _second.EditorEscape -= OnEditorEscape;
+        _second.SessionChanged -= OnPaneSessionChanged;
+        _second.TabClosed -= OnTabClosed;
+        var held = new List<DocumentSession>();
+        for (var index = 0; index < _second.Tabs.Count; index++)
+        {
+            if (_second.Tabs.SessionAt(index) is DocumentSession tab)
+            {
+                held.Add(tab);
+            }
+        }
         CaptureSplitRatio();
         if (DocumentSplitLayout.Find(DocumentGrid) is GridSplitter splitter)
         {
@@ -688,9 +765,19 @@ public partial class SurfaceHostWindow : Window
         DocumentGrid.Children.Remove(_second.Root);
         DocumentSplitLayout.Hide(DocumentGrid, _primary.Root);
         _second = null;
+        foreach (var session in held)
+        {
+            if (!PaneHasTab(session))
+            {
+                CloseSession(session);
+            }
+        }
+
         if (_focus != _primary)
         {
             _focus = _primary;
+            BindSession();
+            FillNavigation();
             SyncChrome();
             ShowPropertyBar();
         }
@@ -1130,19 +1217,14 @@ public partial class SurfaceHostWindow : Window
 
     private void EachShown(Action<PageSurface> action)
     {
-        if (_session is not DocumentSession session)
+        if (_primary is DocumentPane primary && primary.Session is DocumentSession primarySession && primary.Number >= FirstPage)
         {
-            return;
+            action(primarySession.Page(primary.Number));
         }
 
-        if (_primary is DocumentPane primary && primary.Number >= FirstPage)
+        if (_second is DocumentPane second && second.Session is DocumentSession secondSession && second.Number >= FirstPage)
         {
-            action(session.Page(primary.Number));
-        }
-
-        if (_second is DocumentPane second && second.Number >= FirstPage)
-        {
-            action(session.Page(second.Number));
+            action(secondSession.Page(second.Number));
         }
     }
 
@@ -1154,7 +1236,7 @@ public partial class SurfaceHostWindow : Window
 
     private void AttachShown(int page, PageSurface surface)
     {
-        if (_idle || _active is not SurfaceToolDefaults defaults || _session is not DocumentSession session)
+        if (_idle || _active is not SurfaceToolDefaults defaults || SessionOf(surface) is not DocumentSession session)
         {
             surface.Stop();
             return;
@@ -1162,44 +1244,67 @@ public partial class SurfaceHostWindow : Window
 
         if (UsesBands(defaults.Kind))
         {
-            _ = AttachBandAsync(page, surface, defaults);
+            _ = AttachBandAsync(session, page, surface, defaults);
             return;
         }
 
         surface.Attach(CreateTool(surface, defaults, []));
     }
 
-    private async Task AttachBandAsync(int page, PageSurface surface, SurfaceToolDefaults defaults)
+    private async Task AttachBandAsync(DocumentSession session, int page, PageSurface surface, SurfaceToolDefaults defaults)
     {
-        if (_session is not DocumentSession session)
-        {
-            return;
-        }
-
         var fragments = await session.FragmentsAsync(page);
         await Dispatcher.InvokeAsync(() =>
         {
-            if (_session != session || _active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
+            if (_active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
             {
                 return;
             }
 
             surface.Attach(CreateTool(surface, defaults, fragments));
-            ShowBandFragments(page, fragments);
+            ShowBandFragments(session, page, fragments);
         }).Task.ConfigureAwait(true);
     }
 
-    private void ShowBandFragments(int page, IReadOnlyList<PageFragment> fragments)
+    private void ShowBandFragments(DocumentSession session, int page, IReadOnlyList<PageFragment> fragments)
     {
-        if (_primary is DocumentPane primary && primary.Number == page)
+        if (_primary is DocumentPane primary && ReferenceEquals(primary.Session, session) && primary.Number == page)
         {
             primary.Page.SetFragments(fragments);
         }
 
-        if (_second is DocumentPane second && second.Number == page)
+        if (_second is DocumentPane second && ReferenceEquals(second.Session, session) && second.Number == page)
         {
             second.Page.SetFragments(fragments);
         }
+    }
+
+    private DocumentSession? SessionOf(PageSurface surface)
+    {
+        if (_primary?.Session is DocumentSession primary && Owns(primary, surface))
+        {
+            return primary;
+        }
+
+        if (_second?.Session is DocumentSession second && Owns(second, surface))
+        {
+            return second;
+        }
+
+        return null;
+    }
+
+    private static bool Owns(DocumentSession session, PageSurface surface)
+    {
+        foreach (var pair in session.Pages)
+        {
+            if (ReferenceEquals(pair.Value, surface))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private ISurfaceTool CreateTool(PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
@@ -1281,9 +1386,9 @@ public partial class SurfaceHostWindow : Window
 
     private PageSurface? CurrentPage()
     {
-        if (_session is DocumentSession session && _pageNumber >= FirstPage && _pageNumber <= session.PageCount)
+        if (_focus?.Session is DocumentSession session && _focus.Number >= FirstPage && _focus.Number <= session.PageCount)
         {
-            return session.Page(_pageNumber);
+            return session.Page(_focus.Number);
         }
 
         return null;
@@ -1576,6 +1681,8 @@ public partial class SurfaceHostWindow : Window
             _primary.SelectionChanged -= OnSelectionChanged;
             _primary.DrawCaptureLost -= OnDrawCaptureLost;
             _primary.EditorEscape -= OnEditorEscape;
+            _primary.SessionChanged -= OnPaneSessionChanged;
+            _primary.TabClosed -= OnTabClosed;
         }
 
         CloseSplit();
@@ -1591,7 +1698,12 @@ public partial class SurfaceHostWindow : Window
 
         DetachThumbnails();
         _thumbs.Clear();
-        _session?.Dispose();
+        foreach (var session in _documents.Items)
+        {
+            session.DirtyChanged -= OnSessionDirty;
+        }
+
+        _documents.Dispose();
         _session = null;
         _placementSaved = SaveCloseAsync(bounds, paneWidth, splitRatio);
         await _placementSaved;
@@ -1662,5 +1774,57 @@ public partial class SurfaceHostWindow : Window
     private void ShowFault(Exception exception)
     {
         Fault.Text = exception.Message;
+    }
+
+    private void BindSession()
+    {
+        _session = _focus?.Session;
+    }
+
+    private void AddTab(DocumentSession session)
+    {
+        _primary?.AddTab(session);
+        _second?.AddTab(session);
+    }
+
+    private bool PaneHasTab(DocumentSession session)
+    {
+        if (_primary?.HasTab(session) == true)
+        {
+            return true;
+        }
+
+        return _second?.HasTab(session) == true;
+    }
+
+    private void CloseSession(DocumentSession session)
+    {
+        session.DirtyChanged -= OnSessionDirty;
+        _primary?.Forget(session);
+        _second?.Forget(session);
+        _documents.Remove(session);
+        session.Dispose();
+    }
+
+    private void ClearDocumentChrome()
+    {
+        _pageNumber = 0;
+        PageField.Text = string.Empty;
+        PageLabel.Text = string.Empty;
+        PageField.IsEnabled = false;
+        SaveButton.IsEnabled = false;
+        FirstPageButton.IsEnabled = false;
+        PreviousPageButton.IsEnabled = false;
+        NextPageButton.IsEnabled = false;
+        LastPageButton.IsEnabled = false;
+        SelectTextButton.IsEnabled = false;
+        ZoomToolButton.IsEnabled = false;
+        OneFullPageButton.IsEnabled = false;
+        ScrollingPagesButton.IsEnabled = false;
+        SplitVerticalButton.IsEnabled = false;
+        SplitHorizontalButton.IsEnabled = false;
+        UnsplitButton.IsEnabled = false;
+        PreviousViewButton.IsEnabled = false;
+        NextViewButton.IsEnabled = false;
     }
 }

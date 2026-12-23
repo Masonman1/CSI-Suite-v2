@@ -97,6 +97,16 @@ public sealed class SurfacePageView : FrameworkElement
         return _content.CacheMode;
     }
 
+    internal void Clear()
+    {
+        EndInput();
+        DetachPage();
+        _page = null;
+        ClearDrawings();
+        ClearSelection();
+        ClearBand();
+    }
+
     internal void Show(PageSurface page)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -1042,5 +1052,22 @@ public sealed class SurfacePageView : FrameworkElement
     {
         using var context = visual.RenderOpen();
         context.DrawDrawing(group);
+    }
+
+    private void ClearDrawings()
+    {
+        ClearDrawing(_content);
+        ClearDrawing(_highlight);
+        ClearDrawing(_text);
+        ClearDrawing(_markup);
+        ClearDrawing(_overlay);
+        ClearDrawing(_adorners);
+        ClearDrawing(_selection);
+        ClearDrawing(_chrome);
+    }
+
+    private static void ClearDrawing(DrawingVisual visual)
+    {
+        using var context = visual.RenderOpen();
     }
 }

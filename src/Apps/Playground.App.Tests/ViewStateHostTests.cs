@@ -153,7 +153,7 @@ public sealed class ViewStateHostTests
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Views.TryGet(1, out _));
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Views.TryGet(2, out _));
@@ -216,7 +216,7 @@ public sealed class ViewStateHostTests
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Views.TryGet(1, out _));
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     var otherZoom = second.Zoom();
                     var otherCenter = second.Center();
@@ -278,7 +278,7 @@ public sealed class ViewStateHostTests
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Views.TryGet(1, out _));
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered && second.Zoom() > 0);
                     var historicalZoom = second.Zoom();
                     var historicalCenter = second.Center();
@@ -345,7 +345,7 @@ public sealed class ViewStateHostTests
                     ViewerTestHost.Until(() => primary.RenderSize.Width > 0 && session.Views.TryGet(1, out _));
                     Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
-                    var second = Assert.IsType<SurfacePageView>(Assert.IsType<Grid>(grid.Children[1]).Children[0]);
+                    var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && session.Pages[1].IsRendered);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered && session.Views.TryGet(2, out _));
