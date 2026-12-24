@@ -597,12 +597,26 @@ internal sealed class DocumentPane
 
     private void LeaveContinuous(DocumentSession session)
     {
-        DropHeld();
-        Continuous.Hide();
-        Root.Children.Remove(Continuous.Scroll);
-        Page.Visibility = Visibility.Visible;
-        var page = _view.Page >= 1 ? _view.Page : 1;
-        Ready = PresentSingle(session, page, record: false);
+        Position? position = null;
+        if (_view.Mode == DocumentViewMode.Continuous)
+        {
+            position = SinglePagePosition();
+        }
+
+        _quiet = true;
+        try
+        {
+            DropHeld();
+            Continuous.Hide();
+            Root.Children.Remove(Continuous.Scroll);
+            Page.Visibility = Visibility.Visible;
+            var page = position?.Page ?? (_view.Page >= 1 ? _view.Page : 1);
+            Ready = PresentSingle(session, page, record: false, position);
+        }
+        finally
+        {
+            _quiet = false;
+        }
     }
 
     private void ZoomContinuous(double factor)
@@ -751,6 +765,46 @@ internal sealed class DocumentPane
         }
 
         return Position.Continuous(page, zoom, within);
+    }
+
+    private Position SinglePagePosition()
+    {
+        var current = _view.Position;
+        var page = current.AnchorPage >= 1 ? current.AnchorPage : 1;
+        var zoom = current.Zoom > 0 && double.IsFinite(current.Zoom)
+            ? SurfacePageView.ClampZoom(current.Zoom)
+            : 1;
+        var viewport = Continuous.Viewport;
+        var width = viewport.Width;
+        var height = viewport.Height;
+        if (width <= 0 || height <= 0)
+        {
+            width = Page.RenderSize.Width;
+            height = Page.RenderSize.Height;
+        }
+
+        if (width <= 0 || height <= 0)
+        {
+            width = Root.RenderSize.Width;
+            height = Root.RenderSize.Height;
+        }
+
+        var centerX = 0d;
+        var centerY = 0d;
+        if (zoom > 0 && double.IsFinite(zoom))
+        {
+            if (width > 0 && double.IsFinite(width) && double.IsFinite(Continuous.Scroll.HorizontalOffset))
+            {
+                centerX = (Continuous.Scroll.HorizontalOffset + (width / 2)) / zoom;
+            }
+
+            if (height > 0 && double.IsFinite(height) && double.IsFinite(current.OffsetWithinPage))
+            {
+                centerY = (Math.Max(0, current.OffsetWithinPage) + (height / 2)) / zoom;
+            }
+        }
+
+        return Position.SinglePage(page, zoom, new Point(centerX, centerY));
     }
 
     private List<ContinuousPageItem> ItemsOf(DocumentSession session)

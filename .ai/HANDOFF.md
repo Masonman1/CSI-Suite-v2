@@ -1,7 +1,7 @@
-Success: Preserve page center when entering continuous mode from single-page
+Success: Preserve visible portion when leaving continuous mode
 Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
 Deviation: none
 Notes for next session:
-- ContinuousPosition maps the single-page visible center onto OffsetWithinPage; offset 0 is no longer used when entering from single-page.
-- EnterContinuousAsync lays out Continuous, ContinuousPosition builds the Position, and SetPosition writes it once.
-- A stored continuous Position still restores AnchorPage and OffsetWithinPage unchanged.
+- SinglePagePosition maps continuous AnchorPage and OffsetWithinPage onto a single-page center and zoom.
+- LeaveContinuous converts while continuous is still laid out and passes that Position into PresentSingle.
+- ApplyView receives the converted Position, so leaving continuous does not restore an older single-page view or fit.

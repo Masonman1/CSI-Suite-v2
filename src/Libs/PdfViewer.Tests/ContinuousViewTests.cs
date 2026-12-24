@@ -127,6 +127,70 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Toggle_from_continuous_keeps_the_visible_portion_of_the_current_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 46));
+                pane.Page.Release(new Point(28, 46));
+                var savedCenter = pane.Page.Center();
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.True(pane.View.Position.OffsetWithinPage > 0);
+
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36));
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var offset = pane.View.Position.OffsetWithinPage;
+                var zoom = pane.View.Zoom;
+                var viewport = pane.Continuous.Viewport;
+                var expected = new Point(
+                    (pane.Continuous.Scroll.HorizontalOffset + (viewport.Width / 2)) / zoom,
+                    (offset + (viewport.Height / 2)) / zoom);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(1, pane.View.Page);
+                Assert.Equal(zoom, pane.Page.Zoom());
+                Assert.Equal(expected.X, pane.Page.Center().X, 1);
+                Assert.Equal(expected.Y, pane.Page.Center().Y, 1);
+                Assert.NotEqual(0, pane.Page.Center().Y);
+                Assert.NotEqual(savedCenter.Y, pane.Page.Center().Y);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void FitWidth_fits_continuous_width_after_the_page_has_been_zoomed()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
