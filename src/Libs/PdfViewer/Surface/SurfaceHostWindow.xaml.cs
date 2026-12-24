@@ -17,7 +17,6 @@ namespace PdfViewer;
 public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;
-    private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
 
     private readonly UIPersistence _persistence;
@@ -27,6 +26,7 @@ public partial class SurfaceHostWindow : Window
     private readonly StampLoadSequence _stampLoads = new();
     private readonly SplitterPositions _splitters = new();
     private readonly DocumentSessions _documents = new();
+    private readonly DocumentOpenSave _openSave;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
@@ -70,6 +70,19 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
+        _openSave = new DocumentOpenSave(
+            this,
+            OpenButton,
+            SaveButton,
+            _documents,
+            () => _active is not null,
+            () => SwitchToolAsync(_kind),
+            Report,
+            AddTab,
+            () => _focus ?? _primary,
+            BindSession,
+            EnableNavigation,
+            () => _session);
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -123,7 +136,12 @@ public partial class SurfaceHostWindow : Window
 
     internal Task LoadSampleAsync()
     {
-        return OpenDocumentAsync(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+        return _openSave.OpenDocumentAsync(Path.Combine(AppContext.BaseDirectory, "sample.pdf"));
+    }
+
+    public Task OpenDocumentAsync(string path)
+    {
+        return _openSave.OpenDocumentAsync(path);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -167,140 +185,6 @@ public partial class SurfaceHostWindow : Window
         if (_afterTools is not null)
         {
             Report(_afterTools);
-        }
-    }
-
-    private async void OnOpen(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Open",
-            Filter = PdfFilter,
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) != true)
-        {
-            return;
-        }
-
-        try
-        {
-            await OpenDocumentAsync(dialog.FileName);
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-        }
-    }
-
-    public async Task OpenDocumentAsync(string path)
-    {
-        if (_active is null && !await SwitchToolAsync(_kind))
-        {
-            return;
-        }
-
-        DocumentSession? session = new DocumentSession();
-        session.Thumbnails.Report = Report;
-        try
-        {
-            await session.LoadAsync(path);
-            if (session.PageCount < FirstPage)
-            {
-                Fault.Text = "The document has no pages.";
-                return;
-            }
-
-            var opened = session;
-            session = null;
-            _documents.Add(opened);
-            AddTab(opened);
-            var pane = _focus ?? _primary;
-            pane?.Select(opened);
-            if (pane is not null)
-            {
-                await pane.Ready;
-                pane.History.Clear();
-                pane.History.Push(pane.Read());
-            }
-
-            BindSession();
-            EnableNavigation();
-            Fault.Text = string.Empty;
-        }
-        catch (IOException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidDataException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (NotSupportedException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (FormatException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-        }
-        finally
-        {
-            session?.Dispose();
-        }
-    }
-
-    private async void OnSave(object sender, RoutedEventArgs e)
-    {
-        if (_session is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
-        {
-            return;
-        }
-
-        try
-        {
-            await session.SaveAsync();
-            Fault.Text = string.Empty;
-        }
-        catch (IOException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidDataException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (NotSupportedException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (FormatException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ShowFault(ex);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            ShowFault(ex);
         }
     }
 
@@ -1789,6 +1673,7 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         _closed = true;
+        _openSave.Dispose();
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;

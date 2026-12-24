@@ -122,11 +122,11 @@
                   FontSize="{StaticResource App.ChromeFontSize}"
                   Padding="{StaticResource App.BarPadding}">
                 <MenuItem Header="File">
-                    <MenuItem Header="Open" Click="OnOpen" />
+                    <MenuItem x:Name="OpenButton"
+                              Header="Open" />
                     <MenuItem x:Name="SaveButton"
                               Header="Save"
-                              IsEnabled="False"
-                              Click="OnSave" />
+                              IsEnabled="False" />
                     <MenuItem Header="Print" IsEnabled="False" />
                     <MenuItem Header="Exit" Click="OnExit" />
                 </MenuItem>
