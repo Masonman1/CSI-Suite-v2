@@ -304,6 +304,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         await OnUi(() =>
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _path = path;
             _pdf = opened.pdf;
             _pageCount = opened.count;

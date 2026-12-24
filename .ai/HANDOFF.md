@@ -1,7 +1,7 @@
-Success: DocumentSession.Dispose does not block the UI thread
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/DocumentSessionDisposeTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/StaScheduler.cs
+Success: LoadAsync continuation checks disposed before writing session fields
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/DocumentSessionDisposeTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs
 Deviation: none
 Notes for next session:
-- DocumentSession.Dispose cancels thumbnail and render work, observes those tasks, and queues VectorPage dispose on the STA scheduler.
-- StaScheduler.Dispose completes the STA queue and disposes the collection after the loop ends; it does not join the STA thread.
-- CancelRenders observes discarded render tasks through DiscardedTaskFault before cancelling their tokens.
+- DocumentSession.Dispose remains the only place that clears session fields.
+- LoadAsync's UI continuation returns without writing _path, _pdf, page count, or other session fields when the session is already disposed.
+- Disposing a session while LoadAsync is still running leaves Path, PageCount, Bookmarks, and Pages cleared after the load task completes.

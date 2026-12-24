@@ -45,6 +45,42 @@ public sealed class DocumentSessionDisposeTests
     }
 
     [Fact]
+    public void Dispose_during_LoadAsync_leaves_session_fields_cleared()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 80; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                var session = new DocumentSession();
+                var loading = session.LoadAsync(path);
+                Assert.False(loading.IsCompleted);
+                session.Dispose();
+                ViewerTestHost.Until(() => loading.IsCompleted, 10000);
+                _ = loading.Exception;
+                Assert.Null(session.Path);
+                Assert.Equal(0, session.PageCount);
+                Assert.Empty(session.Bookmarks);
+                Assert.Empty(session.Pages);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Dispose_cancels_thumbnail_work_without_waiting()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
