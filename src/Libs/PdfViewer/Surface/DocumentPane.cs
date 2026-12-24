@@ -606,10 +606,7 @@ internal sealed class DocumentPane
         _quiet = true;
         try
         {
-            DropHeld();
-            Continuous.Hide();
-            Root.Children.Remove(Continuous.Scroll);
-            Page.Visibility = Visibility.Visible;
+            ShowSinglePageSurface();
             var page = position?.Page ?? (_view.Page >= 1 ? _view.Page : 1);
             Ready = PresentSingle(session, page, record: false, position);
             if (position is { } converted)
@@ -621,6 +618,14 @@ internal sealed class DocumentPane
         {
             _quiet = false;
         }
+    }
+
+    private void ShowSinglePageSurface()
+    {
+        DropHeld();
+        Continuous.Hide();
+        Root.Children.Remove(Continuous.Scroll);
+        Page.Visibility = Visibility.Visible;
     }
 
     private void ZoomContinuous(double factor)
@@ -884,6 +889,21 @@ internal sealed class DocumentPane
             await Root.Dispatcher.InvokeAsync(() => SetPosition(state)).Task.ConfigureAwait(true);
             await RenderVisibleClipsAsync(session).ConfigureAwait(true);
             return;
+        }
+
+        if (_view.Mode == DocumentViewMode.Continuous
+            || Continuous.Scroll.Visibility == Visibility.Visible
+            || Root.Children.Contains(Continuous.Scroll))
+        {
+            _quiet = true;
+            try
+            {
+                ShowSinglePageSurface();
+            }
+            finally
+            {
+                _quiet = false;
+            }
         }
 
         await PresentSingle(session, state.Page, record: false, state).ConfigureAwait(true);

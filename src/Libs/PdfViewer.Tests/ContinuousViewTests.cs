@@ -350,6 +350,124 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void History_restore_of_a_single_page_entry_leaves_continuous_and_places_the_restored_view()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 46));
+                pane.Page.Release(new Point(28, 46));
+                var historical = pane.Read();
+                Assert.Equal(DocumentViewMode.SinglePage, historical.Mode);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 2, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
+                pane.Restore(session, historical);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(Visibility.Visible, pane.Page.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Equal(historical.Page, pane.View.Page);
+                Assert.Equal(historical.Zoom, pane.Page.Zoom());
+                Assert.Equal(historical.Center.X, pane.Page.Center().X, 1);
+                Assert.Equal(historical.Center.Y, pane.Page.Center().Y, 1);
+                Assert.Equal(historical, pane.Read());
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void History_restore_of_a_continuous_entry_enters_continuous_and_applies_the_restored_anchor()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 1, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, 24));
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var historical = pane.Read();
+                Assert.Equal(DocumentViewMode.Continuous, historical.Mode);
+                Assert.Equal(1, historical.AnchorPage);
+                Assert.Equal(24, historical.OffsetWithinPage, 3);
+                pane.Show(session, 2, record: true);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(Visibility.Visible, pane.Page.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                pane.Restore(session, historical);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
+                Assert.True(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Equal(historical.AnchorPage, pane.View.Position.AnchorPage);
+                Assert.Equal(historical.Zoom, pane.View.Zoom);
+                Assert.Equal(historical.OffsetWithinPage, pane.View.Position.OffsetWithinPage, 1);
+                Assert.Equal(historical, pane.Read());
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Clip_render_returns_a_smaller_bitmap_than_the_full_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
