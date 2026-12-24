@@ -1,7 +1,7 @@
-Success: Tool switching moves out of SurfaceHostWindow
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs
+Success: Splitter and pane layout move out of SurfaceHostWindow
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- ToolSwitch owns the current tool kind, the switch task, and the decision to attach the selected tool to the focused page.
-- SurfaceHostWindow calls ToolSwitch and no longer keeps _kind, _switching, or SwitchToolAsync.
-- Selecting a tool still attaches that tool and detaches the previous one; switching tools while a stamp is loading still discards the late stamp result; failures still appear in the existing fault boundary.
+- DocumentPaneLayout owns the splitter, the two panes, the focus change, and the decision to show one pane or two.
+- SurfaceHostWindow calls DocumentPaneLayout and no longer keeps its own splitter, pane construction, focus tracking, or single-versus-split layout logic.
+- Opening the split still shows both panes; closing the split still hides the second pane and keeps the focused document; changing focus still updates the chrome; failures still appear in the existing fault boundary.
