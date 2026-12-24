@@ -564,9 +564,7 @@
                              Margin="{StaticResource App.ItemMargin}"
                              VerticalAlignment="Center"
                              TextAlignment="Center"
-                             IsEnabled="False"
-                             LostFocus="OnPageField"
-                             KeyDown="OnPageFieldKey" />
+                             IsEnabled="False" />
                     <TextBlock x:Name="PageLabel"
                                VerticalAlignment="Center"
                                Margin="{StaticResource App.ItemMargin}" />
@@ -702,7 +700,6 @@
                             </TabItem>
                             <TabItem Header="Bookmarks">
                                 <TreeView x:Name="BookmarkTree"
-                                          SelectedItemChanged="OnBookmarkSelected"
                                           Background="{StaticResource App.PaneBackground}"
                                           BorderThickness="0" />
                             </TabItem>
