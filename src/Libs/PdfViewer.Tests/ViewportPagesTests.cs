@@ -45,6 +45,11 @@ public sealed class ViewportPagesTests
         var anchor = ViewportPages.Anchor(pages, sizes, 220, 1, 8);
         Assert.Equal(2, anchor.Page);
         Assert.Equal(12, anchor.Offset, 3);
+        Assert.Equal(200, ViewportPages.OffsetOf(pages, sizes, 1, 240, 1, 8), 3);
+        Assert.Equal(0, ViewportPages.OffsetOf(pages, sizes, 1, -5, 1, 8), 3);
+        var pastBottom = ViewportPages.Anchor(pages, sizes, 204, 1, 8);
+        Assert.Equal(2, pastBottom.Page);
+        Assert.Equal(0, pastBottom.Offset, 3);
     }
 
     [Fact]

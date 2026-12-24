@@ -483,6 +483,65 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void SetPosition_clamps_an_offset_past_the_bottom_of_the_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var zoom = pane.View.Zoom;
+                var pageHeight = session.PageSize(1).Height * zoom;
+                pane.SetPosition(Position.Continuous(1, zoom, pageHeight + 80, 0));
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(1, pane.View.Position.AnchorPage);
+                Assert.Equal(pageHeight, pane.View.Position.OffsetWithinPage, 3);
+                var bottom = ViewportPages.OffsetOf(
+                    pane.Continuous.PageIds,
+                    pane.Continuous.Sizes,
+                    1,
+                    pageHeight,
+                    zoom,
+                    pane.Continuous.Gap);
+                Assert.Equal(bottom, pane.Continuous.Offset, 1);
+                Assert.True(pane.Continuous.Offset < bottom + 80);
+                pane.SetPosition(Position.Continuous(1, zoom, -24, 0));
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
+                Assert.True(pane.Continuous.Offset < 1);
+                var pastBottom = pageHeight + 4;
+                pane.Continuous.Scroll.ScrollToVerticalOffset(pastBottom);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(2, pane.View.Position.AnchorPage);
+                Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void SetPosition_stores_the_continuous_position_it_was_given()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

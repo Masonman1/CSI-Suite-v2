@@ -91,13 +91,13 @@ internal static class ViewportPages
         var top = 0d;
         for (var index = 0; index < sizes.Count; index++)
         {
-            var bottom = top + SlotHeight(sizes[index], zoom, gap);
-            if (offset < bottom || index == sizes.Count - 1)
+            var pageBottom = top + (sizes[index].Height * zoom);
+            if (offset <= pageBottom || index == sizes.Count - 1)
             {
                 return index;
             }
 
-            top = bottom;
+            top += SlotHeight(sizes[index], zoom, gap);
         }
 
         return sizes.Count - 1;
@@ -156,7 +156,7 @@ internal static class ViewportPages
 
         var index = PageAt(sizes, offset, zoom, gap);
         var top = PageTop(sizes, index, zoom, gap);
-        return (pages[index], Math.Max(0, offset - top));
+        return (pages[index], WithinPageOffset.Clamp(offset - top, sizes[index].Height * zoom));
     }
 
     public static double OffsetOf(IReadOnlyList<int> pages, IReadOnlyList<Size> sizes, int page, double within, double zoom, double gap)
@@ -167,7 +167,7 @@ internal static class ViewportPages
         {
             if (pages[index] == page)
             {
-                return PageTop(sizes, index, zoom, gap) + Math.Max(0, within);
+                return PageTop(sizes, index, zoom, gap) + WithinPageOffset.Clamp(within, sizes[index].Height * zoom);
             }
         }
 
