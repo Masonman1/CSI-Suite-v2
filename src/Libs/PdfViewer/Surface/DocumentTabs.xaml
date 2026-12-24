@@ -8,6 +8,7 @@
                               VerticalAlignment="Center" />
         </Border>
     </ControlTemplate>
+    <BooleanToVisibilityConverter x:Key="DocumentTabDirtyVisibility" />
     <DataTemplate x:Key="DocumentTabHeader">
         <StackPanel Orientation="Horizontal">
             <TextBlock Text="{Binding Title}"
@@ -17,7 +18,7 @@
                        VerticalAlignment="Center"
                        FontSize="{StaticResource App.ChromeFontSize}"
                        Margin="{StaticResource App.ItemMargin}"
-                       Visibility="Collapsed" />
+                       Visibility="{Binding IsDirty, Converter={StaticResource DocumentTabDirtyVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
             <Button Width="{StaticResource App.CloseButtonSize}"
                     Height="{StaticResource App.CloseButtonSize}"
                     Margin="{StaticResource App.CloseButtonMargin}"

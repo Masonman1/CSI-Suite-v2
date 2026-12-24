@@ -181,8 +181,6 @@ internal sealed class DocumentPane
         }
 
         AddTabItem(session);
-        session.DirtyChanged -= OnDirtyChanged;
-        session.DirtyChanged += OnDirtyChanged;
         ActivateTab(_session);
         RefreshTabs();
     }
@@ -208,7 +206,6 @@ internal sealed class DocumentPane
         foreach (var item in TabItems())
         {
             ApplyTabHeight(item);
-            RefreshHeader(item);
         }
     }
 
@@ -221,7 +218,6 @@ internal sealed class DocumentPane
         }
 
         var showing = ReferenceEquals(_session, session);
-        session.DirtyChanged -= OnDirtyChanged;
         RemoveTabItem(session);
         if (showing)
         {
@@ -473,7 +469,6 @@ internal sealed class DocumentPane
     public void Forget(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        session.DirtyChanged -= OnDirtyChanged;
         if (ReferenceEquals(_session, session))
         {
             Remember();
@@ -1136,11 +1131,6 @@ internal sealed class DocumentPane
         RefreshTabs();
     }
 
-    private void OnDirtyChanged(object? sender, EventArgs e)
-    {
-        RefreshTabs();
-    }
-
     private static bool HasHighlight(PageSurface surface)
     {
         foreach (var item in surface.Layer.Items)
@@ -1350,8 +1340,8 @@ internal sealed class DocumentPane
     {
         if (sender is TabItem item)
         {
+            item.ApplyTemplate();
             ApplyTabHeight(item);
-            RefreshHeader(item);
         }
     }
 
@@ -1361,48 +1351,6 @@ internal sealed class DocumentPane
         {
             item.Height = height + padding.Top + padding.Bottom;
         }
-    }
-
-    private static void RefreshHeader(TabItem item)
-    {
-        if (item.Tag is not DocumentSession session || HeaderRoot(item) is not Panel header)
-        {
-            return;
-        }
-
-        foreach (var child in header.Children)
-        {
-            if (child is TextBlock mark && mark.Text == "*")
-            {
-                mark.Visibility = session.IsDirty ? Visibility.Visible : Visibility.Collapsed;
-            }
-        }
-    }
-
-    private static Panel? HeaderRoot(TabItem item)
-    {
-        item.ApplyTemplate();
-        return FindHeader(item);
-    }
-
-    private static Panel? FindHeader(DependencyObject root)
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var child = VisualTreeHelper.GetChild(root, index);
-            if (child is StackPanel panel && panel.Children.Count >= 3)
-            {
-                return panel;
-            }
-
-            if (FindHeader(child) is Panel nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
     }
 
     private static DocumentSession? SessionOf(object? entry)

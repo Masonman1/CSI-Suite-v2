@@ -209,7 +209,6 @@ public partial class SurfaceHostWindow : Window
             var opened = session;
             session = null;
             _documents.Add(opened);
-            opened.DirtyChanged += OnSessionDirty;
             AddTab(opened);
             var pane = _focus ?? _primary;
             pane?.Select(opened);
@@ -635,12 +634,6 @@ public partial class SurfaceHostWindow : Window
         SyncChrome();
         EnableNavigation();
         ShowPropertyBar();
-    }
-
-    private void OnSessionDirty(object? sender, EventArgs e)
-    {
-        _primary?.RefreshTabs();
-        _second?.RefreshTabs();
     }
 
     private void SyncChrome()
@@ -1751,11 +1744,6 @@ public partial class SurfaceHostWindow : Window
 
         DetachThumbnails();
         _thumbs.Clear();
-        foreach (var session in _documents.Items)
-        {
-            session.DirtyChanged -= OnSessionDirty;
-        }
-
         _documents.Dispose();
         _session = null;
         await SaveCloseAsync(bounds, paneWidth, splitRatio);
@@ -1876,7 +1864,6 @@ public partial class SurfaceHostWindow : Window
 
     private void CloseSession(DocumentSession session)
     {
-        session.DirtyChanged -= OnSessionDirty;
         _primary?.Forget(session);
         _second?.Forget(session);
         _documents.Remove(session);

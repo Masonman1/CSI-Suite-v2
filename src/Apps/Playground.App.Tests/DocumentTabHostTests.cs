@@ -357,6 +357,57 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Each_tab_dirty_indicator_follows_only_that_session()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 1);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    ClickTab(strip, 0);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession));
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Pages[1].IsRendered);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(TabAt(strip, 0)).Visibility);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(TabAt(strip, 1)).Visibility);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(80, 90)));
+                    view.Release(ViewPoint(view, new Point(140, 130)));
+                    ViewerTestHost.Until(() => firstSession.IsDirty && firstSession.Pages[1].Layer.Items.Count == 1);
+                    Assert.False(secondSession.IsDirty);
+                    Assert.Equal(Visibility.Visible, DirtyMark(TabAt(strip, 0)).Visibility);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(TabAt(strip, 1)).Visibility);
+                    Assert.IsType<MenuItem>(window.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    ViewerTestHost.Until(() => !firstSession.IsDirty);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(TabAt(strip, 0)).Visibility);
+                    Assert.Equal(Visibility.Collapsed, DirtyMark(TabAt(strip, 1)).Visibility);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
     public void Tab_switch_restores_that_pane_view_state_for_the_document()
     {
         var settings = TempFiles.NewPath();

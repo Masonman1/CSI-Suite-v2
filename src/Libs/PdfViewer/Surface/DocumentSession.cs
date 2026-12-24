@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -6,7 +7,7 @@ using System.Windows.Threading;
 
 namespace PdfViewer;
 
-internal sealed class DocumentSession : IDisposable
+internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 {
     private const int KeepSurfaces = 8;
 
@@ -31,6 +32,7 @@ internal sealed class DocumentSession : IDisposable
     private int _renderingPages;
     private bool _placed;
     private bool _disposed;
+    private bool _dirty;
 
     public string? Path => _path;
 
@@ -50,9 +52,9 @@ internal sealed class DocumentSession : IDisposable
 
     public int PageCount => _pageCount;
 
-    public bool IsDirty { get; private set; }
+    public bool IsDirty => _dirty;
 
-    public event EventHandler? DirtyChanged;
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public int IdentityAt(int index)
     {
@@ -429,15 +431,15 @@ internal sealed class DocumentSession : IDisposable
         }).ConfigureAwait(true);
     }
 
-    public void MarkDirty()
+    private void MarkDirty()
     {
-        if (_disposed || IsDirty)
+        if (_disposed || _dirty)
         {
             return;
         }
 
-        IsDirty = true;
-        DirtyChanged?.Invoke(this, EventArgs.Empty);
+        _dirty = true;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDirty)));
     }
 
     public void Dispose()
@@ -824,12 +826,12 @@ internal sealed class DocumentSession : IDisposable
 
     private void ClearDirty()
     {
-        if (!IsDirty)
+        if (!_dirty)
         {
             return;
         }
 
-        IsDirty = false;
-        DirtyChanged?.Invoke(this, EventArgs.Empty);
+        _dirty = false;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDirty)));
     }
 }

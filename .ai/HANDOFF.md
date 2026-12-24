@@ -1,7 +1,7 @@
-Success: Make single-page position changes go through SetPosition only.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/DocumentViewStoreTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentViewState.cs
+Success: Dirty indicator on document tab
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/PdfViewer.Tests/DocumentDirtyTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentTabs.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- PresentSingle calls DocumentPane.SetPosition; it does not write DocumentViewState directly.
-- DocumentViewState.Write stores the per-page bag only; Position changes go through SetPosition.
-- FitWidth, ShowFitted, ZoomSingle, OnViewChanged, and Remember set Position once through SetPosition, then Write the bag.
+- DocumentSession is the only writer of IsDirty; MarkDirty and ClearDirty are private.
+- The tab asterisk Visibility binds to that session’s IsDirty flag.
+- Save and LoadAsync clear IsDirty; markup, page move, and page insert set it.
