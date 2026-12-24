@@ -27,50 +27,52 @@ internal static class ViewportPages
         return PageTop(sizes, sizes.Count - 1, zoom, gap) + SlotHeight(sizes[^1], zoom, gap);
     }
 
-    public static double ContentWidth(IReadOnlyList<Size> sizes, double zoom)
+    public static double PageLeft(double pageWidth, double viewportWidth)
     {
-        ArgumentNullException.ThrowIfNull(sizes);
-        var width = 0d;
-        if (zoom <= 0 || !double.IsFinite(zoom))
-        {
-            return width;
-        }
-
-        foreach (var size in sizes)
-        {
-            if (size.Width > 0 && double.IsFinite(size.Width))
-            {
-                width = Math.Max(width, size.Width * zoom);
-            }
-        }
-
-        return width;
-    }
-
-    public static double PageLeft(double pageWidth, double contentWidth)
-    {
-        if (pageWidth <= 0 || contentWidth <= 0 || !double.IsFinite(pageWidth) || !double.IsFinite(contentWidth))
+        if (pageWidth <= 0 || viewportWidth <= 0 || !double.IsFinite(pageWidth) || !double.IsFinite(viewportWidth))
         {
             return 0;
         }
 
-        return pageWidth < contentWidth ? (contentWidth - pageWidth) / 2 : 0;
+        return pageWidth < viewportWidth ? (viewportWidth - pageWidth) / 2 : 0;
     }
 
-    public static double VisibleCenterX(double offsetX, double viewportWidth, double contentWidth, double zoom, double pageWidth)
+    public static double LocalHorizontal(double viewOffset, double pageWidth, double viewportWidth, double zoom)
     {
-        if (zoom <= 0 || viewportWidth <= 0 || !double.IsFinite(zoom) || !double.IsFinite(viewportWidth) || !double.IsFinite(offsetX))
+        if (zoom <= 0 || pageWidth <= 0 || viewportWidth <= 0
+            || !double.IsFinite(zoom) || !double.IsFinite(pageWidth) || !double.IsFinite(viewportWidth) || !double.IsFinite(viewOffset))
         {
             return 0;
         }
 
-        var contentCenter = (offsetX + (viewportWidth / 2)) / zoom;
-        if (contentWidth > 0 && double.IsFinite(contentWidth) && contentWidth < viewportWidth)
+        return CenterX((viewOffset + (viewportWidth / 2)) / zoom, pageWidth, viewportWidth, zoom);
+    }
+
+    public static double ViewHorizontal(double localHorizontal, double pageWidth, double viewportWidth, double zoom)
+    {
+        if (zoom <= 0 || pageWidth <= 0 || viewportWidth <= 0
+            || !double.IsFinite(zoom) || !double.IsFinite(pageWidth) || !double.IsFinite(viewportWidth) || !double.IsFinite(localHorizontal))
         {
-            contentCenter = (contentWidth / 2) / zoom;
+            return 0;
         }
 
-        return contentCenter - (PageLeft(pageWidth * zoom, contentWidth) / zoom);
+        if ((pageWidth * zoom) < viewportWidth)
+        {
+            return 0;
+        }
+
+        return (CenterX(localHorizontal, pageWidth, viewportWidth, zoom) * zoom) - (viewportWidth / 2);
+    }
+
+    public static double CenterX(double localHorizontal, double pageWidth, double viewportWidth, double zoom)
+    {
+        if (zoom <= 0 || pageWidth <= 0 || viewportWidth <= 0
+            || !double.IsFinite(zoom) || !double.IsFinite(pageWidth) || !double.IsFinite(viewportWidth) || !double.IsFinite(localHorizontal))
+        {
+            return 0;
+        }
+
+        return (pageWidth * zoom) < viewportWidth ? pageWidth / 2 : localHorizontal;
     }
 
     public static double SlotHeight(Size size, double zoom, double gap)
@@ -119,12 +121,11 @@ internal static class ViewportPages
 
         var clips = new List<PageClip>();
         var view = new Rect(offsetX, offsetY, viewport.Width, viewport.Height);
-        var contentWidth = Math.Max(viewport.Width, ContentWidth(sizes, zoom));
         for (var index = 0; index < pages.Count; index++)
         {
             var size = sizes[index];
             var pageWidth = size.Width * zoom;
-            var pageLeft = PageLeft(pageWidth, contentWidth);
+            var pageLeft = PageLeft(pageWidth, viewport.Width);
             var pageRect = new Rect(pageLeft, PageTop(sizes, index, zoom, gap), pageWidth, size.Height * zoom);
             var hit = Rect.Intersect(pageRect, view);
             if (hit.IsEmpty || hit.Width <= 0 || hit.Height <= 0)

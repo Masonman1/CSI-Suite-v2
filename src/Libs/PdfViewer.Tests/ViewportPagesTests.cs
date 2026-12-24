@@ -25,10 +25,13 @@ public sealed class ViewportPagesTests
     {
         var pages = new[] { 1, 2 };
         var sizes = new[] { new Size(100, 200), new Size(500, 200) };
-        var clips = ViewportPages.Intersecting(pages, sizes, zoom: 1, gap: 8, offsetX: 180, offsetY: 0, new Size(400, 80));
+        var clips = ViewportPages.Intersecting(pages, sizes, zoom: 1, gap: 8, offsetX: 0, offsetY: 0, new Size(400, 80));
         Assert.Contains(clips, clip => clip.Page == 1);
+        Assert.Equal(1, clips[0].Page);
         Assert.Equal(0, clips[0].Bounds.X, 3);
         Assert.Equal(100, clips[0].Bounds.Width, 3);
+        Assert.Equal(150, ViewportPages.PageLeft(100, 400), 3);
+        Assert.Equal(0, ViewportPages.PageLeft(500, 400), 3);
     }
 
     [Fact]
@@ -45,22 +48,16 @@ public sealed class ViewportPagesTests
     }
 
     [Fact]
-    public void Visible_center_x_uses_the_page_center_when_content_is_narrower_than_the_viewport()
+    public void Horizontal_rule_centers_a_narrow_page_and_keeps_a_wide_page_local_offset()
     {
-        var sizes = new[] { new Size(100, 200), new Size(80, 200) };
-        Assert.Equal(100, ViewportPages.ContentWidth(sizes, 1), 3);
-        Assert.Equal(50, ViewportPages.VisibleCenterX(0, 400, 100, 1, 100), 3);
-        Assert.Equal(80, ViewportPages.VisibleCenterX(30, 100, 200, 1, 200), 3);
-    }
-
-    [Fact]
-    public void Visible_center_x_converts_a_narrow_page_into_that_page_coordinates()
-    {
-        var sizes = new[] { new Size(100, 200), new Size(80, 200) };
-        Assert.Equal(100, ViewportPages.ContentWidth(sizes, 1), 3);
-        Assert.Equal(10, ViewportPages.PageLeft(80, 100), 3);
-        Assert.Equal(0, ViewportPages.PageLeft(100, 100), 3);
-        Assert.Equal(40, ViewportPages.VisibleCenterX(0, 400, 100, 1, 80), 3);
-        Assert.Equal(20, ViewportPages.VisibleCenterX(30, 100, 200, 1, 80), 3);
+        Assert.Equal(150, ViewportPages.PageLeft(100, 400), 3);
+        Assert.Equal(0, ViewportPages.PageLeft(500, 400), 3);
+        Assert.Equal(50, ViewportPages.CenterX(0, 100, 400, 1), 3);
+        Assert.Equal(50, ViewportPages.CenterX(80, 100, 400, 1), 3);
+        Assert.Equal(230, ViewportPages.CenterX(230, 500, 400, 1), 3);
+        Assert.Equal(240, ViewportPages.LocalHorizontal(40, 500, 400, 1), 3);
+        Assert.Equal(50, ViewportPages.LocalHorizontal(40, 100, 400, 1), 3);
+        Assert.Equal(30, ViewportPages.ViewHorizontal(230, 500, 400, 1), 3);
+        Assert.Equal(0, ViewportPages.ViewHorizontal(50, 100, 400, 1), 3);
     }
 }

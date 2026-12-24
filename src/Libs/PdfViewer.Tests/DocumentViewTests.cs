@@ -19,7 +19,7 @@ public sealed class DocumentViewTests
             Assert.Equal(0, pane.View.Page);
             Assert.False(pane.View.TryGet(1, out _));
             var state = new PageViewState(1, 1.5, new Point(10, 20));
-            pane.SetPosition(Position.SinglePage(state.Page, state.Scale, state.Center));
+            pane.SetPosition(Position.SinglePage(state.Page, state.Scale, state.Center, 0));
             pane.View.Write(state);
             Assert.Equal(1, pane.View.Page);
             Assert.Equal(1.5, pane.View.Zoom);
@@ -65,7 +65,7 @@ public sealed class DocumentViewTests
                 Assert.Equal(pane.Page.Center().X, fittedWidth.Center.X, 3);
                 Assert.Equal(pane.Page.Center().Y, fittedWidth.Center.Y, 3);
                 var afterFit = pane.Read();
-                pane.SetPosition(Position.SinglePage(1, 1.25, pane.View.Center));
+                pane.SetPosition(Position.SinglePage(1, 1.25, pane.View.Center, pane.View.Position.HorizontalOffset));
                 Assert.Equal(1.25, pane.Page.Zoom());
                 Assert.Equal(1.25, pane.View.Zoom);
                 pane.ZoomIn();

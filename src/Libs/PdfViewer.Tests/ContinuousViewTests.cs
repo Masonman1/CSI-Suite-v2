@@ -140,18 +140,26 @@ public sealed class ContinuousViewTests
                 var wideWidth = session.PageSize(1).Width;
                 var narrowWidth = session.PageSize(2).Width;
                 Assert.True(narrowWidth < wideWidth);
-                while (wideWidth * pane.Page.Zoom() >= pane.Page.RenderSize.Width && pane.Page.Zoom() > 0.25)
+                while (narrowWidth * pane.Page.Zoom() >= pane.Page.RenderSize.Width && pane.Page.Zoom() > 0.25)
                 {
                     pane.Page.ZoomOut();
                     pane.Root.UpdateLayout();
                     pane.Page.UpdateLayout();
                 }
 
-                pane.Page.ZoomOut();
-                pane.Page.ZoomOut();
+                while (wideWidth * pane.Page.Zoom() <= pane.Page.RenderSize.Width
+                    && narrowWidth * pane.Page.Zoom() * 1.1 < pane.Page.RenderSize.Width
+                    && pane.Page.Zoom() < 8)
+                {
+                    pane.Page.ZoomIn();
+                    pane.Root.UpdateLayout();
+                    pane.Page.UpdateLayout();
+                }
+
                 pane.Root.UpdateLayout();
                 pane.Page.UpdateLayout();
-                Assert.True(wideWidth * pane.Page.Zoom() < pane.Page.RenderSize.Width);
+                Assert.True(narrowWidth * pane.Page.Zoom() < pane.Page.RenderSize.Width);
+                Assert.True(wideWidth * pane.Page.Zoom() > pane.Page.RenderSize.Width);
                 Assert.Equal(narrowWidth / 2, pane.Page.Center().X, 1);
                 AssertCenteredSinglePage(pane, session, 2);
 
@@ -161,7 +169,8 @@ public sealed class ContinuousViewTests
                 pane.Continuous.Scroll.UpdateLayout();
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(2, pane.View.Page);
-                Assert.True(wideWidth * pane.View.Zoom < pane.Continuous.Viewport.Width);
+                Assert.True(narrowWidth * pane.View.Zoom < pane.Continuous.Viewport.Width);
+                Assert.Equal(narrowWidth / 2, pane.View.Position.HorizontalOffset, 3);
                 Assert.Equal(0, pane.Continuous.Scroll.HorizontalOffset, 3);
                 AssertCenteredContinuousPage(pane, session, 2);
 
@@ -337,7 +346,11 @@ public sealed class ContinuousViewTests
                 var zoom = pane.View.Zoom;
                 var viewport = pane.Continuous.Viewport;
                 var expected = new Point(
-                    (pane.Continuous.Scroll.HorizontalOffset + (viewport.Width / 2)) / zoom,
+                    ViewportPages.CenterX(
+                        pane.View.Position.HorizontalOffset,
+                        session.PageSize(1).Width,
+                        viewport.Width,
+                        zoom),
                     (offset + (viewport.Height / 2)) / zoom);
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
@@ -645,7 +658,7 @@ public sealed class ContinuousViewTests
             var visual = new ContinuousPageVisual();
             visual.Measure(new Size(200, 240));
             visual.Arrange(new Rect(0, 0, 200, 240));
-            visual.Show(1, new Size(200, 240), 1, 0);
+            visual.Show(1, new Size(200, 240), 1, 0, 0);
             var image = SampleClip();
             var surface = new PageSurface();
             visual.ApplyClip(image, new Rect(0, 0, 40, 40));
@@ -653,7 +666,7 @@ public sealed class ContinuousViewTests
             Assert.Same(image, visual.ClipImage);
             Assert.Same(surface, visual.Surface);
 
-            visual.Show(2, new Size(200, 240), 1, 0);
+            visual.Show(2, new Size(200, 240), 1, 0, 0);
             Assert.Equal(2, visual.Page);
             Assert.Null(visual.ClipImage);
             Assert.Null(visual.Surface);
@@ -743,7 +756,7 @@ public sealed class ContinuousViewTests
             {
                 window.Show();
                 window.UpdateLayout();
-                visual.Show(1, new Size(200, 240), 1, 0);
+                visual.Show(1, new Size(200, 240), 1, 0, 0);
                 var image = SampleClip();
                 var surface = new PageSurface();
                 visual.ApplyClip(image, new Rect(0, 0, 40, 40));
@@ -758,7 +771,7 @@ public sealed class ContinuousViewTests
                 Assert.Same(image, visual.ClipImage);
                 Assert.Same(surface, visual.Surface);
 
-                visual.Show(1, new Size(200, 240), 1, 0);
+                visual.Show(1, new Size(200, 240), 1, 0, 0);
                 Assert.Null(visual.ClipImage);
                 Assert.Null(visual.Surface);
             }
@@ -1020,12 +1033,11 @@ public sealed class ContinuousViewTests
             }
         }
 
-        var visibleCenterX = ViewportPages.VisibleCenterX(
-            pane.Continuous.Scroll.HorizontalOffset,
+        var visibleCenterX = ViewportPages.CenterX(
+            pane.View.Position.HorizontalOffset,
+            pageWidth,
             pane.Continuous.Viewport.Width,
-            ViewportPages.ContentWidth(pane.Continuous.Sizes, zoom),
-            zoom,
-            pageWidth);
+            zoom);
         var visibleCenterY = (pane.Continuous.Offset + (pane.Continuous.Viewport.Height / 2) - pageTop) / zoom;
         Assert.Equal(expectedCenter.X, visibleCenterX, 1);
         Assert.Equal(expectedCenter.Y, visibleCenterY, 1);

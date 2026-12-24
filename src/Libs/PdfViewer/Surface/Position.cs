@@ -11,9 +11,9 @@ internal readonly record struct Position(
     double OffsetWithinPage,
     double HorizontalOffset)
 {
-    public static Position SinglePage(int page, double zoom, Point center)
+    public static Position SinglePage(int page, double zoom, Point center, double horizontalOffset)
     {
-        return new Position(DocumentViewMode.SinglePage, zoom, page, center, 0, 0, 0);
+        return new Position(DocumentViewMode.SinglePage, zoom, page, center, 0, 0, horizontalOffset);
     }
 
     public static Position Continuous(int anchorPage, double zoom, double offsetWithinPage, double horizontalOffset)

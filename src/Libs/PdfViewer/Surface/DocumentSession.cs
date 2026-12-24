@@ -164,6 +164,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         return size;
     }
 
+    public bool TryPageSize(int page, out Size size)
+    {
+        if (_disposed)
+        {
+            size = default;
+            return false;
+        }
+
+        return _sizes.TryGetValue(page, out size);
+    }
+
     public async Task EnsureSizesAsync()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

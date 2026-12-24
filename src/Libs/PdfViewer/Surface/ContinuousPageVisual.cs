@@ -21,7 +21,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         _children = new VisualCollection(this);
         _children.Add(_content);
         ClipToBounds = true;
-        HorizontalAlignment = HorizontalAlignment.Center;
+        HorizontalAlignment = HorizontalAlignment.Left;
         Unloaded += OnUnloaded;
     }
 
@@ -31,7 +31,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
 
     internal PageSurface? Surface => _surface;
 
-    public void Show(int page, Size size, double zoom, double gap)
+    public void Show(int page, Size size, double zoom, double gap, double left)
     {
         if (Page != 0 && Page != page)
         {
@@ -42,6 +42,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         _page = size;
         _zoom = zoom > 0 && double.IsFinite(zoom) ? zoom : 1;
         _gap = gap;
+        Margin = new Thickness(left > 0 && double.IsFinite(left) ? left : 0, 0, 0, 0);
         InvalidateMeasure();
         Draw();
         ReleaseIfOffScreen();

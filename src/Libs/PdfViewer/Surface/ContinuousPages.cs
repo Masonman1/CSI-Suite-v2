@@ -179,7 +179,7 @@ internal sealed class ContinuousPages
         {
             if (VisualOf(item) is ContinuousPageVisual visual)
             {
-                visual.Show(item.Page, item.Size, _zoom, _gap);
+                visual.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
                 _shown[item.Page] = visual;
             }
         }
@@ -192,12 +192,23 @@ internal sealed class ContinuousPages
             var item = ItemOf(pair.Key);
             if (item is not null)
             {
-                pair.Value.Show(item.Page, item.Size, _zoom, _gap);
+                pair.Value.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
             }
         }
 
         Pages.InvalidateMeasure();
         Scroll.UpdateLayout();
+    }
+
+    private double PageLeft(Size size)
+    {
+        var viewportWidth = Viewport.Width;
+        if (viewportWidth <= 0)
+        {
+            viewportWidth = Scroll.ActualWidth;
+        }
+
+        return ViewportPages.PageLeft(size.Width * _zoom, viewportWidth);
     }
 
     private ContinuousPageVisual? VisualOf(ContinuousPageItem item)

@@ -59,7 +59,7 @@ internal static class DocumentViewStore
             : DocumentViewMode.SinglePage;
         var position = mode == DocumentViewMode.Continuous
             ? Position.Continuous(record.AnchorPage, record.Zoom, record.OffsetWithinPage, record.HorizontalOffset)
-            : Position.SinglePage(record.Page, record.Zoom, new Point(record.CenterX, record.CenterY));
+            : Position.SinglePage(record.Page, record.Zoom, new Point(record.CenterX, record.CenterY), record.HorizontalOffset);
         view.Load(position, pages);
     }
 
