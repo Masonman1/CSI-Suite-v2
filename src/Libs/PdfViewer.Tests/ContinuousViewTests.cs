@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
@@ -468,6 +470,85 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Recycled_continuous_visual_releases_the_previous_clip_and_surface()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var visual = new ContinuousPageVisual();
+            visual.Measure(new Size(200, 240));
+            visual.Arrange(new Rect(0, 0, 200, 240));
+            visual.Show(1, new Size(200, 240), 1, 0);
+            var image = SampleClip();
+            var surface = new PageSurface();
+            visual.ApplyClip(image, new Rect(0, 0, 40, 40));
+            visual.ApplySurface(surface);
+            Assert.Same(image, visual.ClipImage);
+            Assert.Same(surface, visual.Surface);
+
+            visual.Show(2, new Size(200, 240), 1, 0);
+            Assert.Equal(2, visual.Page);
+            Assert.Null(visual.ClipImage);
+            Assert.Null(visual.Surface);
+        });
+    }
+
+    [Fact]
+    public void Scrolling_a_continuous_page_off_screen_releases_its_clip_and_surface_so_trim_can_reclaim_them()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 12; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var first = PageVisual(pane, 1);
+                Assert.NotNull(first.ClipImage);
+                Assert.NotNull(first.Surface);
+                Assert.Same(session.Pages[1], first.Surface);
+
+                for (var page = 2; page <= 12; page++)
+                {
+                    pane.Show(session, page, record: false);
+                    ViewerTestHost.Await(pane.Ready);
+                }
+
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var released = PageVisual(pane, 1);
+                Assert.Null(released.ClipImage);
+                Assert.Null(released.Surface);
+                Assert.False(session.Pages.ContainsKey(1));
+                var last = PageVisual(pane, 12);
+                Assert.NotNull(last.ClipImage);
+                Assert.NotNull(last.Surface);
+                Assert.True(session.Pages.ContainsKey(12));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Clip_render_returns_a_smaller_bitmap_than_the_full_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -489,6 +570,38 @@ public sealed class ContinuousViewTests
                 File.Delete(path);
             }
         }
+    }
+
+    private static ContinuousPageVisual PageVisual(DocumentPane pane, int page)
+    {
+        return FindPageVisual(pane.Continuous.Pages, page)
+            ?? throw new InvalidOperationException("The continuous page visual is missing.");
+    }
+
+    private static ContinuousPageVisual? FindPageVisual(DependencyObject root, int page)
+    {
+        if (root is ContinuousPageVisual visual && visual.Page == page)
+        {
+            return visual;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            if (FindPageVisual(VisualTreeHelper.GetChild(root, index), page) is ContinuousPageVisual found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static BitmapSource SampleClip()
+    {
+        var image = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null, new byte[16], 8);
+        image.Freeze();
+        return image;
     }
 
     private static DocumentPane LaidOutPane()

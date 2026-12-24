@@ -1,7 +1,7 @@
-Success: Cross-mode history restore switches the visible surface
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
+Success: Release continuous clip bitmaps and PageSurface references when scrolled off-screen or recycled
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs
 Deviation: none
 Notes for next session:
-- Restore switches to the history entry mode before SetPosition applies the restored view.
-- ShowSinglePageSurface hides continuous and shows the single-page surface; EnterContinuousAsync is the reverse.
-- SetPosition remains the only live-position writer.
+- ContinuousPageVisual.ClearClip is the only release of its clip bitmap and PageSurface.
+- Show releases the previous clip and surface when the visual is reused for a different page; layout releases them when the page is off-screen.
+- DocumentSession.Trim can drop a released page surface after the visual no longer holds it.

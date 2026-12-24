@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -20,18 +21,30 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         _children = new VisualCollection(this);
         _children.Add(_content);
         ClipToBounds = true;
+        LayoutUpdated += OnLayoutUpdated;
+        Unloaded += OnUnloaded;
     }
 
     public int Page { get; private set; }
 
+    internal BitmapSource? ClipImage => _image;
+
+    internal PageSurface? Surface => _surface;
+
     public void Show(int page, Size size, double zoom, double gap)
     {
+        if (Page != 0 && Page != page)
+        {
+            ClearClip();
+        }
+
         Page = page;
         _page = size;
         _zoom = zoom > 0 && double.IsFinite(zoom) ? zoom : 1;
         _gap = gap;
         InvalidateMeasure();
         Draw();
+        ReleaseIfOffScreen();
     }
 
     public void ApplyClip(BitmapSource image, Rect clip)
@@ -53,6 +66,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
     {
         _image = null;
         _clip = default;
+        _surface = null;
         Draw();
     }
 
@@ -75,6 +89,71 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         }
 
         return new Size(width, height);
+    }
+
+    private void OnLayoutUpdated(object? sender, EventArgs e)
+    {
+        ReleaseIfOffScreen();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ClearClip();
+    }
+
+    private void ReleaseIfOffScreen()
+    {
+        if (_image is null && _surface is null)
+        {
+            return;
+        }
+
+        if (OffScreen())
+        {
+            ClearClip();
+        }
+    }
+
+    private bool OffScreen()
+    {
+        var scroll = ScrollOwner();
+        if (scroll is null || scroll.ViewportWidth <= 0 || scroll.ViewportHeight <= 0)
+        {
+            return false;
+        }
+
+        var width = _page.Width * _zoom;
+        var height = _page.Height * _zoom;
+        if (width <= 0 || height <= 0 || !double.IsFinite(width) || !double.IsFinite(height))
+        {
+            return false;
+        }
+
+        if (!IsDescendantOf(scroll))
+        {
+            return false;
+        }
+
+        var bounds = TransformToAncestor(scroll).TransformBounds(new Rect(0, 0, width, height));
+        var view = new Rect(0, 0, scroll.ViewportWidth, scroll.ViewportHeight);
+        var hit = Rect.Intersect(bounds, view);
+        return hit.IsEmpty || hit.Width <= 0 || hit.Height <= 0;
+    }
+
+    private ScrollViewer? ScrollOwner()
+    {
+        DependencyObject? current = this;
+        while (current is not null)
+        {
+            if (current is ScrollViewer scroll)
+            {
+                return scroll;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void Draw()
