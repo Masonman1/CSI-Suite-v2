@@ -24,12 +24,12 @@ public partial class SurfaceHostWindow : Window
     private readonly WindowPlacement _placement;
     private readonly StampLibrary _stamps;
     private readonly StaScheduler _stampSta = new();
+    private readonly StampLoadSequence _stampLoads = new();
     private readonly SplitterPositions _splitters = new();
     private readonly DocumentSessions _documents = new();
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
-    private int _stampLoad;
     private DocumentPane? _primary;
     private DocumentPane? _second;
     private DocumentPane? _focus;
@@ -895,7 +895,7 @@ public partial class SurfaceHostWindow : Window
         var kind = _kind;
         var session = _session;
         var switching = _switching;
-        var load = _stampLoad;
+        var load = _stampLoads.Current;
         try
         {
             if (_closed)
@@ -903,7 +903,7 @@ public partial class SurfaceHostWindow : Window
                 return;
             }
 
-            load = ++_stampLoad;
+            load = _stampLoads.Begin();
             var loaded = await _stampSta.Run(() => StampSource.From(entry), CancellationToken.None);
             await ApplyLoadedStampAsync(loaded, kind, session, switching, load);
         }
@@ -958,11 +958,11 @@ public partial class SurfaceHostWindow : Window
         var kind = _kind;
         var session = _session;
         var switching = _switching;
-        var load = _stampLoad;
+        var load = _stampLoads.Current;
         try
         {
             var importing = ImportStampFileAsync(dialog.FileName);
-            load = _stampLoad;
+            load = _stampLoads.Current;
             await importing;
         }
         catch (ObjectDisposedException)
@@ -1011,7 +1011,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        var load = ++_stampLoad;
+        var load = _stampLoads.Begin();
         var loaded = await _stampSta.Run(
             () =>
             {
@@ -1035,7 +1035,7 @@ public partial class SurfaceHostWindow : Window
         Task switching,
         int load)
     {
-        if (StampLoadAbandoned(kind, session, switching, load))
+        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _kind, _session, _switching))
         {
             return;
         }
@@ -1050,15 +1050,6 @@ public partial class SurfaceHostWindow : Window
         Fault.Text = string.Empty;
     }
 
-    private bool StampLoadAbandoned(SurfaceToolKind kind, DocumentSession? session, Task switching, int load)
-    {
-        return _closed
-            || load != _stampLoad
-            || _kind != kind
-            || !ReferenceEquals(_session, session)
-            || !ReferenceEquals(_switching, switching);
-    }
-
     private void ShowStampFault(
         Exception exception,
         SurfaceToolKind kind,
@@ -1066,7 +1057,7 @@ public partial class SurfaceHostWindow : Window
         Task switching,
         int load)
     {
-        if (StampLoadAbandoned(kind, session, switching, load))
+        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _kind, _session, _switching))
         {
             return;
         }
