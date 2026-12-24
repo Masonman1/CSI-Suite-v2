@@ -1,7 +1,7 @@
-Success: Tab strip moves out of DocumentPane
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Continuous presentation moves out of DocumentPane
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPages.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
 Deviation: none
 Notes for next session:
-- DocumentTabStrip owns the tab items, the add, the drop, the find, and the height.
-- DocumentPane calls DocumentTabStrip and no longer keeps its own tab collection, AddTab, DropTab, FindTab, or height logic.
-- Adding a document still shows a tab; closing a tab still removes it and releases the hold; switching tabs still selects that document; the height still comes from App.NavControlHeight and App.BarPadding.
+- ContinuousPresentation owns the continuous items, the realization, the clip release, and the scroll-to-anchor.
+- DocumentPane calls ContinuousPresentation and no longer keeps its own continuous item list, Realize, ClearClip, or scroll-to-anchor logic.
+- Entering continuous mode still shows the pages; scrolling still realizes the visible pages and releases the off-screen clips; leaving continuous mode still hides the view and releases the clips; the position still comes from SetPosition.

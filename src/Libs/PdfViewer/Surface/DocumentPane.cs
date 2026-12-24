@@ -34,7 +34,7 @@ internal sealed class DocumentPane
         ArgumentException.ThrowIfNullOrEmpty(key);
         Root = root;
         Page = page;
-        Continuous = new ContinuousPages();
+        Continuous = new ContinuousPresentation();
         _store = store;
         _key = key;
         Strip = new DocumentTabStrip();
@@ -58,7 +58,7 @@ internal sealed class DocumentPane
 
     public SurfacePageView Page { get; }
 
-    public ContinuousPages Continuous { get; }
+    public ContinuousPresentation Continuous { get; }
 
     public DocumentTabStrip Strip { get; }
 
@@ -544,8 +544,7 @@ internal sealed class DocumentPane
             }
 
             Page.Visibility = Visibility.Collapsed;
-            var items = ItemsOf(session);
-            Continuous.Show(items, ContinuousZoom(), PageGap());
+            Continuous.Show(session, ContinuousZoom(), PageGap());
             Root.UpdateLayout();
             Continuous.Scroll.UpdateLayout();
             var position = ContinuousPosition();
@@ -837,18 +836,6 @@ internal sealed class DocumentPane
         }
 
         return Position.SinglePage(page, zoom, new Point(centerX, centerY), current.HorizontalOffset);
-    }
-
-    private List<ContinuousPageItem> ItemsOf(DocumentSession session)
-    {
-        var items = new List<ContinuousPageItem>(session.PageCount);
-        for (var index = 0; index < session.PageCount; index++)
-        {
-            var page = session.IdentityAt(index);
-            items.Add(new ContinuousPageItem(page, session.PageSize(page)));
-        }
-
-        return items;
     }
 
     private Position SinglePageFromCenter(int page, double zoom, Point center)
@@ -1147,7 +1134,7 @@ internal sealed class DocumentPane
         {
             if (position.Mode == DocumentViewMode.Continuous)
             {
-                ApplyContinuous(position);
+                Continuous.ScrollToAnchor(position, ContinuousViewportWidth());
                 return;
             }
 
@@ -1164,37 +1151,6 @@ internal sealed class DocumentPane
         {
             _quiet = quiet;
         }
-    }
-
-    private void ApplyContinuous(Position position)
-    {
-        if (Continuous.PageIds.Count == 0)
-        {
-            return;
-        }
-
-        var zoom = position.Zoom > 0 && double.IsFinite(position.Zoom)
-            ? SurfacePageView.ClampZoom(position.Zoom)
-            : Continuous.Zoom;
-        if (Continuous.Zoom != zoom)
-        {
-            Continuous.SetZoom(zoom);
-        }
-
-        var page = position.AnchorPage >= 1 ? position.AnchorPage : 1;
-        Continuous.ScrollTo(
-            ViewportPages.ViewHorizontal(
-                position.HorizontalOffset,
-                PageWidth(page),
-                ContinuousViewportWidth(),
-                zoom),
-            ViewportPages.OffsetOf(
-                Continuous.PageIds,
-                Continuous.Sizes,
-                page,
-                position.OffsetWithinPage,
-                zoom,
-                Continuous.Gap));
     }
 
     private void ZoomSingle(double factor)

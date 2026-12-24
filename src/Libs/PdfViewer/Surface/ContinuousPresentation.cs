@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal sealed class ContinuousPages
+internal sealed class ContinuousPresentation
 {
     private readonly Dictionary<int, ContinuousPageVisual> _shown = [];
     private IReadOnlyList<ContinuousPageItem> _items = [];
@@ -15,7 +15,7 @@ internal sealed class ContinuousPages
     private double _gap;
     private bool _quiet;
 
-    public ContinuousPages()
+    public ContinuousPresentation()
     {
         Pages = new ItemsControl
         {
@@ -59,6 +59,12 @@ internal sealed class ContinuousPages
 
     public event EventHandler? ViewportChanged;
 
+    public void Show(DocumentSession session, double zoom, double gap)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        Show(ItemsOf(session), zoom, gap);
+    }
+
     public void Show(IReadOnlyList<ContinuousPageItem> items, double zoom, double gap)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -100,6 +106,37 @@ internal sealed class ContinuousPages
         _zoom = zoom > 0 && double.IsFinite(zoom) ? zoom : 1;
         ApplyZoom();
         Realize();
+    }
+
+    public void ScrollToAnchor(Position position, double viewportWidth)
+    {
+        if (_pages.Count == 0)
+        {
+            return;
+        }
+
+        var zoom = position.Zoom > 0 && double.IsFinite(position.Zoom)
+            ? SurfacePageView.ClampZoom(position.Zoom)
+            : _zoom;
+        if (_zoom != zoom)
+        {
+            SetZoom(zoom);
+        }
+
+        var page = position.AnchorPage >= 1 ? position.AnchorPage : 1;
+        ScrollTo(
+            ViewportPages.ViewHorizontal(
+                position.HorizontalOffset,
+                PageWidth(page),
+                viewportWidth,
+                zoom),
+            ViewportPages.OffsetOf(
+                _pages,
+                _sizes,
+                page,
+                position.OffsetWithinPage,
+                zoom,
+                _gap));
     }
 
     public void ScrollTo(double horizontal, double vertical)
@@ -282,6 +319,11 @@ internal sealed class ContinuousPages
         return ViewportPages.PageLeft(size.Width * _zoom, viewportWidth);
     }
 
+    private double PageWidth(int page)
+    {
+        return _itemsByPage.TryGetValue(page, out var item) ? item.Size.Width : 0;
+    }
+
     private static ContinuousPageVisual? VisualIn(DependencyObject container)
     {
         if (container is ContinuousPageVisual visual)
@@ -309,6 +351,18 @@ internal sealed class ContinuousPages
         {
             VisualTree = factory
         };
+    }
+
+    private static List<ContinuousPageItem> ItemsOf(DocumentSession session)
+    {
+        var items = new List<ContinuousPageItem>(session.PageCount);
+        for (var index = 0; index < session.PageCount; index++)
+        {
+            var page = session.IdentityAt(index);
+            items.Add(new ContinuousPageItem(page, session.PageSize(page)));
+        }
+
+        return items;
     }
 
     private static Dictionary<int, ContinuousPageItem> ItemsByPage(IReadOnlyList<ContinuousPageItem> items)

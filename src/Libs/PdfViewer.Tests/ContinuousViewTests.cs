@@ -897,7 +897,7 @@ public sealed class ContinuousViewTests
                 items.Add(new ContinuousPageItem(page, new Size(200, 240)));
             }
 
-            var continuous = new ContinuousPages();
+            var continuous = new ContinuousPresentation();
             var window = new Window
             {
                 Width = 420,
@@ -943,7 +943,7 @@ public sealed class ContinuousViewTests
                 Assert.NotNull(visual);
                 Assert.Same(image, visual.ClipImage);
 
-                var shownField = typeof(ContinuousPages).GetField(
+                var shownField = typeof(ContinuousPresentation).GetField(
                     "_shown",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 Assert.NotNull(shownField);
@@ -970,7 +970,7 @@ public sealed class ContinuousViewTests
         ViewerTestHost.RunSta(() =>
         {
             var items = new CountingPageItems(40);
-            var continuous = new ContinuousPages();
+            var continuous = new ContinuousPresentation();
             var window = new Window
             {
                 Width = 420,
