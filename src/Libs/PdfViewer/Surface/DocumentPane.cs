@@ -562,10 +562,10 @@ internal sealed class DocumentPane
 
             Page.Visibility = Visibility.Collapsed;
             var items = ItemsOf(session);
-            var position = ContinuousPosition();
-            Continuous.Show(items, position.Zoom, PageGap());
+            Continuous.Show(items, ContinuousZoom(), PageGap());
             Root.UpdateLayout();
             Continuous.Scroll.UpdateLayout();
+            var position = ContinuousPosition();
             SetPosition(position);
             PageChanged?.Invoke(this, EventArgs.Empty);
             _quiet = false;
@@ -732,7 +732,25 @@ internal sealed class DocumentPane
         }
 
         var page = current.Page >= 1 ? current.Page : 1;
-        return Position.Continuous(page, ContinuousZoom(), 0);
+        var zoom = ContinuousZoom();
+        var viewport = Continuous.Viewport.Height;
+        if (viewport <= 0)
+        {
+            viewport = Page.RenderSize.Height;
+        }
+
+        if (viewport <= 0)
+        {
+            viewport = Root.RenderSize.Height;
+        }
+
+        var within = 0d;
+        if (viewport > 0 && zoom > 0 && double.IsFinite(current.Center.Y) && double.IsFinite(zoom) && double.IsFinite(viewport))
+        {
+            within = Math.Max(0, (current.Center.Y * zoom) - (viewport / 2));
+        }
+
+        return Position.Continuous(page, zoom, within);
     }
 
     private List<ContinuousPageItem> ItemsOf(DocumentSession session)
