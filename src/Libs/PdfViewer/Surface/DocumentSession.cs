@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Common.Core;
 
 namespace PdfViewer;
 
@@ -518,7 +519,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         if (cancel.IsCancellationRequested || _disposed)
         {
             vectorCancel.Cancel();
-            DisposeAfter(vector, vectorCancel, cancel);
+            CancellationTokenDispose.After(vector, vectorCancel, cancel);
             return;
         }
 
@@ -532,20 +533,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         vectorCancel.Cancel();
         await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
-        DisposeAfter(vector, vectorCancel, cancel);
-    }
-
-    private static void DisposeAfter(Task vector, CancellationTokenSource vectorCancel, CancellationTokenSource cancel)
-    {
-        _ = vector.ContinueWith(
-            _ =>
-            {
-                vectorCancel.Dispose();
-                cancel.Dispose();
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        CancellationTokenDispose.After(vector, vectorCancel, cancel);
     }
 
     private async Task RenderVectorAsync(int page, PageSurface surface, CancellationToken cancellationToken)

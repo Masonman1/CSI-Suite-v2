@@ -242,6 +242,73 @@ public sealed class ThumbnailQueueTests
     }
 
     [Fact]
+    public void Start_reports_a_thumbnail_job_fault()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                string? fault = null;
+                queue.Report = message => fault = message;
+                queue.Start(pdf, 2);
+                ViewerTestHost.Until(() => fault is not null, 10000);
+                Assert.Equal(PdfPageRenderer.NoDocument, fault);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cancel_during_render_does_not_fault_the_job()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                string? fault = null;
+                queue.Report = message => fault = message;
+                queue.Start(pdf, 40);
+                queue.Cancel();
+                BitmapSource? snapshot = null;
+                queue.Ready += (_, e) => snapshot = e.Image;
+                queue.Start(pdf, 1);
+                ViewerTestHost.Until(() => snapshot is not null, 10000);
+                Assert.Null(fault);
+                Assert.True(queue.TryGet(1, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Cancel_disposes_the_token_source_and_a_later_start_still_renders()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

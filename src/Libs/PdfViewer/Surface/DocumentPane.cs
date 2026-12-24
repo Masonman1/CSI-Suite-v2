@@ -16,6 +16,7 @@ internal sealed class DocumentPane
     private DocumentViewState _view = new();
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
+    private Task _renderWork = Task.CompletedTask;
     private Task _persist = Task.CompletedTask;
     private readonly HashSet<int> _held = [];
     private bool _quiet;
@@ -784,33 +785,43 @@ internal sealed class DocumentPane
     private async Task RenderVisibleClipsAsync(DocumentSession session)
     {
         CancelRender();
-        _render = new CancellationTokenSource();
-        var token = _render.Token;
-        IReadOnlyList<PageClip> clips = [];
-        await Root.Dispatcher.InvokeAsync(() =>
+        var cancel = new CancellationTokenSource();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _render = cancel;
+        _renderWork = done.Task;
+        var token = cancel.Token;
+        try
         {
-            clips = Continuous.VisibleClips();
-            HoldVisible(session, clips);
-        }).Task.ConfigureAwait(true);
-        var dpi = ClipDpi(Continuous.Zoom);
-        foreach (var clip in clips)
-        {
-            if (token.IsCancellationRequested)
-            {
-                return;
-            }
-
-            var image = await session.EnsureClipAsync(clip.Page, clip.Bounds, dpi, token).ConfigureAwait(true);
-            if (token.IsCancellationRequested)
-            {
-                return;
-            }
-
+            IReadOnlyList<PageClip> clips = [];
             await Root.Dispatcher.InvokeAsync(() =>
             {
-                Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
-                Continuous.ApplyClip(image);
+                clips = Continuous.VisibleClips();
+                HoldVisible(session, clips);
             }).Task.ConfigureAwait(true);
+            var dpi = ClipDpi(Continuous.Zoom);
+            foreach (var clip in clips)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var image = await session.EnsureClipAsync(clip.Page, clip.Bounds, dpi, token).ConfigureAwait(true);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                await Root.Dispatcher.InvokeAsync(() =>
+                {
+                    Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
+                    Continuous.ApplyClip(image);
+                }).Task.ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            done.TrySetResult();
         }
     }
 
@@ -1118,8 +1129,18 @@ internal sealed class DocumentPane
         _record = record;
         PageChanged?.Invoke(this, EventArgs.Empty);
         CancelRender();
-        _render = new CancellationTokenSource();
-        await FinishShowAsync(session, page, surface, _render.Token, historical).ConfigureAwait(true);
+        var cancel = new CancellationTokenSource();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _render = cancel;
+        _renderWork = done.Task;
+        try
+        {
+            await FinishShowAsync(session, page, surface, cancel.Token, historical).ConfigureAwait(true);
+        }
+        finally
+        {
+            done.TrySetResult();
+        }
     }
 
     private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, Position? historical)
@@ -1457,9 +1478,11 @@ internal sealed class DocumentPane
             return;
         }
 
-        _render.Cancel();
-        _render.Dispose();
+        var cancel = _render;
+        var work = _renderWork;
         _render = null;
+        cancel.Cancel();
+        CancellationTokenDispose.After(work, cancel);
     }
 
     private void DropHeld()

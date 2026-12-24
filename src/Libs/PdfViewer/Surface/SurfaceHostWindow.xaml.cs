@@ -198,6 +198,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         DocumentSession? session = new DocumentSession();
+        session.Thumbnails.Report = Report;
         try
         {
             await session.LoadAsync(path);

@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Common.UI;
 
 namespace PdfViewer;
 
@@ -18,6 +19,8 @@ internal sealed class ThumbnailQueue : IDisposable
     }
 
     public event EventHandler<ThumbnailReadyEventArgs>? Ready;
+
+    internal Action<string>? Report { get; set; }
 
     public bool TryGet(int page, out BitmapSource image)
     {
@@ -69,13 +72,20 @@ internal sealed class ThumbnailQueue : IDisposable
         var token = cancel.Token;
         _cancel = cancel;
         _pause = pause;
-        var thread = new Thread(() => Run(pdf, pageCount, token))
+        var job = new Task(() => Run(pdf, pageCount, token));
+        var thread = new Thread(job.RunSynchronously)
         {
             IsBackground = true,
             Name = "PdfViewer.Thumbnails",
             Priority = ThreadPriority.BelowNormal
         };
         thread.Start();
+        DiscardedTaskFault.Observe(job, _dispatcher, message => Report?.Invoke(message));
+        _ = job.ContinueWith(
+            _ => Release(cancel),
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
     }
 
     public void Cancel()
@@ -88,6 +98,26 @@ internal sealed class ThumbnailQueue : IDisposable
         }
 
         cancel.Cancel();
+    }
+
+    private void Release(CancellationTokenSource cancel)
+    {
+        if (_dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
+        {
+            DisposeSource(cancel);
+            return;
+        }
+
+        _dispatcher.BeginInvoke(() => DisposeSource(cancel));
+    }
+
+    private void DisposeSource(CancellationTokenSource cancel)
+    {
+        if (ReferenceEquals(_cancel, cancel))
+        {
+            _cancel = null;
+        }
+
         cancel.Dispose();
     }
 
@@ -106,6 +136,7 @@ internal sealed class ThumbnailQueue : IDisposable
         }
 
         Ready = null;
+        Report = null;
     }
 
     public void Run(byte[] pdf, int pageCount, CancellationToken cancellationToken)
