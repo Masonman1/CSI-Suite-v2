@@ -33,6 +33,48 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
+    public void SetPosition_stores_the_single_page_position_it_was_given()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var given = Position.SinglePage(1, 1.25, new Point(80, 90), 80);
+                pane.SetPosition(given);
+                Assert.Equal(given, pane.View.Position);
+                pane.Page.Visibility = Visibility.Collapsed;
+                var collapsed = Position.SinglePage(1, 1.5, new Point(30, 40), 30);
+                pane.SetPosition(collapsed);
+                Assert.Equal(collapsed, pane.View.Position);
+                pane.Page.Visibility = Visibility.Visible;
+                pane.Root.Measure(new Size(220, 280));
+                pane.Root.Arrange(new Rect(0, 0, 220, 280));
+                pane.Page.Measure(new Size(220, 280));
+                pane.Page.Arrange(new Rect(0, 0, 220, 280));
+                var resized = Position.SinglePage(1, 1.1, new Point(12, 18), 12);
+                pane.SetPosition(resized);
+                Assert.Equal(resized, pane.View.Position);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void SetPosition_is_the_only_single_page_writer_and_fit_width_uses_it()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

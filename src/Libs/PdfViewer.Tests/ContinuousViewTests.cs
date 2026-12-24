@@ -483,6 +483,49 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void SetPosition_stores_the_continuous_position_it_was_given()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
+                var given = Position.Continuous(2, 1.25, 12, 28);
+                pane.SetPosition(given);
+                Assert.Equal(given, pane.View.Position);
+                pane.Root.Measure(new Size(220, 280));
+                pane.Root.Arrange(new Rect(0, 0, 220, 280));
+                pane.Continuous.Scroll.Measure(new Size(220, 280));
+                pane.Continuous.Scroll.Arrange(new Rect(0, 0, 220, 280));
+                var resized = Position.Continuous(1, 1.1, 8, 16);
+                pane.SetPosition(resized);
+                Assert.Equal(resized, pane.View.Position);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void SetPosition_is_the_only_continuous_writer_and_history_restore_uses_it()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

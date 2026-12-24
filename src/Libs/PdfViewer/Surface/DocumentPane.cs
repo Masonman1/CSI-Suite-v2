@@ -143,24 +143,18 @@ internal sealed class DocumentPane
 
         var zoom = Page.Zoom();
         var center = Page.Center();
+        var horizontal = LocalHorizontal(center.X, _view.Page, zoom, SingleViewportWidth());
         return Position.SinglePage(
             _view.Page,
             zoom,
-            center,
-            LocalHorizontal(center.X, _view.Page, zoom, SingleViewportWidth()));
+            new Point(horizontal, center.Y),
+            horizontal);
     }
 
     public void SetPosition(Position position)
     {
         _view.SetPosition(position);
         ApplyPosition(position);
-        if (position.Mode == DocumentViewMode.SinglePage
-            && position.Zoom > 0
-            && double.IsFinite(position.Zoom)
-            && Page.Zoom() > 0)
-        {
-            _view.SetPosition(Read());
-        }
     }
 
     public void ToggleMode()
