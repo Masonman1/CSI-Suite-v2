@@ -1271,7 +1271,7 @@ public partial class SurfaceHostWindow : Window
 
         if (UsesBands(defaults.Kind))
         {
-            ReportBand(AttachBandAsync(session, page, surface, defaults));
+            DiscardedTaskFault.Observe(AttachBandAsync(session, page, surface, defaults), Dispatcher, Report);
             return;
         }
 
@@ -1291,29 +1291,6 @@ public partial class SurfaceHostWindow : Window
             surface.Attach(CreateTool(surface, defaults, fragments));
             ShowBandFragments(session, page, fragments);
         }).Task.ConfigureAwait(true);
-    }
-
-    private void ReportBand(Task task)
-    {
-        _ = task.ContinueWith(
-            finished =>
-            {
-                if (finished.Exception is not { } aggregate)
-                {
-                    return;
-                }
-
-                var fault = aggregate.InnerException ?? aggregate;
-                if (fault is OperationCanceledException)
-                {
-                    return;
-                }
-
-                Dispatcher.BeginInvoke(() => ShowFault(fault));
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
     }
 
     private void ShowBandFragments(DocumentSession session, int page, IReadOnlyList<PageFragment> fragments)

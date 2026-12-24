@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
+using Common.UI;
 
 namespace PdfViewer;
 
@@ -657,7 +658,7 @@ internal sealed class DocumentPane
         var within = _view.Position.OffsetWithinPage * (next / previous);
         SetPosition(Position.Continuous(anchorPage, next, within));
         History.Push(Read());
-        ReportBackground(RenderVisibleClipsAsync(session));
+        DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
 
     private void FitContinuousWidth(DocumentSession session)
@@ -675,7 +676,7 @@ internal sealed class DocumentPane
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
         SetPosition(Position.Continuous(anchorPage, zoom, 0));
-        ReportBackground(RenderVisibleClipsAsync(session));
+        DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
 
     private void OnContinuousViewport(object? sender, EventArgs e)
@@ -694,7 +695,7 @@ internal sealed class DocumentPane
             PageChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        ReportBackground(RenderVisibleClipsAsync(_session));
+        DiscardedTaskFault.Observe(RenderVisibleClipsAsync(_session), Root.Dispatcher, Report);
     }
 
     private async Task RenderVisibleClipsAsync(DocumentSession session)
@@ -1014,7 +1015,7 @@ internal sealed class DocumentPane
             }
 
             SetPosition(_view.Position);
-            ReportBackground(RenderVisibleClipsAsync(session));
+            DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
             return;
         }
 
@@ -1250,31 +1251,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        ReportBackground(SupplyTextAsync());
-    }
-
-    private void ReportBackground(Task task)
-    {
-        var dispatcher = Root.Dispatcher;
-        _ = task.ContinueWith(
-            finished =>
-            {
-                if (!finished.IsFaulted || finished.Exception is null)
-                {
-                    return;
-                }
-
-                var fault = finished.Exception.GetBaseException();
-                if (fault is OperationCanceledException)
-                {
-                    return;
-                }
-
-                dispatcher.BeginInvoke(() => Report?.Invoke(fault.Message));
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
+        DiscardedTaskFault.Observe(SupplyTextAsync(), Root.Dispatcher, Report);
     }
 
     private async Task SupplyTextAsync()
