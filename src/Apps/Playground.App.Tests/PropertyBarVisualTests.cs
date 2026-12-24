@@ -358,6 +358,9 @@ public sealed class PropertyBarVisualTests
 
         Assert.NotNull(chosen);
         chosen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
+        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(button.Background, active) || fault.Text.Length > 0, 10000);
     }
 
     private static void RaiseEscape(Window window)

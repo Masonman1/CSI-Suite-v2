@@ -23,6 +23,7 @@ public partial class SurfaceHostWindow : Window
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
     private readonly StampLibrary _stamps;
+    private readonly StaScheduler _stampSta = new();
     private readonly SplitterPositions _splitters = new();
     private readonly DocumentSessions _documents = new();
     private DocumentSession? _session;
@@ -891,7 +892,7 @@ public partial class SurfaceHostWindow : Window
     {
         try
         {
-            _stamp = StampSource.From(entry);
+            _stamp = await _stampSta.Run(() => StampSource.From(entry), CancellationToken.None);
             await SwitchToolAsync(SurfaceToolKind.Stamp);
             Fault.Text = string.Empty;
         }
@@ -967,14 +968,19 @@ public partial class SurfaceHostWindow : Window
     internal async Task ImportStampFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var bytes = await File.ReadAllBytesAsync(path);
-        var name = Path.GetFileNameWithoutExtension(path);
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            name = "Stamp";
-        }
+        _stamp = await _stampSta.Run(
+            () =>
+            {
+                var bytes = File.ReadAllBytes(path);
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    name = "Stamp";
+                }
 
-        _stamp = StampSource.Import(_stamps, name, bytes);
+                return StampSource.Import(_stamps, name, bytes);
+            },
+            CancellationToken.None);
         await SwitchToolAsync(SurfaceToolKind.Stamp);
         Fault.Text = string.Empty;
     }
@@ -1748,6 +1754,7 @@ public partial class SurfaceHostWindow : Window
         DetachThumbnails();
         _thumbs.Clear();
         _documents.Dispose();
+        _stampSta.Dispose();
         _session = null;
         await SaveCloseAsync(bounds, paneWidth, splitRatio);
     }

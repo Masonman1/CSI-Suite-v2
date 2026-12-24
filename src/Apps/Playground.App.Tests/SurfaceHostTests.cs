@@ -1194,6 +1194,103 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Surface_host_stamp_import_parses_off_the_ui_thread()
+    {
+        var settings = TempFiles.NewPath();
+        var importPath = Path.Combine(Path.GetTempPath(), "Mark-" + Guid.NewGuid().ToString("N") + ".png");
+        try
+        {
+            File.WriteAllBytes(importPath, HeavyStampPng());
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var before = StampAppearanceTemps();
+                    var importing = window.ImportStampFileAsync(importPath);
+                    Assert.False(importing.IsCompleted);
+                    var sawParseOffUi = false;
+                    var probed = false;
+                    window.Dispatcher.BeginInvoke(() => probed = true);
+                    ViewerTestHost.Until(() =>
+                    {
+                        if (!importing.IsCompleted && StampAppearanceTemps() > before)
+                        {
+                            sawParseOffUi = true;
+                        }
+
+                        return importing.IsCompleted && probed;
+                    }, 10000);
+                    importing.GetAwaiter().GetResult();
+                    Assert.True(sawParseOffUi);
+                    Assert.True(probed);
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(importPath))
+            {
+                File.Delete(importPath);
+            }
+        }
+    }
+
+    [Fact]
+    public void Surface_host_stamp_choose_failure_is_reported()
+    {
+        var settings = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    HostStampLibrary.Open(settings).Add("Mark", HostStampPng());
+                    var folder = StampLibraryPath.In(Path.GetDirectoryName(settings)!);
+                    var empty = PdfDocumentBuilder.Create().ToByteArray();
+                    foreach (var pdf in Directory.GetFiles(folder, "*.pdf"))
+                    {
+                        File.WriteAllBytes(pdf, empty);
+                    }
+
+                    ChooseStamp(window, "Mark");
+                    var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
+                    ViewerTestHost.Until(() => fault.Text.Length > 0, 10000);
+                    Assert.Equal("Stamp PDF has no page.", fault.Text);
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    Assert.False(ReferenceEquals(stampButton.Background, activeTool));
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+        }
+    }
+
+    [Fact]
     public void Surface_host_highlight_tool_shows_color_and_opacity()
     {
         var path = TempFiles.NewPath();
@@ -5621,6 +5718,33 @@ public sealed class SurfaceHostTests
 
         Assert.NotNull(chosen);
         chosen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
+        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(button.Background, active) || fault.Text.Length > 0, 10000);
+    }
+
+    private static int StampAppearanceTemps()
+    {
+        return Directory.GetFiles(Path.GetTempPath(), "csi-stamp-*.pdf").Length;
+    }
+
+    private static byte[] HeavyStampPng()
+    {
+        const int size = 1600;
+        var pixels = new byte[size * size * 4];
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            pixels[index + 1] = 255;
+            pixels[index + 3] = (byte)(index % 17 == 0 ? 0 : 255);
+        }
+
+        var bitmap = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, pixels, size * 4);
+        bitmap.Freeze();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     private static byte[] HostStampPng()
