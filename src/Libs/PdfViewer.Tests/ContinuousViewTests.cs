@@ -549,6 +549,60 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Unrelated_window_layout_does_not_release_an_off_screen_continuous_clip()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var visual = new ContinuousPageVisual();
+            var stack = new StackPanel();
+            stack.Children.Add(visual);
+            stack.Children.Add(new Border { Width = 200, Height = 2000 });
+            var scroll = new ScrollViewer
+            {
+                Width = 400,
+                Height = 500,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = stack
+            };
+            var window = new Window
+            {
+                Width = 420,
+                Height = 540,
+                ShowInTaskbar = false,
+                Content = scroll
+            };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                visual.Show(1, new Size(200, 240), 1, 0);
+                var image = SampleClip();
+                var surface = new PageSurface();
+                visual.ApplyClip(image, new Rect(0, 0, 40, 40));
+                visual.ApplySurface(surface);
+                Assert.Same(image, visual.ClipImage);
+                Assert.Same(surface, visual.Surface);
+
+                scroll.ScrollToVerticalOffset(800);
+                window.UpdateLayout();
+                stack.Children.Add(new Border { Width = 10, Height = 10 });
+                window.UpdateLayout();
+                Assert.Same(image, visual.ClipImage);
+                Assert.Same(surface, visual.Surface);
+
+                visual.Show(1, new Size(200, 240), 1, 0);
+                Assert.Null(visual.ClipImage);
+                Assert.Null(visual.Surface);
+            }
+            finally
+            {
+                window.Content = null;
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Clip_render_returns_a_smaller_bitmap_than_the_full_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
