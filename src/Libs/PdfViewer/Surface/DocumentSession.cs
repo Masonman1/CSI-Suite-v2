@@ -378,6 +378,14 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         {
             cancel.Cancel();
         }
+
+        if (_pages.TryGetValue(page, out var surface))
+        {
+            surface.Abandon();
+            Release(page);
+        }
+
+        Trim();
     }
 
     public void Hold(int page)
@@ -407,8 +415,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         {
             _holds[page] = count - 1;
         }
-
-        Trim();
     }
 
     public async Task SaveAsync()

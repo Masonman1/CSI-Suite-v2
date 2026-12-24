@@ -1205,6 +1205,7 @@ public sealed class SurfaceTests
                 Assert.True(session.Pages.Count <= 8);
                 Assert.True(session.Pages.ContainsKey(12));
                 Assert.True(session.Pages[12].IsRendered);
+                Assert.False(session.Pages.ContainsKey(1));
                 var kept = session.Pages[12].Content.Children[0];
                 pane.Show(session, 12, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -1351,7 +1352,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Second_show_of_page_one_does_not_render_again()
+    public void Second_show_of_the_held_page_does_not_render_again()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -1376,17 +1377,24 @@ public sealed class SurfaceTests
                 var pane = Pane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 Assert.True(session.Pages.ContainsKey(2));
                 Assert.True(session.Pages[2].IsRendered);
+                Assert.False(session.Pages.ContainsKey(1));
                 var second = session.Pages[2].Content.Children[0];
-                pane.Show(session, 1, record: false);
-                ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
                 Assert.Same(second, session.Pages[2].Content.Children[0]);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages[1].IsRendered);
+                Assert.NotEmpty(session.Pages[1].Content.Children);
+                Assert.False(session.Pages.ContainsKey(2));
                 Assert.Equal(0, session.FragmentReads);
             });
         }

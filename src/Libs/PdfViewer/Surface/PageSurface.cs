@@ -135,6 +135,19 @@ internal sealed class PageSurface
         Rendered?.Invoke(this, EventArgs.Empty);
     }
 
+    public void Abandon()
+    {
+        using (Content.Open())
+        {
+        }
+
+        Size = default;
+        _scale = 0;
+        _dpi = 0;
+        _bitmap = false;
+        _rendered = false;
+    }
+
     public void Attach(ISurfaceTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);

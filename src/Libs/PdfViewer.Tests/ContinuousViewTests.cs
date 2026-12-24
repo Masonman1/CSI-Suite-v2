@@ -1042,6 +1042,166 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Leaving_continuous_mode_abandons_held_surfaces_and_releases_their_drawings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var held = PageVisual(pane, 1).Surface;
+                Assert.NotNull(held);
+
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+
+                Assert.False(held.IsRendered);
+                Assert.Empty(held.Content.Children);
+                Assert.False(held.IsBitmap);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages[1].IsRendered);
+                Assert.NotSame(held, session.Pages[1]);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Switching_tabs_releases_the_outgoing_continuous_holds_before_the_new_tab_is_shown()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(firstPath);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Other", 72, 520, "Helvetica", 12))
+                .Save(secondPath);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var first = new DocumentSession();
+                using var second = new DocumentSession();
+                ViewerTestHost.Open(first, firstPath);
+                ViewerTestHost.Open(second, secondPath);
+                var pane = LaidOutPane();
+                pane.AddTab(first);
+                pane.AddTab(second);
+                pane.Show(first, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var visual = PageVisual(pane, 1);
+                var held = visual.Surface;
+                Assert.NotNull(visual.ClipImage);
+                Assert.NotNull(held);
+
+                pane.Select(second);
+                ViewerTestHost.Await(pane.Ready);
+
+                Assert.Same(second, pane.Session);
+                Assert.False(held.IsRendered);
+                Assert.Empty(held.Content.Children);
+                Assert.False(held.IsBitmap);
+                Assert.False(first.Pages.ContainsKey(1));
+                Assert.Null(visual.ClipImage);
+                Assert.Null(visual.Surface);
+                Assert.True(second.Pages.ContainsKey(1));
+                Assert.True(second.Pages[1].IsRendered);
+            });
+        }
+        finally
+        {
+            if (File.Exists(firstPath))
+            {
+                File.Delete(firstPath);
+            }
+
+            if (File.Exists(secondPath))
+            {
+                File.Delete(secondPath);
+            }
+        }
+    }
+
+    [Fact]
+    public void Switching_tabs_abandons_the_outgoing_single_page_surface()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .Save(firstPath);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(secondPath);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var first = new DocumentSession();
+                using var second = new DocumentSession();
+                ViewerTestHost.Open(first, firstPath);
+                ViewerTestHost.Open(second, secondPath);
+                var pane = LaidOutPane();
+                pane.AddTab(first);
+                pane.AddTab(second);
+                pane.Show(first, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var held = first.Pages[1];
+                Assert.True(held.IsRendered);
+                Assert.NotEmpty(held.Content.Children);
+
+                pane.Select(second);
+                ViewerTestHost.Await(pane.Ready);
+
+                Assert.Same(second, pane.Session);
+                Assert.False(held.IsRendered);
+                Assert.Empty(held.Content.Children);
+                Assert.False(held.IsBitmap);
+                Assert.False(first.Pages.ContainsKey(1));
+                Assert.True(second.Pages.ContainsKey(1));
+                Assert.True(second.Pages[1].IsRendered);
+            });
+        }
+        finally
+        {
+            if (File.Exists(firstPath))
+            {
+                File.Delete(firstPath);
+            }
+
+            if (File.Exists(secondPath))
+            {
+                File.Delete(secondPath);
+            }
+        }
+    }
+
+    [Fact]
     public void Clip_render_returns_a_smaller_bitmap_than_the_full_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

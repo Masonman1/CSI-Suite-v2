@@ -401,8 +401,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
@@ -454,8 +454,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.False(session.Pages[1].IsEditing);
-                    var paged = Assert.IsType<TextBoxMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.False(session.Page(1).IsEditing);
+                    var paged = Assert.IsType<TextBoxMarkup>(session.Page(1).Layer.Items[1]);
                     Assert.Equal("Page", paged.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
@@ -649,8 +649,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages[1].IsRendered);
@@ -705,8 +705,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.False(session.Pages[1].IsEditing);
-                    var paged = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Pages[1].Layer.Items[1]);
+                    Assert.False(session.Page(1).IsEditing);
+                    var paged = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Page(1).Layer.Items[1]);
                     Assert.Equal("Page", paged.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
@@ -874,10 +874,10 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.False(session.Pages[1].IsEditing);
-                    var kept = Assert.IsType<TypewriterMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.False(session.Page(1).IsEditing);
+                    var kept = Assert.IsType<TypewriterMarkup>(Assert.Single(session.Page(1).Layer.Items));
                     Assert.Equal("Keep", kept.Text);
-                    Assert.Null(session.Pages[1].Selected);
+                    Assert.Null(session.Page(1).Selected);
 
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
@@ -1104,7 +1104,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.Null(session.Pages[2].Selected);
-                    Assert.Equal(4, session.Pages[1].Layer.Items.Count);
+                    Assert.Equal(4, session.Page(1).Layer.Items.Count);
                 }
                 finally
                 {
@@ -2372,9 +2372,9 @@ public sealed class SurfaceHostTests
                     Assert.True(session.Pages[1].Pending);
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.False(session.Pages[1].Pending);
-                    Assert.Empty(session.Pages[1].Layer.Items);
-                    Assert.Null(session.Pages[1].Selected);
+                    Assert.False(session.Page(1).Pending);
+                    Assert.Empty(session.Page(1).Layer.Items);
+                    Assert.Null(session.Page(1).Selected);
                     ViewerTestHost.Until(() => ReferenceEquals(highlightButton.Background, idleTool));
 
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -3004,12 +3004,12 @@ public sealed class SurfaceHostTests
                     Assert.True(session.Pages.ContainsKey(2));
                     Assert.True(session.Pages[2].IsRendered);
                     Assert.False(session.Pages.ContainsKey(3));
-                    var pageTwo = session.Pages[2].Content.Children[0];
                     Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => field.Text == "1");
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    ViewerTestHost.Until(() => field.Text == "2");
-                    Assert.Same(pageTwo, session.Pages[2].Content.Children[0]);
+                    ViewerTestHost.Until(() => field.Text == "2" && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.True(session.Pages[2].IsRendered);
+                    Assert.NotEmpty(session.Pages[2].Content.Children);
                     Assert.Equal(0, session.FragmentReads);
                     Assert.IsType<Button>(window.FindName("SelectTextButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => session.FragmentReads > 0);
@@ -3622,6 +3622,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     ViewerTestHost.Until(() => view.Visibility == Visibility.Visible && TryPaneScroll(pane) is null, 10000);
                     Assert.Equal("1", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(1) && session.Pages[1].IsRendered);
                     Assert.True(session.Pages[1].IsRendered);
                 }
                 finally
@@ -3903,8 +3904,7 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.True(session.Pages.ContainsKey(1));
-                    session.Pages[1].PointerMove(paged + new Vector(16, 10));
+                    session.Page(1).PointerMove(paged + new Vector(16, 10));
                     AssertPoint(paged, line.Start);
                     AssertPoint(end, line.End);
 
@@ -3920,8 +3920,7 @@ public sealed class SurfaceHostTests
                     field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
                     Assert.Equal("2", field.Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.True(session.Pages.ContainsKey(1));
-                    session.Pages[1].PointerMove(controlled + new Vector(14, 8));
+                    session.Page(1).PointerMove(controlled + new Vector(14, 8));
                     AssertPoint(controlled, line.Start);
                     AssertPoint(end, line.End);
 
@@ -4249,8 +4248,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.Null(session.Pages[2].Selected);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
 
@@ -4525,8 +4524,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.Null(session.Pages[2].Selected);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
 
@@ -4801,8 +4800,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.Null(session.Pages[2].Selected);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
 
@@ -5090,8 +5089,8 @@ public sealed class SurfaceHostTests
                     Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
-                    Assert.Null(session.Pages[1].Selected);
-                    Assert.Empty(session.Pages[1].Adorners.Children);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
                     Assert.Null(session.Pages[2].Selected);
                     ViewerTestHost.Until(() => stroke.Visibility == Visibility.Collapsed);
 
