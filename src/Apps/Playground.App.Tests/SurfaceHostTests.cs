@@ -1291,6 +1291,155 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Surface_host_stamp_load_is_discarded_after_window_close()
+    {
+        var settings = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    HostStampLibrary.Open(settings).Add("Mark", HeavyStampPng());
+                    var before = StampAppearanceTemps();
+                    StartChooseStamp(window, "Mark");
+                    ViewerTestHost.Until(() => StampAppearanceTemps() > before, 10000);
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                    ViewerTestHost.Until(() => StampAppearanceTemps() == before, 10000);
+                    var probed = false;
+                    window.Dispatcher.BeginInvoke(() => probed = true);
+                    ViewerTestHost.Until(() => probed);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_stamp_load_is_discarded_after_tool_switch()
+    {
+        var settings = TempFiles.NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    HostStampLibrary.Open(settings).Add("Mark", HeavyStampPng());
+                    var before = StampAppearanceTemps();
+                    StartChooseStamp(window, "Mark");
+                    ViewerTestHost.Until(() => StampAppearanceTemps() > before, 10000);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var rectangle = Assert.IsType<Button>(window.FindName("RectangleButton"));
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(rectangle.Background, activeTool));
+                    ViewerTestHost.Until(() => StampAppearanceTemps() == before, 10000);
+                    var probed = false;
+                    window.Dispatcher.BeginInvoke(() => probed = true);
+                    ViewerTestHost.Until(() => probed);
+                    Assert.True(ReferenceEquals(rectangle.Background, activeTool));
+                    Assert.False(ReferenceEquals(stampButton.Background, activeTool));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+        }
+    }
+
+    [Fact]
+    public void Surface_host_stamp_load_is_discarded_after_tab_switch()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .Save(first);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(second);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(first);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    var again = window.OpenDocumentAsync(second);
+                    ViewerTestHost.Until(() => again.IsCompleted, 10000);
+                    again.GetAwaiter().GetResult();
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.NotSame(firstSession, secondSession);
+                    HostStampLibrary.Open(settings).Add("Mark", HeavyStampPng());
+                    var before = StampAppearanceTemps();
+                    StartChooseStamp(window, "Mark");
+                    ViewerTestHost.Until(() => StampAppearanceTemps() > before, 10000);
+                    var tabs = Assert.Single(Assert.IsType<Grid>(window.FindName("PrimaryPane")).Children.OfType<TabControl>());
+                    Assert.IsType<TabItem>(tabs.Items[0]).IsSelected = true;
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession));
+                    ViewerTestHost.Until(() => StampAppearanceTemps() == before, 10000);
+                    var probed = false;
+                    window.Dispatcher.BeginInvoke(() => probed = true);
+                    ViewerTestHost.Until(() => probed);
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    Assert.Same(firstSession, window.Session);
+                    Assert.False(ReferenceEquals(stampButton.Background, activeTool));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(first))
+            {
+                File.Delete(first);
+            }
+
+            if (File.Exists(second))
+            {
+                File.Delete(second);
+            }
+        }
+    }
+
+    [Fact]
     public void Surface_host_highlight_tool_shows_color_and_opacity()
     {
         var path = TempFiles.NewPath();
@@ -5703,6 +5852,15 @@ public sealed class SurfaceHostTests
 
     private static void ChooseStamp(SurfaceHostWindow window, string name)
     {
+        StartChooseStamp(window, name);
+        var button = Assert.IsType<Button>(window.FindName("StampButton"));
+        var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
+        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+        ViewerTestHost.Until(() => ReferenceEquals(button.Background, active) || fault.Text.Length > 0, 10000);
+    }
+
+    private static void StartChooseStamp(SurfaceHostWindow window, string name)
+    {
         var button = Assert.IsType<Button>(window.FindName("StampButton"));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var menu = Assert.IsType<ContextMenu>(button.ContextMenu);
@@ -5718,9 +5876,6 @@ public sealed class SurfaceHostTests
 
         Assert.NotNull(chosen);
         chosen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
-        var active = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
-        ViewerTestHost.Until(() => ReferenceEquals(button.Background, active) || fault.Text.Length > 0, 10000);
     }
 
     private static int StampAppearanceTemps()

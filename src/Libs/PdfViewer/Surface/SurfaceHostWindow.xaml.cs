@@ -52,6 +52,7 @@ public partial class SurfaceHostWindow : Window
     private bool _idle;
     private bool _exiting;
     private bool _keepBox;
+    private bool _closed;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -890,35 +891,51 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnChooseStamp(StampEntry entry)
     {
+        var kind = _kind;
+        var session = _session;
+        var switching = _switching;
         try
         {
-            _stamp = await _stampSta.Run(() => StampSource.From(entry), CancellationToken.None);
-            await SwitchToolAsync(SurfaceToolKind.Stamp);
-            Fault.Text = string.Empty;
+            if (_closed)
+            {
+                return;
+            }
+
+            var loaded = await _stampSta.Run(() => StampSource.From(entry), CancellationToken.None);
+            await ApplyLoadedStampAsync(loaded, kind, session, switching);
+        }
+        catch (ObjectDisposedException)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            throw;
         }
         catch (IOException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (UnauthorizedAccessException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (InvalidDataException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (NotSupportedException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (FormatException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (InvalidOperationException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
     }
 
@@ -935,40 +952,60 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        var kind = _kind;
+        var session = _session;
+        var switching = _switching;
         try
         {
             await ImportStampFileAsync(dialog.FileName);
         }
+        catch (ObjectDisposedException)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            throw;
+        }
         catch (IOException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (UnauthorizedAccessException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (InvalidDataException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (NotSupportedException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (FormatException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
         catch (InvalidOperationException ex)
         {
-            ShowFault(ex);
+            ShowStampFault(ex, kind, session, switching);
         }
     }
 
     internal async Task ImportStampFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        _stamp = await _stampSta.Run(
+        var kind = _kind;
+        var session = _session;
+        var switching = _switching;
+        if (_closed)
+        {
+            return;
+        }
+
+        var loaded = await _stampSta.Run(
             () =>
             {
                 var bytes = File.ReadAllBytes(path);
@@ -981,8 +1018,50 @@ public partial class SurfaceHostWindow : Window
                 return StampSource.Import(_stamps, name, bytes);
             },
             CancellationToken.None);
+        await ApplyLoadedStampAsync(loaded, kind, session, switching);
+    }
+
+    private async Task ApplyLoadedStampAsync(
+        StampSource loaded,
+        SurfaceToolKind kind,
+        DocumentSession? session,
+        Task switching)
+    {
+        if (StampLoadAbandoned(kind, session, switching))
+        {
+            return;
+        }
+
+        _stamp = loaded;
         await SwitchToolAsync(SurfaceToolKind.Stamp);
+        if (_closed)
+        {
+            return;
+        }
+
         Fault.Text = string.Empty;
+    }
+
+    private bool StampLoadAbandoned(SurfaceToolKind kind, DocumentSession? session, Task switching)
+    {
+        return _closed
+            || _kind != kind
+            || !ReferenceEquals(_session, session)
+            || !ReferenceEquals(_switching, switching);
+    }
+
+    private void ShowStampFault(
+        Exception exception,
+        SurfaceToolKind kind,
+        DocumentSession? session,
+        Task switching)
+    {
+        if (StampLoadAbandoned(kind, session, switching))
+        {
+            return;
+        }
+
+        ShowFault(exception);
     }
 
 
@@ -1708,6 +1787,7 @@ public partial class SurfaceHostWindow : Window
     private async void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
+        _closed = true;
         if (_primary is not null)
         {
             _primary.Activated -= OnPaneActivated;
