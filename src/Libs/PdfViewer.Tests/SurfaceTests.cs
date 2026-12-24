@@ -1164,16 +1164,6 @@ public sealed class SurfaceTests
                 Assert.Equal(view.Zoom(), surface.Transform.Value.M11);
                 Assert.Null(view.ContentCache());
                 Assert.Same(drawing, surface.Content.Children[0]);
-
-                view.FitWidth();
-                var width = surface.Content.Bounds.Width;
-                Assert.True(width > 0);
-                Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / width), view.Zoom());
-                Assert.Equal(view.Zoom(), surface.Transform.Value.M11);
-                Assert.Equal(0, surface.Transform.Value.OffsetX);
-                Assert.Equal(0, surface.Transform.Value.OffsetY);
-                Assert.Null(view.ContentCache());
-                Assert.Same(drawing, surface.Content.Children[0]);
                 Assert.Same(surface.Content, session.Page(1).Content);
                 Assert.Single(session.Pages);
             });
@@ -1458,17 +1448,24 @@ public sealed class SurfaceTests
                 Assert.True(surface.Content.Bounds.Width < size.Width);
                 Assert.True(surface.Content.Bounds.Height < size.Height);
 
-                var view = new SurfacePageView();
-                view.Measure(new Size(400, 500));
-                view.Arrange(new Rect(0, 0, 400, 500));
-                view.Show(surface);
-                view.Fit(size, view.RenderSize);
-                view.UpdateLayout();
+                var pageView = new SurfacePageView();
+                var root = new Grid();
+                root.Children.Add(pageView);
+                root.Measure(new Size(400, 500));
+                root.Arrange(new Rect(0, 0, 400, 500));
+                pageView.Measure(new Size(400, 500));
+                pageView.Arrange(new Rect(0, 0, 400, 500));
+                var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+                var pane = new DocumentPane(root, pageView, store, DocumentViewStore.Primary);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ShowFitted(session);
+                pane.Page.UpdateLayout();
 
-                var camera = view.Camera();
+                var camera = pane.Page.Camera();
                 var page = new Rect(camera.PanX, camera.PanY, size.Width * camera.Zoom, size.Height * camera.Zoom);
                 var bitmap = new RenderTargetBitmap(400, 500, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(view);
+                bitmap.Render(pane.Page);
 
                 AssertWhite(bitmap, page.Left + 2, page.Top + 2);
                 AssertWhite(bitmap, page.Right - 3, page.Top + 2);
@@ -1477,9 +1474,6 @@ public sealed class SurfaceTests
                 AssertWhite(bitmap, page.Left + (page.Width / 2), page.Top + 8);
                 AssertTransparent(bitmap, 2, 2);
                 AssertTransparent(bitmap, 397, 497);
-
-                view.FitWidth();
-                Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / surface.Content.Bounds.Width), view.Zoom());
             });
         }
         finally

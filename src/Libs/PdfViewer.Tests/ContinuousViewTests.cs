@@ -285,11 +285,10 @@ public sealed class ContinuousViewTests
                 var zoomed = pane.View.Zoom;
                 pane.FitWidth(session);
                 var width = session.PageSize(pane.View.Page).Width;
-                var zoom = SurfacePageView.ClampZoom(pane.Continuous.Viewport.Width / width);
                 Assert.True(pane.Continuous.Viewport.Width > 0);
                 Assert.NotEqual(zoomed, pane.View.Zoom);
-                Assert.Equal(zoom, pane.Continuous.Zoom);
-                Assert.Equal(zoom, pane.View.Zoom);
+                Assert.Equal(pane.Continuous.Viewport.Width, width * pane.Continuous.Zoom, 3);
+                Assert.Equal(pane.Continuous.Zoom, pane.View.Zoom);
             });
         }
         finally

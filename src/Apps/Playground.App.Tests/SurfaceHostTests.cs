@@ -3424,9 +3424,9 @@ public sealed class SurfaceHostTests
                     Assert.Same(drawing, session.Pages[1].Content.Children[0]);
 
                     Menu(window, "Fit width").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    var width = session.Pages[1].Content.Bounds.Width;
+                    var width = session.PageSize(1).Width;
                     Assert.True(width > 0);
-                    Assert.Equal(SurfacePageView.ClampZoom(view.RenderSize.Width / width), view.Zoom());
+                    Assert.Equal(view.RenderSize.Width, width * view.Zoom(), 3);
                     Assert.Equal(view.Zoom(), session.Pages[1].Transform.Value.M11);
                     Assert.Null(view.ContentCache());
                     Assert.Same(drawing, session.Pages[1].Content.Children[0]);

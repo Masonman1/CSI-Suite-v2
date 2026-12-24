@@ -1,7 +1,7 @@
-Success: Single fault-reporting helper for discarded background tasks
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/Common.UI.Tests/DiscardedTaskFaultTests.cs, src/Libs/Common.UI/DiscardedTaskFault.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Remove dead fit methods from SurfacePageView
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none
 Notes for next session:
-- DiscardedTaskFault.Observe is the only discarded-task reporter; DocumentPane and SurfaceHostWindow both call it.
-- The helper skips cancellation, unwraps with GetBaseException, and posts the message on the UI thread.
-- Clip rendering, text supply, and band attachment remain the owners of those tasks.
+- DocumentPane.FitZoom is the only fit-zoom calculation; FitWidth and ShowFitted still call it.
+- SurfacePageView.FitWidth and SurfacePageView.Fit are gone, and tests no longer compute fit zoom.
+- Fit-width tests assert that page width times zoom equals the view or viewport width.

@@ -217,44 +217,6 @@ public sealed class SurfacePageView : FrameworkElement
         ZoomAt(ViewCenter(), 1d / WheelFactor);
     }
 
-    internal void FitWidth()
-    {
-        if (_page is null)
-        {
-            return;
-        }
-
-        var width = _page.Content.Bounds.Width;
-        var view = RenderSize.Width;
-        if (width <= 0 || view <= 0 || !double.IsFinite(width) || !double.IsFinite(view))
-        {
-            return;
-        }
-
-        Place(ClampZoom(view / width), 0, 0);
-    }
-
-    internal void Fit(Size pageSize, Size view)
-    {
-        if (_page is null || pageSize.Width <= 0 || pageSize.Height <= 0)
-        {
-            return;
-        }
-
-        if (view.Width <= 0 || view.Height <= 0)
-        {
-            view = RenderSize;
-        }
-
-        if (view.Width <= 0 || view.Height <= 0 || !double.IsFinite(view.Width) || !double.IsFinite(view.Height))
-        {
-            return;
-        }
-
-        var zoom = ClampZoom(Math.Min(view.Width / pageSize.Width, view.Height / pageSize.Height));
-        Place(zoom, (view.Width - (pageSize.Width * zoom)) / 2, (view.Height - (pageSize.Height * zoom)) / 2);
-    }
-
     internal void ApplyCamera(double zoom, double panX, double panY, bool notify)
     {
         _zoom = zoom;

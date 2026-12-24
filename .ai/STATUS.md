@@ -1,4 +1,4 @@
-Last completed: Single fault-reporting helper for discarded background tasks
+Last completed: Remove dead fit methods from SurfacePageView
 Next allowed: stay on main for the next packet; do not merge.
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/Common.UI.Tests/DiscardedTaskFaultTests.cs, src/Libs/Common.UI/DiscardedTaskFault.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs
 Deviation: none

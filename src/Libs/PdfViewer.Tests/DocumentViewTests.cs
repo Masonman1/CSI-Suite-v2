@@ -56,9 +56,8 @@ public sealed class DocumentViewTests
                 Assert.Equal(pane.Page.Center().Y, pane.View.Center.Y, 3);
                 pane.FitWidth(session);
                 var width = session.PageSize(1).Width;
-                var zoom = SurfacePageView.ClampZoom(pane.Page.RenderSize.Width / width);
-                Assert.Equal(zoom, pane.Page.Zoom());
-                Assert.Equal(zoom, pane.View.Zoom);
+                Assert.Equal(pane.Page.RenderSize.Width, width * pane.Page.Zoom(), 3);
+                Assert.Equal(pane.Page.Zoom(), pane.View.Zoom);
                 Assert.Equal(pane.Page.Center().X, pane.View.Center.X, 3);
                 Assert.Equal(pane.Page.Center().Y, pane.View.Center.Y, 3);
                 Assert.True(pane.View.TryGet(1, out var fittedWidth));
@@ -115,9 +114,8 @@ public sealed class DocumentViewTests
                 Assert.True(pane.View.TryGet(1, out var saved));
                 pane.FitWidth(session);
                 var width = session.PageSize(1).Width;
-                var zoom = SurfacePageView.ClampZoom(pane.Page.RenderSize.Width / width);
-                Assert.Equal(zoom, pane.Page.Zoom());
-                Assert.Equal(zoom, pane.View.Zoom);
+                Assert.Equal(pane.Page.RenderSize.Width, width * pane.Page.Zoom(), 3);
+                Assert.Equal(pane.Page.Zoom(), pane.View.Zoom);
                 Assert.True(pane.View.TryGet(1, out var fitted));
                 Assert.NotEqual(saved, fitted);
                 Assert.Equal(pane.Page.Zoom(), fitted.Scale);
