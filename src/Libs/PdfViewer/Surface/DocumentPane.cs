@@ -587,7 +587,7 @@ internal sealed class DocumentPane
         await Root.Dispatcher.InvokeAsync(() =>
         {
             var zoom = _view.Zoom > 0 ? _view.Zoom : Continuous.Zoom;
-            SetPosition(Position.Continuous(page, zoom, 0));
+            SetPosition(Position.Continuous(page, zoom, 0, 0));
             _record = record;
             PageChanged?.Invoke(this, EventArgs.Empty);
             if (_record)
@@ -655,8 +655,10 @@ internal sealed class DocumentPane
         }
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
-        var within = _view.Position.OffsetWithinPage * (next / previous);
-        SetPosition(Position.Continuous(anchorPage, next, within));
+        var scale = next / previous;
+        var within = _view.Position.OffsetWithinPage * scale;
+        var across = _view.Position.HorizontalOffset * scale;
+        SetPosition(Position.Continuous(anchorPage, next, within, across));
         History.Push(Read());
         DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
@@ -675,7 +677,7 @@ internal sealed class DocumentPane
         }
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
-        SetPosition(Position.Continuous(anchorPage, zoom, 0));
+        SetPosition(Position.Continuous(anchorPage, zoom, 0, 0));
         DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
 
@@ -689,7 +691,7 @@ internal sealed class DocumentPane
         var previous = _view.Page;
         var zoom = Continuous.Zoom;
         var anchor = ViewportPages.Anchor(Continuous.PageIds, Continuous.Sizes, Continuous.Offset, zoom, Continuous.Gap);
-        SetPosition(Position.Continuous(anchor.Page, zoom, anchor.Offset));
+        SetPosition(Position.Continuous(anchor.Page, zoom, anchor.Offset, Continuous.Scroll.HorizontalOffset));
         if (_view.Page > 0 && _view.Page != previous)
         {
             PageChanged?.Invoke(this, EventArgs.Empty);
@@ -763,29 +765,39 @@ internal sealed class DocumentPane
             var storedZoom = current.Zoom > 0 && double.IsFinite(current.Zoom)
                 ? SurfacePageView.ClampZoom(current.Zoom)
                 : ContinuousZoom();
-            return Position.Continuous(current.AnchorPage, storedZoom, current.OffsetWithinPage);
+            return Position.Continuous(current.AnchorPage, storedZoom, current.OffsetWithinPage, current.HorizontalOffset);
         }
 
         var page = current.Page >= 1 ? current.Page : 1;
         var zoom = ContinuousZoom();
-        var viewport = Continuous.Viewport.Height;
-        if (viewport <= 0)
+        var viewport = Continuous.Viewport;
+        var width = viewport.Width;
+        var height = viewport.Height;
+        if (width <= 0 || height <= 0)
         {
-            viewport = Page.RenderSize.Height;
+            width = Page.RenderSize.Width;
+            height = Page.RenderSize.Height;
         }
 
-        if (viewport <= 0)
+        if (width <= 0 || height <= 0)
         {
-            viewport = Root.RenderSize.Height;
+            width = Root.RenderSize.Width;
+            height = Root.RenderSize.Height;
         }
 
         var within = 0d;
-        if (viewport > 0 && zoom > 0 && double.IsFinite(current.Center.Y) && double.IsFinite(zoom) && double.IsFinite(viewport))
+        if (height > 0 && zoom > 0 && double.IsFinite(current.Center.Y) && double.IsFinite(zoom) && double.IsFinite(height))
         {
-            within = Math.Max(0, (current.Center.Y * zoom) - (viewport / 2));
+            within = Math.Max(0, (current.Center.Y * zoom) - (height / 2));
         }
 
-        return Position.Continuous(page, zoom, within);
+        var across = 0d;
+        if (width > 0 && zoom > 0 && double.IsFinite(current.Center.X) && double.IsFinite(zoom) && double.IsFinite(width))
+        {
+            across = Math.Max(0, (current.Center.X * zoom) - (width / 2));
+        }
+
+        return Position.Continuous(page, zoom, within, across);
     }
 
     private Position SinglePagePosition()
@@ -1066,13 +1078,15 @@ internal sealed class DocumentPane
         }
 
         var page = position.AnchorPage >= 1 ? position.AnchorPage : 1;
-        Continuous.ScrollTo(ViewportPages.OffsetOf(
-            Continuous.PageIds,
-            Continuous.Sizes,
-            page,
-            position.OffsetWithinPage,
-            zoom,
-            Continuous.Gap));
+        Continuous.ScrollTo(
+            position.HorizontalOffset,
+            ViewportPages.OffsetOf(
+                Continuous.PageIds,
+                Continuous.Sizes,
+                page,
+                position.OffsetWithinPage,
+                zoom,
+                Continuous.Gap));
     }
 
     private void ZoomSingle(double factor)

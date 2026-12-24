@@ -58,7 +58,7 @@ internal static class DocumentViewStore
             ? DocumentViewMode.Continuous
             : DocumentViewMode.SinglePage;
         var position = mode == DocumentViewMode.Continuous
-            ? Position.Continuous(record.AnchorPage, record.Zoom, record.OffsetWithinPage)
+            ? Position.Continuous(record.AnchorPage, record.Zoom, record.OffsetWithinPage, record.HorizontalOffset)
             : Position.SinglePage(record.Page, record.Zoom, new Point(record.CenterX, record.CenterY));
         view.Load(position, pages);
     }
@@ -96,6 +96,7 @@ internal static class DocumentViewStore
             Mode = (int)position.Mode,
             AnchorPage = position.AnchorPage,
             OffsetWithinPage = position.OffsetWithinPage,
+            HorizontalOffset = position.HorizontalOffset,
             Pages = storedPages
         };
         return store.SaveAsync(Key(pane, session), JsonSerializer.Serialize(record), cancellationToken);
@@ -116,6 +117,8 @@ internal static class DocumentViewStore
         public int AnchorPage { get; set; }
 
         public double OffsetWithinPage { get; set; }
+
+        public double HorizontalOffset { get; set; }
 
         public StoredPage[]? Pages { get; set; }
     }

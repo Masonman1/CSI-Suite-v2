@@ -8,15 +8,16 @@ internal readonly record struct Position(
     int Page,
     Point Center,
     int AnchorPage,
-    double OffsetWithinPage)
+    double OffsetWithinPage,
+    double HorizontalOffset)
 {
     public static Position SinglePage(int page, double zoom, Point center)
     {
-        return new Position(DocumentViewMode.SinglePage, zoom, page, center, 0, 0);
+        return new Position(DocumentViewMode.SinglePage, zoom, page, center, 0, 0, 0);
     }
 
-    public static Position Continuous(int anchorPage, double zoom, double offsetWithinPage)
+    public static Position Continuous(int anchorPage, double zoom, double offsetWithinPage, double horizontalOffset)
     {
-        return new Position(DocumentViewMode.Continuous, zoom, anchorPage, default, anchorPage, offsetWithinPage);
+        return new Position(DocumentViewMode.Continuous, zoom, anchorPage, default, anchorPage, offsetWithinPage, horizontalOffset);
     }
 }

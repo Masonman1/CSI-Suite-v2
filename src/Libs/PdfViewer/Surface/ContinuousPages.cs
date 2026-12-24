@@ -94,12 +94,13 @@ internal sealed class ContinuousPages
         Realize();
     }
 
-    public void ScrollTo(double offset)
+    public void ScrollTo(double horizontal, double vertical)
     {
         _quiet = true;
         try
         {
-            Scroll.ScrollToVerticalOffset(Math.Max(0, offset));
+            Scroll.ScrollToHorizontalOffset(Math.Max(0, horizontal));
+            Scroll.ScrollToVerticalOffset(Math.Max(0, vertical));
             Scroll.UpdateLayout();
         }
         finally

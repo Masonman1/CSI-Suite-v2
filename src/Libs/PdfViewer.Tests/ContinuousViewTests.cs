@@ -94,7 +94,8 @@ public sealed class ContinuousViewTests
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(1, pane.View.Position.AnchorPage);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
-                AssertVisibleCenter(pane, 1, firstCenter.Y);
+                Assert.True(pane.View.Position.HorizontalOffset > 0);
+                AssertVisibleCenter(pane, 1, firstCenter);
 
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
@@ -116,7 +117,56 @@ public sealed class ContinuousViewTests
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
-                AssertVisibleCenter(pane, 2, secondCenter.Y);
+                Assert.True(pane.View.Position.HorizontalOffset > 0);
+                AssertVisibleCenter(pane, 2, secondCenter);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Toggle_from_single_page_keeps_the_panned_horizontal_and_vertical_portion()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(48, 56));
+                pane.Page.Release(new Point(48, 56));
+                var panned = pane.Page.Center();
+                Assert.NotEqual(session.PageSize(1).Width / 2, panned.X);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(1, pane.View.Position.AnchorPage);
+                Assert.True(pane.View.Position.OffsetWithinPage > 0);
+                Assert.True(pane.View.Position.HorizontalOffset > 0);
+                Assert.True(pane.Continuous.Scroll.HorizontalOffset > 0);
+                AssertVisibleCenter(pane, 1, panned);
             });
         }
         finally
@@ -161,7 +211,7 @@ public sealed class ContinuousViewTests
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
 
-                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36));
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36, pane.View.Position.HorizontalOffset));
                 pane.Root.UpdateLayout();
                 pane.Continuous.Scroll.UpdateLayout();
                 var offset = pane.View.Position.OffsetWithinPage;
@@ -222,7 +272,7 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
                 pane.Continuous.Scroll.UpdateLayout();
-                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36));
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36, pane.View.Position.HorizontalOffset));
                 pane.Root.UpdateLayout();
                 pane.Continuous.Scroll.UpdateLayout();
                 pane.ToggleMode();
@@ -335,7 +385,7 @@ public sealed class ContinuousViewTests
                 Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
                 Assert.True(pane.Continuous.Offset < 1);
-                pane.SetPosition(Position.Continuous(2, pane.View.Zoom, 12));
+                pane.SetPosition(Position.Continuous(2, pane.View.Zoom, 12, 0));
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.Equal(12, pane.View.Position.OffsetWithinPage, 3);
                 Assert.True(pane.Continuous.Offset > 0);
@@ -431,7 +481,7 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
                 pane.Continuous.Scroll.UpdateLayout();
-                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, 24));
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, 24, 0));
                 pane.Root.UpdateLayout();
                 pane.Continuous.Scroll.UpdateLayout();
                 var historical = pane.Read();
@@ -831,7 +881,7 @@ public sealed class ContinuousViewTests
         return pane;
     }
 
-    private static void AssertVisibleCenter(DocumentPane pane, int page, double expectedCenterY)
+    private static void AssertVisibleCenter(DocumentPane pane, int page, Point expectedCenter)
     {
         var zoom = pane.View.Zoom;
         var pageTop = ViewportPages.OffsetOf(
@@ -841,7 +891,9 @@ public sealed class ContinuousViewTests
             0,
             zoom,
             pane.Continuous.Gap);
+        var visibleCenterX = (pane.Continuous.Scroll.HorizontalOffset + (pane.Continuous.Viewport.Width / 2)) / zoom;
         var visibleCenterY = (pane.Continuous.Offset + (pane.Continuous.Viewport.Height / 2) - pageTop) / zoom;
-        Assert.Equal(expectedCenterY, visibleCenterY, 1);
+        Assert.Equal(expectedCenter.X, visibleCenterX, 1);
+        Assert.Equal(expectedCenter.Y, visibleCenterY, 1);
     }
 }
