@@ -1440,6 +1440,69 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Surface_host_latest_stamp_pick_wins_when_loads_overlap()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    HostStampLibrary.Open(settings).Add("Alpha", HeavyStampPng());
+                    HostStampLibrary.Open(settings).Add("Beta", HostStampPng());
+                    var entries = HostStampLibrary.Open(settings).Load();
+                    var alpha = Assert.Single(entries, entry => entry.Name == "Alpha");
+                    var beta = Assert.Single(entries, entry => entry.Name == "Beta");
+                    var before = StampAppearanceTemps();
+                    StartChooseStamp(window, "Alpha");
+                    ViewerTestHost.Until(() => StampAppearanceTemps() > before, 10000);
+                    StartChooseStamp(window, "Beta");
+                    var stampButton = Assert.IsType<Button>(window.FindName("StampButton"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+                    ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool) && StampAppearanceTemps() == before, 10000);
+                    var probed = false;
+                    window.Dispatcher.BeginInvoke(() => probed = true);
+                    ViewerTestHost.Until(() => probed);
+                    Assert.True(ReferenceEquals(stampButton.Background, activeTool));
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    view.Press(ViewPoint(view, new Point(120, 110)), 1);
+                    view.Release(ViewPoint(view, new Point(120, 110)));
+                    var stamp = Assert.IsType<PdfViewer.Surface.StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Equal(beta.Pdf, stamp.Pdf);
+                    Assert.NotEqual(alpha.Pdf, stamp.Pdf);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Surface_host_highlight_tool_shows_color_and_opacity()
     {
         var path = TempFiles.NewPath();
