@@ -27,6 +27,7 @@ public partial class SurfaceHostWindow : Window
     private readonly DocumentSessions _documents = new();
     private readonly DocumentOpenSave _openSave;
     private readonly ChromeNavigationSync _chrome;
+    private readonly ToolSwitch _tools;
     private DocumentSession? _session;
     private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
@@ -34,8 +35,6 @@ public partial class SurfaceHostWindow : Window
     private DocumentPane? _second;
     private DocumentPane? _focus;
     private readonly SurfacePropertyBar _properties;
-    private SurfaceToolKind _kind = SurfaceToolKind.Select;
-    private Task _switching = Task.CompletedTask;
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private Task _secondSave = Task.CompletedTask;
@@ -91,13 +90,19 @@ public partial class SurfaceHostWindow : Window
             () => _focus,
             ExitToIdle,
             ShowPage);
+        _tools = new ToolSwitch(
+            _persistence,
+            () => _persisting,
+            ExitToIdle,
+            ApplySwitchedTool,
+            Report);
         _openSave = new DocumentOpenSave(
             this,
             OpenButton,
             SaveButton,
             _documents,
             () => _active is not null,
-            () => SwitchToolAsync(_kind),
+            () => _tools.SwitchAsync(_tools.Kind),
             Report,
             AddTab,
             () => _focus ?? _primary,
@@ -185,7 +190,7 @@ public partial class SurfaceHostWindow : Window
             Fault.Text = ex.Message;
         }
 
-        await SwitchToolAsync(SurfaceToolKind.Select);
+        await _tools.SwitchAsync(SurfaceToolKind.Select);
         try
         {
             _stamps.Load();
@@ -645,47 +650,47 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnSelect(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Select);
+        await _tools.SwitchAsync(SurfaceToolKind.Select);
     }
 
     private async void OnHand(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Hand);
+        await _tools.SwitchAsync(SurfaceToolKind.Hand);
     }
 
     private async void OnRectangle(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Rectangle);
+        await _tools.SwitchAsync(SurfaceToolKind.Rectangle);
     }
 
     private async void OnLine(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Line);
+        await _tools.SwitchAsync(SurfaceToolKind.Line);
     }
 
     private async void OnArrow(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Arrow);
+        await _tools.SwitchAsync(SurfaceToolKind.Arrow);
     }
 
     private async void OnCloud(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Cloud);
+        await _tools.SwitchAsync(SurfaceToolKind.Cloud);
     }
 
     private async void OnTextBox(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.TextBox);
+        await _tools.SwitchAsync(SurfaceToolKind.TextBox);
     }
 
     private async void OnTypewriter(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Typewriter);
+        await _tools.SwitchAsync(SurfaceToolKind.Typewriter);
     }
 
     private async void OnCallout(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Callout);
+        await _tools.SwitchAsync(SurfaceToolKind.Callout);
     }
 
     private void OnStamp(object sender, RoutedEventArgs e)
@@ -711,19 +716,19 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnHighlight(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.Highlight);
+        await _tools.SwitchAsync(SurfaceToolKind.Highlight);
     }
 
     private async void OnStrikeThrough(object sender, RoutedEventArgs e)
     {
-        await SwitchToolAsync(SurfaceToolKind.StrikeThrough);
+        await _tools.SwitchAsync(SurfaceToolKind.StrikeThrough);
     }
 
     private async void OnChooseStamp(StampEntry entry)
     {
-        var kind = _kind;
+        var kind = _tools.Kind;
         var session = _session;
-        var switching = _switching;
+        var switching = _tools.Switching;
         var load = _stampLoads.Current;
         try
         {
@@ -784,9 +789,9 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        var kind = _kind;
+        var kind = _tools.Kind;
         var session = _session;
-        var switching = _switching;
+        var switching = _tools.Switching;
         var load = _stampLoads.Current;
         try
         {
@@ -832,9 +837,9 @@ public partial class SurfaceHostWindow : Window
     internal async Task ImportStampFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var kind = _kind;
+        var kind = _tools.Kind;
         var session = _session;
-        var switching = _switching;
+        var switching = _tools.Switching;
         if (_closed)
         {
             return;
@@ -864,13 +869,13 @@ public partial class SurfaceHostWindow : Window
         Task switching,
         int load)
     {
-        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _kind, _session, _switching))
+        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _tools.Kind, _session, _tools.Switching))
         {
             return;
         }
 
         _stamp = loaded;
-        await SwitchToolAsync(SurfaceToolKind.Stamp);
+        await _tools.SwitchAsync(SurfaceToolKind.Stamp);
         if (_closed)
         {
             return;
@@ -886,7 +891,7 @@ public partial class SurfaceHostWindow : Window
         Task switching,
         int load)
     {
-        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _kind, _session, _switching))
+        if (!_stampLoads.Apply(load, _closed, kind, session, switching, _tools.Kind, _session, _tools.Switching))
         {
             return;
         }
@@ -895,42 +900,22 @@ public partial class SurfaceHostWindow : Window
     }
 
 
-    private Task<bool> SwitchToolAsync(SurfaceToolKind kind)
+    private void ApplySwitchedTool(SurfaceToolDefaults active)
     {
-        var run = SwitchAfterAsync(_switching, _persisting, kind);
-        _switching = run;
-        return run;
+        ArgumentNullException.ThrowIfNull(active);
+        _active = active;
+        _idle = false;
+        _textMode = false;
+        _zoomMode = false;
+        ApplyInteraction();
+        AttachTool();
+        ShowPropertyBar();
+        Fault.Text = string.Empty;
     }
-
-    private async Task<bool> SwitchAfterAsync(Task previous, Task persisting, SurfaceToolKind kind)
-    {
-        await previous;
-        await persisting;
-        try
-        {
-            ExitToIdle();
-            _active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
-            _kind = kind;
-            _idle = false;
-            _textMode = false;
-            _zoomMode = false;
-            ApplyInteraction();
-            AttachTool();
-            ShowPropertyBar();
-            Fault.Text = string.Empty;
-            return true;
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Fault.Text = ex.Message;
-            return false;
-        }
-    }
-
 
     private Task PersistAsync(Func<Task> work)
     {
-        var run = PersistAfterAsync(_persisting, _switching, work);
+        var run = PersistAfterAsync(_persisting, _tools.Switching, work);
         _persisting = run;
         return run;
     }
@@ -1027,10 +1012,10 @@ public partial class SurfaceHostWindow : Window
 
     private bool StrokeToolActive()
     {
-        return !_idle && (_kind == SurfaceToolKind.Line
-            || _kind == SurfaceToolKind.Arrow
-            || _kind == SurfaceToolKind.Rectangle
-            || _kind == SurfaceToolKind.Cloud);
+        return !_idle && (_tools.Kind == SurfaceToolKind.Line
+            || _tools.Kind == SurfaceToolKind.Arrow
+            || _tools.Kind == SurfaceToolKind.Rectangle
+            || _tools.Kind == SurfaceToolKind.Cloud);
     }
 
     private bool KeepsCommittedStroke()
@@ -1040,22 +1025,22 @@ public partial class SurfaceHostWindow : Window
             return false;
         }
 
-        if (_kind == SurfaceToolKind.Line)
+        if (_tools.Kind == SurfaceToolKind.Line)
         {
             return SelectedMarkup() is LineMarkup;
         }
 
-        if (_kind == SurfaceToolKind.Arrow)
+        if (_tools.Kind == SurfaceToolKind.Arrow)
         {
             return SelectedMarkup() is ArrowMarkup;
         }
 
-        if (_kind == SurfaceToolKind.Cloud)
+        if (_tools.Kind == SurfaceToolKind.Cloud)
         {
             return SelectedMarkup() is CloudMarkup;
         }
 
-        return _kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
+        return _tools.Kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
     }
 
     private bool KeepsCommittedMarkup()
@@ -1066,7 +1051,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         if (!_idle
-            && _kind == SurfaceToolKind.Typewriter
+            && _tools.Kind == SurfaceToolKind.Typewriter
             && SelectedMarkup() is TypewriterMarkup markup
             && CurrentPage() is PageSurface page
             && page.Layer.Items.Contains(markup))
@@ -1103,13 +1088,13 @@ public partial class SurfaceHostWindow : Window
             return false;
         }
 
-        return (_kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
-            || (_kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
+        return (_tools.Kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
+            || (_tools.Kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
     }
 
     private bool KeepsCommittedStamp()
     {
-        if (_idle || _kind != SurfaceToolKind.Stamp || CurrentPage() is not PageSurface page)
+        if (_idle || _tools.Kind != SurfaceToolKind.Stamp || CurrentPage() is not PageSurface page)
         {
             return false;
         }
@@ -1124,12 +1109,12 @@ public partial class SurfaceHostWindow : Window
             return false;
         }
 
-        if (_kind == SurfaceToolKind.Highlight)
+        if (_tools.Kind == SurfaceToolKind.Highlight)
         {
             return SelectedMarkup() is HighlightMarkup;
         }
 
-        return _kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
+        return _tools.Kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
     }
 
     private static bool IsBoxedMarkup(IMarkup? markup)
@@ -1344,8 +1329,8 @@ public partial class SurfaceHostWindow : Window
 
     private void ApplyInteraction()
     {
-        var hand = !_idle && !_textMode && !_zoomMode && _kind == SurfaceToolKind.Hand;
-        var select = !_idle && !_textMode && !_zoomMode && _kind == SurfaceToolKind.Select;
+        var hand = !_idle && !_textMode && !_zoomMode && _tools.Kind == SurfaceToolKind.Hand;
+        var select = !_idle && !_textMode && !_zoomMode && _tools.Kind == SurfaceToolKind.Select;
         _primary?.ApplyTools(hand, select, _textMode, _zoomMode);
         _second?.ApplyTools(hand, select, _textMode, _zoomMode);
         Mark(HighlightButton, SurfaceToolKind.Highlight);
@@ -1366,7 +1351,7 @@ public partial class SurfaceHostWindow : Window
 
     private void Mark(Button button, SurfaceToolKind kind)
     {
-        button.Background = (Brush)FindResource(!_idle && _kind == kind ? "App.ActiveTool" : "App.ToolBackground");
+        button.Background = (Brush)FindResource(!_idle && _tools.Kind == kind ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void MarkActive(Button button, bool active)

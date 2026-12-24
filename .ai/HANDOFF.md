@@ -1,7 +1,7 @@
-Success: Chrome and navigation sync move out of SurfaceHostWindow
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Tool switching moves out of SurfaceHostWindow
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs
 Deviation: none
 Notes for next session:
-- ChromeNavigationSync owns the page field, page label, first/previous/next/last buttons, bookmark selection, SyncChrome, and EnableNavigation.
-- SurfaceHostWindow calls ChromeNavigationSync and no longer keeps SyncChrome, EnableNavigation, page-field handlers, or bookmark-selection logic.
-- Changing the focused pane still updates the page field, label, and button enabled state; selecting a bookmark or typing a page number still shows that page.
+- ToolSwitch owns the current tool kind, the switch task, and the decision to attach the selected tool to the focused page.
+- SurfaceHostWindow calls ToolSwitch and no longer keeps _kind, _switching, or SwitchToolAsync.
+- Selecting a tool still attaches that tool and detaches the previous one; switching tools while a stamp is loading still discards the late stamp result; failures still appear in the existing fault boundary.
