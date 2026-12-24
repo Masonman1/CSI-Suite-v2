@@ -8,6 +8,7 @@ internal sealed class ContinuousPages
 {
     private readonly Dictionary<int, ContinuousPageVisual> _shown = [];
     private IReadOnlyList<ContinuousPageItem> _items = [];
+    private Dictionary<int, ContinuousPageItem> _itemsByPage = [];
     private IReadOnlyList<int> _pages = [];
     private IReadOnlyList<Size> _sizes = [];
     private double _zoom = 1;
@@ -62,6 +63,7 @@ internal sealed class ContinuousPages
     {
         ArgumentNullException.ThrowIfNull(items);
         _items = items;
+        _itemsByPage = ItemsByPage(items);
         _pages = Identities(items);
         _sizes = PageSizes(items);
         _zoom = zoom > 0 && double.IsFinite(zoom) ? zoom : 1;
@@ -87,6 +89,7 @@ internal sealed class ContinuousPages
         _shown.Clear();
         Pages.ItemsSource = null;
         _items = [];
+        _itemsByPage = [];
         _pages = [];
         _sizes = [];
         Scroll.Visibility = Visibility.Collapsed;
@@ -190,8 +193,7 @@ internal sealed class ContinuousPages
         var next = new Dictionary<int, ContinuousPageVisual>();
         foreach (var page in visible)
         {
-            var item = ItemOf(page);
-            if (item is null)
+            if (!_itemsByPage.TryGetValue(page, out var item))
             {
                 continue;
             }
@@ -208,11 +210,13 @@ internal sealed class ContinuousPages
             }
         }
 
-        foreach (var pair in _shown)
+        var kept = new HashSet<ContinuousPageVisual>(next.Values);
+
+        foreach (var visual in _shown.Values)
         {
-            if (!next.ContainsKey(pair.Key))
+            if (!kept.Contains(visual))
             {
-                pair.Value.ClearClip();
+                visual.ClearClip();
             }
         }
 
@@ -298,19 +302,6 @@ internal sealed class ContinuousPages
         return VisualTreeHelper.GetChild(container, 0) as ContinuousPageVisual;
     }
 
-    private ContinuousPageItem? ItemOf(int page)
-    {
-        foreach (var item in _items)
-        {
-            if (item.Page == page)
-            {
-                return item;
-            }
-        }
-
-        return null;
-    }
-
     private static DataTemplate Template()
     {
         var factory = new FrameworkElementFactory(typeof(ContinuousPageVisual));
@@ -318,6 +309,18 @@ internal sealed class ContinuousPages
         {
             VisualTree = factory
         };
+    }
+
+    private static Dictionary<int, ContinuousPageItem> ItemsByPage(IReadOnlyList<ContinuousPageItem> items)
+    {
+        var map = new Dictionary<int, ContinuousPageItem>(items.Count);
+        for (var index = 0; index < items.Count; index++)
+        {
+            var item = items[index];
+            map[item.Page] = item;
+        }
+
+        return map;
     }
 
     private static int[] Identities(IReadOnlyList<ContinuousPageItem> items)

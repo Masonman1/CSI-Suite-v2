@@ -834,6 +834,183 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Scrolling_a_long_continuous_document_keeps_the_clip_of_a_newly_realized_page()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.NotNull(PageVisual(pane, 1).ClipImage);
+
+                pane.Show(session, 40, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var realized = PageVisual(pane, 40);
+                var clip = realized.ClipImage;
+                var surface = realized.Surface;
+                Assert.NotNull(clip);
+                Assert.NotNull(surface);
+
+                pane.Continuous.Scroll.ScrollToVerticalOffset(pane.Continuous.Offset);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                pane.Continuous.Pages.UpdateLayout();
+                Assert.Same(clip, PageVisual(pane, 40).ClipImage);
+                Assert.Same(surface, PageVisual(pane, 40).Surface);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Realize_does_not_clear_a_recycled_visual_clip_of_its_new_page()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var items = new List<ContinuousPageItem>();
+            for (var page = 1; page <= 40; page++)
+            {
+                items.Add(new ContinuousPageItem(page, new Size(200, 240)));
+            }
+
+            var continuous = new ContinuousPages();
+            var window = new Window
+            {
+                Width = 420,
+                Height = 540,
+                ShowInTaskbar = false,
+                Content = continuous.Scroll
+            };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                continuous.Show(items, 1, 0);
+                window.UpdateLayout();
+                continuous.Scroll.UpdateLayout();
+                continuous.Pages.UpdateLayout();
+
+                var image = SampleClip();
+                foreach (var clip in continuous.VisibleClips())
+                {
+                    continuous.ApplyClip(new PageClipImage(clip.Page, image, clip.Bounds));
+                }
+
+                var offset = ViewportPages.OffsetOf(
+                    continuous.PageIds,
+                    continuous.Sizes,
+                    20,
+                    0,
+                    continuous.Zoom,
+                    continuous.Gap);
+                continuous.ScrollTo(0, offset);
+                window.UpdateLayout();
+                continuous.Scroll.UpdateLayout();
+                continuous.Pages.UpdateLayout();
+                foreach (var clip in continuous.VisibleClips())
+                {
+                    continuous.ApplyClip(new PageClipImage(clip.Page, image, clip.Bounds));
+                }
+
+                var visible = continuous.VisibleClips();
+                Assert.NotEmpty(visible);
+                var page = visible[0].Page;
+                var visual = FindPageVisual(continuous.Pages, page);
+                Assert.NotNull(visual);
+                Assert.Same(image, visual.ClipImage);
+
+                var shownField = typeof(ContinuousPages).GetField(
+                    "_shown",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                Assert.NotNull(shownField);
+                var shown = (Dictionary<int, ContinuousPageVisual>)shownField.GetValue(continuous)!;
+                shown[1] = visual;
+
+                continuous.ScrollTo(0, offset);
+                window.UpdateLayout();
+                continuous.Scroll.UpdateLayout();
+                Assert.Same(image, visual.ClipImage);
+                Assert.Same(image, FindPageVisual(continuous.Pages, page)!.ClipImage);
+            }
+            finally
+            {
+                window.Content = null;
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void Continuous_scroll_lookup_does_not_scan_every_page_item()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var items = new CountingPageItems(40);
+            var continuous = new ContinuousPages();
+            var window = new Window
+            {
+                Width = 420,
+                Height = 540,
+                ShowInTaskbar = false,
+                Content = continuous.Scroll
+            };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                continuous.Show(items, 1, 0);
+                window.UpdateLayout();
+                continuous.Scroll.UpdateLayout();
+                continuous.Pages.UpdateLayout();
+                items.Reset();
+
+                var offset = ViewportPages.OffsetOf(
+                    continuous.PageIds,
+                    continuous.Sizes,
+                    20,
+                    0,
+                    continuous.Zoom,
+                    continuous.Gap);
+                continuous.ScrollTo(0, offset);
+                window.UpdateLayout();
+                continuous.Scroll.UpdateLayout();
+                continuous.Pages.UpdateLayout();
+                Assert.Equal(0, items.Enumerations);
+                Assert.Contains(continuous.VisibleClips(), clip => clip.Page == 20);
+            }
+            finally
+            {
+                window.Content = null;
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Scrolling_a_continuous_page_off_screen_releases_its_clip_and_surface_so_trim_can_reclaim_them()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -1394,5 +1571,41 @@ public sealed class ContinuousViewTests
         var right = pane.Continuous.Viewport.Width - (bounds.X + pageWidth);
         Assert.Equal(left, right, 1);
         Assert.True(left > 1);
+    }
+
+    private sealed class CountingPageItems : IReadOnlyList<ContinuousPageItem>
+    {
+        private readonly ContinuousPageItem[] _items;
+
+        public CountingPageItems(int count)
+        {
+            _items = new ContinuousPageItem[count];
+            for (var index = 0; index < count; index++)
+            {
+                _items[index] = new ContinuousPageItem(index + 1, new Size(200, 240));
+            }
+        }
+
+        public int Enumerations { get; private set; }
+
+        public ContinuousPageItem this[int index] => _items[index];
+
+        public int Count => _items.Length;
+
+        public void Reset()
+        {
+            Enumerations = 0;
+        }
+
+        public IEnumerator<ContinuousPageItem> GetEnumerator()
+        {
+            Enumerations++;
+            return ((IEnumerable<ContinuousPageItem>)_items).GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 }
