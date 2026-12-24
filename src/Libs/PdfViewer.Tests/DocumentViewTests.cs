@@ -92,6 +92,49 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
+    public void FitWidth_fits_the_current_page_after_it_has_been_shown_panned_or_zoomed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 26));
+                pane.Page.Release(new Point(28, 26));
+                Assert.True(pane.View.TryGet(1, out var saved));
+                pane.FitWidth(session);
+                var width = session.PageSize(1).Width;
+                var zoom = SurfacePageView.ClampZoom(pane.Page.RenderSize.Width / width);
+                Assert.Equal(zoom, pane.Page.Zoom());
+                Assert.Equal(zoom, pane.View.Zoom);
+                Assert.True(pane.View.TryGet(1, out var fitted));
+                Assert.NotEqual(saved, fitted);
+                Assert.Equal(pane.Page.Zoom(), fitted.Scale);
+                Assert.Equal(pane.Page.Center().X, fitted.Center.X, 3);
+                Assert.Equal(pane.Page.Center().Y, fitted.Center.Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void ShowFitted_fits_the_current_page_after_it_has_been_shown_panned_or_zoomed()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

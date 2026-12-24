@@ -64,6 +64,47 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void FitWidth_fits_continuous_width_after_the_page_has_been_zoomed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                pane.ZoomIn();
+                var zoomed = pane.View.Zoom;
+                pane.FitWidth(session);
+                var width = session.PageSize(pane.View.Page).Width;
+                var zoom = SurfacePageView.ClampZoom(pane.Continuous.Viewport.Width / width);
+                Assert.True(pane.Continuous.Viewport.Width > 0);
+                Assert.NotEqual(zoomed, pane.View.Zoom);
+                Assert.Equal(zoom, pane.Continuous.Zoom);
+                Assert.Equal(zoom, pane.View.Zoom);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void SetPosition_is_the_only_continuous_writer_and_history_restore_uses_it()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

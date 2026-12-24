@@ -318,12 +318,20 @@ internal sealed class DocumentPane
         }
 
         Bind(session);
-        var position = SinglePosition(session, _view.Page);
-        if (position.Zoom <= 0)
+        var view = Page.RenderSize;
+        if (view.Width <= 0 || view.Height <= 0)
+        {
+            view = Root.RenderSize;
+        }
+
+        var size = session.PageSize(_view.Page);
+        var zoom = FitZoom(view, size, FitStyle.Both);
+        if (zoom <= 0)
         {
             return;
         }
 
+        var position = Position.SinglePage(_view.Page, zoom, new Point(size.Width / 2, size.Height / 2));
         SetPosition(position);
         _view.Write(new PageViewState(position.Page, position.Zoom, position.Center));
         History.Push(Read());
@@ -386,16 +394,15 @@ internal sealed class DocumentPane
             return;
         }
 
-        var width = session.PageSize(_view.Page).Width;
-        var view = Page.RenderSize.Width;
-        if (width <= 0 || view <= 0)
+        var size = session.PageSize(_view.Page);
+        var view = Page.RenderSize;
+        var zoom = FitZoom(view, size, FitStyle.Width);
+        if (zoom <= 0)
         {
             return;
         }
 
-        var zoom = SurfacePageView.ClampZoom(view / width);
-        var height = Page.RenderSize.Height;
-        SetPosition(Position.SinglePage(_view.Page, zoom, new Point(view / (2 * zoom), height / (2 * zoom))));
+        SetPosition(Position.SinglePage(_view.Page, zoom, new Point(view.Width / (2 * zoom), view.Height / (2 * zoom))));
         _view.Write(new PageViewState(_view.Page, zoom, Page.Center()));
         History.Push(Read());
     }
@@ -555,7 +562,7 @@ internal sealed class DocumentPane
 
             Page.Visibility = Visibility.Collapsed;
             var items = ItemsOf(session);
-            var position = ContinuousPosition(session);
+            var position = ContinuousPosition();
             Continuous.Show(items, position.Zoom, PageGap());
             Root.UpdateLayout();
             Continuous.Scroll.UpdateLayout();
@@ -626,16 +633,14 @@ internal sealed class DocumentPane
             return;
         }
 
-        var width = session.PageSize(_view.Page).Width;
-        var view = Continuous.Viewport.Width;
-        if (width <= 0 || view <= 0)
+        var zoom = FitZoom(Continuous.Viewport, session.PageSize(_view.Page), FitStyle.Width);
+        if (zoom <= 0)
         {
             return;
         }
 
-        var next = SurfacePageView.ClampZoom(view / width);
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
-        SetPosition(Position.Continuous(anchorPage, next, 0));
+        SetPosition(Position.Continuous(anchorPage, zoom, 0));
         _ = RenderVisibleClipsAsync(session);
     }
 
@@ -715,19 +720,19 @@ internal sealed class DocumentPane
         _held.RemoveWhere(page => !next.Contains(page));
     }
 
-    private Position ContinuousPosition(DocumentSession session)
+    private Position ContinuousPosition()
     {
         var current = _view.Position;
         if (current.Mode == DocumentViewMode.Continuous && current.AnchorPage >= 1)
         {
             var storedZoom = current.Zoom > 0 && double.IsFinite(current.Zoom)
                 ? SurfacePageView.ClampZoom(current.Zoom)
-                : ContinuousZoom(session, current.AnchorPage);
+                : ContinuousZoom();
             return Position.Continuous(current.AnchorPage, storedZoom, current.OffsetWithinPage);
         }
 
         var page = current.Page >= 1 ? current.Page : 1;
-        return Position.Continuous(page, ContinuousZoom(session, page), 0);
+        return Position.Continuous(page, ContinuousZoom(), 0);
     }
 
     private List<ContinuousPageItem> ItemsOf(DocumentSession session)
@@ -742,26 +747,36 @@ internal sealed class DocumentPane
         return items;
     }
 
-    private double ContinuousZoom(DocumentSession session, int page)
+    private double ContinuousZoom()
     {
         if (_view.Zoom > 0 && double.IsFinite(_view.Zoom))
         {
             return SurfacePageView.ClampZoom(_view.Zoom);
         }
 
-        var size = session.PageSize(page);
-        var view = Continuous.Viewport;
-        if (view.Width <= 0 || view.Height <= 0)
+        return 1;
+    }
+
+    private static double FitZoom(Size view, Size page, FitStyle style)
+    {
+        if (style == FitStyle.Width)
         {
-            view = new Size(Root.ActualWidth, Root.ActualHeight);
+            if (page.Width <= 0 || view.Width <= 0 || !double.IsFinite(page.Width) || !double.IsFinite(view.Width))
+            {
+                return 0;
+            }
+
+            return SurfacePageView.ClampZoom(view.Width / page.Width);
         }
 
-        if (size.Width <= 0 || size.Height <= 0 || view.Width <= 0 || view.Height <= 0)
+        if (page.Width <= 0 || page.Height <= 0 || view.Width <= 0 || view.Height <= 0
+            || !double.IsFinite(page.Width) || !double.IsFinite(page.Height)
+            || !double.IsFinite(view.Width) || !double.IsFinite(view.Height))
         {
-            return 1;
+            return 0;
         }
 
-        return SurfacePageView.ClampZoom(Math.Min(view.Width / size.Width, view.Height / size.Height));
+        return SurfacePageView.ClampZoom(Math.Min(view.Width / page.Width, view.Height / page.Height));
     }
 
     private double PageGap()
@@ -970,24 +985,6 @@ internal sealed class DocumentPane
         SetPosition(Position.SinglePage(_view.Page, next, center));
         _view.Write(new PageViewState(_view.Page, next, center));
         History.Push(Read());
-    }
-
-    private Position SinglePosition(DocumentSession session, int page)
-    {
-        var view = Page.RenderSize;
-        if (view.Width <= 0 || view.Height <= 0)
-        {
-            view = Root.RenderSize;
-        }
-
-        var size = session.PageSize(page);
-        if (size.Width <= 0 || size.Height <= 0 || view.Width <= 0 || view.Height <= 0)
-        {
-            return Position.SinglePage(page, 1, default);
-        }
-
-        var zoom = SurfacePageView.ClampZoom(Math.Min(view.Width / size.Width, view.Height / size.Height));
-        return Position.SinglePage(page, zoom, new Point(size.Width / 2, size.Height / 2));
     }
 
     private void Bind(DocumentSession? session)
@@ -1351,6 +1348,12 @@ internal sealed class DocumentPane
     private static DocumentSession? SessionOf(object? entry)
     {
         return entry is TabItem item ? item.Tag as DocumentSession : null;
+    }
+
+    private enum FitStyle
+    {
+        Width,
+        Both
     }
 
     private static DocumentSession? SessionFrom(DependencyObject? source)
