@@ -676,7 +676,7 @@ internal sealed class DocumentPane
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
         var scale = next / previous;
-        var within = WithinPageOffset.Clamp(_view.Position.OffsetWithinPage * scale, PageHeight(anchorPage) * next);
+        var within = _view.Position.OffsetWithinPage * scale;
         SetPosition(Position.Continuous(anchorPage, next, within, _view.Position.HorizontalOffset));
         History.Push(Read());
         DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
@@ -795,7 +795,7 @@ internal sealed class DocumentPane
             return Position.Continuous(
                 current.AnchorPage,
                 storedZoom,
-                WithinPageOffset.Clamp(current.OffsetWithinPage, PageHeight(current.AnchorPage) * storedZoom),
+                current.OffsetWithinPage,
                 current.HorizontalOffset);
         }
 
@@ -819,7 +819,7 @@ internal sealed class DocumentPane
         var within = 0d;
         if (height > 0 && zoom > 0 && double.IsFinite(current.Center.Y) && double.IsFinite(zoom) && double.IsFinite(height))
         {
-            within = WithinPageOffset.Clamp((current.Center.Y * zoom) - (height / 2), PageHeight(page) * zoom);
+            within = (current.Center.Y * zoom) - (height / 2);
         }
 
         return Position.Continuous(page, zoom, within, current.HorizontalOffset);
@@ -851,7 +851,7 @@ internal sealed class DocumentPane
         var centerY = 0d;
         if (zoom > 0 && double.IsFinite(zoom) && height > 0 && double.IsFinite(height) && double.IsFinite(current.OffsetWithinPage))
         {
-            centerY = (WithinPageOffset.Clamp(current.OffsetWithinPage, PageHeight(page) * zoom) + (height / 2)) / zoom;
+            centerY = (current.OffsetWithinPage + (height / 2)) / zoom;
         }
 
         return Position.SinglePage(page, zoom, new Point(centerX, centerY), current.HorizontalOffset);

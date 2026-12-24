@@ -156,7 +156,7 @@ internal static class ViewportPages
 
         var index = PageAt(sizes, offset, zoom, gap);
         var top = PageTop(sizes, index, zoom, gap);
-        return (pages[index], WithinPageOffset.Clamp(offset - top, sizes[index].Height * zoom));
+        return (pages[index], offset - top);
     }
 
     public static double OffsetOf(IReadOnlyList<int> pages, IReadOnlyList<Size> sizes, int page, double within, double zoom, double gap)
@@ -167,7 +167,7 @@ internal static class ViewportPages
         {
             if (pages[index] == page)
             {
-                return PageTop(sizes, index, zoom, gap) + WithinPageOffset.Clamp(within, sizes[index].Height * zoom);
+                return PageTop(sizes, index, zoom, gap) + within;
             }
         }
 
