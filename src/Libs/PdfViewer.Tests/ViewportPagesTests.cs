@@ -21,6 +21,17 @@ public sealed class ViewportPagesTests
     }
 
     [Fact]
+    public void Intersecting_centers_a_page_narrower_than_the_viewport()
+    {
+        var pages = new[] { 1, 2 };
+        var sizes = new[] { new Size(100, 200), new Size(500, 200) };
+        var clips = ViewportPages.Intersecting(pages, sizes, zoom: 1, gap: 8, offsetX: 180, offsetY: 0, new Size(400, 80));
+        Assert.Contains(clips, clip => clip.Page == 1);
+        Assert.Equal(0, clips[0].Bounds.X, 3);
+        Assert.Equal(100, clips[0].Bounds.Width, 3);
+    }
+
+    [Fact]
     public void Offset_of_a_page_is_the_start_of_that_page()
     {
         var pages = new[] { 1, 2, 3 };
@@ -31,5 +42,14 @@ public sealed class ViewportPagesTests
         var anchor = ViewportPages.Anchor(pages, sizes, 220, 1, 8);
         Assert.Equal(2, anchor.Page);
         Assert.Equal(12, anchor.Offset, 3);
+    }
+
+    [Fact]
+    public void Visible_center_x_uses_the_page_center_when_content_is_narrower_than_the_viewport()
+    {
+        var sizes = new[] { new Size(100, 200), new Size(80, 200) };
+        Assert.Equal(100, ViewportPages.ContentWidth(sizes, 1), 3);
+        Assert.Equal(50, ViewportPages.VisibleCenterX(0, 400, 100, 1), 3);
+        Assert.Equal(80, ViewportPages.VisibleCenterX(30, 100, 200, 1), 3);
     }
 }

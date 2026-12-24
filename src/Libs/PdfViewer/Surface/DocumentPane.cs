@@ -828,7 +828,11 @@ internal sealed class DocumentPane
         {
             if (width > 0 && double.IsFinite(width) && double.IsFinite(Continuous.Scroll.HorizontalOffset))
             {
-                centerX = (Continuous.Scroll.HorizontalOffset + (width / 2)) / zoom;
+                centerX = ViewportPages.VisibleCenterX(
+                    Continuous.Scroll.HorizontalOffset,
+                    width,
+                    ViewportPages.ContentWidth(Continuous.Sizes, zoom),
+                    zoom);
             }
 
             if (height > 0 && double.IsFinite(height) && double.IsFinite(current.OffsetWithinPage))

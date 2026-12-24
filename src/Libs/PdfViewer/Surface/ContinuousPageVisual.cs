@@ -21,6 +21,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         _children = new VisualCollection(this);
         _children.Add(_content);
         ClipToBounds = true;
+        HorizontalAlignment = HorizontalAlignment.Center;
         Unloaded += OnUnloaded;
     }
 
