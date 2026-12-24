@@ -612,6 +612,10 @@ internal sealed class DocumentPane
             Page.Visibility = Visibility.Visible;
             var page = position?.Page ?? (_view.Page >= 1 ? _view.Page : 1);
             Ready = PresentSingle(session, page, record: false, position);
+            if (position is { } converted)
+            {
+                _view.Write(new PageViewState(converted.Page, converted.Zoom, converted.Center));
+            }
         }
         finally
         {

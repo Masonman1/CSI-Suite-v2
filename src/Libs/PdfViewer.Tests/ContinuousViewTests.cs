@@ -191,6 +191,74 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Toggle_from_continuous_stores_the_converted_view_for_a_later_page_return()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 46));
+                pane.Page.Release(new Point(28, 46));
+                Assert.True(pane.View.TryGet(1, out var older));
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36));
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                var convertedZoom = pane.Page.Zoom();
+                var convertedCenter = pane.Page.Center();
+                Assert.True(pane.View.TryGet(1, out var stored));
+                Assert.Equal(1, stored.Page);
+                Assert.Equal(convertedZoom, stored.Scale);
+                Assert.Equal(convertedCenter.X, stored.Center.X, 1);
+                Assert.Equal(convertedCenter.Y, stored.Center.Y, 1);
+                Assert.NotEqual(older.Center.Y, stored.Center.Y);
+                pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(1, pane.View.Page);
+                Assert.Equal(convertedZoom, pane.Page.Zoom());
+                Assert.Equal(convertedCenter.X, pane.Page.Center().X, 1);
+                Assert.Equal(convertedCenter.Y, pane.Page.Center().Y, 1);
+                Assert.NotEqual(older.Center.Y, pane.Page.Center().Y);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void FitWidth_fits_continuous_width_after_the_page_has_been_zoomed()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
