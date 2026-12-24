@@ -5,18 +5,18 @@ namespace PdfViewer;
 internal sealed class StaScheduler : TaskScheduler, IDisposable
 {
     private readonly BlockingCollection<Task> _tasks = [];
-    private readonly Thread _thread;
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _disposed;
 
     public StaScheduler()
     {
-        _thread = new Thread(Loop)
+        var thread = new Thread(Loop)
         {
             IsBackground = true,
             Name = "PdfViewer.Sta"
         };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     public Task<T> Run<T>(Func<T> work, CancellationToken cancellationToken)
@@ -35,8 +35,11 @@ internal sealed class StaScheduler : TaskScheduler, IDisposable
 
         _disposed = true;
         _tasks.CompleteAdding();
-        _thread.Join();
-        _tasks.Dispose();
+        _ = _stopped.Task.ContinueWith(
+            _ => _tasks.Dispose(),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     protected override void QueueTask(Task task)
@@ -56,9 +59,16 @@ internal sealed class StaScheduler : TaskScheduler, IDisposable
 
     private void Loop()
     {
-        foreach (var task in _tasks.GetConsumingEnumerable())
+        try
         {
-            TryExecuteTask(task);
+            foreach (var task in _tasks.GetConsumingEnumerable())
+            {
+                TryExecuteTask(task);
+            }
+        }
+        finally
+        {
+            _stopped.TrySetResult();
         }
     }
 }

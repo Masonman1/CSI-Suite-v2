@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Common.Core;
+using Common.UI;
 
 namespace PdfViewer;
 
@@ -488,11 +489,12 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         _watched.Clear();
         ClearDirty();
-        _sta.Run(() =>
+        var closed = _sta.Run(() =>
         {
             _vector.Dispose();
             return 0;
         }, CancellationToken.None);
+        DiscardedTaskFault.Observe(closed, _dispatcher, null);
         _sta.Dispose();
     }
 
@@ -640,6 +642,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     private void CancelRenders()
     {
+        foreach (var render in _rendering.Values)
+        {
+            DiscardedTaskFault.Observe(render, _dispatcher, null);
+        }
+
         foreach (var cancel in _cancel.Values)
         {
             cancel.Cancel();
