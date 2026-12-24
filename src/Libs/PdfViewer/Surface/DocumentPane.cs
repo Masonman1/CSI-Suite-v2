@@ -237,7 +237,7 @@ internal sealed class DocumentPane
         }
 
         CancelRender();
-        DropHeld();
+        ShowSinglePageSurface();
         Bind(null);
         History.Clear();
         Page.Clear();
@@ -492,7 +492,7 @@ internal sealed class DocumentPane
         if (ReferenceEquals(_session, session))
         {
             CancelRender();
-            DropHeld();
+            ShowSinglePageSurface();
             Bind(null);
             History.Clear();
             Page.Clear();
@@ -622,10 +622,19 @@ internal sealed class DocumentPane
 
     private void ShowSinglePageSurface()
     {
-        DropHeld();
-        Continuous.Hide();
-        Root.Children.Remove(Continuous.Scroll);
-        Page.Visibility = Visibility.Visible;
+        var quiet = _quiet;
+        _quiet = true;
+        try
+        {
+            Continuous.Hide();
+            DropHeld();
+            Root.Children.Remove(Continuous.Scroll);
+            Page.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            _quiet = quiet;
+        }
     }
 
     private void ZoomContinuous(double factor)

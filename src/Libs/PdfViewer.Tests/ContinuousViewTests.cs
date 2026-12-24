@@ -603,6 +603,162 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void DropTab_of_the_last_continuous_tab_hides_the_view_and_releases_its_clips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.AddTab(session);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var visual = PageVisual(pane, 1);
+                Assert.NotNull(visual.ClipImage);
+                Assert.NotNull(visual.Surface);
+                Assert.True(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
+
+                pane.DropTab(session);
+
+                Assert.Null(pane.Session);
+                Assert.Equal(0, pane.TabCount);
+                Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Empty(pane.Continuous.Pages.Items);
+                Assert.Null(visual.ClipImage);
+                Assert.Null(visual.Surface);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void DropTab_of_the_active_continuous_tab_hides_continuous_before_the_next_tab_is_shown()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .Save(firstPath);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(secondPath);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var first = new DocumentSession();
+                using var second = new DocumentSession();
+                ViewerTestHost.Open(first, firstPath);
+                ViewerTestHost.Open(second, secondPath);
+                var pane = LaidOutPane();
+                pane.AddTab(first);
+                pane.AddTab(second);
+                pane.Show(first, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Show(second, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var visual = PageVisual(pane, 1);
+                Assert.NotNull(visual.ClipImage);
+                Assert.NotNull(visual.Surface);
+                Assert.Same(second, pane.Session);
+
+                pane.DropTab(second);
+
+                Assert.Same(first, pane.Session);
+                Assert.Equal(1, pane.TabCount);
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(Visibility.Visible, pane.Page.Visibility);
+                Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Empty(pane.Continuous.Pages.Items);
+                Assert.Null(visual.ClipImage);
+                Assert.Null(visual.Surface);
+            });
+        }
+        finally
+        {
+            if (File.Exists(firstPath))
+            {
+                File.Delete(firstPath);
+            }
+
+            if (File.Exists(secondPath))
+            {
+                File.Delete(secondPath);
+            }
+        }
+    }
+
+    [Fact]
+    public void Forget_of_the_showing_continuous_session_hides_the_view_and_releases_its_clips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.AddTab(session);
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                var visual = PageVisual(pane, 1);
+                Assert.NotNull(visual.ClipImage);
+                Assert.NotNull(visual.Surface);
+
+                pane.Forget(session);
+
+                Assert.Null(pane.Session);
+                Assert.Equal(0, pane.TabCount);
+                Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
+                Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
+                Assert.Empty(pane.Continuous.Pages.Items);
+                Assert.Null(visual.ClipImage);
+                Assert.Null(visual.Surface);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Clip_render_returns_a_smaller_bitmap_than_the_full_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

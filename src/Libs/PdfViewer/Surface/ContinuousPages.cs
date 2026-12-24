@@ -74,6 +74,11 @@ internal sealed class ContinuousPages
 
     public void Hide()
     {
+        foreach (var visual in _shown.Values)
+        {
+            visual.ClearClip();
+        }
+
         _shown.Clear();
         Pages.ItemsSource = null;
         _items = [];

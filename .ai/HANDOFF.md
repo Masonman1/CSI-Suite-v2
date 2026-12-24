@@ -1,7 +1,7 @@
-Success: Release off-screen continuous clips without window-wide LayoutUpdated
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs
+Success: Hide and release continuous visuals when the active continuous tab is closed
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPages.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
 Deviation: none
 Notes for next session:
-- ContinuousPageVisual.ClearClip is the only release of its clip bitmap and PageSurface.
-- ContinuousPages scroll and realize call Show, which releases an off-screen visual; LayoutUpdated is not used.
-- DocumentSession.Trim can drop a released page surface after the visual no longer holds it.
+- DocumentPane.ShowSinglePageSurface is the hide path; DropTab and Forget call it before unbinding the showing session.
+- ContinuousPages.Hide ClearClips realized visuals, then clears ItemsSource.
+- Closing the active continuous tab hides the continuous view; a remaining tab is selected afterward, or the pane is left empty.
