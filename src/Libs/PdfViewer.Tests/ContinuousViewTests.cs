@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using Xunit;
 
@@ -108,6 +109,70 @@ public sealed class ContinuousViewTests
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(pageWidth / 2, pane.Page.Center().X, 1);
                 AssertCenteredSinglePage(pane, session, 1);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Toggle_off_continuous_centers_a_narrow_page_on_a_mixed_width_document()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(612, 792), page => page.AddText("Wide", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Narrow", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var wideWidth = session.PageSize(1).Width;
+                var narrowWidth = session.PageSize(2).Width;
+                Assert.True(narrowWidth < wideWidth);
+                while (wideWidth * pane.Page.Zoom() >= pane.Page.RenderSize.Width && pane.Page.Zoom() > 0.25)
+                {
+                    pane.Page.ZoomOut();
+                    pane.Root.UpdateLayout();
+                    pane.Page.UpdateLayout();
+                }
+
+                pane.Page.ZoomOut();
+                pane.Page.ZoomOut();
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                Assert.True(wideWidth * pane.Page.Zoom() < pane.Page.RenderSize.Width);
+                Assert.Equal(narrowWidth / 2, pane.Page.Center().X, 1);
+                AssertCenteredSinglePage(pane, session, 2);
+
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+                Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
+                Assert.Equal(2, pane.View.Page);
+                Assert.True(wideWidth * pane.View.Zoom < pane.Continuous.Viewport.Width);
+                Assert.Equal(0, pane.Continuous.Scroll.HorizontalOffset, 3);
+                AssertCenteredContinuousPage(pane, session, 2);
+
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Page.UpdateLayout();
+                Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
+                Assert.Equal(2, pane.View.Page);
+                Assert.Equal(narrowWidth / 2, pane.Page.Center().X, 1);
+                AssertCenteredSinglePage(pane, session, 2);
             });
         }
         finally
@@ -945,11 +1010,22 @@ public sealed class ContinuousViewTests
             0,
             zoom,
             pane.Continuous.Gap);
+        var pageWidth = 0d;
+        for (var index = 0; index < pane.Continuous.PageIds.Count && index < pane.Continuous.Sizes.Count; index++)
+        {
+            if (pane.Continuous.PageIds[index] == page)
+            {
+                pageWidth = pane.Continuous.Sizes[index].Width;
+                break;
+            }
+        }
+
         var visibleCenterX = ViewportPages.VisibleCenterX(
             pane.Continuous.Scroll.HorizontalOffset,
             pane.Continuous.Viewport.Width,
             ViewportPages.ContentWidth(pane.Continuous.Sizes, zoom),
-            zoom);
+            zoom,
+            pageWidth);
         var visibleCenterY = (pane.Continuous.Offset + (pane.Continuous.Viewport.Height / 2) - pageTop) / zoom;
         Assert.Equal(expectedCenter.X, visibleCenterX, 1);
         Assert.Equal(expectedCenter.Y, visibleCenterY, 1);

@@ -828,11 +828,22 @@ internal sealed class DocumentPane
         {
             if (width > 0 && double.IsFinite(width) && double.IsFinite(Continuous.Scroll.HorizontalOffset))
             {
+                var pageWidth = 0d;
+                for (var index = 0; index < Continuous.PageIds.Count && index < Continuous.Sizes.Count; index++)
+                {
+                    if (Continuous.PageIds[index] == page)
+                    {
+                        pageWidth = Continuous.Sizes[index].Width;
+                        break;
+                    }
+                }
+
                 centerX = ViewportPages.VisibleCenterX(
                     Continuous.Scroll.HorizontalOffset,
                     width,
                     ViewportPages.ContentWidth(Continuous.Sizes, zoom),
-                    zoom);
+                    zoom,
+                    pageWidth);
             }
 
             if (height > 0 && double.IsFinite(height) && double.IsFinite(current.OffsetWithinPage))

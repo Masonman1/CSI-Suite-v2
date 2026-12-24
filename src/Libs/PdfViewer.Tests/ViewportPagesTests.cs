@@ -49,7 +49,18 @@ public sealed class ViewportPagesTests
     {
         var sizes = new[] { new Size(100, 200), new Size(80, 200) };
         Assert.Equal(100, ViewportPages.ContentWidth(sizes, 1), 3);
-        Assert.Equal(50, ViewportPages.VisibleCenterX(0, 400, 100, 1), 3);
-        Assert.Equal(80, ViewportPages.VisibleCenterX(30, 100, 200, 1), 3);
+        Assert.Equal(50, ViewportPages.VisibleCenterX(0, 400, 100, 1, 100), 3);
+        Assert.Equal(80, ViewportPages.VisibleCenterX(30, 100, 200, 1, 200), 3);
+    }
+
+    [Fact]
+    public void Visible_center_x_converts_a_narrow_page_into_that_page_coordinates()
+    {
+        var sizes = new[] { new Size(100, 200), new Size(80, 200) };
+        Assert.Equal(100, ViewportPages.ContentWidth(sizes, 1), 3);
+        Assert.Equal(10, ViewportPages.PageLeft(80, 100), 3);
+        Assert.Equal(0, ViewportPages.PageLeft(100, 100), 3);
+        Assert.Equal(40, ViewportPages.VisibleCenterX(0, 400, 100, 1, 80), 3);
+        Assert.Equal(20, ViewportPages.VisibleCenterX(30, 100, 200, 1, 80), 3);
     }
 }
