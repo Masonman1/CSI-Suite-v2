@@ -776,6 +776,64 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Scrolling_a_long_continuous_document_clips_only_the_pages_in_the_viewport()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+
+                var firstClips = pane.Continuous.VisibleClips();
+                Assert.NotEmpty(firstClips);
+                Assert.All(firstClips, clip => Assert.InRange(clip.Page, 1, 3));
+                Assert.DoesNotContain(firstClips, clip => clip.Page >= 10);
+                Assert.NotNull(PageVisual(pane, 1).ClipImage);
+                Assert.NotNull(PageVisual(pane, 1).Surface);
+                AssertNoClip(pane, 20);
+                AssertNoClip(pane, 40);
+
+                pane.Show(session, 40, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                pane.Continuous.Scroll.UpdateLayout();
+
+                var lastClips = pane.Continuous.VisibleClips();
+                Assert.NotEmpty(lastClips);
+                Assert.All(lastClips, clip => Assert.InRange(clip.Page, 38, 40));
+                Assert.DoesNotContain(lastClips, clip => clip.Page <= 10);
+                Assert.NotNull(PageVisual(pane, 40).ClipImage);
+                Assert.NotNull(PageVisual(pane, 40).Surface);
+                AssertNoClip(pane, 1);
+                AssertNoClip(pane, 20);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Scrolling_a_continuous_page_off_screen_releases_its_clip_and_surface_so_trim_can_reclaim_them()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -1229,6 +1287,18 @@ public sealed class ContinuousViewTests
     {
         return FindPageVisual(pane.Continuous.Pages, page)
             ?? throw new InvalidOperationException("The continuous page visual is missing.");
+    }
+
+    private static void AssertNoClip(DocumentPane pane, int page)
+    {
+        var visual = FindPageVisual(pane.Continuous.Pages, page);
+        if (visual is null)
+        {
+            return;
+        }
+
+        Assert.Null(visual.ClipImage);
+        Assert.Null(visual.Surface);
     }
 
     private static ContinuousPageVisual? FindPageVisual(DependencyObject root, int page)

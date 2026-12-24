@@ -74,9 +74,14 @@ internal sealed class ContinuousPages
 
     public void Hide()
     {
-        foreach (var visual in _shown.Values)
+        var generator = Pages.ItemContainerGenerator;
+        for (var index = 0; index < _items.Count; index++)
         {
-            visual.ClearClip();
+            if (generator.ContainerFromIndex(index) is DependencyObject container
+                && VisualIn(container) is ContinuousPageVisual visual)
+            {
+                visual.ClearClip();
+            }
         }
 
         _shown.Clear();
@@ -108,6 +113,7 @@ internal sealed class ContinuousPages
             _quiet = false;
         }
 
+        SizeRealized();
         Realize();
     }
 
@@ -169,35 +175,96 @@ internal sealed class ContinuousPages
 
     private void OnContainers(object? sender, EventArgs e)
     {
+        SizeRealized();
         Realize();
     }
 
     private void Realize()
     {
-        _shown.Clear();
-        foreach (var item in _items)
+        var visible = new HashSet<int>();
+        foreach (var clip in VisibleClips())
         {
-            if (VisualOf(item) is ContinuousPageVisual visual)
+            visible.Add(clip.Page);
+        }
+
+        var next = new Dictionary<int, ContinuousPageVisual>();
+        foreach (var page in visible)
+        {
+            var item = ItemOf(page);
+            if (item is null)
+            {
+                continue;
+            }
+
+            if (Pages.ItemContainerGenerator.ContainerFromItem(item) is not DependencyObject container)
+            {
+                continue;
+            }
+
+            if (VisualIn(container) is ContinuousPageVisual visual)
             {
                 visual.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
-                _shown[item.Page] = visual;
+                next[item.Page] = visual;
             }
+        }
+
+        foreach (var pair in _shown)
+        {
+            if (!next.ContainsKey(pair.Key))
+            {
+                pair.Value.ClearClip();
+            }
+        }
+
+        _shown.Clear();
+        foreach (var pair in next)
+        {
+            _shown[pair.Key] = pair.Value;
         }
     }
 
     private void ApplyZoom()
     {
-        foreach (var pair in _shown)
+        var generator = Pages.ItemContainerGenerator;
+        for (var index = 0; index < _items.Count; index++)
         {
-            var item = ItemOf(pair.Key);
-            if (item is not null)
+            if (generator.ContainerFromIndex(index) is not DependencyObject container)
             {
-                pair.Value.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
+                continue;
+            }
+
+            if (VisualIn(container) is ContinuousPageVisual visual)
+            {
+                var item = _items[index];
+                visual.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
             }
         }
 
         Pages.InvalidateMeasure();
         Scroll.UpdateLayout();
+    }
+
+    private void SizeRealized()
+    {
+        var generator = Pages.ItemContainerGenerator;
+        for (var index = 0; index < _items.Count; index++)
+        {
+            if (generator.ContainerFromIndex(index) is not DependencyObject container)
+            {
+                continue;
+            }
+
+            if (VisualIn(container) is not ContinuousPageVisual visual)
+            {
+                continue;
+            }
+
+            var item = _items[index];
+            if (visual.Page != item.Page)
+            {
+                visual.Show(item.Page, item.Size, _zoom, _gap, PageLeft(item.Size));
+            }
+        }
     }
 
     private double PageLeft(Size size)
@@ -211,34 +278,24 @@ internal sealed class ContinuousPages
         return ViewportPages.PageLeft(size.Width * _zoom, viewportWidth);
     }
 
-    private ContinuousPageVisual? VisualOf(ContinuousPageItem item)
+    private static ContinuousPageVisual? VisualIn(DependencyObject container)
     {
-        var container = Pages.ItemContainerGenerator.ContainerFromItem(item);
-        if (container is null)
-        {
-            return FindVisual(Pages, item.Page);
-        }
-
-        return FindVisual(container, item.Page);
-    }
-
-    private static ContinuousPageVisual? FindVisual(DependencyObject root, int page)
-    {
-        if (root is ContinuousPageVisual visual && (visual.Page == page || visual.Page == 0))
+        if (container is ContinuousPageVisual visual)
         {
             return visual;
         }
 
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
+        if (container is FrameworkElement element)
         {
-            if (FindVisual(VisualTreeHelper.GetChild(root, index), page) is ContinuousPageVisual found)
-            {
-                return found;
-            }
+            element.ApplyTemplate();
         }
 
-        return null;
+        if (VisualTreeHelper.GetChildrenCount(container) == 0)
+        {
+            return null;
+        }
+
+        return VisualTreeHelper.GetChild(container, 0) as ContinuousPageVisual;
     }
 
     private ContinuousPageItem? ItemOf(int page)

@@ -1,7 +1,7 @@
-Success: Latest stamp pick wins when two loads overlap
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Continuous scroll does not walk the visual tree for every page on every scroll
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPages.cs
 Deviation: none
 Notes for next session:
-- StampSource remains the owner of stamp placement. SurfaceHostWindow still receives the finished StampSource or the existing fault-boundary catches on the UI thread.
-- A new stamp pick or import increments the in-flight load id. A finished load is discarded when that id is no longer current, or when the window has closed, or when the tool, tab, or in-flight tool switch changed since the load started.
-- Late results after window close, tool switch, or tab switch continue to be discarded. The latest pick is the one applied.
+- ContinuousPages remains the owner of which pages are realized. On scroll, Realize uses VisibleClips page bounds and the item container generator; it no longer walks the visual tree of every page.
+- SizeRealized binds a container the first time it is generated so unrealized-size pages still contribute to the scroll extent. ApplyClip still lands only on pages in the viewport.
+- VisibleClips remains the clip decision and still uses ViewportPages.Intersecting.
