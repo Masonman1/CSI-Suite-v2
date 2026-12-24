@@ -121,6 +121,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         await OnUi(() =>
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _pdf = imported.merged;
             _vector.Open(imported.merged);
             _order.Insert(insertionIndex, imported.count);
@@ -216,6 +221,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         await OnUi(() =>
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             foreach (var pair in measured)
             {
                 _sizes[pair.Key] = pair.Value;
@@ -450,6 +460,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }).ConfigureAwait(true);
         await OnUi(() =>
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _pdf = written;
             ClearDirty();
         }).ConfigureAwait(true);
