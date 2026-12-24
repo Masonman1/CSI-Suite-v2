@@ -1,7 +1,7 @@
-Success: Splitter and pane layout move out of SurfaceHostWindow
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
+Success: Tab strip moves out of DocumentPane
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- DocumentPaneLayout owns the splitter, the two panes, the focus change, and the decision to show one pane or two.
-- SurfaceHostWindow calls DocumentPaneLayout and no longer keeps its own splitter, pane construction, focus tracking, or single-versus-split layout logic.
-- Opening the split still shows both panes; closing the split still hides the second pane and keeps the focused document; changing focus still updates the chrome; failures still appear in the existing fault boundary.
+- DocumentTabStrip owns the tab items, the add, the drop, the find, and the height.
+- DocumentPane calls DocumentTabStrip and no longer keeps its own tab collection, AddTab, DropTab, FindTab, or height logic.
+- Adding a document still shows a tab; closing a tab still removes it and releases the hold; switching tabs still selects that document; the height still comes from App.NavControlHeight and App.BarPadding.

@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
 using Common.Core;
 using Common.UI;
 
@@ -39,12 +37,11 @@ internal sealed class DocumentPane
         Continuous = new ContinuousPages();
         _store = store;
         _key = key;
-        Tabs = CreateTabs();
-        Place(root, page, Tabs);
-        Tabs.SelectionChanged += OnTabSelectionChanged;
-        Tabs.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnTabPreviewMouseDown), true);
-        Tabs.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnTabButtonClick));
-        Tabs.Loaded += OnTabsLoaded;
+        Strip = new DocumentTabStrip();
+        Place(root, page, Strip.Control);
+        Strip.Selected += OnStripSelected;
+        Strip.Closed += OnStripClosed;
+        Strip.Activated += OnStripActivated;
         Page.ViewChanged += OnViewChanged;
         Page.SelectionChanged += OnSelectionChanged;
         Page.DrawCaptureLost += OnDrawCaptureLost;
@@ -63,9 +60,7 @@ internal sealed class DocumentPane
 
     public ContinuousPages Continuous { get; }
 
-    public TabControl Tabs { get; }
-
-    public int TabCount => Tabs.Items.Count;
+    public DocumentTabStrip Strip { get; }
 
     public ViewHistory History { get; } = new();
 
@@ -114,12 +109,12 @@ internal sealed class DocumentPane
         _views.Clear();
         _hydrated.Clear();
         _view.Clear();
-        ClearTabs();
+        Strip.Clear();
         Page.Clear();
         Continuous.Hide();
         Root.Children.Remove(Continuous.Scroll);
         Page.Visibility = Visibility.Visible;
-        ActivateTab(null);
+        Strip.Activate(null);
         _ready++;
         Ready = Task.CompletedTask;
         _quiet = false;
@@ -199,96 +194,17 @@ internal sealed class DocumentPane
         LeaveContinuous(session);
     }
 
-    public void AddTab(DocumentSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        if (HasTab(session))
-        {
-            return;
-        }
-
-        AddTabItem(session);
-        ActivateTab(_session);
-        RefreshTabs();
-    }
-
-    public bool HasTab(DocumentSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return FindTab(session) is not null;
-    }
-
-    public DocumentSession? SessionAt(int index)
-    {
-        if (index < 0 || index >= Tabs.Items.Count)
-        {
-            return null;
-        }
-
-        return SessionOf(Tabs.Items[index]);
-    }
-
-    public void RefreshTabs()
-    {
-        foreach (var item in TabItems())
-        {
-            ApplyTabHeight(item);
-        }
-    }
-
-    public void DropTab(DocumentSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        if (!HasTab(session))
-        {
-            return;
-        }
-
-        var showing = ReferenceEquals(_session, session);
-        RemoveTabItem(session);
-        if (showing)
-        {
-            Remember();
-        }
-
-        if (_views.TryGetValue(session, out var dropping))
-        {
-            QueuePersist(session, Copy(dropping));
-        }
-
-        _views.Remove(session);
-        _hydrated.Remove(session);
-        if (!showing)
-        {
-            return;
-        }
-
-        CancelRender();
-        ShowSinglePageSurface();
-        Bind(null);
-        History.Clear();
-        Page.Clear();
-        if (SessionAt(0) is DocumentSession next)
-        {
-            Select(next);
-            return;
-        }
-
-        ActivateTab(null);
-        SessionChanged?.Invoke(this, EventArgs.Empty);
-    }
-
     public void Select(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (!HasTab(session))
+        if (!Strip.Has(session))
         {
-            AddTab(session);
+            Strip.Add(session);
         }
 
         if (ReferenceEquals(_session, session) && _view.Page > 0)
         {
-            ActivateTab(session);
+            Strip.Activate(session);
             return;
         }
 
@@ -300,7 +216,7 @@ internal sealed class DocumentPane
         }
 
         Bind(session);
-        ActivateTab(session);
+        Strip.Activate(session);
         SessionChanged?.Invoke(this, EventArgs.Empty);
         _ready++;
         Ready = SelectAsync(session, outgoing);
@@ -324,7 +240,7 @@ internal sealed class DocumentPane
         if (_view.Mode == DocumentViewMode.Continuous)
         {
             Ready = ShowContinuousAsync(session, page, record);
-            ActivateTab(session);
+            Strip.Activate(session);
             return;
         }
 
@@ -337,7 +253,7 @@ internal sealed class DocumentPane
             Ready = ShowAsync(session, page, record);
         }
 
-        ActivateTab(session);
+        Strip.Activate(session);
     }
 
     public void Restore(DocumentSession session, Position state)
@@ -346,7 +262,7 @@ internal sealed class DocumentPane
         Bind(session);
         _ready++;
         Ready = RestoreAsync(session, state);
-        ActivateTab(session);
+        Strip.Activate(session);
     }
 
     public void ShowFitted(DocumentSession session)
@@ -528,7 +444,7 @@ internal sealed class DocumentPane
 
         _views.Remove(session);
         _hydrated.Remove(session);
-        RemoveTabItem(session);
+        Strip.Drop(session);
         if (ReferenceEquals(_session, session))
         {
             CancelRender();
@@ -536,7 +452,7 @@ internal sealed class DocumentPane
             Bind(null);
             History.Clear();
             Page.Clear();
-            ActivateTab(null);
+            Strip.Activate(null);
         }
     }
 
@@ -560,7 +476,7 @@ internal sealed class DocumentPane
             await EnterContinuousAsync(session).ConfigureAwait(true);
             await Root.Dispatcher.InvokeAsync(() =>
             {
-                ActivateTab(session);
+                Strip.Activate(session);
                 SessionChanged?.Invoke(this, EventArgs.Empty);
             }).Task.ConfigureAwait(true);
             return;
@@ -575,7 +491,7 @@ internal sealed class DocumentPane
                 SinglePageFromCenter(state.Page, state.Scale, state.Center)).ConfigureAwait(true);
             await Root.Dispatcher.InvokeAsync(() =>
             {
-                ActivateTab(session);
+                Strip.Activate(session);
                 SessionChanged?.Invoke(this, EventArgs.Empty);
             }).Task.ConfigureAwait(true);
             return;
@@ -584,7 +500,7 @@ internal sealed class DocumentPane
         await PresentSingle(session, 1, record: true).ConfigureAwait(true);
         await Root.Dispatcher.InvokeAsync(() =>
         {
-            ActivateTab(session);
+            Strip.Activate(session);
             SessionChanged?.Invoke(this, EventArgs.Empty);
         }).Task.ConfigureAwait(true);
     }
@@ -1389,52 +1305,61 @@ internal sealed class DocumentPane
         Activated?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnTabSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnStripSelected(object? sender, DocumentSession session)
     {
-        if (_quiet || SessionOf(Tabs.SelectedItem) is not DocumentSession session)
+        if (_quiet)
         {
             return;
         }
 
-        Activated?.Invoke(this, EventArgs.Empty);
         Select(session);
     }
 
-    private void OnTabPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void OnStripClosed(object? sender, DocumentSession session)
     {
-        if (CloseButtonFrom(e.OriginalSource as DependencyObject) is not null)
+        if (!Strip.Has(session))
         {
-            if (SessionFrom(e.OriginalSource as DependencyObject) is DocumentSession closing)
+            return;
+        }
+
+        var showing = ReferenceEquals(_session, session);
+        Strip.Drop(session);
+        if (showing)
+        {
+            Remember();
+        }
+
+        if (_views.TryGetValue(session, out var dropping))
+        {
+            QueuePersist(session, Copy(dropping));
+        }
+
+        _views.Remove(session);
+        _hydrated.Remove(session);
+        if (showing)
+        {
+            CancelRender();
+            ShowSinglePageSurface();
+            Bind(null);
+            History.Clear();
+            Page.Clear();
+            if (Strip.SessionAt(0) is DocumentSession next)
             {
-                TabClosed?.Invoke(this, closing);
+                Select(next);
             }
-
-            e.Handled = true;
-            return;
-        }
-
-        if (SessionFrom(e.OriginalSource as DependencyObject) is null)
-        {
-            return;
-        }
-
-        Activated?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void OnTabButtonClick(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is not Button || SessionFrom(e.OriginalSource as DependencyObject) is not DocumentSession session)
-        {
-            return;
+            else
+            {
+                Strip.Activate(null);
+                SessionChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         TabClosed?.Invoke(this, session);
-        e.Handled = true;
     }
 
-    private void OnTabsLoaded(object sender, RoutedEventArgs e)
+    private void OnStripActivated(object? sender, EventArgs e)
     {
-        RefreshTabs();
+        Activated?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool HasHighlight(PageSurface surface)
@@ -1537,191 +1462,9 @@ internal sealed class DocumentPane
         }
     }
 
-    private static TabControl CreateTabs()
-    {
-        var tabs = new TabControl();
-        tabs.Resources.MergedDictionaries.Add(new ResourceDictionary
-        {
-            Source = new Uri("/PdfViewer;component/Surface/DocumentTabs.xaml", UriKind.Relative)
-        });
-        tabs.SetResourceReference(FrameworkElement.StyleProperty, "DocumentTabControl");
-        return tabs;
-    }
-
-    private void AddTabItem(DocumentSession session)
-    {
-        var item = new TabItem
-        {
-            Header = session,
-            Tag = session
-        };
-        item.Loaded += OnTabItemLoaded;
-        var quiet = _quiet;
-        _quiet = true;
-        try
-        {
-            Tabs.Items.Add(item);
-            item.SetResourceReference(FrameworkElement.StyleProperty, "DocumentTabItem");
-            ApplyTabHeight(item);
-        }
-        finally
-        {
-            _quiet = quiet;
-        }
-    }
-
-    private void RemoveTabItem(DocumentSession session)
-    {
-        if (FindTab(session) is not TabItem item)
-        {
-            return;
-        }
-
-        item.Loaded -= OnTabItemLoaded;
-        var quiet = _quiet;
-        _quiet = true;
-        try
-        {
-            Tabs.Items.Remove(item);
-        }
-        finally
-        {
-            _quiet = quiet;
-        }
-    }
-
-    private void ClearTabs()
-    {
-        foreach (var item in TabItems())
-        {
-            item.Loaded -= OnTabItemLoaded;
-        }
-
-        var quiet = _quiet;
-        _quiet = true;
-        try
-        {
-            Tabs.Items.Clear();
-        }
-        finally
-        {
-            _quiet = quiet;
-        }
-    }
-
-    private void ActivateTab(DocumentSession? session)
-    {
-        var quiet = _quiet;
-        _quiet = true;
-        try
-        {
-            Tabs.SelectedItem = session is null ? null : FindTab(session);
-        }
-        finally
-        {
-            _quiet = quiet;
-        }
-    }
-
-    private TabItem? FindTab(DocumentSession session)
-    {
-        foreach (var item in TabItems())
-        {
-            if (ReferenceEquals(item.Tag, session))
-            {
-                return item;
-            }
-        }
-
-        return null;
-    }
-
-    private IEnumerable<TabItem> TabItems()
-    {
-        foreach (var entry in Tabs.Items)
-        {
-            if (entry is TabItem item)
-            {
-                yield return item;
-            }
-        }
-    }
-
-    private void OnTabItemLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is TabItem item)
-        {
-            item.ApplyTemplate();
-            ApplyTabHeight(item);
-        }
-    }
-
-    private void ApplyTabHeight(TabItem item)
-    {
-        if (Theme("App.NavControlHeight") is double height && Theme("App.BarPadding") is Thickness padding)
-        {
-            item.Height = height + padding.Top + padding.Bottom;
-        }
-    }
-
-    private static DocumentSession? SessionOf(object? entry)
-    {
-        return entry is TabItem item ? item.Tag as DocumentSession : null;
-    }
-
     private enum FitStyle
     {
         Width,
         Both
-    }
-
-    private static DocumentSession? SessionFrom(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is TabItem item)
-            {
-                return item.Tag as DocumentSession;
-            }
-
-            if (source is TabControl)
-            {
-                return null;
-            }
-
-            source = VisualTreeHelper.GetParent(source);
-        }
-
-        return null;
-    }
-
-    private static Button? CloseButtonFrom(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is Button button)
-            {
-                return button;
-            }
-
-            if (source is TabItem or TabControl)
-            {
-                return null;
-            }
-
-            source = VisualTreeHelper.GetParent(source);
-        }
-
-        return null;
-    }
-
-    private object? Theme(string key)
-    {
-        if (Tabs.TryFindResource(key) is object local)
-        {
-            return local;
-        }
-
-        return Application.Current?.TryFindResource(key);
     }
 }

@@ -1135,7 +1135,7 @@ public sealed class ContinuousViewTests
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
                 var pane = LaidOutPane();
-                pane.AddTab(session);
+                pane.Strip.Add(session);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1148,10 +1148,10 @@ public sealed class ContinuousViewTests
                 Assert.True(pane.Root.Children.Contains(pane.Continuous.Scroll));
                 Assert.Equal(Visibility.Visible, pane.Continuous.Scroll.Visibility);
 
-                pane.DropTab(session);
+                CloseTab(pane, session);
 
                 Assert.Null(pane.Session);
-                Assert.Equal(0, pane.TabCount);
+                Assert.Equal(0, pane.Strip.Count);
                 Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
                 Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
                 Assert.Empty(pane.Continuous.Pages.Items);
@@ -1188,8 +1188,8 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
                 var pane = LaidOutPane();
-                pane.AddTab(first);
-                pane.AddTab(second);
+                pane.Strip.Add(first);
+                pane.Strip.Add(second);
                 pane.Show(first, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Show(second, 1, record: false);
@@ -1203,10 +1203,10 @@ public sealed class ContinuousViewTests
                 Assert.NotNull(visual.Surface);
                 Assert.Same(second, pane.Session);
 
-                pane.DropTab(second);
+                CloseTab(pane, second);
 
                 Assert.Same(first, pane.Session);
-                Assert.Equal(1, pane.TabCount);
+                Assert.Equal(1, pane.Strip.Count);
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
                 Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
@@ -1245,7 +1245,7 @@ public sealed class ContinuousViewTests
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
                 var pane = LaidOutPane();
-                pane.AddTab(session);
+                pane.Strip.Add(session);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1259,7 +1259,7 @@ public sealed class ContinuousViewTests
                 pane.Forget(session);
 
                 Assert.Null(pane.Session);
-                Assert.Equal(0, pane.TabCount);
+                Assert.Equal(0, pane.Strip.Count);
                 Assert.Equal(Visibility.Collapsed, pane.Continuous.Scroll.Visibility);
                 Assert.False(pane.Root.Children.Contains(pane.Continuous.Scroll));
                 Assert.Empty(pane.Continuous.Pages.Items);
@@ -1341,8 +1341,8 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
                 var pane = LaidOutPane();
-                pane.AddTab(first);
-                pane.AddTab(second);
+                pane.Strip.Add(first);
+                pane.Strip.Add(second);
                 pane.Show(first, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1402,8 +1402,8 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
                 var pane = LaidOutPane();
-                pane.AddTab(first);
-                pane.AddTab(second);
+                pane.Strip.Add(first);
+                pane.Strip.Add(second);
                 pane.Show(first, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 var held = first.Pages[1];
@@ -1502,6 +1502,46 @@ public sealed class ContinuousViewTests
         var image = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null, new byte[16], 8);
         image.Freeze();
         return image;
+    }
+
+    private static void CloseTab(DocumentPane pane, DocumentSession session)
+    {
+        pane.Root.UpdateLayout();
+        pane.Strip.Control.UpdateLayout();
+        for (var index = 0; index < pane.Strip.Count; index++)
+        {
+            var item = Assert.IsType<TabItem>(pane.Strip.Control.Items[index]);
+            if (!ReferenceEquals(item.Tag, session))
+            {
+                continue;
+            }
+
+            item.ApplyTemplate();
+            item.UpdateLayout();
+            Assert.IsType<Button>(FindCloseButton(item)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return;
+        }
+
+        throw new InvalidOperationException("The pane has no tab for that session.");
+    }
+
+    private static Button? FindCloseButton(DependencyObject root)
+    {
+        if (root is Button button)
+        {
+            return button;
+        }
+
+        var children = VisualTreeHelper.GetChildrenCount(root);
+        for (var childIndex = 0; childIndex < children; childIndex++)
+        {
+            if (FindCloseButton(VisualTreeHelper.GetChild(root, childIndex)) is Button found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static DocumentPane LaidOutPane()

@@ -464,12 +464,11 @@ public partial class SurfaceHostWindow : Window
 
     private void OnTabClosed(object? sender, DocumentSession session)
     {
-        if (sender is not DocumentPane pane)
+        if (sender is not DocumentPane)
         {
             return;
         }
 
-        pane.DropTab(session);
         if (!PaneHasTab(session))
         {
             CloseSession(session);
@@ -1532,18 +1531,18 @@ public partial class SurfaceHostWindow : Window
 
     private void AddTab(DocumentSession session)
     {
-        _layout.Primary?.AddTab(session);
-        _layout.Second?.AddTab(session);
+        _layout.Primary?.Strip.Add(session);
+        _layout.Second?.Strip.Add(session);
     }
 
     private bool PaneHasTab(DocumentSession session)
     {
-        if (_layout.Primary?.HasTab(session) == true)
+        if (_layout.Primary?.Strip.Has(session) == true)
         {
             return true;
         }
 
-        return _layout.Second?.HasTab(session) == true;
+        return _layout.Second?.Strip.Has(session) == true;
     }
 
     private void CloseSession(DocumentSession session)
