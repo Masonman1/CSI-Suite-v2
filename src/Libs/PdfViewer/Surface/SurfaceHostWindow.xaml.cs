@@ -91,6 +91,7 @@ public partial class SurfaceHostWindow : Window
         WindowBounds.Apply(this, placement);
         _primary = new DocumentPane(PrimaryPane, PageView, _persistence, DocumentViewStore.Primary);
         _primary.Attach = AttachShown;
+        _primary.Report = Report;
         _primary.Activated += OnPaneActivated;
         _primary.PageChanged += OnPaneChanged;
         _primary.SelectionChanged += OnSelectionChanged;
@@ -719,6 +720,7 @@ public partial class SurfaceHostWindow : Window
         root.Children.Add(page);
         var pane = new DocumentPane(root, page, _persistence, DocumentViewStore.Second);
         pane.Attach = AttachShown;
+        pane.Report = Report;
         pane.Activated += OnPaneActivated;
         pane.PageChanged += OnPaneChanged;
         pane.SelectionChanged += OnSelectionChanged;
@@ -1269,7 +1271,7 @@ public partial class SurfaceHostWindow : Window
 
         if (UsesBands(defaults.Kind))
         {
-            _ = AttachBandAsync(session, page, surface, defaults);
+            ReportBand(AttachBandAsync(session, page, surface, defaults));
             return;
         }
 
@@ -1289,6 +1291,29 @@ public partial class SurfaceHostWindow : Window
             surface.Attach(CreateTool(surface, defaults, fragments));
             ShowBandFragments(session, page, fragments);
         }).Task.ConfigureAwait(true);
+    }
+
+    private void ReportBand(Task task)
+    {
+        _ = task.ContinueWith(
+            finished =>
+            {
+                if (finished.Exception is not { } aggregate)
+                {
+                    return;
+                }
+
+                var fault = aggregate.InnerException ?? aggregate;
+                if (fault is OperationCanceledException)
+                {
+                    return;
+                }
+
+                Dispatcher.BeginInvoke(() => ShowFault(fault));
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
     }
 
     private void ShowBandFragments(DocumentSession session, int page, IReadOnlyList<PageFragment> fragments)

@@ -83,6 +83,8 @@ internal sealed class DocumentPane
 
     public Action<int, PageSurface>? Attach { get; set; }
 
+    public Action<string>? Report { get; set; }
+
     public event EventHandler? Activated;
 
     public event EventHandler? PageChanged;
@@ -655,7 +657,7 @@ internal sealed class DocumentPane
         var within = _view.Position.OffsetWithinPage * (next / previous);
         SetPosition(Position.Continuous(anchorPage, next, within));
         History.Push(Read());
-        _ = RenderVisibleClipsAsync(session);
+        ReportBackground(RenderVisibleClipsAsync(session));
     }
 
     private void FitContinuousWidth(DocumentSession session)
@@ -673,7 +675,7 @@ internal sealed class DocumentPane
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
         SetPosition(Position.Continuous(anchorPage, zoom, 0));
-        _ = RenderVisibleClipsAsync(session);
+        ReportBackground(RenderVisibleClipsAsync(session));
     }
 
     private void OnContinuousViewport(object? sender, EventArgs e)
@@ -692,7 +694,7 @@ internal sealed class DocumentPane
             PageChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        _ = RenderVisibleClipsAsync(_session);
+        ReportBackground(RenderVisibleClipsAsync(_session));
     }
 
     private async Task RenderVisibleClipsAsync(DocumentSession session)
@@ -1012,7 +1014,7 @@ internal sealed class DocumentPane
             }
 
             SetPosition(_view.Position);
-            _ = RenderVisibleClipsAsync(session);
+            ReportBackground(RenderVisibleClipsAsync(session));
             return;
         }
 
@@ -1248,7 +1250,31 @@ internal sealed class DocumentPane
             return;
         }
 
-        _ = SupplyTextAsync();
+        ReportBackground(SupplyTextAsync());
+    }
+
+    private void ReportBackground(Task task)
+    {
+        var dispatcher = Root.Dispatcher;
+        _ = task.ContinueWith(
+            finished =>
+            {
+                if (!finished.IsFaulted || finished.Exception is null)
+                {
+                    return;
+                }
+
+                var fault = finished.Exception.GetBaseException();
+                if (fault is OperationCanceledException)
+                {
+                    return;
+                }
+
+                dispatcher.BeginInvoke(() => Report?.Invoke(fault.Message));
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
     }
 
     private async Task SupplyTextAsync()
