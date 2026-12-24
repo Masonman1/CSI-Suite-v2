@@ -974,11 +974,6 @@ internal sealed class DocumentPane
 
     private Position SinglePosition(DocumentSession session, int page)
     {
-        if (_view.TryGet(page, out var saved))
-        {
-            return Position.SinglePage(saved.Page, saved.Scale, saved.Center);
-        }
-
         var view = Page.RenderSize;
         if (view.Width <= 0 || view.Height <= 0)
         {

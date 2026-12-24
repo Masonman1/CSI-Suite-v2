@@ -3268,6 +3268,11 @@ public sealed class SurfaceHostTests
                     var fit = Assert.IsType<Button>(window.FindName("OneFullPageButton"));
                     Assert.True(fit.IsEnabled);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0);
+                    view.ZoomIn();
+                    view.SetHand(true);
+                    view.Press(new Point(8, 6), 1);
+                    view.Move(new Point(28, 26));
+                    view.Release(new Point(28, 26));
                     fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     using var vector = new VectorPage();
                     vector.Open(path);
@@ -3279,6 +3284,9 @@ public sealed class SurfaceHostTests
                     Assert.True(fittedHeight <= view.RenderSize.Height + 1);
                     Assert.True(Math.Abs(fittedWidth - view.RenderSize.Width) < 1.5
                         || Math.Abs(fittedHeight - view.RenderSize.Height) < 1.5);
+                    var camera = view.Camera();
+                    Assert.Equal((view.RenderSize.Width - fittedWidth) / 2, camera.PanX, 3);
+                    Assert.Equal((view.RenderSize.Height - fittedHeight) / 2, camera.PanY, 3);
                 }
                 finally
                 {

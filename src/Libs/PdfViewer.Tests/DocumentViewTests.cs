@@ -92,6 +92,49 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
+    public void ShowFitted_fits_the_current_page_after_it_has_been_shown_panned_or_zoomed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 26));
+                pane.Page.Release(new Point(28, 26));
+                Assert.True(pane.View.TryGet(1, out var saved));
+                pane.ShowFitted(session);
+                AssertFitted(pane, session, 1);
+                Assert.True(pane.View.TryGet(1, out var fitted));
+                Assert.NotEqual(saved, fitted);
+                Assert.Equal(pane.Page.Zoom(), fitted.Scale);
+                Assert.Equal(pane.Page.Center().X, fitted.Center.X, 3);
+                Assert.Equal(pane.Page.Center().Y, fitted.Center.Y, 3);
+                var size = session.PageSize(1);
+                Assert.Equal(size.Width / 2, fitted.Center.X, 3);
+                Assert.Equal(size.Height / 2, fitted.Center.Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void ApplyView_fits_and_writes_state_when_none_exists()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
