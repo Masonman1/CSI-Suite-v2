@@ -1554,7 +1554,7 @@ public sealed class ContinuousViewTests
         page.Measure(new Size(400, 500));
         page.Arrange(new Rect(0, 0, 400, 500));
         var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        var pane = new DocumentPane(root, page, store, DocumentViewStore.Primary);
+        var pane = new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
         root.Measure(new Size(400, 500));
         root.Arrange(new Rect(0, 0, 400, 500));
         pane.Continuous.Scroll.Measure(new Size(400, 500));

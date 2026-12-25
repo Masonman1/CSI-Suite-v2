@@ -6,7 +6,7 @@ using Xunit;
 
 namespace PdfViewer.Tests;
 
-public sealed class DocumentViewStoreTests
+public sealed class DocumentViewPersistenceTests
 {
     [Fact]
     public async Task Save_and_load_round_trip_page_zoom_center_and_per_page_views()
@@ -15,14 +15,15 @@ public sealed class DocumentViewStoreTests
         try
         {
             var store = new UIPersistence(path);
+            var views = new DocumentViewPersistence(store, DocumentViewPersistence.Primary);
             var written = new DocumentViewState();
             written.Write(new PageViewState(1, 1.5, new Point(10, 20)));
             written.Write(new PageViewState(2, 2.25, new Point(30, 40)));
             written.SetPosition(Position.Continuous(2, 1.75, 16, 28));
-            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "doc.pdf", written);
+            await views.SaveAsync("doc.pdf", written);
 
             var loaded = new DocumentViewState();
-            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "doc.pdf", loaded);
+            await views.LoadAsync("doc.pdf", loaded);
             Assert.Equal(2, loaded.Page);
             Assert.Equal(1.75, loaded.Zoom);
             Assert.Equal(DocumentViewMode.Continuous, loaded.Mode);
@@ -51,9 +52,10 @@ public sealed class DocumentViewStoreTests
         try
         {
             var store = new UIPersistence(path);
+            var views = new DocumentViewPersistence(store, DocumentViewPersistence.Primary);
             var loaded = new DocumentViewState();
             loaded.Write(new PageViewState(1, 1.5, new Point(10, 20)));
-            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "missing.pdf", loaded);
+            await views.LoadAsync("missing.pdf", loaded);
             Assert.Equal(0, loaded.Page);
             Assert.False(loaded.TryGet(1, out _));
         }
@@ -73,28 +75,30 @@ public sealed class DocumentViewStoreTests
         try
         {
             var store = new UIPersistence(path);
+            var primaryViews = new DocumentViewPersistence(store, DocumentViewPersistence.Primary);
+            var secondViews = new DocumentViewPersistence(store, DocumentViewPersistence.Second);
             var primary = new DocumentViewState();
             primary.Write(new PageViewState(1, 1.1, new Point(4, 5)));
             primary.SetPosition(Position.SinglePage(1, 1.1, new Point(4, 5), 0));
             var second = new DocumentViewState();
             second.Write(new PageViewState(2, 2.2, new Point(6, 7)));
             second.SetPosition(Position.SinglePage(2, 2.2, new Point(6, 7), 0));
-            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "a.pdf", primary);
-            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Second, "a.pdf", second);
-            await DocumentViewStore.SaveAsync(store, DocumentViewStore.Primary, "b.pdf", second);
+            await primaryViews.SaveAsync("a.pdf", primary);
+            await secondViews.SaveAsync("a.pdf", second);
+            await primaryViews.SaveAsync("b.pdf", second);
 
             var loadedPrimary = new DocumentViewState();
-            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "a.pdf", loadedPrimary);
+            await primaryViews.LoadAsync("a.pdf", loadedPrimary);
             Assert.Equal(1, loadedPrimary.Page);
             Assert.Equal(1.1, loadedPrimary.Zoom);
 
             var loadedSecond = new DocumentViewState();
-            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Second, "a.pdf", loadedSecond);
+            await secondViews.LoadAsync("a.pdf", loadedSecond);
             Assert.Equal(2, loadedSecond.Page);
             Assert.Equal(2.2, loadedSecond.Zoom);
 
             var loadedOther = new DocumentViewState();
-            await DocumentViewStore.LoadAsync(store, DocumentViewStore.Primary, "b.pdf", loadedOther);
+            await primaryViews.LoadAsync("b.pdf", loadedOther);
             Assert.Equal(2, loadedOther.Page);
             Assert.Equal(2.2, loadedOther.Zoom);
         }

@@ -109,7 +109,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         _closeSession = closeSession;
         _splitterSize = splitterSize;
         _splitterBrush = splitterBrush;
-        _primary = new DocumentPane(primaryRoot, primaryPage, _persistence, DocumentViewStore.Primary);
+        _primary = new DocumentPane(primaryRoot, primaryPage, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Primary));
         Wire(_primary);
         _focus = _primary;
     }
@@ -232,7 +232,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         var page = new SurfacePageView();
         var root = new Grid();
         root.Children.Add(page);
-        var pane = new DocumentPane(root, page, _persistence, DocumentViewStore.Second);
+        var pane = new DocumentPane(root, page, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Second));
         Wire(pane);
         return pane;
     }

@@ -678,7 +678,7 @@ public sealed class DocumentViewTests
         page.Measure(new Size(400, 500));
         page.Arrange(new Rect(0, 0, 400, 500));
         var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        return new DocumentPane(root, page, store, DocumentViewStore.Primary);
+        return new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
     }
 
     private static void AssertFitted(DocumentPane pane, DocumentSession session, int page)

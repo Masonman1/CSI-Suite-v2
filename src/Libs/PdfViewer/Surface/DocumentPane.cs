@@ -9,8 +9,7 @@ internal sealed class DocumentPane
 {
     private readonly Dictionary<DocumentSession, DocumentViewState> _views = [];
     private readonly HashSet<DocumentSession> _hydrated = [];
-    private readonly UIPersistence _store;
-    private readonly string _key;
+    private readonly DocumentViewPersistence _persistence;
     private DocumentViewState _view = new();
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
@@ -26,12 +25,11 @@ internal sealed class DocumentPane
     private bool _record;
     private int _ready;
 
-    public DocumentPane(Grid root, SurfacePageView page, UIPersistence store, string key)
+    public DocumentPane(Grid root, SurfacePageView page, DocumentViewPersistence persistence)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(page);
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentNullException.ThrowIfNull(persistence);
         Root = root;
         Continuous = new ContinuousPresentation();
         Single = new SinglePagePresentation(
@@ -56,8 +54,7 @@ internal sealed class DocumentPane
         Single.Leaving += OnSingleLeaving;
         Single.Holding += OnSingleHolding;
         Single.PageChanged += OnSinglePageChanged;
-        _store = store;
-        _key = key;
+        _persistence = persistence;
         Strip = new DocumentTabStrip();
         Place(root, page, Strip.Control);
         Strip.Selected += OnStripSelected;
@@ -446,7 +443,7 @@ internal sealed class DocumentPane
         var ready = _ready;
         if (outgoing is not null && _views.TryGetValue(outgoing, out var previous))
         {
-            await PersistAsync(outgoing, previous).ConfigureAwait(true);
+            await _persistence.SaveAsync(outgoing.Path, previous).ConfigureAwait(true);
         }
 
         await HydrateAsync(session).ConfigureAwait(true);
@@ -1068,10 +1065,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(session.Path))
-        {
-            await DocumentViewStore.LoadAsync(_store, _key, session.Path, state).ConfigureAwait(true);
-        }
+        await _persistence.LoadAsync(session.Path, state).ConfigureAwait(true);
     }
 
     private async Task SavePendingAsync(List<(DocumentSession Session, DocumentViewState View)> pending)
@@ -1079,18 +1073,8 @@ internal sealed class DocumentPane
         await _persist.ConfigureAwait(true);
         foreach (var item in pending)
         {
-            await PersistAsync(item.Session, item.View).ConfigureAwait(true);
+            await _persistence.SaveAsync(item.Session.Path, item.View).ConfigureAwait(true);
         }
-    }
-
-    private Task PersistAsync(DocumentSession session, DocumentViewState view)
-    {
-        if (string.IsNullOrWhiteSpace(session.Path))
-        {
-            return Task.CompletedTask;
-        }
-
-        return DocumentViewStore.SaveAsync(_store, _key, session.Path, view);
     }
 
     private static DocumentViewState Copy(DocumentViewState view)
@@ -1108,7 +1092,7 @@ internal sealed class DocumentPane
     private async Task PersistAfterAsync(Task previous, DocumentSession session, DocumentViewState view)
     {
         await previous.ConfigureAwait(true);
-        await PersistAsync(session, view).ConfigureAwait(true);
+        await _persistence.SaveAsync(session.Path, view).ConfigureAwait(true);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

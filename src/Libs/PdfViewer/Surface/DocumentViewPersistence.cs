@@ -4,29 +4,35 @@ using Common.Core;
 
 namespace PdfViewer;
 
-internal static class DocumentViewStore
+internal sealed class DocumentViewPersistence
 {
     public const string Primary = "Primary";
     public const string Second = "Second";
     private const string Prefix = "View.";
 
-    public static string Key(string pane, string session)
+    private readonly UIPersistence _store;
+    private readonly string _pane;
+
+    public DocumentViewPersistence(UIPersistence store, string pane)
     {
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrEmpty(pane);
-        ArgumentException.ThrowIfNullOrEmpty(session);
-        return Prefix + pane + "." + session;
+        _store = store;
+        _pane = pane;
     }
 
-    public static async Task LoadAsync(
-        UIPersistence store,
-        string pane,
-        string session,
+    public async Task LoadAsync(
+        string? session,
         DocumentViewState view,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(view);
-        var stored = await store.LoadAsync(Key(pane, session), cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(session))
+        {
+            return;
+        }
+
+        var stored = await _store.LoadAsync(Key(session), cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(stored))
         {
             view.Clear();
@@ -63,15 +69,17 @@ internal static class DocumentViewStore
         view.Load(position, pages);
     }
 
-    public static Task SaveAsync(
-        UIPersistence store,
-        string pane,
-        string session,
+    public Task SaveAsync(
+        string? session,
         DocumentViewState view,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(view);
+        if (string.IsNullOrWhiteSpace(session))
+        {
+            return Task.CompletedTask;
+        }
+
         var pages = view.Snapshot();
         var storedPages = new StoredPage[pages.Count];
         for (var index = 0; index < pages.Count; index++)
@@ -99,7 +107,13 @@ internal static class DocumentViewStore
             HorizontalOffset = position.HorizontalOffset,
             Pages = storedPages
         };
-        return store.SaveAsync(Key(pane, session), JsonSerializer.Serialize(record), cancellationToken);
+        return _store.SaveAsync(Key(session), JsonSerializer.Serialize(record), cancellationToken);
+    }
+
+    private string Key(string session)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(session);
+        return Prefix + _pane + "." + session;
     }
 
     private sealed class StoredView
