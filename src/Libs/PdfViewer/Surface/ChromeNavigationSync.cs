@@ -109,7 +109,17 @@ internal sealed class ChromeNavigationSync : IDisposable
 
     internal int PageNumber => _pageNumber;
 
-    internal bool Refreshing { get; set; }
+    internal bool Refreshing { get; private set; }
+
+    internal void BeginRefresh()
+    {
+        Refreshing = true;
+    }
+
+    internal void EndRefresh()
+    {
+        Refreshing = false;
+    }
 
     internal void SyncChrome()
     {
@@ -120,7 +130,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         }
 
         _pageNumber = page;
-        Refreshing = true;
+        BeginRefresh();
         var selected = session.IndexOf(page);
         _pageField.Text = (selected + FirstPage).ToString(CultureInfo.InvariantCulture);
         _pageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
@@ -137,7 +147,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         _lastPage.IsEnabled = hasNext;
         _pageField.IsEnabled = true;
         _save.IsEnabled = true;
-        Refreshing = false;
+        EndRefresh();
     }
 
     internal void EnableNavigation()

@@ -373,9 +373,9 @@ public partial class SurfaceHostWindow : Window
         EnsureThumbs();
         ApplyPageOrder();
         _layout.RefreshContinuous();
-        _chrome.Refreshing = true;
+        _chrome.BeginRefresh();
         FillBookmarks();
-        _chrome.Refreshing = false;
+        _chrome.EndRefresh();
         _chrome.SyncChrome();
     }
 
@@ -1131,14 +1131,14 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _chrome.Refreshing = true;
+        _chrome.BeginRefresh();
         PageList.ItemsSource = _thumbs.Ordered(session);
-        _chrome.Refreshing = false;
+        _chrome.EndRefresh();
     }
 
     private void FillNavigation()
     {
-        _chrome.Refreshing = true;
+        _chrome.BeginRefresh();
         DetachThumbnails();
         PageList.ItemsSource = null;
         BookmarkTree.Items.Clear();
@@ -1151,7 +1151,7 @@ public partial class SurfaceHostWindow : Window
             FillBookmarks();
         }
 
-        _chrome.Refreshing = false;
+        _chrome.EndRefresh();
     }
 
     private void FillBookmarks()

@@ -1,7 +1,7 @@
-Success: DocumentPane drops its test-only continuous methods
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer.Tests/ContinuousPaneView.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: ChromeNavigationSync owns the refresh decision
+Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- DocumentPane no longer exposes continuous inspection methods or a visual-tree walk.
-- ContinuousViewTests observe continuous state through ContinuousPaneView in the test project.
-- Entering continuous still shows the pages, leaving still hides the view and releases the clips, fit width and fit page still size the surface to the viewport, and the position still comes from SetPosition.
+- ChromeNavigationSync is the only writer of Refreshing.
+- SurfaceHostWindow reports refresh start and finish through BeginRefresh and EndRefresh.
+- Page-field and bookmark events still ignore input during refresh; focused-pane sync, bookmark selection, and typed page numbers still work.

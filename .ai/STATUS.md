@@ -1,4 +1,4 @@
-Last completed: DocumentPane drops its test-only continuous methods
+Last completed: ChromeNavigationSync owns the refresh decision
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer.Tests/ContinuousPaneView.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
