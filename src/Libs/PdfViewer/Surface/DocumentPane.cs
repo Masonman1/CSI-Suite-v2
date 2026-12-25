@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Common.Core;
 using Common.UI;
 
@@ -372,103 +371,6 @@ internal sealed class DocumentPane
     {
         ArgumentNullException.ThrowIfNull(session);
         Single.ShowFitted(session);
-    }
-
-    public Visibility ContinuousVisibility()
-    {
-        return Continuous.Scroll.Visibility;
-    }
-
-    public bool HasContinuousView()
-    {
-        return Root.Children.Contains(Continuous.Scroll);
-    }
-
-    public object? ContinuousContent()
-    {
-        return Continuous.Scroll.Content;
-    }
-
-    public int ContinuousPageCount()
-    {
-        return Continuous.Pages.Items.Count;
-    }
-
-    public double ContinuousOffset()
-    {
-        return Continuous.Offset;
-    }
-
-    public double ContinuousZoom()
-    {
-        return Continuous.Zoom;
-    }
-
-    public Size ContinuousViewport()
-    {
-        return Continuous.Viewport;
-    }
-
-    public double ContinuousHorizontalOffset()
-    {
-        return Continuous.Scroll.HorizontalOffset;
-    }
-
-    public IReadOnlyList<int> ContinuousPageIds()
-    {
-        return Continuous.PageIds;
-    }
-
-    public IReadOnlyList<Size> ContinuousSizes()
-    {
-        return Continuous.Sizes;
-    }
-
-    public double ContinuousGap()
-    {
-        return Continuous.Gap;
-    }
-
-    public void UpdateContinuousLayout()
-    {
-        Continuous.Scroll.UpdateLayout();
-    }
-
-    public void UpdateContinuousPages()
-    {
-        Continuous.Pages.UpdateLayout();
-    }
-
-    public void MeasureContinuous(Size size)
-    {
-        Continuous.Scroll.Measure(size);
-    }
-
-    public void ArrangeContinuous(Rect rect)
-    {
-        Continuous.Scroll.Arrange(rect);
-    }
-
-    public void ScrollContinuous(double vertical)
-    {
-        Continuous.Scroll.ScrollToVerticalOffset(vertical);
-    }
-
-    public IReadOnlyList<PageClip> VisibleClips()
-    {
-        return Continuous.VisibleClips();
-    }
-
-    public ContinuousPageVisual? ContinuousVisual(int page)
-    {
-        return FindContinuousVisual(Continuous.Pages, page);
-    }
-
-    public Rect ContinuousBounds(ContinuousPageVisual visual, double width, double height)
-    {
-        ArgumentNullException.ThrowIfNull(visual);
-        return visual.TransformToAncestor(Continuous.Scroll)
-            .TransformBounds(new Rect(0, 0, width, height));
     }
 
     public void ApplyTools(bool hand, bool select, bool text, bool zoom)
@@ -981,25 +883,6 @@ internal sealed class DocumentPane
         }
 
         return 1;
-    }
-
-    private static ContinuousPageVisual? FindContinuousVisual(DependencyObject root, int page)
-    {
-        if (root is ContinuousPageVisual visual && visual.Page == page)
-        {
-            return visual;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            if (FindContinuousVisual(VisualTreeHelper.GetChild(root, index), page) is ContinuousPageVisual found)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 
     private double PageGap()

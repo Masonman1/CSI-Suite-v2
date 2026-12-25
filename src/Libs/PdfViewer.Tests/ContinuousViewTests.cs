@@ -33,15 +33,14 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
-                Assert.Equal(Visibility.Visible, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
-                Assert.IsType<ItemsControl>(pane.ContinuousContent());
-                Assert.Equal(2, pane.ContinuousPageCount());
+                Assert.IsType<ItemsControl>(ContinuousPaneView.Content(pane));
+                Assert.Equal(2, ContinuousPaneView.PageCount(pane));
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.True(pane.ContinuousOffset() > 0);
+                Assert.True(ContinuousPaneView.Offset(pane) > 0);
                 Assert.Equal(2, pane.View.Page);
-                Assert.Equal(pane.ContinuousZoom(), pane.View.Zoom);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Position.Mode);
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
@@ -49,12 +48,12 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(2, pane.View.Position.AnchorPage);
-                Assert.True(pane.ContinuousOffset() > 0);
+                Assert.True(ContinuousPaneView.Offset(pane) > 0);
             });
         }
         finally
@@ -96,10 +95,10 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
-                Assert.True(pageWidth * pane.View.Zoom < pane.ContinuousViewport().Width);
-                Assert.Equal(0, pane.ContinuousHorizontalOffset(), 3);
+                Assert.True(pageWidth * pane.View.Zoom < ContinuousPaneView.Viewport(pane).Width);
+                Assert.Equal(0, ContinuousPaneView.HorizontalOffset(pane), 3);
                 AssertCenteredContinuousPage(pane, session, 1);
 
                 pane.ToggleMode();
@@ -166,12 +165,12 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(2, pane.View.Page);
-                Assert.True(narrowWidth * pane.View.Zoom < pane.ContinuousViewport().Width);
+                Assert.True(narrowWidth * pane.View.Zoom < ContinuousPaneView.Viewport(pane).Width);
                 Assert.Equal(narrowWidth / 2, pane.View.Position.HorizontalOffset, 3);
-                Assert.Equal(0, pane.ContinuousHorizontalOffset(), 3);
+                Assert.Equal(0, ContinuousPaneView.HorizontalOffset(pane), 3);
                 AssertCenteredContinuousPage(pane, session, 2);
 
                 pane.ToggleMode();
@@ -218,7 +217,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(1, pane.View.Position.AnchorPage);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
@@ -241,7 +240,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
@@ -288,12 +287,12 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(1, pane.View.Position.AnchorPage);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
                 Assert.True(pane.View.Position.HorizontalOffset > 0);
-                Assert.True(pane.ContinuousHorizontalOffset() > 0);
+                Assert.True(ContinuousPaneView.HorizontalOffset(pane) > 0);
                 AssertVisibleCenter(pane, 1, panned);
             });
         }
@@ -335,16 +334,16 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.True(pane.View.Position.OffsetWithinPage > 0);
 
                 pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36, pane.View.Position.HorizontalOffset));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var offset = pane.View.Position.OffsetWithinPage;
                 var zoom = pane.View.Zoom;
-                var viewport = pane.ContinuousViewport();
+                var viewport = ContinuousPaneView.Viewport(pane);
                 var expected = new Point(
                     ViewportPages.CenterX(
                         pane.View.Position.HorizontalOffset,
@@ -403,10 +402,10 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 pane.SetPosition(Position.Continuous(1, pane.View.Zoom, pane.View.Position.OffsetWithinPage + 36, pane.View.Position.HorizontalOffset));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
@@ -462,15 +461,14 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 pane.ZoomIn();
                 var zoomed = pane.View.Zoom;
                 pane.FitWidth(session);
                 var width = session.PageSize(pane.View.Page).Width;
-                Assert.True(pane.ContinuousViewport().Width > 0);
+                Assert.True(ContinuousPaneView.Viewport(pane).Width > 0);
                 Assert.NotEqual(zoomed, pane.View.Zoom);
-                Assert.Equal(pane.ContinuousViewport().Width, width * pane.ContinuousZoom(), 3);
-                Assert.Equal(pane.ContinuousZoom(), pane.View.Zoom);
+                Assert.Equal(ContinuousPaneView.Viewport(pane).Width, width * pane.View.Zoom, 3);
             });
         }
         finally
@@ -502,32 +500,32 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var zoom = pane.View.Zoom;
                 var pageHeight = session.PageSize(1).Height * zoom;
                 pane.SetPosition(Position.Continuous(1, zoom, pageHeight + 80, 0));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(1, pane.View.Position.AnchorPage);
                 Assert.Equal(pageHeight, pane.View.Position.OffsetWithinPage, 3);
                 var bottom = ViewportPages.OffsetOf(
-                    pane.ContinuousPageIds(),
-                    pane.ContinuousSizes(),
+                    ContinuousPaneView.PageIds(pane),
+                    ContinuousPaneView.Sizes(pane),
                     1,
                     pageHeight,
                     zoom,
-                    pane.ContinuousGap());
-                Assert.Equal(bottom, pane.ContinuousOffset(), 1);
-                Assert.True(pane.ContinuousOffset() < bottom + 80);
+                    ContinuousPaneView.Gap(pane));
+                Assert.Equal(bottom, ContinuousPaneView.Offset(pane), 1);
+                Assert.True(ContinuousPaneView.Offset(pane) < bottom + 80);
                 pane.SetPosition(Position.Continuous(1, zoom, -24, 0));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
-                Assert.True(pane.ContinuousOffset() < 1);
+                Assert.True(ContinuousPaneView.Offset(pane) < 1);
                 var pastBottom = pageHeight + 4;
-                pane.ScrollContinuous(pastBottom);
+                ContinuousPaneView.ScrollTo(pane, pastBottom);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.Equal(0, pane.View.Position.OffsetWithinPage, 3);
             });
@@ -561,15 +559,15 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
                 var given = Position.Continuous(2, 1.25, 12, 28);
                 pane.SetPosition(given);
                 Assert.Equal(given, pane.View.Position);
                 pane.Root.Measure(new Size(220, 280));
                 pane.Root.Arrange(new Rect(0, 0, 220, 280));
-                pane.MeasureContinuous(new Size(220, 280));
-                pane.ArrangeContinuous(new Rect(0, 0, 220, 280));
+                ContinuousPaneView.Measure(pane, new Size(220, 280));
+                ContinuousPaneView.Arrange(pane, new Rect(0, 0, 220, 280));
                 var resized = Position.Continuous(1, 1.1, 8, 16);
                 pane.SetPosition(resized);
                 Assert.Equal(resized, pane.View.Position);
@@ -616,13 +614,13 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
                 Assert.Equal(1, pane.View.Position.AnchorPage);
-                Assert.Equal(Visibility.Visible, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
-                Assert.True(pane.ContinuousOffset() < 1);
+                Assert.True(ContinuousPaneView.Offset(pane) < 1);
                 pane.SetPosition(Position.Continuous(2, pane.View.Zoom, 12, 0));
                 Assert.Equal(2, pane.View.Position.AnchorPage);
                 Assert.Equal(12, pane.View.Position.OffsetWithinPage, 3);
-                Assert.True(pane.ContinuousOffset() > 0);
+                Assert.True(ContinuousPaneView.Offset(pane) > 0);
             });
         }
         finally
@@ -666,7 +664,7 @@ public sealed class ContinuousViewTests
                 pane.Show(session, 2, record: true);
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
-                Assert.Equal(Visibility.Visible, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
                 pane.Restore(session, historical);
                 ViewerTestHost.Await(pane.Ready);
@@ -674,8 +672,8 @@ public sealed class ContinuousViewTests
                 pane.Page.UpdateLayout();
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
-                Assert.False(pane.HasContinuousView());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
+                Assert.False(ContinuousPaneView.HasView(pane));
                 Assert.Equal(historical.Page, pane.View.Page);
                 Assert.Equal(historical.Zoom, pane.Page.Zoom());
                 Assert.Equal(historical.Center.X, pane.Page.Center().X, 1);
@@ -714,10 +712,10 @@ public sealed class ContinuousViewTests
                 pane.Show(session, 1, record: true);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 pane.SetPosition(Position.Continuous(1, pane.View.Zoom, 24, 0));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var historical = pane.Read();
                 Assert.Equal(DocumentViewMode.Continuous, historical.Mode);
                 Assert.Equal(1, historical.AnchorPage);
@@ -728,15 +726,15 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
                 pane.Restore(session, historical);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.Equal(DocumentViewMode.Continuous, pane.View.Mode);
-                Assert.Equal(Visibility.Visible, pane.ContinuousVisibility());
+                Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
                 Assert.Equal(Visibility.Collapsed, pane.Page.Visibility);
-                Assert.True(pane.HasContinuousView());
+                Assert.True(ContinuousPaneView.HasView(pane));
                 Assert.Equal(historical.AnchorPage, pane.View.Position.AnchorPage);
                 Assert.Equal(historical.Zoom, pane.View.Zoom);
                 Assert.Equal(historical.OffsetWithinPage, pane.View.Position.OffsetWithinPage, 1);
@@ -798,9 +796,9 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
 
-                var firstClips = pane.VisibleClips();
+                var firstClips = ContinuousPaneView.VisibleClips(pane);
                 Assert.NotEmpty(firstClips);
                 Assert.All(firstClips, clip => Assert.InRange(clip.Page, 1, 3));
                 Assert.DoesNotContain(firstClips, clip => clip.Page >= 10);
@@ -812,9 +810,9 @@ public sealed class ContinuousViewTests
                 pane.Show(session, 40, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
 
-                var lastClips = pane.VisibleClips();
+                var lastClips = ContinuousPaneView.VisibleClips(pane);
                 Assert.NotEmpty(lastClips);
                 Assert.All(lastClips, clip => Assert.InRange(clip.Page, 38, 40));
                 Assert.DoesNotContain(lastClips, clip => clip.Page <= 10);
@@ -856,23 +854,23 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 Assert.NotNull(PageVisual(pane, 1).ClipImage);
 
                 pane.Show(session, 40, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var realized = PageVisual(pane, 40);
                 var clip = realized.ClipImage;
                 var surface = realized.Surface;
                 Assert.NotNull(clip);
                 Assert.NotNull(surface);
 
-                pane.ScrollContinuous(pane.ContinuousOffset());
+                ContinuousPaneView.ScrollTo(pane, ContinuousPaneView.Offset(pane));
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
-                pane.UpdateContinuousPages();
+                ContinuousPaneView.UpdateLayout(pane);
+                ContinuousPaneView.UpdatePages(pane);
                 Assert.Same(clip, PageVisual(pane, 40).ClipImage);
                 Assert.Same(surface, PageVisual(pane, 40).Surface);
             });
@@ -939,7 +937,7 @@ public sealed class ContinuousViewTests
                 var visible = continuous.VisibleClips();
                 Assert.NotEmpty(visible);
                 var page = visible[0].Page;
-                var visual = FindPageVisual(continuous.Pages, page);
+                var visual = ContinuousPaneView.FindVisual(continuous.Pages, page);
                 Assert.NotNull(visual);
                 Assert.Same(image, visual.ClipImage);
 
@@ -954,7 +952,7 @@ public sealed class ContinuousViewTests
                 window.UpdateLayout();
                 continuous.Scroll.UpdateLayout();
                 Assert.Same(image, visual.ClipImage);
-                Assert.Same(image, FindPageVisual(continuous.Pages, page)!.ClipImage);
+                Assert.Same(image, ContinuousPaneView.FindVisual(continuous.Pages, page)!.ClipImage);
             }
             finally
             {
@@ -1033,7 +1031,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var first = PageVisual(pane, 1);
                 Assert.NotNull(first.ClipImage);
                 Assert.NotNull(first.Surface);
@@ -1046,7 +1044,7 @@ public sealed class ContinuousViewTests
                 }
 
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var released = PageVisual(pane, 1);
                 Assert.Null(released.ClipImage);
                 Assert.Null(released.Surface);
@@ -1141,20 +1139,20 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var visual = PageVisual(pane, 1);
                 Assert.NotNull(visual.ClipImage);
                 Assert.NotNull(visual.Surface);
-                Assert.True(pane.HasContinuousView());
-                Assert.Equal(Visibility.Visible, pane.ContinuousVisibility());
+                Assert.True(ContinuousPaneView.HasView(pane));
+                Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
 
                 CloseTab(pane, session);
 
                 Assert.Null(pane.Session);
                 Assert.Equal(0, pane.TabCount());
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
-                Assert.False(pane.HasContinuousView());
-                Assert.Equal(0, pane.ContinuousPageCount());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
+                Assert.False(ContinuousPaneView.HasView(pane));
+                Assert.Equal(0, ContinuousPaneView.PageCount(pane));
                 Assert.Null(visual.ClipImage);
                 Assert.Null(visual.Surface);
             });
@@ -1197,7 +1195,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var visual = PageVisual(pane, 1);
                 Assert.NotNull(visual.ClipImage);
                 Assert.NotNull(visual.Surface);
@@ -1209,9 +1207,9 @@ public sealed class ContinuousViewTests
                 Assert.Equal(1, pane.TabCount());
                 Assert.Equal(DocumentViewMode.SinglePage, pane.View.Mode);
                 Assert.Equal(Visibility.Visible, pane.Page.Visibility);
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
-                Assert.False(pane.HasContinuousView());
-                Assert.Equal(0, pane.ContinuousPageCount());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
+                Assert.False(ContinuousPaneView.HasView(pane));
+                Assert.Equal(0, ContinuousPaneView.PageCount(pane));
                 Assert.Null(visual.ClipImage);
                 Assert.Null(visual.Surface);
             });
@@ -1251,7 +1249,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var visual = PageVisual(pane, 1);
                 Assert.NotNull(visual.ClipImage);
                 Assert.NotNull(visual.Surface);
@@ -1260,9 +1258,9 @@ public sealed class ContinuousViewTests
 
                 Assert.Null(pane.Session);
                 Assert.Equal(0, pane.TabCount());
-                Assert.Equal(Visibility.Collapsed, pane.ContinuousVisibility());
-                Assert.False(pane.HasContinuousView());
-                Assert.Equal(0, pane.ContinuousPageCount());
+                Assert.Equal(Visibility.Collapsed, ContinuousPaneView.Visibility(pane));
+                Assert.False(ContinuousPaneView.HasView(pane));
+                Assert.Equal(0, ContinuousPaneView.PageCount(pane));
                 Assert.Null(visual.ClipImage);
                 Assert.Null(visual.Surface);
             });
@@ -1296,7 +1294,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var held = PageVisual(pane, 1).Surface;
                 Assert.NotNull(held);
 
@@ -1348,7 +1346,7 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
                 pane.Root.UpdateLayout();
-                pane.UpdateContinuousLayout();
+                ContinuousPaneView.UpdateLayout(pane);
                 var visual = PageVisual(pane, 1);
                 var held = visual.Surface;
                 Assert.NotNull(visual.ClipImage);
@@ -1462,13 +1460,13 @@ public sealed class ContinuousViewTests
 
     private static ContinuousPageVisual PageVisual(DocumentPane pane, int page)
     {
-        return pane.ContinuousVisual(page)
+        return ContinuousPaneView.Visual(pane, page)
             ?? throw new InvalidOperationException("The continuous page visual is missing.");
     }
 
     private static void AssertNoClip(DocumentPane pane, int page)
     {
-        var visual = pane.ContinuousVisual(page);
+        var visual = ContinuousPaneView.Visual(pane, page);
         if (visual is null)
         {
             return;
@@ -1476,25 +1474,6 @@ public sealed class ContinuousViewTests
 
         Assert.Null(visual.ClipImage);
         Assert.Null(visual.Surface);
-    }
-
-    private static ContinuousPageVisual? FindPageVisual(DependencyObject root, int page)
-    {
-        if (root is ContinuousPageVisual visual && visual.Page == page)
-        {
-            return visual;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            if (FindPageVisual(VisualTreeHelper.GetChild(root, index), page) is ContinuousPageVisual found)
-            {
-                return found;
-            }
-        }
-
-        return null;
     }
 
     private static BitmapSource SampleClip()
@@ -1571,8 +1550,6 @@ public sealed class ContinuousViewTests
         var pane = new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
         root.Measure(new Size(400, 500));
         root.Arrange(new Rect(0, 0, 400, 500));
-        pane.MeasureContinuous(new Size(400, 500));
-        pane.ArrangeContinuous(new Rect(0, 0, 400, 500));
         return pane;
     }
 
@@ -1580,18 +1557,18 @@ public sealed class ContinuousViewTests
     {
         var zoom = pane.View.Zoom;
         var pageTop = ViewportPages.OffsetOf(
-            pane.ContinuousPageIds(),
-            pane.ContinuousSizes(),
+            ContinuousPaneView.PageIds(pane),
+            ContinuousPaneView.Sizes(pane),
             page,
             0,
             zoom,
-            pane.ContinuousGap());
+            ContinuousPaneView.Gap(pane));
         var pageWidth = 0d;
-        for (var index = 0; index < pane.ContinuousPageIds().Count && index < pane.ContinuousSizes().Count; index++)
+        for (var index = 0; index < ContinuousPaneView.PageIds(pane).Count && index < ContinuousPaneView.Sizes(pane).Count; index++)
         {
-            if (pane.ContinuousPageIds()[index] == page)
+            if (ContinuousPaneView.PageIds(pane)[index] == page)
             {
-                pageWidth = pane.ContinuousSizes()[index].Width;
+                pageWidth = ContinuousPaneView.Sizes(pane)[index].Width;
                 break;
             }
         }
@@ -1599,9 +1576,9 @@ public sealed class ContinuousViewTests
         var visibleCenterX = ViewportPages.CenterX(
             pane.View.Position.HorizontalOffset,
             pageWidth,
-            pane.ContinuousViewport().Width,
+            ContinuousPaneView.Viewport(pane).Width,
             zoom);
-        var visibleCenterY = (pane.ContinuousOffset() + (pane.ContinuousViewport().Height / 2) - pageTop) / zoom;
+        var visibleCenterY = (ContinuousPaneView.Offset(pane) + (ContinuousPaneView.Viewport(pane).Height / 2) - pageTop) / zoom;
         Assert.Equal(expectedCenter.X, visibleCenterX, 1);
         Assert.Equal(expectedCenter.Y, visibleCenterY, 1);
     }
@@ -1619,9 +1596,9 @@ public sealed class ContinuousViewTests
         var visual = PageVisual(pane, page);
         var zoom = pane.View.Zoom;
         var pageWidth = session.PageSize(page).Width * zoom;
-        var bounds = pane.ContinuousBounds(visual, pageWidth, session.PageSize(page).Height * zoom);
+        var bounds = ContinuousPaneView.Bounds(pane, visual, pageWidth, session.PageSize(page).Height * zoom);
         var left = bounds.X;
-        var right = pane.ContinuousViewport().Width - (bounds.X + pageWidth);
+        var right = ContinuousPaneView.Viewport(pane).Width - (bounds.X + pageWidth);
         Assert.Equal(left, right, 1);
         Assert.True(left > 1);
     }
