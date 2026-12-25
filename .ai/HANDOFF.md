@@ -1,7 +1,7 @@
-Success: Continuous presentation moves out of DocumentPane
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer/Surface/ContinuousPages.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs
+Success: Single-page presentation moves out of DocumentPane
+Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs
 Deviation: none
 Notes for next session:
-- ContinuousPresentation owns the continuous items, the realization, the clip release, and the scroll-to-anchor.
-- DocumentPane calls ContinuousPresentation and no longer keeps its own continuous item list, Realize, ClearClip, or scroll-to-anchor logic.
-- Entering continuous mode still shows the pages; scrolling still realizes the visible pages and releases the off-screen clips; leaving continuous mode still hides the view and releases the clips; the position still comes from SetPosition.
+- SinglePagePresentation owns the single-page surface, the show, the hide, and the fit.
+- DocumentPane calls SinglePagePresentation and no longer keeps its own PresentSingle, ShowFitted, or single-page surface logic.
+- Showing a page still presents that page; fit width and fit page still size the surface to the viewport; leaving single-page mode still hides the surface; the position still comes from SetPosition.

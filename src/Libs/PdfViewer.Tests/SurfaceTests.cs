@@ -1467,7 +1467,7 @@ public sealed class SurfaceTests
                 var pane = new DocumentPane(root, pageView, store, DocumentViewStore.Primary);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                pane.ShowFitted(session);
+                pane.Single.ShowFitted(session);
                 pane.Page.UpdateLayout();
 
                 var camera = pane.Page.Camera();

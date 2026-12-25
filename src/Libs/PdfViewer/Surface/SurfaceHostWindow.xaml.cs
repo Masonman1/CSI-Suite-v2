@@ -311,7 +311,7 @@ public partial class SurfaceHostWindow : Window
             _layout.Focus.SetMode(session, DocumentViewMode.SinglePage);
         }
 
-        _layout.Focus.ShowFitted(session);
+        _layout.Focus.Single.ShowFitted(session);
         _layout.Focus.FocusPage();
     }
 
