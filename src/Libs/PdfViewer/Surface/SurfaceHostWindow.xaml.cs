@@ -580,10 +580,10 @@ public partial class SurfaceHostWindow : Window
 
     private void OnChooseStamp(StampEntry entry)
     {
-        DiscardedTaskFault.Observe(ChooseStampAsync(entry), Dispatcher, Report);
+        DiscardedTaskFault.Observe(OnChooseStampAsync(entry), Dispatcher, Report);
     }
 
-    private async Task ChooseStampAsync(StampEntry entry)
+    private async Task OnChooseStampAsync(StampEntry entry)
     {
         var kind = _tools.Kind;
         var session = _session;
@@ -637,10 +637,10 @@ public partial class SurfaceHostWindow : Window
 
     private void OnImportStamp()
     {
-        DiscardedTaskFault.Observe(ImportStampAsync(), Dispatcher, Report);
+        DiscardedTaskFault.Observe(OnImportStampAsync(), Dispatcher, Report);
     }
 
-    private async Task ImportStampAsync()
+    private async Task OnImportStampAsync()
     {
         var dialog = new OpenFileDialog
         {

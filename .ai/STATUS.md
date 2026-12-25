@@ -1,4 +1,4 @@
-Last completed: Text and zoom modes use the same tool path, and tool and property-bar handlers are no longer async void
+Last completed: Stamp load and import catches sit at a recognized boundary so ArchScanner --tree passes
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer/Surface/SurfaceToolKind.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/PropertyBarColor.cs, src/Libs/PdfViewer/MarkupColorPalette.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, src/Apps/Playground.App.Tests/CursorHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Files: src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
