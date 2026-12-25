@@ -61,29 +61,6 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _chrome = new ChromeNavigationSync(
-            PageField,
-            PageLabel,
-            FirstPageButton,
-            PreviousPageButton,
-            NextPageButton,
-            LastPageButton,
-            PageList,
-            BookmarkTree,
-            SaveButton,
-            SelectTextButton,
-            ZoomToolButton,
-            OneFullPageButton,
-            ScrollingPagesButton,
-            SplitVerticalButton,
-            SplitHorizontalButton,
-            UnsplitButton,
-            PreviousViewButton,
-            NextViewButton,
-            () => _session,
-            () => _layout.FocusNumber,
-            ExitToIdle,
-            ShowPage);
         _tools = new ToolSwitch(
             _persistence,
             () => _persisting,
@@ -129,12 +106,31 @@ public partial class SurfaceHostWindow : Window
             () => _session,
             BindSession,
             FillNavigation,
-            _chrome.SyncChrome,
+            SyncFocusedChrome,
             ShowPropertyBar,
             ApplyInteraction,
             CloseSession,
             () => ThemeSize("App.SplitterWidth"),
             () => (Brush)FindResource("App.Border"));
+        _chrome = new ChromeNavigationSync(
+            PageField,
+            PageLabel,
+            FirstPageButton,
+            PreviousPageButton,
+            NextPageButton,
+            LastPageButton,
+            PageList,
+            SaveButton,
+            SelectTextButton,
+            ZoomToolButton,
+            OneFullPageButton,
+            ScrollingPagesButton,
+            SplitVerticalButton,
+            SplitHorizontalButton,
+            UnsplitButton,
+            PreviousViewButton,
+            NextViewButton,
+            _layout);
         _openSave = new DocumentOpenSave(
             this,
             _documents,
@@ -242,7 +238,44 @@ public partial class SurfaceHostWindow : Window
         ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
-            ShowPage(session.IdentityAt(0));
+            ShowSelectedPage(session.IdentityAt(0));
+        }
+    }
+
+    private void OnPageFieldKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        ExitToIdle();
+        ApplyTypedPage();
+        e.Handled = true;
+    }
+
+    private void OnPageField(object sender, RoutedEventArgs e)
+    {
+        ExitToIdle();
+        ApplyTypedPage();
+    }
+
+    private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (!_chrome.TrySelectedBookmark(e.NewValue, out var identity))
+        {
+            return;
+        }
+
+        ExitToIdle();
+        ShowSelectedPage(identity);
+    }
+
+    private void ApplyTypedPage()
+    {
+        if (_chrome.TryTypedPage(out var identity))
+        {
+            ShowSelectedPage(identity);
         }
     }
 
@@ -263,7 +296,7 @@ public partial class SurfaceHostWindow : Window
         ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
-            ShowPage(session.IdentityAt(session.PageCount - 1));
+            ShowSelectedPage(session.IdentityAt(session.PageCount - 1));
         }
     }
 
@@ -368,7 +401,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         ExitToIdle();
-        ShowPage(thumb.Identity);
+        ShowSelectedPage(thumb.Identity);
     }
 
     private void OnPagesMoved(object? sender, EventArgs e)
@@ -379,27 +412,12 @@ public partial class SurfaceHostWindow : Window
         _chrome.BeginRefresh();
         FillBookmarks();
         _chrome.EndRefresh();
-        _chrome.SyncChrome();
+        SyncFocusedChrome();
     }
 
-    private void ShowPage(int page)
+    private void ShowSelectedPage(int page)
     {
-        if (_session is not DocumentSession session || page < FirstPage || page > session.PageCount)
-        {
-            return;
-        }
-
-        if (page == _chrome.PageNumber && !_layout.IsContinuous)
-        {
-            return;
-        }
-
-        if (_chrome.PageNumber >= FirstPage)
-        {
-            ExitToIdle();
-        }
-
-        if (!_layout.Show(session, page))
+        if (!_chrome.ShowPage(page))
         {
             return;
         }
@@ -409,11 +427,16 @@ public partial class SurfaceHostWindow : Window
         _layout.FocusPage();
     }
 
+    private void SyncFocusedChrome()
+    {
+        _chrome.SyncChrome();
+    }
+
     private void OnPaneChanged(object? sender, EventArgs e)
     {
         if (_layout.IsFocus(sender))
         {
-            _chrome.SyncChrome();
+            SyncFocusedChrome();
         }
     }
 
@@ -426,7 +449,7 @@ public partial class SurfaceHostWindow : Window
 
         BindSession();
         FillNavigation();
-        _chrome.SyncChrome();
+        SyncFocusedChrome();
         ShowPropertyBar();
         if (_session is null)
         {
@@ -460,7 +483,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         FillNavigation();
-        _chrome.SyncChrome();
+        SyncFocusedChrome();
         _chrome.EnableNavigation();
         ShowPropertyBar();
     }
@@ -1111,7 +1134,7 @@ public partial class SurfaceHostWindow : Window
     {
         if (_session is DocumentSession session && session.TryStep(_chrome.PageNumber, delta, out var next))
         {
-            ShowPage(next);
+            ShowSelectedPage(next);
         }
     }
 
@@ -1317,7 +1340,6 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         _closed = true;
-        _chrome.Dispose();
         _layout.Dispose();
 
         var bounds = WindowBounds.Read(this);

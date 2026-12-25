@@ -1,11 +1,9 @@
 using System.Globalization;
-using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 
 namespace PdfViewer;
 
-internal sealed class ChromeNavigationSync : IDisposable
+internal sealed class ChromeNavigationSync
 {
     private const int FirstPage = 1;
 
@@ -16,7 +14,6 @@ internal sealed class ChromeNavigationSync : IDisposable
     private readonly Button _nextPage;
     private readonly Button _lastPage;
     private readonly ListBox _pageList;
-    private readonly TreeView _bookmarks;
     private readonly MenuItem _save;
     private readonly Button _selectText;
     private readonly Button _zoomTool;
@@ -27,12 +24,8 @@ internal sealed class ChromeNavigationSync : IDisposable
     private readonly Button _unsplit;
     private readonly Button _previousView;
     private readonly Button _nextView;
-    private readonly Func<DocumentSession?> _session;
-    private readonly Func<int> _focusNumber;
-    private readonly Action _exitToIdle;
-    private readonly Action<int> _showPage;
+    private readonly DocumentPaneLayout _layout;
     private int _pageNumber;
-    private bool _disposed;
 
     public ChromeNavigationSync(
         TextBox pageField,
@@ -42,7 +35,6 @@ internal sealed class ChromeNavigationSync : IDisposable
         Button nextPage,
         Button lastPage,
         ListBox pageList,
-        TreeView bookmarks,
         MenuItem save,
         Button selectText,
         Button zoomTool,
@@ -53,10 +45,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         Button unsplit,
         Button previousView,
         Button nextView,
-        Func<DocumentSession?> session,
-        Func<int> focusNumber,
-        Action exitToIdle,
-        Action<int> showPage)
+        DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(pageField);
         ArgumentNullException.ThrowIfNull(pageLabel);
@@ -65,7 +54,6 @@ internal sealed class ChromeNavigationSync : IDisposable
         ArgumentNullException.ThrowIfNull(nextPage);
         ArgumentNullException.ThrowIfNull(lastPage);
         ArgumentNullException.ThrowIfNull(pageList);
-        ArgumentNullException.ThrowIfNull(bookmarks);
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(selectText);
         ArgumentNullException.ThrowIfNull(zoomTool);
@@ -76,10 +64,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         ArgumentNullException.ThrowIfNull(unsplit);
         ArgumentNullException.ThrowIfNull(previousView);
         ArgumentNullException.ThrowIfNull(nextView);
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(focusNumber);
-        ArgumentNullException.ThrowIfNull(exitToIdle);
-        ArgumentNullException.ThrowIfNull(showPage);
+        ArgumentNullException.ThrowIfNull(layout);
         _pageField = pageField;
         _pageLabel = pageLabel;
         _firstPage = firstPage;
@@ -87,7 +72,6 @@ internal sealed class ChromeNavigationSync : IDisposable
         _nextPage = nextPage;
         _lastPage = lastPage;
         _pageList = pageList;
-        _bookmarks = bookmarks;
         _save = save;
         _selectText = selectText;
         _zoomTool = zoomTool;
@@ -98,13 +82,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         _unsplit = unsplit;
         _previousView = previousView;
         _nextView = nextView;
-        _session = session;
-        _focusNumber = focusNumber;
-        _exitToIdle = exitToIdle;
-        _showPage = showPage;
-        _pageField.LostFocus += OnPageField;
-        _pageField.KeyDown += OnPageFieldKey;
-        _bookmarks.SelectedItemChanged += OnBookmarkSelected;
+        _layout = layout;
     }
 
     internal int PageNumber => _pageNumber;
@@ -123,8 +101,8 @@ internal sealed class ChromeNavigationSync : IDisposable
 
     internal void SyncChrome()
     {
-        var page = _focusNumber();
-        if (_session() is not DocumentSession session || page < FirstPage)
+        var page = _layout.FocusNumber;
+        if (_layout.FocusSession is not DocumentSession session || page < FirstPage)
         {
             return;
         }
@@ -185,58 +163,29 @@ internal sealed class ChromeNavigationSync : IDisposable
         _nextView.IsEnabled = false;
     }
 
-    public void Dispose()
+    internal bool TrySelectedBookmark(object? selected, out int identity)
     {
-        if (_disposed)
+        identity = 0;
+        if (Refreshing || selected is not TreeViewItem item || item.Tag is not int page)
         {
-            return;
+            return false;
         }
 
-        _disposed = true;
-        _pageField.LostFocus -= OnPageField;
-        _pageField.KeyDown -= OnPageFieldKey;
-        _bookmarks.SelectedItemChanged -= OnBookmarkSelected;
-    }
-
-    private void OnPageFieldKey(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter)
+        if (_layout.FocusSession is not DocumentSession session || page < FirstPage || page > session.PageCount)
         {
-            return;
+            return false;
         }
 
-        _exitToIdle();
-        ApplyPageField();
-        e.Handled = true;
+        identity = session.IdentityAt(page - FirstPage);
+        return true;
     }
 
-    private void OnPageField(object sender, RoutedEventArgs e)
+    internal bool TryTypedPage(out int identity)
     {
-        _exitToIdle();
-        ApplyPageField();
-    }
-
-    private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
-    {
-        if (Refreshing || e.NewValue is not TreeViewItem item || item.Tag is not int page)
+        identity = 0;
+        if (Refreshing || _layout.FocusSession is not DocumentSession session || _pageNumber < FirstPage)
         {
-            return;
-        }
-
-        if (_session() is not DocumentSession session || page < FirstPage || page > session.PageCount)
-        {
-            return;
-        }
-
-        _exitToIdle();
-        _showPage(session.IdentityAt(page - FirstPage));
-    }
-
-    private void ApplyPageField()
-    {
-        if (Refreshing || _session() is not DocumentSession session || _pageNumber < FirstPage)
-        {
-            return;
+            return false;
         }
 
         var text = PageNumberText(_pageField.Text);
@@ -245,16 +194,26 @@ internal sealed class ChromeNavigationSync : IDisposable
             || page > session.PageCount)
         {
             _pageField.Text = (session.IndexOf(_pageNumber) + FirstPage).ToString(CultureInfo.InvariantCulture);
-            return;
+            return false;
         }
 
-        var identity = session.IdentityAt(page - FirstPage);
-        if (identity == _pageNumber)
+        identity = session.IdentityAt(page - FirstPage);
+        return identity != _pageNumber;
+    }
+
+    internal bool ShowPage(int page)
+    {
+        if (_layout.FocusSession is not DocumentSession session || page < FirstPage || page > session.PageCount)
         {
-            return;
+            return false;
         }
 
-        _showPage(identity);
+        if (page == _pageNumber && !_layout.IsContinuous)
+        {
+            return false;
+        }
+
+        return _layout.Show(session, page);
     }
 
     private static string PageNumberText(string text)
