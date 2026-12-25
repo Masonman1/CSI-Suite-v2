@@ -123,10 +123,12 @@
                   Padding="{StaticResource App.BarPadding}">
                 <MenuItem Header="File">
                     <MenuItem x:Name="OpenButton"
-                              Header="Open" />
+                              Header="Open"
+                              Click="OnOpen" />
                     <MenuItem x:Name="SaveButton"
                               Header="Save"
-                              IsEnabled="False" />
+                              IsEnabled="False"
+                              Click="OnSave" />
                     <MenuItem Header="Print" IsEnabled="False" />
                     <MenuItem Header="Exit" Click="OnExit" />
                 </MenuItem>

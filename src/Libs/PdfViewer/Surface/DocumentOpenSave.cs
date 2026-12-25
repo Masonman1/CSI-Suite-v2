@@ -6,141 +6,41 @@ using Microsoft.Win32;
 
 namespace PdfViewer;
 
-internal sealed class DocumentOpenSave : IDisposable
+internal sealed class DocumentOpenSave
 {
     private const int FirstPage = 1;
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
 
     private readonly Window _window;
-    private readonly MenuItem _open;
-    private readonly MenuItem _save;
     private readonly DocumentSessions _documents;
-    private readonly Func<bool> _toolReady;
-    private readonly Func<Task<bool>> _ensureTool;
-    private readonly Action<string> _report;
-    private readonly Action<DocumentSession> _addTab;
-    private readonly Func<DocumentSession, Task> _openOnPane;
-    private readonly Action _bindSession;
-    private readonly Action _enableNavigation;
-    private readonly Func<DocumentSession?> _session;
-    private bool _disposed;
+    private readonly ToolSwitch _tools;
+    private readonly DocumentPaneLayout _layout;
+    private readonly ChromeNavigationSync _chrome;
+    private readonly TextBlock _fault;
 
     public DocumentOpenSave(
         Window window,
-        MenuItem open,
-        MenuItem save,
         DocumentSessions documents,
-        Func<bool> toolReady,
-        Func<Task<bool>> ensureTool,
-        Action<string> report,
-        Action<DocumentSession> addTab,
-        Func<DocumentSession, Task> openOnPane,
-        Action bindSession,
-        Action enableNavigation,
-        Func<DocumentSession?> session)
+        ToolSwitch tools,
+        DocumentPaneLayout layout,
+        ChromeNavigationSync chrome,
+        TextBlock fault)
     {
         ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(open);
-        ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(documents);
-        ArgumentNullException.ThrowIfNull(toolReady);
-        ArgumentNullException.ThrowIfNull(ensureTool);
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(addTab);
-        ArgumentNullException.ThrowIfNull(openOnPane);
-        ArgumentNullException.ThrowIfNull(bindSession);
-        ArgumentNullException.ThrowIfNull(enableNavigation);
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(chrome);
+        ArgumentNullException.ThrowIfNull(fault);
         _window = window;
-        _open = open;
-        _save = save;
         _documents = documents;
-        _toolReady = toolReady;
-        _ensureTool = ensureTool;
-        _report = report;
-        _addTab = addTab;
-        _openOnPane = openOnPane;
-        _bindSession = bindSession;
-        _enableNavigation = enableNavigation;
-        _session = session;
-        _open.Click += OnOpen;
-        _save.Click += OnSave;
+        _tools = tools;
+        _layout = layout;
+        _chrome = chrome;
+        _fault = fault;
     }
 
-    public async Task OpenDocumentAsync(string path)
-    {
-        if (!_toolReady() && !await _ensureTool())
-        {
-            return;
-        }
-
-        DocumentSession? session = new DocumentSession();
-        session.Thumbnails.Report = _report;
-        try
-        {
-            await session.LoadAsync(path);
-            if (session.PageCount < FirstPage)
-            {
-                _report("The document has no pages.");
-                return;
-            }
-
-            var opened = session;
-            session = null;
-            _documents.Add(opened);
-            _addTab(opened);
-            await _openOnPane(opened);
-            _bindSession();
-            _enableNavigation();
-            _report(string.Empty);
-        }
-        catch (IOException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (InvalidDataException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (NotSupportedException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (FormatException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (InvalidOperationException ex)
-        {
-            _report(ex.Message);
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            _report(ex.Message);
-        }
-        finally
-        {
-            session?.Dispose();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _open.Click -= OnOpen;
-        _save.Click -= OnSave;
-    }
-
-    private async void OnOpen(object sender, RoutedEventArgs e)
+    public async Task OpenAsync()
     {
         var dialog = new OpenFileDialog
         {
@@ -159,13 +59,13 @@ internal sealed class DocumentOpenSave : IDisposable
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
     }
 
-    private async void OnSave(object sender, RoutedEventArgs e)
+    public async Task SaveAsync()
     {
-        if (_session() is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
+        if (_layout.FocusSession is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
         {
             return;
         }
@@ -173,35 +73,101 @@ internal sealed class DocumentOpenSave : IDisposable
         try
         {
             await session.SaveAsync();
-            _report(string.Empty);
+            Report(string.Empty);
         }
         catch (IOException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (InvalidDataException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (NotSupportedException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (FormatException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (InvalidOperationException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
         catch (ArgumentOutOfRangeException ex)
         {
-            _report(ex.Message);
+            Report(ex.Message);
         }
+    }
+
+    public async Task OpenDocumentAsync(string path)
+    {
+        if (_tools.Active is null && !await _tools.SwitchAsync(_tools.Kind))
+        {
+            return;
+        }
+
+        DocumentSession? session = new DocumentSession();
+        session.Thumbnails.Report = Report;
+        try
+        {
+            await session.LoadAsync(path);
+            if (session.PageCount < FirstPage)
+            {
+                Report("The document has no pages.");
+                return;
+            }
+
+            var opened = session;
+            session = null;
+            _documents.Add(opened);
+            _layout.AddTab(opened);
+            await _layout.OpenDocumentAsync(opened);
+            _chrome.EnableNavigation();
+            Report(string.Empty);
+        }
+        catch (IOException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (InvalidDataException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (FormatException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Report(ex.Message);
+        }
+        finally
+        {
+            session?.Dispose();
+        }
+    }
+
+    private void Report(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        _fault.Text = message;
     }
 }

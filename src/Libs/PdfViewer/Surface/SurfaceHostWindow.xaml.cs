@@ -90,19 +90,6 @@ public partial class SurfaceHostWindow : Window
             ExitToIdle,
             ApplySwitchedTool,
             Report);
-        _openSave = new DocumentOpenSave(
-            this,
-            OpenButton,
-            SaveButton,
-            _documents,
-            () => _tools.Active is not null,
-            () => _tools.SwitchAsync(_tools.Kind),
-            Report,
-            session => _layout.AddTab(session),
-            session => _layout.OpenDocumentAsync(session),
-            BindSession,
-            _chrome.EnableNavigation,
-            () => _session);
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -148,6 +135,13 @@ public partial class SurfaceHostWindow : Window
             CloseSession,
             () => ThemeSize("App.SplitterWidth"),
             () => (Brush)FindResource("App.Border"));
+        _openSave = new DocumentOpenSave(
+            this,
+            _documents,
+            _tools,
+            _layout,
+            _chrome,
+            Fault);
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -218,6 +212,16 @@ public partial class SurfaceHostWindow : Window
         {
             Report(_afterTools);
         }
+    }
+
+    private async void OnOpen(object sender, RoutedEventArgs e)
+    {
+        await _openSave.OpenAsync();
+    }
+
+    private async void OnSave(object sender, RoutedEventArgs e)
+    {
+        await _openSave.SaveAsync();
     }
 
     private void OnExit(object sender, RoutedEventArgs e)
@@ -1313,7 +1317,6 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         _closed = true;
-        _openSave.Dispose();
         _chrome.Dispose();
         _layout.Dispose();
 
