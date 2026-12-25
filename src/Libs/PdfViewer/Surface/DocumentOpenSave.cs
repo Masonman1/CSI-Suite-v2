@@ -15,6 +15,7 @@ internal sealed class DocumentOpenSave
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
     private readonly ChromeNavigationSync _chrome;
+    private readonly Func<Task> _persisting;
     private readonly Action<string> _report;
 
     public DocumentOpenSave(
@@ -23,6 +24,7 @@ internal sealed class DocumentOpenSave
         ToolSwitch tools,
         DocumentPaneLayout layout,
         ChromeNavigationSync chrome,
+        Func<Task> persisting,
         Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -30,12 +32,14 @@ internal sealed class DocumentOpenSave
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(chrome);
+        ArgumentNullException.ThrowIfNull(persisting);
         ArgumentNullException.ThrowIfNull(report);
         _window = window;
         _documents = documents;
         _tools = tools;
         _layout = layout;
         _chrome = chrome;
+        _persisting = persisting;
         _report = report;
     }
 
@@ -106,7 +110,7 @@ internal sealed class DocumentOpenSave
 
     public async Task OpenDocumentAsync(string path)
     {
-        if (_tools.Active is null && !await _tools.SwitchAsync(_tools.Kind))
+        if (_tools.Active is null && !await _tools.SwitchAsync(_tools.Kind, _persisting()))
         {
             return;
         }

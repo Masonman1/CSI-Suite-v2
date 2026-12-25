@@ -61,12 +61,9 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _tools = new ToolSwitch(
-            _persistence,
-            () => _persisting,
-            ExitToIdle,
-            ApplySwitchedTool,
-            Report);
+        _tools = new ToolSwitch(_persistence, Report);
+        _tools.Switched += ApplySwitchedTool;
+        _tools.ExitedToIdle += ExitToIdle;
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -131,6 +128,7 @@ public partial class SurfaceHostWindow : Window
             _tools,
             _layout,
             _chrome,
+            () => _persisting,
             Report);
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -180,7 +178,7 @@ public partial class SurfaceHostWindow : Window
             Report(ex.Message);
         }
 
-        await _tools.SwitchAsync(SurfaceToolKind.Select);
+        await _tools.SwitchAsync(SurfaceToolKind.Select, _persisting);
         try
         {
             _stamps.Load();
@@ -506,47 +504,47 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnSelect(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Select);
+        await _tools.SwitchAsync(SurfaceToolKind.Select, _persisting);
     }
 
     private async void OnHand(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Hand);
+        await _tools.SwitchAsync(SurfaceToolKind.Hand, _persisting);
     }
 
     private async void OnRectangle(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Rectangle);
+        await _tools.SwitchAsync(SurfaceToolKind.Rectangle, _persisting);
     }
 
     private async void OnLine(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Line);
+        await _tools.SwitchAsync(SurfaceToolKind.Line, _persisting);
     }
 
     private async void OnArrow(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Arrow);
+        await _tools.SwitchAsync(SurfaceToolKind.Arrow, _persisting);
     }
 
     private async void OnCloud(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Cloud);
+        await _tools.SwitchAsync(SurfaceToolKind.Cloud, _persisting);
     }
 
     private async void OnTextBox(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.TextBox);
+        await _tools.SwitchAsync(SurfaceToolKind.TextBox, _persisting);
     }
 
     private async void OnTypewriter(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Typewriter);
+        await _tools.SwitchAsync(SurfaceToolKind.Typewriter, _persisting);
     }
 
     private async void OnCallout(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Callout);
+        await _tools.SwitchAsync(SurfaceToolKind.Callout, _persisting);
     }
 
     private void OnStamp(object sender, RoutedEventArgs e)
@@ -572,12 +570,12 @@ public partial class SurfaceHostWindow : Window
 
     private async void OnHighlight(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Highlight);
+        await _tools.SwitchAsync(SurfaceToolKind.Highlight, _persisting);
     }
 
     private async void OnStrikeThrough(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.StrikeThrough);
+        await _tools.SwitchAsync(SurfaceToolKind.StrikeThrough, _persisting);
     }
 
     private async void OnChooseStamp(StampEntry entry)
@@ -731,7 +729,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         _stamp = loaded;
-        await _tools.SwitchAsync(SurfaceToolKind.Stamp);
+        await _tools.SwitchAsync(SurfaceToolKind.Stamp, _persisting);
         if (_closed)
         {
             return;
@@ -1382,6 +1380,8 @@ public partial class SurfaceHostWindow : Window
         _layout.CloseSplit();
         _layout.FinishRemaining();
 
+        _tools.Switched -= ApplySwitchedTool;
+        _tools.ExitedToIdle -= ExitToIdle;
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;

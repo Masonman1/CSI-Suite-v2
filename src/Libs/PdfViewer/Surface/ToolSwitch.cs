@@ -5,32 +5,22 @@ namespace PdfViewer;
 internal sealed class ToolSwitch
 {
     private readonly UIPersistence _persistence;
-    private readonly Func<Task> _persisting;
-    private readonly Action _exitToIdle;
-    private readonly Action _apply;
     private readonly Action<string> _report;
     private SurfaceToolKind _kind = SurfaceToolKind.Select;
     private SurfaceToolDefaults? _active;
     private Task _switching = Task.CompletedTask;
 
-    public ToolSwitch(
-        UIPersistence persistence,
-        Func<Task> persisting,
-        Action exitToIdle,
-        Action apply,
-        Action<string> report)
+    public ToolSwitch(UIPersistence persistence, Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(persistence);
-        ArgumentNullException.ThrowIfNull(persisting);
-        ArgumentNullException.ThrowIfNull(exitToIdle);
-        ArgumentNullException.ThrowIfNull(apply);
         ArgumentNullException.ThrowIfNull(report);
         _persistence = persistence;
-        _persisting = persisting;
-        _exitToIdle = exitToIdle;
-        _apply = apply;
         _report = report;
     }
+
+    internal event Action? Switched;
+
+    internal event Action? ExitedToIdle;
 
     internal SurfaceToolKind Kind => _kind;
 
@@ -43,9 +33,10 @@ internal sealed class ToolSwitch
         _active = null;
     }
 
-    internal Task<bool> SwitchAsync(SurfaceToolKind kind)
+    internal Task<bool> SwitchAsync(SurfaceToolKind kind, Task persisting)
     {
-        var run = SwitchAfterAsync(_switching, _persisting(), kind);
+        ArgumentNullException.ThrowIfNull(persisting);
+        var run = SwitchAfterAsync(_switching, persisting, kind);
         _switching = run;
         return run;
     }
@@ -56,11 +47,11 @@ internal sealed class ToolSwitch
         await persisting;
         try
         {
-            _exitToIdle();
+            ExitedToIdle?.Invoke();
             var active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
             _active = active;
-            _apply();
+            Switched?.Invoke();
             return true;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
