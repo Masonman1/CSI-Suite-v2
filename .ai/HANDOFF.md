@@ -1,7 +1,7 @@
-Success: DocumentPane owns the page-showing sequence
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/SinglePageStateEventArgs.cs, src/Libs/PdfViewer/Surface/SinglePageRenderEventArgs.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: DocumentPaneLayout owns the decision that a registered session is no longer displayed and must be finished
+Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- Present, including the render, fragment load, tool attach, view apply, and history push, lives in DocumentPane.
-- SinglePagePresentation owns the surface, the show, the hide, and the fit; its constructor takes the page and root.
-- Showing a page still presents that page; fit still sizes the surface; leaving single-page still hides; position still comes from SetPosition; holds and render cancellation stay on the pane.
+- CloseSession still Forget, remove from the document collection, and Dispose on SurfaceHostWindow; DocumentPaneLayout decides and walks, then raises Finished.
+- Unsplit, window close, last-tab close, and open-failure after register all use that single Finish path.
+- After a failed open, ShowRemaining rebinds a remaining tab or reports an empty pane.

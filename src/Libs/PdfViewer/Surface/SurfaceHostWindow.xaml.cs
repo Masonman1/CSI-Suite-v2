@@ -106,6 +106,7 @@ public partial class SurfaceHostWindow : Window
         _layout.EditorEscape += OnEditorEscape;
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
+        _layout.Finished += OnSessionFinished;
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
@@ -310,13 +311,7 @@ public partial class SurfaceHostWindow : Window
     private void OnUnsplit(object sender, RoutedEventArgs e)
     {
         var split = _layout.IsSplit;
-        foreach (var session in _layout.CloseSplit())
-        {
-            if (!_layout.HasTab(session))
-            {
-                CloseSession(session);
-            }
-        }
+        _layout.CloseSplit();
 
         if (split)
         {
@@ -493,11 +488,6 @@ public partial class SurfaceHostWindow : Window
         if (sender is not DocumentPane)
         {
             return;
-        }
-
-        if (!_layout.HasTab(session))
-        {
-            CloseSession(session);
         }
 
         BindSession();
@@ -1390,13 +1380,8 @@ public partial class SurfaceHostWindow : Window
             Fault.Text = ex.Message;
         }
 
-        foreach (var session in _layout.CloseSplit())
-        {
-            if (!_layout.HasTab(session))
-            {
-                CloseSession(session);
-            }
-        }
+        _layout.CloseSplit();
+        _layout.FinishRemaining();
 
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
@@ -1476,6 +1461,11 @@ public partial class SurfaceHostWindow : Window
     private void BindSession()
     {
         _session = _layout.FocusSession;
+    }
+
+    private void OnSessionFinished(object? sender, DocumentSession session)
+    {
+        CloseSession(session);
     }
 
     private void CloseSession(DocumentSession session)

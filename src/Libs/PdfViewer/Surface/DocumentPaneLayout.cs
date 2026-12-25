@@ -69,6 +69,8 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal event EventHandler<DocumentSession>? TabClosed;
 
+    internal event EventHandler<DocumentSession>? Finished;
+
     internal Task SecondSave => _secondSave;
 
     internal DocumentSession? FocusSession => _focus?.Session;
@@ -110,23 +112,14 @@ internal sealed class DocumentPaneLayout : IDisposable
         return true;
     }
 
-    internal IReadOnlyList<DocumentSession> CloseSplit()
+    internal void CloseSplit()
     {
         if (_second is null || _primary is null)
         {
-            return [];
+            return;
         }
 
         Unwire(_second);
-        var held = new List<DocumentSession>();
-        for (var index = 0; index < _second.TabCount(); index++)
-        {
-            if (_second.SessionAt(index) is DocumentSession tab)
-            {
-                held.Add(tab);
-            }
-        }
-
         CaptureSplitRatio();
         if (DocumentSplitLayout.Find(_grid) is GridSplitter splitter)
         {
@@ -143,7 +136,38 @@ internal sealed class DocumentPaneLayout : IDisposable
             _focus = _primary;
         }
 
-        return held;
+        FinishUndisplayed();
+    }
+
+    internal void FinishRemaining()
+    {
+        foreach (var session in Registered())
+        {
+            Finish(session);
+        }
+    }
+
+    internal void Finish(DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        Finished?.Invoke(this, session);
+    }
+
+    internal void ShowRemaining()
+    {
+        var pane = _focus ?? _primary;
+        if (pane is null || pane.Session is DocumentSession)
+        {
+            return;
+        }
+
+        if (pane.SessionAt(0) is DocumentSession session)
+        {
+            pane.Select(session);
+            return;
+        }
+
+        SessionChanged?.Invoke(pane, EventArgs.Empty);
     }
 
     internal double CurrentSplitRatio()
@@ -403,7 +427,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         _second?.AddTab(session);
     }
 
-    internal bool HasTab(DocumentSession session)
+    private bool HasTab(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (_primary?.HasTab(session) == true)
@@ -412,6 +436,29 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         return _second?.HasTab(session) == true;
+    }
+
+    private void FinishUndisplayed()
+    {
+        foreach (var session in Registered())
+        {
+            if (!HasTab(session))
+            {
+                Finish(session);
+            }
+        }
+    }
+
+    private DocumentSession[] Registered()
+    {
+        var items = _documents.Items;
+        var copy = new DocumentSession[items.Count];
+        for (var index = 0; index < items.Count; index++)
+        {
+            copy[index] = items[index];
+        }
+
+        return copy;
     }
 
     internal void Forget(DocumentSession session)
@@ -513,6 +560,11 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnTabClosed(object? sender, DocumentSession session)
     {
+        if (!HasTab(session))
+        {
+            Finish(session);
+        }
+
         TabClosed?.Invoke(sender, session);
     }
 

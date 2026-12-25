@@ -236,6 +236,114 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Unsplit_finishes_a_session_that_no_longer_has_a_tab()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    CloseTab(Strip(primary), 1);
+                    Assert.Equal(1, secondSession.PageCount);
+                    Assert.IsType<Button>(window.FindName("UnsplitButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => secondSession.PageCount == 0);
+                    Assert.Null(secondSession.Path);
+                    Assert.Equal(0, secondSession.PageCount);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal(1, Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))).Items.Count);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Window_close_finishes_every_remaining_session()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 1);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                Open(window, second);
+                var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                Close(window);
+                Assert.Null(firstSession.Path);
+                Assert.Equal(0, firstSession.PageCount);
+                Assert.Null(secondSession.Path);
+                Assert.Equal(0, secondSession.PageCount);
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Failed_open_after_the_session_is_tabbed_finishes_that_session()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 1);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Await(new UIPersistence(settings).SaveAsync("View.Primary." + second, "{"));
+                    Open(window, second);
+                    Assert.NotEqual(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal(1, firstSession.PageCount);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    Assert.Equal(1, strip.Items.Count);
+                    Assert.Same(firstSession, SessionAt(strip, 0));
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
     public void Closing_the_final_tab_shows_the_empty_state()
     {
         var settings = TempFiles.NewPath();

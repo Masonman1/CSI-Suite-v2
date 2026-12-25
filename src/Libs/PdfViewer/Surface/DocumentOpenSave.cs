@@ -114,6 +114,7 @@ internal sealed class DocumentOpenSave
 
         DocumentSession? session = new DocumentSession();
         session.Thumbnails.Report = Report;
+        DocumentSession? opened = null;
         try
         {
             await session.LoadAsync(path);
@@ -123,11 +124,12 @@ internal sealed class DocumentOpenSave
                 return;
             }
 
-            var opened = session;
+            opened = session;
             session = null;
             _documents.Add(opened);
             _layout.AddTab(opened);
             await _layout.OpenDocumentAsync(opened);
+            opened = null;
             _chrome.EnableNavigation();
             Report(string.Empty);
         }
@@ -161,6 +163,12 @@ internal sealed class DocumentOpenSave
         }
         finally
         {
+            if (opened is not null)
+            {
+                _layout.Finish(opened);
+                _layout.ShowRemaining();
+            }
+
             session?.Dispose();
         }
     }
