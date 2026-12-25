@@ -28,7 +28,7 @@ internal sealed class ChromeNavigationSync : IDisposable
     private readonly Button _previousView;
     private readonly Button _nextView;
     private readonly Func<DocumentSession?> _session;
-    private readonly Func<DocumentPane?> _focus;
+    private readonly Func<int> _focusNumber;
     private readonly Action _exitToIdle;
     private readonly Action<int> _showPage;
     private int _pageNumber;
@@ -54,7 +54,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         Button previousView,
         Button nextView,
         Func<DocumentSession?> session,
-        Func<DocumentPane?> focus,
+        Func<int> focusNumber,
         Action exitToIdle,
         Action<int> showPage)
     {
@@ -77,7 +77,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         ArgumentNullException.ThrowIfNull(previousView);
         ArgumentNullException.ThrowIfNull(nextView);
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(focus);
+        ArgumentNullException.ThrowIfNull(focusNumber);
         ArgumentNullException.ThrowIfNull(exitToIdle);
         ArgumentNullException.ThrowIfNull(showPage);
         _pageField = pageField;
@@ -99,7 +99,7 @@ internal sealed class ChromeNavigationSync : IDisposable
         _previousView = previousView;
         _nextView = nextView;
         _session = session;
-        _focus = focus;
+        _focusNumber = focusNumber;
         _exitToIdle = exitToIdle;
         _showPage = showPage;
         _pageField.LostFocus += OnPageField;
@@ -113,12 +113,12 @@ internal sealed class ChromeNavigationSync : IDisposable
 
     internal void SyncChrome()
     {
-        if (_session() is not DocumentSession session || _focus() is not DocumentPane pane || pane.Number < FirstPage)
+        var page = _focusNumber();
+        if (_session() is not DocumentSession session || page < FirstPage)
         {
             return;
         }
 
-        var page = pane.Number;
         _pageNumber = page;
         Refreshing = true;
         var selected = session.IndexOf(page);

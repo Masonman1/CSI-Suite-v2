@@ -19,7 +19,7 @@ internal sealed class DocumentOpenSave : IDisposable
     private readonly Func<Task<bool>> _ensureTool;
     private readonly Action<string> _report;
     private readonly Action<DocumentSession> _addTab;
-    private readonly Func<DocumentPane?> _pane;
+    private readonly Func<DocumentSession, Task> _openOnPane;
     private readonly Action _bindSession;
     private readonly Action _enableNavigation;
     private readonly Func<DocumentSession?> _session;
@@ -34,7 +34,7 @@ internal sealed class DocumentOpenSave : IDisposable
         Func<Task<bool>> ensureTool,
         Action<string> report,
         Action<DocumentSession> addTab,
-        Func<DocumentPane?> pane,
+        Func<DocumentSession, Task> openOnPane,
         Action bindSession,
         Action enableNavigation,
         Func<DocumentSession?> session)
@@ -47,7 +47,7 @@ internal sealed class DocumentOpenSave : IDisposable
         ArgumentNullException.ThrowIfNull(ensureTool);
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(addTab);
-        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(openOnPane);
         ArgumentNullException.ThrowIfNull(bindSession);
         ArgumentNullException.ThrowIfNull(enableNavigation);
         ArgumentNullException.ThrowIfNull(session);
@@ -59,7 +59,7 @@ internal sealed class DocumentOpenSave : IDisposable
         _ensureTool = ensureTool;
         _report = report;
         _addTab = addTab;
-        _pane = pane;
+        _openOnPane = openOnPane;
         _bindSession = bindSession;
         _enableNavigation = enableNavigation;
         _session = session;
@@ -89,15 +89,7 @@ internal sealed class DocumentOpenSave : IDisposable
             session = null;
             _documents.Add(opened);
             _addTab(opened);
-            var pane = _pane();
-            pane?.Select(opened);
-            if (pane is not null)
-            {
-                await pane.Ready;
-                pane.History.Clear();
-                pane.History.Push(pane.Read());
-            }
-
+            await _openOnPane(opened);
             _bindSession();
             _enableNavigation();
             _report(string.Empty);
