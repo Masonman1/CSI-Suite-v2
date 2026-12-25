@@ -1,7 +1,7 @@
-Success: DocumentPaneLayout owns the decision that a registered session is no longer displayed and must be finished
-Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: DocumentPaneLayout owns the close steps for a finished session
+Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- CloseSession still Forget, remove from the document collection, and Dispose on SurfaceHostWindow; DocumentPaneLayout decides and walks, then raises Finished.
-- Unsplit, window close, last-tab close, and open-failure after register all use that single Finish path.
-- After a failed open, ShowRemaining rebinds a remaining tab or reports an empty pane.
+- Finish Forget, removes the session from the document collection, and Disposes it inside DocumentPaneLayout.
+- SurfaceHostWindow and DocumentOpenSave do not Forget, remove, or Dispose a registered session on the close path.
+- Window close unwires panes, then FinishRemaining; a failed open Finishes the registered session, then ShowRemaining.

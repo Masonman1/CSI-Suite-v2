@@ -327,6 +327,7 @@ public sealed class DocumentTabHostTests
                     Assert.NotEqual(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.Same(firstSession, window.Session);
                     Assert.Equal(1, firstSession.PageCount);
+                    Assert.NotNull(firstSession.Path);
                     var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
                     Assert.Equal(1, strip.Items.Count);
                     Assert.Same(firstSession, SessionAt(strip, 0));

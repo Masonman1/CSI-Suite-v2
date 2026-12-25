@@ -106,7 +106,6 @@ public partial class SurfaceHostWindow : Window
         _layout.EditorEscape += OnEditorEscape;
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
-        _layout.Finished += OnSessionFinished;
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
@@ -1461,18 +1460,6 @@ public partial class SurfaceHostWindow : Window
     private void BindSession()
     {
         _session = _layout.FocusSession;
-    }
-
-    private void OnSessionFinished(object? sender, DocumentSession session)
-    {
-        CloseSession(session);
-    }
-
-    private void CloseSession(DocumentSession session)
-    {
-        _layout.Forget(session);
-        _documents.Remove(session);
-        session.Dispose();
     }
 
 }

@@ -69,8 +69,6 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal event EventHandler<DocumentSession>? TabClosed;
 
-    internal event EventHandler<DocumentSession>? Finished;
-
     internal Task SecondSave => _secondSave;
 
     internal DocumentSession? FocusSession => _focus?.Session;
@@ -150,7 +148,9 @@ internal sealed class DocumentPaneLayout : IDisposable
     internal void Finish(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        Finished?.Invoke(this, session);
+        Forget(session);
+        _documents.Remove(session);
+        session.Dispose();
     }
 
     internal void ShowRemaining()
@@ -461,7 +461,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         return copy;
     }
 
-    internal void Forget(DocumentSession session)
+    private void Forget(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         _primary?.Forget(session);
@@ -479,6 +479,11 @@ internal sealed class DocumentPaneLayout : IDisposable
         if (_primary is not null)
         {
             Unwire(_primary);
+        }
+
+        if (_second is not null)
+        {
+            Unwire(_second);
         }
     }
 
