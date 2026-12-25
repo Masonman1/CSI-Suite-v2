@@ -131,7 +131,7 @@ public partial class SurfaceHostWindow : Window
             _tools,
             _layout,
             _chrome,
-            Fault);
+            Report);
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -177,7 +177,7 @@ public partial class SurfaceHostWindow : Window
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Fault.Text = ex.Message;
+            Report(ex.Message);
         }
 
         await _tools.SwitchAsync(SurfaceToolKind.Select);
@@ -187,15 +187,15 @@ public partial class SurfaceHostWindow : Window
         }
         catch (IOException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
         catch (InvalidDataException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
 
         if (_afterTools is not null)
@@ -554,19 +554,19 @@ public partial class SurfaceHostWindow : Window
         try
         {
             StampPicker.Open(StampButton, _stamps.Load(), OnChooseStamp, OnImportStamp);
-            Fault.Text = string.Empty;
+            Report(string.Empty);
         }
         catch (IOException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
         catch (InvalidDataException ex)
         {
-            ShowFault(ex);
+            Report(ex.Message);
         }
     }
 
@@ -737,7 +737,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        Fault.Text = string.Empty;
+        Report(string.Empty);
     }
 
     private void ShowStampFault(
@@ -752,7 +752,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ShowFault(exception);
+        Report(exception.Message);
     }
 
 
@@ -764,7 +764,7 @@ public partial class SurfaceHostWindow : Window
         ApplyInteraction();
         AttachTool();
         ShowPropertyBar();
-        Fault.Text = string.Empty;
+        Report(string.Empty);
     }
 
     private Task PersistAsync(Func<Task> work)
@@ -782,11 +782,11 @@ public partial class SurfaceHostWindow : Window
         {
             await work();
             ShowPropertyBar();
-            Fault.Text = string.Empty;
+            Report(string.Empty);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Fault.Text = ex.Message;
+            Report(ex.Message);
             ShowPropertyBar();
         }
     }
@@ -1265,7 +1265,7 @@ public partial class SurfaceHostWindow : Window
             }
             catch (ExternalException ex)
             {
-                Fault.Text = ex.Message;
+                Report(ex.Message);
             }
 
             return;
@@ -1376,7 +1376,7 @@ public partial class SurfaceHostWindow : Window
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Fault.Text = ex.Message;
+            Report(ex.Message);
         }
 
         _layout.CloseSplit();
@@ -1437,11 +1437,6 @@ public partial class SurfaceHostWindow : Window
     private double ThemeSize(string key)
     {
         return (double)FindResource(key);
-    }
-
-    private void ShowFault(Exception exception)
-    {
-        Fault.Text = exception.Message;
     }
 
     private void OpenSplit(bool vertical)

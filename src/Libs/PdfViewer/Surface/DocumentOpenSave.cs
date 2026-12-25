@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using Common.Core;
 using Microsoft.Win32;
 
@@ -16,7 +15,7 @@ internal sealed class DocumentOpenSave
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
     private readonly ChromeNavigationSync _chrome;
-    private readonly TextBlock _fault;
+    private readonly Action<string> _report;
 
     public DocumentOpenSave(
         Window window,
@@ -24,20 +23,20 @@ internal sealed class DocumentOpenSave
         ToolSwitch tools,
         DocumentPaneLayout layout,
         ChromeNavigationSync chrome,
-        TextBlock fault)
+        Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(chrome);
-        ArgumentNullException.ThrowIfNull(fault);
+        ArgumentNullException.ThrowIfNull(report);
         _window = window;
         _documents = documents;
         _tools = tools;
         _layout = layout;
         _chrome = chrome;
-        _fault = fault;
+        _report = report;
     }
 
     public async Task OpenAsync()
@@ -59,7 +58,7 @@ internal sealed class DocumentOpenSave
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
     }
 
@@ -73,35 +72,35 @@ internal sealed class DocumentOpenSave
         try
         {
             await session.SaveAsync();
-            Report(string.Empty);
+            _report(string.Empty);
         }
         catch (IOException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (InvalidDataException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (NotSupportedException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (FormatException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (ArgumentOutOfRangeException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
     }
 
@@ -113,14 +112,14 @@ internal sealed class DocumentOpenSave
         }
 
         DocumentSession? session = new DocumentSession();
-        session.Thumbnails.Report = Report;
+        session.Thumbnails.Report = _report;
         DocumentSession? opened = null;
         try
         {
             await session.LoadAsync(path);
             if (session.PageCount < FirstPage)
             {
-                Report("The document has no pages.");
+                _report("The document has no pages.");
                 return;
             }
 
@@ -131,35 +130,35 @@ internal sealed class DocumentOpenSave
             await _layout.OpenDocumentAsync(opened);
             opened = null;
             _chrome.EnableNavigation();
-            Report(string.Empty);
+            _report(string.Empty);
         }
         catch (IOException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (InvalidDataException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (NotSupportedException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (FormatException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Report(ex.Message);
+            _report(ex.Message);
         }
         finally
         {
@@ -171,11 +170,5 @@ internal sealed class DocumentOpenSave
 
             session?.Dispose();
         }
-    }
-
-    private void Report(string message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        _fault.Text = message;
     }
 }

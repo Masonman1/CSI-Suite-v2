@@ -1,7 +1,7 @@
-Success: DocumentPaneLayout owns the close steps for a finished session
-Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: SurfaceHostWindow owns the Fault surface and is the only writer of Fault.Text
+Files: src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App.Tests/FaultSurfaceHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- Finish Forget, removes the session from the document collection, and Disposes it inside DocumentPaneLayout.
-- SurfaceHostWindow and DocumentOpenSave do not Forget, remove, or Dispose a registered session on the close path.
-- Window close unwires panes, then FinishRemaining; a failed open Finishes the registered session, then ShowRemaining.
+- SurfaceHostWindow.Report is the only writer of Fault.Text, including clears via Report(string.Empty).
+- DocumentOpenSave reports open and save faults and clears through Report and does not hold the Fault TextBlock.
+- Layout, pane, tools, pages panel, and thumbnails continue to report through Report.
