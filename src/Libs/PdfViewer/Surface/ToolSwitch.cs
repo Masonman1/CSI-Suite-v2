@@ -7,16 +7,17 @@ internal sealed class ToolSwitch
     private readonly UIPersistence _persistence;
     private readonly Func<Task> _persisting;
     private readonly Action _exitToIdle;
-    private readonly Action<SurfaceToolDefaults> _apply;
+    private readonly Action _apply;
     private readonly Action<string> _report;
     private SurfaceToolKind _kind = SurfaceToolKind.Select;
+    private SurfaceToolDefaults? _active;
     private Task _switching = Task.CompletedTask;
 
     public ToolSwitch(
         UIPersistence persistence,
         Func<Task> persisting,
         Action exitToIdle,
-        Action<SurfaceToolDefaults> apply,
+        Action apply,
         Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(persistence);
@@ -33,7 +34,14 @@ internal sealed class ToolSwitch
 
     internal SurfaceToolKind Kind => _kind;
 
+    internal SurfaceToolDefaults? Active => _active;
+
     internal Task Switching => _switching;
+
+    internal void Release()
+    {
+        _active = null;
+    }
 
     internal Task<bool> SwitchAsync(SurfaceToolKind kind)
     {
@@ -51,7 +59,8 @@ internal sealed class ToolSwitch
             _exitToIdle();
             var active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
-            _apply(active);
+            _active = active;
+            _apply();
             return true;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))

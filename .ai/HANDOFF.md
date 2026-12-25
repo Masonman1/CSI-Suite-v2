@@ -1,7 +1,7 @@
-Success: DocumentTabStrip owns the quiet decision
-Files: src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: ToolSwitch owns the active tool
+Files: src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- DocumentTabStrip is the only writer of its quiet flag.
-- DocumentPane reports programmatic selection through BeginQuiet and EndQuiet.
-- Adding, closing, and switching tabs still work; programmatic activation still does not raise Selected.
+- ToolSwitch is the only writer of the current tool.
+- SurfaceHostWindow reads ToolSwitch.Active and calls Release when exiting to idle.
+- Selecting a tool still attaches it and detaches the previous one; a late stamp load is still discarded after a tool switch.

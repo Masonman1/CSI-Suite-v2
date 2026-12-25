@@ -30,7 +30,6 @@ public partial class SurfaceHostWindow : Window
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
     private DocumentSession? _session;
-    private SurfaceToolDefaults? _active;
     private StampSource? _stamp;
     private readonly SurfacePropertyBar _properties;
     private Task _persisting = Task.CompletedTask;
@@ -96,7 +95,7 @@ public partial class SurfaceHostWindow : Window
             OpenButton,
             SaveButton,
             _documents,
-            () => _active is not null,
+            () => _tools.Active is not null,
             () => _tools.SwitchAsync(_tools.Kind),
             Report,
             session => _layout.AddTab(session),
@@ -123,7 +122,7 @@ public partial class SurfaceHostWindow : Window
             new SurfacePropertyView(),
             PersistAsync,
             () => _layout.CurrentPage(),
-            () => _active);
+            () => _tools.Active);
         WindowBounds.Apply(this, placement);
         _layout = new DocumentPaneLayout(
             DocumentGrid,
@@ -714,10 +713,8 @@ public partial class SurfaceHostWindow : Window
     }
 
 
-    private void ApplySwitchedTool(SurfaceToolDefaults active)
+    private void ApplySwitchedTool()
     {
-        ArgumentNullException.ThrowIfNull(active);
-        _active = active;
         _idle = false;
         _textMode = false;
         _zoomMode = false;
@@ -804,7 +801,7 @@ public partial class SurfaceHostWindow : Window
             }
 
             _idle = true;
-            _active = null;
+            _tools.Release();
             ApplyInteraction();
             ShowPropertyBar();
         }
@@ -963,7 +960,7 @@ public partial class SurfaceHostWindow : Window
 
     private void AttachShown(int page, PageSurface surface)
     {
-        if (_idle || _active is not SurfaceToolDefaults defaults || _layout.SessionOf(surface) is not DocumentSession session)
+        if (_idle || _tools.Active is not SurfaceToolDefaults defaults || _layout.SessionOf(surface) is not DocumentSession session)
         {
             surface.Stop();
             return;
@@ -983,7 +980,7 @@ public partial class SurfaceHostWindow : Window
         var fragments = await session.FragmentsAsync(page);
         await Dispatcher.InvokeAsync(() =>
         {
-            if (_active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
+            if (_tools.Active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
             {
                 return;
             }
