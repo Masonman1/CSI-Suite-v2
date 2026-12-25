@@ -281,13 +281,11 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPreviousPage(object sender, RoutedEventArgs e)
     {
-        ExitToIdle();
         StepPage(-1);
     }
 
     private void OnNextPage(object sender, RoutedEventArgs e)
     {
-        ExitToIdle();
         StepPage(1);
     }
 
@@ -1132,6 +1130,7 @@ public partial class SurfaceHostWindow : Window
 
     private void StepPage(int delta)
     {
+        ExitToIdle();
         if (_session is DocumentSession session && session.TryStep(_chrome.PageNumber, delta, out var next))
         {
             ShowSelectedPage(next);
@@ -1311,7 +1310,6 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key is Key.PageDown or Key.Right)
         {
-            ExitToIdle();
             StepPage(1);
             e.Handled = true;
             return;
@@ -1319,7 +1317,6 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key is Key.PageUp or Key.Left)
         {
-            ExitToIdle();
             StepPage(-1);
             e.Handled = true;
         }

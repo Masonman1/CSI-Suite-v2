@@ -1,7 +1,7 @@
-Success: ChromeNavigationSync constructor shrinks
-Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: StepPage exits to idle
+Files: src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- ChromeNavigationSync takes the chrome controls and layout; it no longer takes host callbacks.
-- The host tells ChromeNavigationSync when the focused pane changes and when a bookmark or page number is selected.
-- Changing the focused pane still updates the page field, label, and buttons; selecting a bookmark or typing a page number still shows that page.
+- StepPage calls ExitToIdle before it shows the page.
+- Previous, next, and keyboard steps leave the active tool, commit any open editor, and clear the selection.
+- Changing the focused pane still updates the page field, label, and buttons; bookmarks and typed page numbers still show that page.

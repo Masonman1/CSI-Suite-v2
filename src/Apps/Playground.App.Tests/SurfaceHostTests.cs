@@ -3059,6 +3059,109 @@ public sealed class SurfaceHostTests
     }
 
     [Fact]
+    public void Stepping_to_the_previous_or_next_page_exits_to_idle()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    var opening = window.OpenDocumentAsync(path);
+                    ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                    opening.GetAwaiter().GetResult();
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    var lineButton = Assert.IsType<Button>(window.FindName("LineButton"));
+                    var textButton = Assert.IsType<Button>(window.FindName("TextButton"));
+                    var stroke = Assert.IsType<ShapePropertyBar>(window.FindName("ShapePropertyBar"));
+                    var textBoxBar = Assert.IsType<TextBoxPropertyBar>(window.FindName("TextBoxPropertyBar"));
+                    var idleTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ToolBackground"));
+                    var activeTool = Assert.IsType<SolidColorBrush>(window.FindResource("App.ActiveTool"));
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
+                    var line = Assert.IsType<LineMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    Assert.Same(line, session.Pages[1].Selected);
+
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.Null(session.Page(1).Selected);
+                    Assert.Empty(session.Page(1).Adorners.Children);
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, idleTool) && stroke.Visibility == Visibility.Collapsed);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    RaiseKey(window, Key.PageUp);
+                    Assert.Equal("1", field.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, idleTool) && stroke.Visibility == Visibility.Collapsed);
+
+                    textButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => textBoxBar.Visibility == Visibility.Visible && ReferenceEquals(textButton.Background, activeTool));
+                    view.Press(ViewPoint(view, new Point(40, 50)), 1);
+                    view.Move(ViewPoint(view, new Point(120, 110)));
+                    view.Release(ViewPoint(view, new Point(220, 160)));
+                    ViewerTestHost.Until(() => session.Pages[1].IsEditing);
+                    FindTypewriterEditor(window).Text = "Keep";
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("2", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.False(session.Page(1).IsEditing);
+                    var kept = Assert.IsType<TextBoxMarkup>(Assert.Single(session.Page(1).Layer.Items, item => item is TextBoxMarkup));
+                    Assert.Equal("Keep", kept.Text);
+                    Assert.Null(session.Page(1).Selected);
+                    ViewerTestHost.Until(() => ReferenceEquals(textButton.Background, idleTool) && textBoxBar.Visibility == Visibility.Collapsed);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    Assert.IsType<Button>(window.FindName("PreviousPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal("1", field.Text);
+                    ViewerTestHost.Until(() => session.Pages[1].IsRendered);
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, idleTool) && stroke.Visibility == Visibility.Collapsed);
+
+                    lineButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, activeTool) && stroke.Visibility == Visibility.Visible);
+                    RaiseKey(window, Key.PageDown);
+                    Assert.Equal("2", field.Text);
+                    ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    ViewerTestHost.Until(() => ReferenceEquals(lineButton.Background, idleTool) && stroke.Visibility == Visibility.Collapsed);
+                    Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Surface_host_loads_the_sample_through_the_session()
     {
         var settings = TempFiles.NewPath();
