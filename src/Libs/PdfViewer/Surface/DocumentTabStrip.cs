@@ -7,7 +7,7 @@ namespace PdfViewer;
 
 internal sealed class DocumentTabStrip
 {
-    private bool _quiet;
+    private int _quiet;
 
     public DocumentTabStrip()
     {
@@ -17,6 +17,18 @@ internal sealed class DocumentTabStrip
         Control.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnButtonClick));
         Control.Loaded += OnLoaded;
     }
+
+    public void BeginQuiet()
+    {
+        _quiet++;
+    }
+
+    public void EndQuiet()
+    {
+        _quiet--;
+    }
+
+    public bool Quiet => _quiet > 0;
 
     public TabControl Control { get; }
 
@@ -43,8 +55,7 @@ internal sealed class DocumentTabStrip
             Tag = session
         };
         item.Loaded += OnItemLoaded;
-        var quiet = _quiet;
-        _quiet = true;
+        BeginQuiet();
         try
         {
             Control.Items.Add(item);
@@ -54,7 +65,7 @@ internal sealed class DocumentTabStrip
         }
         finally
         {
-            _quiet = quiet;
+            EndQuiet();
         }
 
         Refresh();
@@ -69,15 +80,14 @@ internal sealed class DocumentTabStrip
         }
 
         item.Loaded -= OnItemLoaded;
-        var quiet = _quiet;
-        _quiet = true;
+        BeginQuiet();
         try
         {
             Control.Items.Remove(item);
         }
         finally
         {
-            _quiet = quiet;
+            EndQuiet();
         }
     }
 
@@ -117,29 +127,27 @@ internal sealed class DocumentTabStrip
             item.Loaded -= OnItemLoaded;
         }
 
-        var quiet = _quiet;
-        _quiet = true;
+        BeginQuiet();
         try
         {
             Control.Items.Clear();
         }
         finally
         {
-            _quiet = quiet;
+            EndQuiet();
         }
     }
 
     public void Activate(DocumentSession? session)
     {
-        var quiet = _quiet;
-        _quiet = true;
+        BeginQuiet();
         try
         {
             Control.SelectedItem = session is null ? null : Find(session);
         }
         finally
         {
-            _quiet = quiet;
+            EndQuiet();
         }
     }
 
@@ -153,7 +161,7 @@ internal sealed class DocumentTabStrip
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_quiet || SessionOf(Control.SelectedItem) is not DocumentSession session)
+        if (_quiet > 0 || SessionOf(Control.SelectedItem) is not DocumentSession session)
         {
             return;
         }
@@ -176,6 +184,11 @@ internal sealed class DocumentTabStrip
         }
 
         if (SessionFrom(e.OriginalSource as DependencyObject) is null)
+        {
+            return;
+        }
+
+        if (_quiet > 0)
         {
             return;
         }

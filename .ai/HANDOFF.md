@@ -1,7 +1,7 @@
-Success: ChromeNavigationSync owns the refresh decision
-Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: DocumentTabStrip owns the quiet decision
+Files: src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- ChromeNavigationSync is the only writer of Refreshing.
-- SurfaceHostWindow reports refresh start and finish through BeginRefresh and EndRefresh.
-- Page-field and bookmark events still ignore input during refresh; focused-pane sync, bookmark selection, and typed page numbers still work.
+- DocumentTabStrip is the only writer of its quiet flag.
+- DocumentPane reports programmatic selection through BeginQuiet and EndQuiet.
+- Adding, closing, and switching tabs still work; programmatic activation still does not raise Selected.

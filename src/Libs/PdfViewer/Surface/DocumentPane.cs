@@ -16,7 +16,6 @@ internal sealed class DocumentPane
     private Task _renderWork = Task.CompletedTask;
     private Task _persist = Task.CompletedTask;
     private readonly HashSet<int> _held = [];
-    private bool _quiet;
     private bool _hand;
     private bool _select;
     private bool _text;
@@ -119,25 +118,31 @@ internal sealed class DocumentPane
 
     public void Reset()
     {
-        _quiet = true;
-        CancelRender();
-        DropHeld();
-        Remember();
-        Bind(null);
-        _record = false;
-        History.Clear();
-        _views.Clear();
-        _hydrated.Clear();
-        _view.Clear();
-        Strip.Clear();
-        Page.Clear();
-        Continuous.Hide();
-        Root.Children.Remove(Continuous.Scroll);
-        Single.Reveal();
-        Strip.Activate(null);
-        _ready++;
-        Ready = Task.CompletedTask;
-        _quiet = false;
+        Strip.BeginQuiet();
+        try
+        {
+            CancelRender();
+            DropHeld();
+            Remember();
+            Bind(null);
+            _record = false;
+            History.Clear();
+            _views.Clear();
+            _hydrated.Clear();
+            _view.Clear();
+            Strip.Clear();
+            Page.Clear();
+            Continuous.Hide();
+            Root.Children.Remove(Continuous.Scroll);
+            Single.Reveal();
+            Strip.Activate(null);
+            _ready++;
+            Ready = Task.CompletedTask;
+        }
+        finally
+        {
+            Strip.EndQuiet();
+        }
     }
 
     public Task SaveAsync()
@@ -545,22 +550,28 @@ internal sealed class DocumentPane
 
         await Root.Dispatcher.InvokeAsync(() =>
         {
-            _quiet = true;
-            DropHeld();
-            if (!Root.Children.Contains(Continuous.Scroll))
+            Strip.BeginQuiet();
+            try
             {
-                Root.Children.Add(Continuous.Scroll);
-                Grid.SetRow(Continuous.Scroll, 1);
-            }
+                DropHeld();
+                if (!Root.Children.Contains(Continuous.Scroll))
+                {
+                    Root.Children.Add(Continuous.Scroll);
+                    Grid.SetRow(Continuous.Scroll, 1);
+                }
 
-            Single.Hide();
-            Continuous.Show(session, ContinuousZoomFromView(), PageGap());
-            Root.UpdateLayout();
-            Continuous.Scroll.UpdateLayout();
-            var position = ContinuousPosition();
-            SetPosition(position);
-            PageChanged?.Invoke(this, EventArgs.Empty);
-            _quiet = false;
+                Single.Hide();
+                Continuous.Show(session, ContinuousZoomFromView(), PageGap());
+                Root.UpdateLayout();
+                Continuous.Scroll.UpdateLayout();
+                var position = ContinuousPosition();
+                SetPosition(position);
+                PageChanged?.Invoke(this, EventArgs.Empty);
+            }
+            finally
+            {
+                Strip.EndQuiet();
+            }
         }).Task.ConfigureAwait(true);
         await RenderVisibleClipsAsync(session).ConfigureAwait(true);
     }
@@ -606,7 +617,7 @@ internal sealed class DocumentPane
             position = SinglePagePosition();
         }
 
-        _quiet = true;
+        Strip.BeginQuiet();
         try
         {
             ShowSinglePageSurface();
@@ -619,14 +630,13 @@ internal sealed class DocumentPane
         }
         finally
         {
-            _quiet = false;
+            Strip.EndQuiet();
         }
     }
 
     private void ShowSinglePageSurface()
     {
-        var quiet = _quiet;
-        _quiet = true;
+        Strip.BeginQuiet();
         try
         {
             Continuous.Hide();
@@ -636,7 +646,7 @@ internal sealed class DocumentPane
         }
         finally
         {
-            _quiet = quiet;
+            Strip.EndQuiet();
         }
     }
 
@@ -682,7 +692,7 @@ internal sealed class DocumentPane
 
     private void OnContinuousViewport(object? sender, EventArgs e)
     {
-        if (_quiet || _session is null || _view.Mode != DocumentViewMode.Continuous)
+        if (Strip.Quiet || _session is null || _view.Mode != DocumentViewMode.Continuous)
         {
             return;
         }
@@ -926,14 +936,14 @@ internal sealed class DocumentPane
             || Continuous.Scroll.Visibility == Visibility.Visible
             || Root.Children.Contains(Continuous.Scroll))
         {
-            _quiet = true;
+            Strip.BeginQuiet();
             try
             {
                 ShowSinglePageSurface();
             }
             finally
             {
-                _quiet = false;
+                Strip.EndQuiet();
             }
         }
 
@@ -942,7 +952,7 @@ internal sealed class DocumentPane
 
     private void OnViewChanged(object? sender, EventArgs e)
     {
-        if (_quiet)
+        if (Strip.Quiet)
         {
             return;
         }
@@ -959,7 +969,7 @@ internal sealed class DocumentPane
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_quiet || _session is not DocumentSession session)
+        if (Strip.Quiet || _session is not DocumentSession session)
         {
             return;
         }
@@ -986,8 +996,7 @@ internal sealed class DocumentPane
 
     private void ApplyPosition(Position position)
     {
-        var quiet = _quiet;
-        _quiet = true;
+        Strip.BeginQuiet();
         try
         {
             if (position.Mode == DocumentViewMode.Continuous)
@@ -1000,7 +1009,7 @@ internal sealed class DocumentPane
         }
         finally
         {
-            _quiet = quiet;
+            Strip.EndQuiet();
         }
     }
 
@@ -1145,11 +1154,6 @@ internal sealed class DocumentPane
 
     private void OnStripSelected(object? sender, DocumentSession session)
     {
-        if (_quiet)
-        {
-            return;
-        }
-
         Select(session);
     }
 
