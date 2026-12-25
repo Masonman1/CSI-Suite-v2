@@ -31,28 +31,7 @@ internal sealed class DocumentPane
         ArgumentNullException.ThrowIfNull(persistence);
         Root = root;
         Continuous = new ContinuousPresentation();
-        Single = new SinglePagePresentation(
-            page,
-            root,
-            () => _view,
-            () => _session,
-            pageNumber => _held.Contains(pageNumber),
-            Bind,
-            SetPosition,
-            Read,
-            state => _view.Write(state),
-            position => History.Push(position),
-            record => _record = record,
-            () => _record,
-            () => _text,
-            (pageNumber, surface) => Attach?.Invoke(pageNumber, surface),
-            ApplyView,
-            PageWidth,
-            BeginRender,
-            EndRender);
-        Single.Leaving += OnSingleLeaving;
-        Single.Holding += OnSingleHolding;
-        Single.PageChanged += OnSinglePageChanged;
+        Single = new SinglePagePresentation(page, root);
         _persistence = persistence;
         Strip = new DocumentTabStrip();
         Place(root, page, Strip.Control);
@@ -166,7 +145,7 @@ internal sealed class DocumentPane
 
         var zoom = Page.Zoom();
         var center = Page.Center();
-        var horizontal = Single.LocalHorizontal(center.X, _view.Page, zoom, Single.ViewportWidth());
+        var horizontal = Single.LocalHorizontal(center.X, PageWidth(_view.Page), zoom, Single.ViewportWidth());
         return Position.SinglePage(
             _view.Page,
             zoom,
@@ -293,7 +272,7 @@ internal sealed class DocumentPane
 
         if (_hydrated.Contains(session))
         {
-            Ready = Single.Present(session, page, record);
+            Ready = Present(session, page, record);
         }
         else
         {
@@ -331,11 +310,11 @@ internal sealed class DocumentPane
 
         if (_view.TryGet(_view.Page, out var saved))
         {
-            SetPosition(Single.FromCenter(saved.Page, saved.Scale, saved.Center));
+            SetPosition(Single.FromCenter(saved.Page, saved.Scale, saved.Center, PageWidth(saved.Page)));
             return;
         }
 
-        Single.ShowFitted(session);
+        ShowFitted(session);
     }
 
     public void ZoomIn()
@@ -369,13 +348,33 @@ internal sealed class DocumentPane
             return;
         }
 
-        Single.FitWidth(session);
+        if (Single.FitWidth(_view.Page, session.PageSize(_view.Page)) is not Position position)
+        {
+            return;
+        }
+
+        SetPosition(position);
+        _view.Write(new PageViewState(_view.Page, position.Zoom, Page.Center()));
+        History.Push(Read());
     }
 
     public void ShowFitted(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        Single.ShowFitted(session);
+        if (_view.Page < 1)
+        {
+            return;
+        }
+
+        Bind(session);
+        if (Single.ShowFitted(_view.Page, session.PageSize(_view.Page)) is not Position position)
+        {
+            return;
+        }
+
+        SetPosition(position);
+        _view.Write(new PageViewState(_view.Position.Page, _view.Position.Zoom, _view.Position.Center));
+        History.Push(Read());
     }
 
     public void ApplyTools(bool hand, bool select, bool text, bool zoom)
@@ -499,11 +498,11 @@ internal sealed class DocumentPane
 
         if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
         {
-            await Single.Present(
+            await Present(
                 session,
                 state.Page,
                 record: false,
-                Single.FromCenter(state.Page, state.Scale, state.Center)).ConfigureAwait(true);
+                Single.FromCenter(state.Page, state.Scale, state.Center, PageWidth(state.Page))).ConfigureAwait(true);
             await Root.Dispatcher.InvokeAsync(() =>
             {
                 Strip.Activate(session);
@@ -512,7 +511,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        await Single.Present(session, 1, record: true).ConfigureAwait(true);
+        await Present(session, 1, record: true).ConfigureAwait(true);
         await Root.Dispatcher.InvokeAsync(() =>
         {
             Strip.Activate(session);
@@ -535,7 +534,75 @@ internal sealed class DocumentPane
             return;
         }
 
-        await Single.Present(session, page, record).ConfigureAwait(true);
+        await Present(session, page, record).ConfigureAwait(true);
+    }
+
+    private async Task Present(DocumentSession session, int page, bool record, Position? historical = null)
+    {
+        if (!Page.Dispatcher.CheckAccess())
+        {
+            await Page.Dispatcher.InvokeAsync(() => Present(session, page, record, historical)).Task.Unwrap().ConfigureAwait(true);
+            return;
+        }
+
+        var outgoingSession = _session;
+        var outgoingPage = _view.Page;
+        var switching = !ReferenceEquals(outgoingSession, session) || outgoingPage != page || !_held.Contains(page);
+        if (switching && outgoingSession is not null)
+        {
+            DropHeld();
+        }
+
+        Bind(session);
+        SetPosition(historical ?? Single.FromCenter(page, _view.Zoom, _view.Center, PageWidth(page)));
+        if (switching)
+        {
+            Hold(page);
+        }
+
+        var surface = session.Page(page);
+        Single.Show(surface);
+        _record = record;
+        PageChanged?.Invoke(this, EventArgs.Empty);
+        var render = BeginRender();
+        try
+        {
+            await session.EnsureRenderedAsync(page, render.Token).ConfigureAwait(true);
+            if (render.Token.IsCancellationRequested || _view.Page != page)
+            {
+                return;
+            }
+
+            IReadOnlyList<PageFragment>? fragments = null;
+            if (_text || HasHighlight(surface))
+            {
+                fragments = await session.FragmentsAsync(page);
+            }
+
+            await Page.Dispatcher.InvokeAsync(() =>
+            {
+                if (render.Token.IsCancellationRequested || _view.Page != page)
+                {
+                    return;
+                }
+
+                if (fragments is not null)
+                {
+                    Page.SetFragments(fragments);
+                }
+
+                Attach?.Invoke(page, surface);
+                ApplyView(session, historical);
+                if (_record)
+                {
+                    History.Push(Read());
+                }
+            }).Task.ConfigureAwait(true);
+        }
+        finally
+        {
+            EndRender(render.Signal);
+        }
     }
 
     private async Task EnterContinuousAsync(DocumentSession session)
@@ -622,7 +689,7 @@ internal sealed class DocumentPane
         {
             ShowSinglePageSurface();
             var page = position?.Page ?? (_view.Page >= 1 ? _view.Page : 1);
-            Ready = Single.Present(session, page, record: false, position);
+            Ready = Present(session, page, record: false, position);
             if (position is { } converted)
             {
                 _view.Write(new PageViewState(converted.Page, converted.Zoom, converted.Center));
@@ -947,7 +1014,7 @@ internal sealed class DocumentPane
             }
         }
 
-        await Single.Present(session, state.Page, record: false, state).ConfigureAwait(true);
+        await Present(session, state.Page, record: false, state).ConfigureAwait(true);
     }
 
     private void OnViewChanged(object? sender, EventArgs e)
@@ -1005,7 +1072,7 @@ internal sealed class DocumentPane
                 return;
             }
 
-            Single.Place(position);
+            Single.Place(position, PageWidth(position.Page));
         }
         finally
         {
@@ -1028,7 +1095,8 @@ internal sealed class DocumentPane
         }
 
         var center = Page.Center();
-        SetPosition(Single.FromCenter(_view.Page, next, center));
+        SetPosition(Single.FromCenter(_view.Page, next, center, PageWidth(_view.Page)));
+
         _view.Write(new PageViewState(_view.Position.Page, _view.Position.Zoom, _view.Position.Center));
         History.Push(Read());
     }
@@ -1037,21 +1105,6 @@ internal sealed class DocumentPane
     {
         _session = session;
         _view = session is null ? new DocumentViewState() : StateFor(session);
-    }
-
-    private void OnSingleLeaving(object? sender, EventArgs e)
-    {
-        DropHeld();
-    }
-
-    private void OnSingleHolding(object? sender, int page)
-    {
-        Hold(page);
-    }
-
-    private void OnSinglePageChanged(object? sender, EventArgs e)
-    {
-        PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private (CancellationToken Token, TaskCompletionSource Signal) BeginRender()
@@ -1264,6 +1317,19 @@ internal sealed class DocumentPane
         _session.Drop(page);
         _session.Abandon(page);
         _held.Remove(page);
+    }
+
+    private static bool HasHighlight(PageSurface surface)
+    {
+        foreach (var item in surface.Layer.Items)
+        {
+            if (item is HighlightMarkup)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void Place(Grid root, SurfacePageView page, TabControl tabs)

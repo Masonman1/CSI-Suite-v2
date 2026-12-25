@@ -1,7 +1,7 @@
-Success: DocumentPaneLayout constructor shrinks
-Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: SinglePagePresentation constructor shrinks
+Files: src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- DocumentPaneLayout takes the grid, primary pane, persistence, documents, split ratio, and splitter appearance; it no longer takes host callbacks.
-- The host tells DocumentPaneLayout when the user opens the split, closes the split, or changes focus.
-- Opening the split still shows both panes; closing the split still hides the second pane and keeps the focused document; changing focus still updates the chrome; failures still appear in the existing fault boundary.
+- SinglePagePresentation takes the page and root; it no longer takes pane callbacks.
+- The pane tells SinglePagePresentation when to show a page, hide the surface, or fit.
+- Showing a page still presents that page; fit still sizes the surface; leaving single-page still hides; position still comes from SetPosition; holds and render cancellation stay on the pane.
