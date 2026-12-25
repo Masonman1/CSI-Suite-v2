@@ -80,7 +80,7 @@ internal sealed class DocumentPane
 
     public ContinuousPresentation Continuous { get; }
 
-    public DocumentTabStrip Strip { get; }
+    private DocumentTabStrip Strip { get; }
 
     public ViewHistory History { get; } = new();
 
@@ -212,6 +212,28 @@ internal sealed class DocumentPane
         }
 
         LeaveContinuous(session);
+    }
+
+    public void AddTab(DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        Strip.Add(session);
+    }
+
+    public bool HasTab(DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return Strip.Has(session);
+    }
+
+    public int TabCount()
+    {
+        return Strip.Count;
+    }
+
+    public DocumentSession? SessionAt(int index)
+    {
+        return Strip.SessionAt(index);
     }
 
     public void Select(DocumentSession session)

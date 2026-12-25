@@ -141,7 +141,7 @@ internal sealed class DocumentPaneLayout : IDisposable
             _grid.Children.Add(_second.Root);
             foreach (var open in _documents.Items)
             {
-                _second.Strip.Add(open);
+                _second.AddTab(open);
             }
 
             _second.Show(session, _focus.Number, record: true);
@@ -170,9 +170,9 @@ internal sealed class DocumentPaneLayout : IDisposable
 
         Unwire(_second);
         var held = new List<DocumentSession>();
-        for (var index = 0; index < _second.Strip.Count; index++)
+        for (var index = 0; index < _second.TabCount(); index++)
         {
-            if (_second.Strip.SessionAt(index) is DocumentSession tab)
+            if (_second.SessionAt(index) is DocumentSession tab)
             {
                 held.Add(tab);
             }
@@ -434,19 +434,19 @@ internal sealed class DocumentPaneLayout : IDisposable
     internal void AddTab(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        _primary?.Strip.Add(session);
-        _second?.Strip.Add(session);
+        _primary?.AddTab(session);
+        _second?.AddTab(session);
     }
 
     internal bool HasTab(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (_primary?.Strip.Has(session) == true)
+        if (_primary?.HasTab(session) == true)
         {
             return true;
         }
 
-        return _second?.Strip.Has(session) == true;
+        return _second?.HasTab(session) == true;
     }
 
     internal void Forget(DocumentSession session)
