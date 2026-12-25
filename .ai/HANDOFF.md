@@ -1,7 +1,7 @@
-Success: View-state persistence moves out of DocumentPane
-Files: .ai/HANDOFF.md, .ai/STATUS.md, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentViewPersistenceTests.cs, src/Libs/PdfViewer.Tests/DocumentViewStoreTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentViewPersistence.cs, src/Libs/PdfViewer/Surface/DocumentViewStore.cs
+Success: History moves out of DocumentPane
+Files: .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- DocumentViewPersistence owns the load, the save, and the key for a pane’s DocumentViewState.
-- DocumentPane calls that owner; it no longer keeps its own load, save, or key logic for the view state.
-- Opening a pane still restores the saved position; closing a pane or switching tabs still saves; the position still comes from SetPosition.
+- ViewHistory owns the back stack, the forward stack, the push, the back, the forward, and the clear.
+- DocumentPane calls that owner; it no longer keeps its own history stacks, push, back, forward, or clear logic.
+- Navigating still pushes the current position; back and forward still restore through SetPosition; closing a document or switching tabs still clears that document’s history.
