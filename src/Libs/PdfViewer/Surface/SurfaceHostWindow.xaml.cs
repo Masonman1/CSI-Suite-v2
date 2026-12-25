@@ -95,23 +95,17 @@ public partial class SurfaceHostWindow : Window
             _persistence,
             _documents,
             _splitters.SplitRatio,
-            AttachShown,
-            Report,
-            OnPaneChanged,
-            OnSelectionChanged,
-            OnDrawCaptureLost,
-            OnEditorEscape,
-            OnPaneSessionChanged,
-            OnTabClosed,
-            () => _session,
-            BindSession,
-            FillNavigation,
-            SyncFocusedChrome,
-            ShowPropertyBar,
-            ApplyInteraction,
-            CloseSession,
-            () => ThemeSize("App.SplitterWidth"),
-            () => (Brush)FindResource("App.Border"));
+            ThemeSize("App.SplitterWidth"),
+            (Brush)FindResource("App.Border"));
+        _layout.Attach += AttachShown;
+        _layout.Report += Report;
+        _layout.Activated += OnPaneActivated;
+        _layout.PageChanged += OnPaneChanged;
+        _layout.SelectionChanged += OnSelectionChanged;
+        _layout.DrawCaptureLost += OnDrawCaptureLost;
+        _layout.EditorEscape += OnEditorEscape;
+        _layout.SessionChanged += OnPaneSessionChanged;
+        _layout.TabClosed += OnTabClosed;
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
@@ -315,18 +309,34 @@ public partial class SurfaceHostWindow : Window
 
     private void OnUnsplit(object sender, RoutedEventArgs e)
     {
-        _layout.CloseSplit();
+        var split = _layout.IsSplit;
+        foreach (var session in _layout.CloseSplit())
+        {
+            if (!_layout.HasTab(session))
+            {
+                CloseSession(session);
+            }
+        }
+
+        if (split)
+        {
+            BindSession();
+            FillNavigation();
+            SyncFocusedChrome();
+            ShowPropertyBar();
+        }
+
         _layout.FocusPage();
     }
 
     private void OnSplitVertical(object sender, RoutedEventArgs e)
     {
-        _layout.Split(vertical: true);
+        OpenSplit(vertical: true);
     }
 
     private void OnSplitHorizontal(object sender, RoutedEventArgs e)
     {
-        _layout.Split(vertical: false);
+        OpenSplit(vertical: false);
     }
 
     private void OnOneFullPage(object sender, RoutedEventArgs e)
@@ -428,6 +438,25 @@ public partial class SurfaceHostWindow : Window
     private void SyncFocusedChrome()
     {
         _chrome.SyncChrome();
+    }
+
+    private void OnPaneActivated(object? sender, EventArgs e)
+    {
+        var previous = _session;
+        if (!_layout.Focus(sender))
+        {
+            return;
+        }
+
+        BindSession();
+        if (!ReferenceEquals(previous, _session))
+        {
+            FillNavigation();
+        }
+
+        SyncFocusedChrome();
+        ShowPropertyBar();
+        _layout.FocusPage();
     }
 
     private void OnPaneChanged(object? sender, EventArgs e)
@@ -1361,7 +1390,14 @@ public partial class SurfaceHostWindow : Window
             Fault.Text = ex.Message;
         }
 
-        _layout.CloseSplit();
+        foreach (var session in _layout.CloseSplit())
+        {
+            if (!_layout.HasTab(session))
+            {
+                CloseSession(session);
+            }
+        }
+
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
@@ -1422,6 +1458,19 @@ public partial class SurfaceHostWindow : Window
     private void ShowFault(Exception exception)
     {
         Fault.Text = exception.Message;
+    }
+
+    private void OpenSplit(bool vertical)
+    {
+        if (!_layout.Split(vertical))
+        {
+            return;
+        }
+
+        BindSession();
+        SyncFocusedChrome();
+        ApplyInteraction();
+        _layout.FocusPage();
     }
 
     private void BindSession()

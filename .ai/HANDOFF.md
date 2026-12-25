@@ -1,7 +1,7 @@
-Success: StepPage exits to idle
-Files: src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: DocumentPaneLayout constructor shrinks
+Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- StepPage calls ExitToIdle before it shows the page.
-- Previous, next, and keyboard steps leave the active tool, commit any open editor, and clear the selection.
-- Changing the focused pane still updates the page field, label, and buttons; bookmarks and typed page numbers still show that page.
+- DocumentPaneLayout takes the grid, primary pane, persistence, documents, split ratio, and splitter appearance; it no longer takes host callbacks.
+- The host tells DocumentPaneLayout when the user opens the split, closes the split, or changes focus.
+- Opening the split still shows both panes; closing the split still hides the second pane and keeps the focused document; changing focus still updates the chrome; failures still appear in the existing fault boundary.

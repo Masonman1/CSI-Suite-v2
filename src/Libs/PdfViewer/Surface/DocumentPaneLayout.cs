@@ -14,23 +14,8 @@ internal sealed class DocumentPaneLayout : IDisposable
     private readonly Grid _grid;
     private readonly UIPersistence _persistence;
     private readonly DocumentSessions _documents;
-    private readonly Action<int, PageSurface> _attach;
-    private readonly Action<string> _report;
-    private readonly EventHandler _pageChanged;
-    private readonly EventHandler _selectionChanged;
-    private readonly EventHandler _drawCaptureLost;
-    private readonly EventHandler _editorEscape;
-    private readonly EventHandler _sessionChanged;
-    private readonly EventHandler<DocumentSession> _tabClosed;
-    private readonly Func<DocumentSession?> _session;
-    private readonly Action _bindSession;
-    private readonly Action _fillNavigation;
-    private readonly Action _syncChrome;
-    private readonly Action _showPropertyBar;
-    private readonly Action _applyInteraction;
-    private readonly Action<DocumentSession> _closeSession;
-    private readonly Func<double> _splitterSize;
-    private readonly Func<Brush> _splitterBrush;
+    private readonly double _splitterSize;
+    private readonly Brush _splitterBrush;
     private DocumentPane? _primary;
     private DocumentPane? _second;
     private DocumentPane? _focus;
@@ -46,71 +31,43 @@ internal sealed class DocumentPaneLayout : IDisposable
         UIPersistence persistence,
         DocumentSessions documents,
         double splitRatio,
-        Action<int, PageSurface> attach,
-        Action<string> report,
-        EventHandler pageChanged,
-        EventHandler selectionChanged,
-        EventHandler drawCaptureLost,
-        EventHandler editorEscape,
-        EventHandler sessionChanged,
-        EventHandler<DocumentSession> tabClosed,
-        Func<DocumentSession?> session,
-        Action bindSession,
-        Action fillNavigation,
-        Action syncChrome,
-        Action showPropertyBar,
-        Action applyInteraction,
-        Action<DocumentSession> closeSession,
-        Func<double> splitterSize,
-        Func<Brush> splitterBrush)
+        double splitterSize,
+        Brush splitterBrush)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(primaryRoot);
         ArgumentNullException.ThrowIfNull(primaryPage);
         ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(documents);
-        ArgumentNullException.ThrowIfNull(attach);
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(pageChanged);
-        ArgumentNullException.ThrowIfNull(selectionChanged);
-        ArgumentNullException.ThrowIfNull(drawCaptureLost);
-        ArgumentNullException.ThrowIfNull(editorEscape);
-        ArgumentNullException.ThrowIfNull(sessionChanged);
-        ArgumentNullException.ThrowIfNull(tabClosed);
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(bindSession);
-        ArgumentNullException.ThrowIfNull(fillNavigation);
-        ArgumentNullException.ThrowIfNull(syncChrome);
-        ArgumentNullException.ThrowIfNull(showPropertyBar);
-        ArgumentNullException.ThrowIfNull(applyInteraction);
-        ArgumentNullException.ThrowIfNull(closeSession);
-        ArgumentNullException.ThrowIfNull(splitterSize);
         ArgumentNullException.ThrowIfNull(splitterBrush);
         _grid = grid;
         _persistence = persistence;
         _documents = documents;
         _splitRatio = splitRatio;
-        _attach = attach;
-        _report = report;
-        _pageChanged = pageChanged;
-        _selectionChanged = selectionChanged;
-        _drawCaptureLost = drawCaptureLost;
-        _editorEscape = editorEscape;
-        _sessionChanged = sessionChanged;
-        _tabClosed = tabClosed;
-        _session = session;
-        _bindSession = bindSession;
-        _fillNavigation = fillNavigation;
-        _syncChrome = syncChrome;
-        _showPropertyBar = showPropertyBar;
-        _applyInteraction = applyInteraction;
-        _closeSession = closeSession;
         _splitterSize = splitterSize;
         _splitterBrush = splitterBrush;
         _primary = new DocumentPane(primaryRoot, primaryPage, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Primary));
         Wire(_primary);
         _focus = _primary;
     }
+
+    internal event Action<int, PageSurface>? Attach;
+
+    internal event Action<string>? Report;
+
+    internal event EventHandler? Activated;
+
+    internal event EventHandler? PageChanged;
+
+    internal event EventHandler? SelectionChanged;
+
+    internal event EventHandler? DrawCaptureLost;
+
+    internal event EventHandler? EditorEscape;
+
+    internal event EventHandler? SessionChanged;
+
+    internal event EventHandler<DocumentSession>? TabClosed;
 
     internal Task SecondSave => _secondSave;
 
@@ -122,19 +79,20 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal bool IsEditing => _focus?.IsEditing == true;
 
+    internal bool IsSplit => _second is not null;
+
     internal void SetSplitRatio(double ratio)
     {
         _splitRatio = ratio;
     }
 
-    internal void Split(bool vertical)
+    internal bool Split(bool vertical)
     {
         if (_focus?.Session is not DocumentSession session || _focus is null || _primary is null)
         {
-            return;
+            return false;
         }
 
-        var created = _second is null;
         if (_second is null)
         {
             _second = CreatePane();
@@ -146,26 +104,17 @@ internal sealed class DocumentPaneLayout : IDisposable
 
             _second.Show(session, _focus.Number, record: true);
             _focus = _second;
-            _bindSession();
-            _syncChrome();
         }
 
         LayoutSplit(vertical);
-        _applyInteraction();
-        if (created)
-        {
-            _second.FocusPage();
-            return;
-        }
-
-        _focus?.FocusPage();
+        return true;
     }
 
-    internal void CloseSplit()
+    internal IReadOnlyList<DocumentSession> CloseSplit()
     {
         if (_second is null || _primary is null)
         {
-            return;
+            return [];
         }
 
         Unwire(_second);
@@ -189,22 +138,12 @@ internal sealed class DocumentPaneLayout : IDisposable
         _grid.Children.Remove(_second.Root);
         DocumentSplitLayout.Hide(_grid, _primary.Root);
         _second = null;
-        foreach (var session in held)
-        {
-            if (!HasTab(session))
-            {
-                _closeSession(session);
-            }
-        }
-
         if (_focus != _primary)
         {
             _focus = _primary;
-            _bindSession();
-            _fillNavigation();
-            _syncChrome();
-            _showPropertyBar();
         }
+
+        return held;
     }
 
     internal double CurrentSplitRatio()
@@ -216,6 +155,32 @@ internal sealed class DocumentPaneLayout : IDisposable
     internal bool IsFocus(object? sender)
     {
         return ReferenceEquals(sender, _focus);
+    }
+
+    internal bool Focus(object? sender)
+    {
+        if (sender is not DocumentPane pane)
+        {
+            return false;
+        }
+
+        if (_primary != pane)
+        {
+            _primary?.CommitOpenEditor();
+        }
+
+        if (_second != pane)
+        {
+            _second?.CommitOpenEditor();
+        }
+
+        if (pane == _focus)
+        {
+            return false;
+        }
+
+        _focus = pane;
+        return true;
     }
 
     internal void ZoomIn()
@@ -482,61 +447,73 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void Wire(DocumentPane pane)
     {
-        pane.Attach = _attach;
-        pane.Report = _report;
+        pane.Attach = OnAttach;
+        pane.Report = OnReport;
         pane.Activated += OnPaneActivated;
-        pane.PageChanged += _pageChanged;
-        pane.SelectionChanged += _selectionChanged;
-        pane.DrawCaptureLost += _drawCaptureLost;
-        pane.EditorEscape += _editorEscape;
-        pane.SessionChanged += _sessionChanged;
-        pane.TabClosed += _tabClosed;
+        pane.PageChanged += OnPageChanged;
+        pane.SelectionChanged += OnSelectionChanged;
+        pane.DrawCaptureLost += OnDrawCaptureLost;
+        pane.EditorEscape += OnEditorEscape;
+        pane.SessionChanged += OnSessionChanged;
+        pane.TabClosed += OnTabClosed;
     }
 
     private void Unwire(DocumentPane pane)
     {
+        pane.Attach = null;
+        pane.Report = null;
         pane.Activated -= OnPaneActivated;
-        pane.PageChanged -= _pageChanged;
-        pane.SelectionChanged -= _selectionChanged;
-        pane.DrawCaptureLost -= _drawCaptureLost;
-        pane.EditorEscape -= _editorEscape;
-        pane.SessionChanged -= _sessionChanged;
-        pane.TabClosed -= _tabClosed;
+        pane.PageChanged -= OnPageChanged;
+        pane.SelectionChanged -= OnSelectionChanged;
+        pane.DrawCaptureLost -= OnDrawCaptureLost;
+        pane.EditorEscape -= OnEditorEscape;
+        pane.SessionChanged -= OnSessionChanged;
+        pane.TabClosed -= OnTabClosed;
+    }
+
+    private void OnAttach(int page, PageSurface surface)
+    {
+        Attach?.Invoke(page, surface);
+    }
+
+    private void OnReport(string message)
+    {
+        Report?.Invoke(message);
     }
 
     private void OnPaneActivated(object? sender, EventArgs e)
     {
-        if (sender is not DocumentPane pane)
-        {
-            return;
-        }
+        Activated?.Invoke(sender, e);
+    }
 
-        if (_primary != pane)
-        {
-            _primary?.CommitOpenEditor();
-        }
+    private void OnPageChanged(object? sender, EventArgs e)
+    {
+        PageChanged?.Invoke(sender, e);
+    }
 
-        if (_second != pane)
-        {
-            _second?.CommitOpenEditor();
-        }
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        SelectionChanged?.Invoke(sender, e);
+    }
 
-        if (pane == _focus)
-        {
-            return;
-        }
+    private void OnDrawCaptureLost(object? sender, EventArgs e)
+    {
+        DrawCaptureLost?.Invoke(sender, e);
+    }
 
-        var previous = _session();
-        _focus = pane;
-        _bindSession();
-        if (!ReferenceEquals(previous, _session()))
-        {
-            _fillNavigation();
-        }
+    private void OnEditorEscape(object? sender, EventArgs e)
+    {
+        EditorEscape?.Invoke(sender, e);
+    }
 
-        _syncChrome();
-        _showPropertyBar();
-        pane.FocusPage();
+    private void OnSessionChanged(object? sender, EventArgs e)
+    {
+        SessionChanged?.Invoke(sender, e);
+    }
+
+    private void OnTabClosed(object? sender, DocumentSession session)
+    {
+        TabClosed?.Invoke(sender, session);
     }
 
     private void LayoutSplit(bool vertical)
@@ -558,8 +535,8 @@ internal sealed class DocumentPaneLayout : IDisposable
             _second.Root,
             vertical,
             _splitRatio,
-            _splitterSize(),
-            _splitterBrush());
+            _splitterSize,
+            _splitterBrush);
         if (DocumentSplitLayout.Find(_grid) is GridSplitter splitter)
         {
             splitter.DragCompleted -= OnSplitSplitterDragCompleted;
@@ -591,7 +568,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            _report(ex.Message);
+            Report?.Invoke(ex.Message);
         }
     }
 
