@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
@@ -595,6 +596,67 @@ public sealed class DocumentViewTests
                 Assert.Equal(otherZoom, right.Page.Zoom());
                 Assert.Equal(otherCenter.X, right.Page.Center().X, 3);
                 Assert.Equal(otherCenter.Y, right.Page.Center().Y, 3);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Overlapping_renders_do_not_complete_each_others_signals()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var pane = LaidOutPane();
+            var begin = typeof(DocumentPane).GetMethod("BeginRender", BindingFlags.Instance | BindingFlags.NonPublic);
+            var end = typeof(DocumentPane).GetMethod("EndRender", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(begin);
+            Assert.NotNull(end);
+            var first = ((CancellationToken Token, TaskCompletionSource Signal))begin.Invoke(pane, null)!;
+            var second = ((CancellationToken Token, TaskCompletionSource Signal))begin.Invoke(pane, null)!;
+            Assert.True(first.Token.IsCancellationRequested);
+            Assert.False(second.Token.IsCancellationRequested);
+            Assert.False(first.Signal.Task.IsCompleted);
+            Assert.False(second.Signal.Task.IsCompleted);
+            end.Invoke(pane, [first.Signal]);
+            Assert.True(first.Signal.Task.IsCompleted);
+            Assert.False(second.Signal.Task.IsCompleted);
+            end.Invoke(pane, [second.Signal]);
+            Assert.True(second.Signal.Task.IsCompleted);
+        });
+    }
+
+    [Fact]
+    public void Overlapping_shows_keep_the_later_page_and_its_hold()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(2, pane.Number);
+                Assert.True(session.Pages[2].IsRendered);
+                pane.FitWidth(session);
+                var width = session.PageSize(2).Width;
+                Assert.Equal(pane.Page.RenderSize.Width, width * pane.Page.Zoom(), 3);
+                var given = Position.SinglePage(2, 1.25, pane.View.Center, pane.View.Position.HorizontalOffset);
+                pane.SetPosition(given);
+                Assert.Equal(given, pane.View.Position);
             });
         }
         finally

@@ -15,7 +15,6 @@ internal sealed class DocumentPane
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private Task _renderWork = Task.CompletedTask;
-    private TaskCompletionSource? _renderDone;
     private Task _persist = Task.CompletedTask;
     private readonly HashSet<int> _held = [];
     private bool _quiet;
@@ -685,7 +684,7 @@ internal sealed class DocumentPane
 
     private async Task RenderVisibleClipsAsync(DocumentSession session)
     {
-        var token = BeginRender();
+        var render = BeginRender();
         try
         {
             IReadOnlyList<PageClip> clips = [];
@@ -697,13 +696,13 @@ internal sealed class DocumentPane
             var dpi = ClipDpi(Continuous.Zoom);
             foreach (var clip in clips)
             {
-                if (token.IsCancellationRequested)
+                if (render.Token.IsCancellationRequested)
                 {
                     return;
                 }
 
-                var image = await session.EnsureClipAsync(clip.Page, clip.Bounds, dpi, token).ConfigureAwait(true);
-                if (token.IsCancellationRequested)
+                var image = await session.EnsureClipAsync(clip.Page, clip.Bounds, dpi, render.Token).ConfigureAwait(true);
+                if (render.Token.IsCancellationRequested)
                 {
                     return;
                 }
@@ -717,7 +716,7 @@ internal sealed class DocumentPane
         }
         finally
         {
-            EndRender();
+            EndRender(render.Signal);
         }
     }
 
@@ -1021,20 +1020,20 @@ internal sealed class DocumentPane
         PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private CancellationToken BeginRender()
+    private (CancellationToken Token, TaskCompletionSource Signal) BeginRender()
     {
         CancelRender();
         var cancel = new CancellationTokenSource();
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _render = cancel;
-        _renderDone = done;
-        _renderWork = done.Task;
-        return cancel.Token;
+        _renderWork = signal.Task;
+        return (cancel.Token, signal);
     }
 
-    private void EndRender()
+    private void EndRender(TaskCompletionSource signal)
     {
-        _renderDone?.TrySetResult();
+        ArgumentNullException.ThrowIfNull(signal);
+        signal.TrySetResult();
     }
 
     private void Hold(int page)

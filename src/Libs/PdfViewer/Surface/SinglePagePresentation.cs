@@ -20,8 +20,8 @@ internal sealed class SinglePagePresentation
     private readonly Action<int, PageSurface> _attach;
     private readonly Action<DocumentSession, Position?> _applyView;
     private readonly Func<int, double> _pageWidth;
-    private readonly Func<CancellationToken> _beginRender;
-    private readonly Action _endRender;
+    private readonly Func<(CancellationToken Token, TaskCompletionSource Signal)> _beginRender;
+    private readonly Action<TaskCompletionSource> _endRender;
 
     public SinglePagePresentation(
         SurfacePageView page,
@@ -40,8 +40,8 @@ internal sealed class SinglePagePresentation
         Action<int, PageSurface> attach,
         Action<DocumentSession, Position?> applyView,
         Func<int, double> pageWidth,
-        Func<CancellationToken> beginRender,
-        Action endRender)
+        Func<(CancellationToken Token, TaskCompletionSource Signal)> beginRender,
+        Action<TaskCompletionSource> endRender)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(root);
@@ -187,14 +187,14 @@ internal sealed class SinglePagePresentation
         Show(surface);
         _setRecord(record);
         PageChanged?.Invoke(this, EventArgs.Empty);
-        var token = _beginRender();
+        var render = _beginRender();
         try
         {
-            await FinishShowAsync(session, page, surface, token, historical).ConfigureAwait(true);
+            await FinishShowAsync(session, page, surface, render.Token, historical).ConfigureAwait(true);
         }
         finally
         {
-            _endRender();
+            _endRender(render.Signal);
         }
     }
 
