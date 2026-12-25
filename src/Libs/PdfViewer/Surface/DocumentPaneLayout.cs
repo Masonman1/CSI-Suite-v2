@@ -253,7 +253,7 @@ internal sealed class DocumentPaneLayout : IDisposable
             _focus.SetMode(session, DocumentViewMode.SinglePage);
         }
 
-        _focus.Single.ShowFitted(session);
+        _focus.ShowFitted(session);
         _focus.FocusPage();
     }
 

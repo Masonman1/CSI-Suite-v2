@@ -197,7 +197,7 @@ public sealed class DocumentViewTests
                 pane.Page.Move(new Point(28, 26));
                 pane.Page.Release(new Point(28, 26));
                 Assert.True(pane.View.TryGet(1, out var saved));
-                pane.Single.ShowFitted(session);
+                pane.ShowFitted(session);
                 AssertFitted(pane, session, 1);
                 Assert.True(pane.View.TryGet(1, out var fitted));
                 Assert.NotEqual(saved, fitted);
