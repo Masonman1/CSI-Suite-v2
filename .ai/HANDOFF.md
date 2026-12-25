@@ -1,7 +1,7 @@
-Success: SinglePagePresentation constructor shrinks
-Files: src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: Present moves back into SinglePagePresentation
+Files: src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/SinglePageStateEventArgs.cs, src/Libs/PdfViewer/Surface/SinglePageRenderEventArgs.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- SinglePagePresentation takes the page and root; it no longer takes pane callbacks.
-- The pane tells SinglePagePresentation when to show a page, hide the surface, or fit.
+- Present, including the render, fragment load, tool attach, view apply, and history push, lives in SinglePagePresentation.
+- The pane tells SinglePagePresentation to show a page; the presentation raises events for holds, bind, position, and render cancellation.
 - Showing a page still presents that page; fit still sizes the surface; leaving single-page still hides; position still comes from SetPosition; holds and render cancellation stay on the pane.

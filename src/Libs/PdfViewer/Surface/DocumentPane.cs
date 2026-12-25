@@ -32,6 +32,17 @@ internal sealed class DocumentPane
         Root = root;
         Continuous = new ContinuousPresentation();
         Single = new SinglePagePresentation(page, root);
+        Single.Reading += OnSingleReading;
+        Single.Leaving += OnSingleLeaving;
+        Single.Binding += OnSingleBinding;
+        Single.Positioning += OnSinglePositioning;
+        Single.Holding += OnSingleHolding;
+        Single.PageChanged += OnSinglePageChanged;
+        Single.Rendering += OnSingleRendering;
+        Single.Rendered += OnSingleRendered;
+        Single.Attaching += OnSingleAttaching;
+        Single.ViewApplying += OnSingleViewApplying;
+        Single.Recorded += OnSingleRecorded;
         _persistence = persistence;
         Strip = new DocumentTabStrip();
         Place(root, page, Strip.Control);
@@ -272,7 +283,7 @@ internal sealed class DocumentPane
 
         if (_hydrated.Contains(session))
         {
-            Ready = Present(session, page, record);
+            Ready = Single.Present(session, page, record);
         }
         else
         {
@@ -498,7 +509,7 @@ internal sealed class DocumentPane
 
         if (saved.Page >= 1 && saved.Page <= session.PageCount && saved.TryGet(saved.Page, out var state))
         {
-            await Present(
+            await Single.Present(
                 session,
                 state.Page,
                 record: false,
@@ -511,7 +522,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        await Present(session, 1, record: true).ConfigureAwait(true);
+        await Single.Present(session, 1, record: true).ConfigureAwait(true);
         await Root.Dispatcher.InvokeAsync(() =>
         {
             Strip.Activate(session);
@@ -534,75 +545,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        await Present(session, page, record).ConfigureAwait(true);
-    }
-
-    private async Task Present(DocumentSession session, int page, bool record, Position? historical = null)
-    {
-        if (!Page.Dispatcher.CheckAccess())
-        {
-            await Page.Dispatcher.InvokeAsync(() => Present(session, page, record, historical)).Task.Unwrap().ConfigureAwait(true);
-            return;
-        }
-
-        var outgoingSession = _session;
-        var outgoingPage = _view.Page;
-        var switching = !ReferenceEquals(outgoingSession, session) || outgoingPage != page || !_held.Contains(page);
-        if (switching && outgoingSession is not null)
-        {
-            DropHeld();
-        }
-
-        Bind(session);
-        SetPosition(historical ?? Single.FromCenter(page, _view.Zoom, _view.Center, PageWidth(page)));
-        if (switching)
-        {
-            Hold(page);
-        }
-
-        var surface = session.Page(page);
-        Single.Show(surface);
-        _record = record;
-        PageChanged?.Invoke(this, EventArgs.Empty);
-        var render = BeginRender();
-        try
-        {
-            await session.EnsureRenderedAsync(page, render.Token).ConfigureAwait(true);
-            if (render.Token.IsCancellationRequested || _view.Page != page)
-            {
-                return;
-            }
-
-            IReadOnlyList<PageFragment>? fragments = null;
-            if (_text || HasHighlight(surface))
-            {
-                fragments = await session.FragmentsAsync(page);
-            }
-
-            await Page.Dispatcher.InvokeAsync(() =>
-            {
-                if (render.Token.IsCancellationRequested || _view.Page != page)
-                {
-                    return;
-                }
-
-                if (fragments is not null)
-                {
-                    Page.SetFragments(fragments);
-                }
-
-                Attach?.Invoke(page, surface);
-                ApplyView(session, historical);
-                if (_record)
-                {
-                    History.Push(Read());
-                }
-            }).Task.ConfigureAwait(true);
-        }
-        finally
-        {
-            EndRender(render.Signal);
-        }
+        await Single.Present(session, page, record).ConfigureAwait(true);
     }
 
     private async Task EnterContinuousAsync(DocumentSession session)
@@ -689,7 +632,7 @@ internal sealed class DocumentPane
         {
             ShowSinglePageSurface();
             var page = position?.Page ?? (_view.Page >= 1 ? _view.Page : 1);
-            Ready = Present(session, page, record: false, position);
+            Ready = Single.Present(session, page, record: false, position);
             if (position is { } converted)
             {
                 _view.Write(new PageViewState(converted.Page, converted.Zoom, converted.Center));
@@ -1014,7 +957,7 @@ internal sealed class DocumentPane
             }
         }
 
-        await Present(session, state.Page, record: false, state).ConfigureAwait(true);
+        await Single.Present(session, state.Page, record: false, state).ConfigureAwait(true);
     }
 
     private void OnViewChanged(object? sender, EventArgs e)
@@ -1105,6 +1048,69 @@ internal sealed class DocumentPane
     {
         _session = session;
         _view = session is null ? new DocumentViewState() : StateFor(session);
+    }
+
+    private void OnSingleReading(object? sender, SinglePageStateEventArgs e)
+    {
+        e.Session = _session;
+        e.CurrentPage = _view.Page;
+        e.Held = _held.Contains(e.Page);
+        e.Zoom = _view.Zoom;
+        e.Center = _view.Center;
+        e.PageWidth = PageWidth(e.Page);
+        e.Text = _text;
+    }
+
+    private void OnSingleLeaving(object? sender, EventArgs e)
+    {
+        DropHeld();
+    }
+
+    private void OnSingleBinding(object? sender, DocumentSession session)
+    {
+        Bind(session);
+    }
+
+    private void OnSinglePositioning(object? sender, Position position)
+    {
+        SetPosition(position);
+    }
+
+    private void OnSingleHolding(object? sender, int page)
+    {
+        Hold(page);
+    }
+
+    private void OnSinglePageChanged(object? sender, EventArgs e)
+    {
+        PageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSingleRendering(object? sender, SinglePageRenderEventArgs e)
+    {
+        var render = BeginRender();
+        e.Token = render.Token;
+        e.Signal = render.Signal;
+    }
+
+    private void OnSingleRendered(object? sender, SinglePageRenderEventArgs e)
+    {
+        EndRender(e.Signal!);
+    }
+
+    private void OnSingleAttaching(int page, PageSurface surface)
+    {
+        Attach?.Invoke(page, surface);
+    }
+
+    private void OnSingleViewApplying(DocumentSession session, Position? historical)
+    {
+        ApplyView(session, historical);
+    }
+
+    private void OnSingleRecorded(object? sender, EventArgs e)
+    {
+        History.Push(Read());
     }
 
     private (CancellationToken Token, TaskCompletionSource Signal) BeginRender()
@@ -1317,19 +1323,6 @@ internal sealed class DocumentPane
         _session.Drop(page);
         _session.Abandon(page);
         _held.Remove(page);
-    }
-
-    private static bool HasHighlight(PageSurface surface)
-    {
-        foreach (var item in surface.Layer.Items)
-        {
-            if (item is HighlightMarkup)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static void Place(Grid root, SurfacePageView page, TabControl tabs)
