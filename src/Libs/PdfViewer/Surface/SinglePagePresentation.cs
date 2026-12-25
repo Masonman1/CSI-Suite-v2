@@ -5,20 +5,89 @@ namespace PdfViewer;
 
 internal sealed class SinglePagePresentation
 {
-    private readonly DocumentPane _pane;
     private readonly Grid _root;
+    private readonly Func<DocumentViewState> _view;
+    private readonly Func<DocumentSession?> _session;
+    private readonly Func<int, bool> _held;
+    private readonly Action<DocumentSession?> _bind;
+    private readonly Action<Position> _setPosition;
+    private readonly Func<Position> _read;
+    private readonly Action<PageViewState> _write;
+    private readonly Action<Position> _pushHistory;
+    private readonly Action<bool> _setRecord;
+    private readonly Func<bool> _record;
+    private readonly Func<bool> _textTool;
+    private readonly Action<int, PageSurface> _attach;
+    private readonly Action<DocumentSession, Position?> _applyView;
+    private readonly Func<int, double> _pageWidth;
+    private readonly Func<CancellationToken> _beginRender;
+    private readonly Action _endRender;
 
-    public SinglePagePresentation(DocumentPane pane, SurfacePageView page, Grid root)
+    public SinglePagePresentation(
+        SurfacePageView page,
+        Grid root,
+        Func<DocumentViewState> view,
+        Func<DocumentSession?> session,
+        Func<int, bool> held,
+        Action<DocumentSession?> bind,
+        Action<Position> setPosition,
+        Func<Position> read,
+        Action<PageViewState> write,
+        Action<Position> pushHistory,
+        Action<bool> setRecord,
+        Func<bool> record,
+        Func<bool> textTool,
+        Action<int, PageSurface> attach,
+        Action<DocumentSession, Position?> applyView,
+        Func<int, double> pageWidth,
+        Func<CancellationToken> beginRender,
+        Action endRender)
     {
-        ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(root);
-        _pane = pane;
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(held);
+        ArgumentNullException.ThrowIfNull(bind);
+        ArgumentNullException.ThrowIfNull(setPosition);
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(pushHistory);
+        ArgumentNullException.ThrowIfNull(setRecord);
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(textTool);
+        ArgumentNullException.ThrowIfNull(attach);
+        ArgumentNullException.ThrowIfNull(applyView);
+        ArgumentNullException.ThrowIfNull(pageWidth);
+        ArgumentNullException.ThrowIfNull(beginRender);
+        ArgumentNullException.ThrowIfNull(endRender);
         Page = page;
         _root = root;
+        _view = view;
+        _session = session;
+        _held = held;
+        _bind = bind;
+        _setPosition = setPosition;
+        _read = read;
+        _write = write;
+        _pushHistory = pushHistory;
+        _setRecord = setRecord;
+        _record = record;
+        _textTool = textTool;
+        _attach = attach;
+        _applyView = applyView;
+        _pageWidth = pageWidth;
+        _beginRender = beginRender;
+        _endRender = endRender;
     }
 
     public SurfacePageView Page { get; }
+
+    public event EventHandler? Leaving;
+
+    public event EventHandler<int>? Holding;
+
+    public event EventHandler? PageChanged;
 
     public void Reveal()
     {
@@ -50,35 +119,35 @@ internal sealed class SinglePagePresentation
     public void ShowFitted(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (_pane.View.Page < 1)
+        if (_view().Page < 1)
         {
             return;
         }
 
-        _pane.Bind(session);
+        _bind(session);
         var view = Page.RenderSize;
         if (view.Width <= 0 || view.Height <= 0)
         {
             view = _root.RenderSize;
         }
 
-        var size = session.PageSize(_pane.View.Page);
+        var size = session.PageSize(_view().Page);
         var zoom = FitZoom(view, size, FitStyle.Both);
         if (zoom <= 0)
         {
             return;
         }
 
-        var position = FromCenter(_pane.View.Page, zoom, new Point(size.Width / 2, size.Height / 2));
-        _pane.SetPosition(position);
-        _pane.View.Write(new PageViewState(_pane.View.Position.Page, _pane.View.Position.Zoom, _pane.View.Position.Center));
-        _pane.History.Push(_pane.Read());
+        var position = FromCenter(_view().Page, zoom, new Point(size.Width / 2, size.Height / 2));
+        _setPosition(position);
+        _write(new PageViewState(_view().Position.Page, _view().Position.Zoom, _view().Position.Center));
+        _pushHistory(_read());
     }
 
     public void FitWidth(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var size = session.PageSize(_pane.View.Page);
+        var size = session.PageSize(_view().Page);
         var view = Page.RenderSize;
         var zoom = FitZoom(view, size, FitStyle.Width);
         if (zoom <= 0)
@@ -86,9 +155,9 @@ internal sealed class SinglePagePresentation
             return;
         }
 
-        _pane.SetPosition(FromCenter(_pane.View.Page, zoom, new Point(view.Width / (2 * zoom), view.Height / (2 * zoom))));
-        _pane.View.Write(new PageViewState(_pane.View.Page, zoom, Page.Center()));
-        _pane.History.Push(_pane.Read());
+        _setPosition(FromCenter(_view().Page, zoom, new Point(view.Width / (2 * zoom), view.Height / (2 * zoom))));
+        _write(new PageViewState(_view().Page, zoom, Page.Center()));
+        _pushHistory(_read());
     }
 
     public async Task Present(DocumentSession session, int page, bool record, Position? historical = null)
@@ -99,38 +168,33 @@ internal sealed class SinglePagePresentation
             return;
         }
 
-        var outgoingSession = _pane.Session;
-        var outgoingPage = _pane.View.Page;
-        var switching = !ReferenceEquals(outgoingSession, session) || outgoingPage != page || !_pane.Held.Contains(page);
+        var outgoingSession = _session();
+        var outgoingPage = _view().Page;
+        var switching = !ReferenceEquals(outgoingSession, session) || outgoingPage != page || !_held(page);
         if (switching && outgoingSession is not null)
         {
-            _pane.DropHeld();
+            Leaving?.Invoke(this, EventArgs.Empty);
         }
 
-        _pane.Bind(session);
-        _pane.SetPosition(historical ?? FromCenter(page, _pane.View.Zoom, _pane.View.Center));
+        _bind(session);
+        _setPosition(historical ?? FromCenter(page, _view().Zoom, _view().Center));
         if (switching)
         {
-            session.Hold(page);
-            _pane.Held.Add(page);
+            Holding?.Invoke(this, page);
         }
 
         var surface = session.Page(page);
         Show(surface);
-        _pane.Record = record;
-        _pane.RaisePageChanged();
-        _pane.CancelRender();
-        var cancel = new CancellationTokenSource();
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pane.Render = cancel;
-        _pane.RenderWork = done.Task;
+        _setRecord(record);
+        PageChanged?.Invoke(this, EventArgs.Empty);
+        var token = _beginRender();
         try
         {
-            await FinishShowAsync(session, page, surface, cancel.Token, historical).ConfigureAwait(true);
+            await FinishShowAsync(session, page, surface, token, historical).ConfigureAwait(true);
         }
         finally
         {
-            done.TrySetResult();
+            _endRender();
         }
     }
 
@@ -146,7 +210,7 @@ internal sealed class SinglePagePresentation
 
     public double LocalHorizontal(double centerX, int page, double zoom, double viewportWidth)
     {
-        var pageWidth = _pane.PageWidth(page);
+        var pageWidth = _pageWidth(page);
         if (pageWidth <= 0 || viewportWidth <= 0)
         {
             return centerX;
@@ -190,20 +254,20 @@ internal sealed class SinglePagePresentation
     private async Task FinishShowAsync(DocumentSession session, int page, PageSurface surface, CancellationToken cancellationToken, Position? historical)
     {
         await session.EnsureRenderedAsync(page, cancellationToken);
-        if (cancellationToken.IsCancellationRequested || _pane.View.Page != page)
+        if (cancellationToken.IsCancellationRequested || _view().Page != page)
         {
             return;
         }
 
         IReadOnlyList<PageFragment>? fragments = null;
-        if (_pane.TextTool || HasHighlight(surface))
+        if (_textTool() || HasHighlight(surface))
         {
             fragments = await session.FragmentsAsync(page);
         }
 
         await Page.Dispatcher.InvokeAsync(() =>
         {
-            if (cancellationToken.IsCancellationRequested || _pane.View.Page != page)
+            if (cancellationToken.IsCancellationRequested || _view().Page != page)
             {
                 return;
             }
@@ -213,11 +277,11 @@ internal sealed class SinglePagePresentation
                 Page.SetFragments(fragments);
             }
 
-            _pane.Attach?.Invoke(page, surface);
-            _pane.ApplyView(session, historical);
-            if (_pane.Record)
+            _attach(page, surface);
+            _applyView(session, historical);
+            if (_record())
             {
-                _pane.History.Push(_pane.Read());
+                _pushHistory(_read());
             }
 
         }).Task.ConfigureAwait(true);
@@ -225,7 +289,7 @@ internal sealed class SinglePagePresentation
 
     private double PlaceCenterX(Position position)
     {
-        var pageWidth = _pane.PageWidth(position.Page);
+        var pageWidth = _pageWidth(position.Page);
         var viewportWidth = ViewportWidth();
         if (pageWidth <= 0 || viewportWidth <= 0)
         {

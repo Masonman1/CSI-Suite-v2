@@ -15,6 +15,7 @@ internal sealed class DocumentPane
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private Task _renderWork = Task.CompletedTask;
+    private TaskCompletionSource? _renderDone;
     private Task _persist = Task.CompletedTask;
     private readonly HashSet<int> _held = [];
     private bool _quiet;
@@ -34,7 +35,28 @@ internal sealed class DocumentPane
         ArgumentException.ThrowIfNullOrEmpty(key);
         Root = root;
         Continuous = new ContinuousPresentation();
-        Single = new SinglePagePresentation(this, page, root);
+        Single = new SinglePagePresentation(
+            page,
+            root,
+            () => _view,
+            () => _session,
+            pageNumber => _held.Contains(pageNumber),
+            Bind,
+            SetPosition,
+            Read,
+            state => _view.Write(state),
+            position => History.Push(position),
+            record => _record = record,
+            () => _record,
+            () => _text,
+            (pageNumber, surface) => Attach?.Invoke(pageNumber, surface),
+            ApplyView,
+            PageWidth,
+            BeginRender,
+            EndRender);
+        Single.Leaving += OnSingleLeaving;
+        Single.Holding += OnSingleHolding;
+        Single.PageChanged += OnSinglePageChanged;
         _store = store;
         _key = key;
         Strip = new DocumentTabStrip();
@@ -663,19 +685,14 @@ internal sealed class DocumentPane
 
     private async Task RenderVisibleClipsAsync(DocumentSession session)
     {
-        CancelRender();
-        var cancel = new CancellationTokenSource();
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _render = cancel;
-        _renderWork = done.Task;
-        var token = cancel.Token;
+        var token = BeginRender();
         try
         {
             IReadOnlyList<PageClip> clips = [];
             await Root.Dispatcher.InvokeAsync(() =>
             {
                 clips = Continuous.VisibleClips();
-                HoldVisible(session, clips);
+                HoldVisible(clips);
             }).Task.ConfigureAwait(true);
             var dpi = ClipDpi(Continuous.Zoom);
             foreach (var clip in clips)
@@ -700,11 +717,11 @@ internal sealed class DocumentPane
         }
         finally
         {
-            done.TrySetResult();
+            EndRender();
         }
     }
 
-    private void HoldVisible(DocumentSession session, IReadOnlyList<PageClip> clips)
+    private void HoldVisible(IReadOnlyList<PageClip> clips)
     {
         var next = new HashSet<int>();
         foreach (var clip in clips)
@@ -722,10 +739,7 @@ internal sealed class DocumentPane
 
         foreach (var page in next)
         {
-            if (_held.Add(page))
-            {
-                session.Hold(page);
-            }
+            Hold(page);
         }
     }
 
@@ -802,7 +816,7 @@ internal sealed class DocumentPane
         return Position.SinglePage(page, zoom, new Point(centerX, centerY), current.HorizontalOffset);
     }
 
-    internal double PageWidth(int page)
+    private double PageWidth(int page)
     {
         if (_session is null || !_session.TryPageSize(page, out var size))
         {
@@ -986,37 +1000,54 @@ internal sealed class DocumentPane
         History.Push(Read());
     }
 
-    internal HashSet<int> Held => _held;
-
-    internal bool Record
+    private void Bind(DocumentSession? session)
     {
-        get => _record;
-        set => _record = value;
+        _session = session;
+        _view = session is null ? new DocumentViewState() : StateFor(session);
     }
 
-    internal bool TextTool => _text;
-
-    internal CancellationTokenSource? Render
+    private void OnSingleLeaving(object? sender, EventArgs e)
     {
-        get => _render;
-        set => _render = value;
+        DropHeld();
     }
 
-    internal Task RenderWork
+    private void OnSingleHolding(object? sender, int page)
     {
-        get => _renderWork;
-        set => _renderWork = value;
+        Hold(page);
     }
 
-    internal void RaisePageChanged()
+    private void OnSinglePageChanged(object? sender, EventArgs e)
     {
         PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void Bind(DocumentSession? session)
+    private CancellationToken BeginRender()
     {
-        _session = session;
-        _view = session is null ? new DocumentViewState() : StateFor(session);
+        CancelRender();
+        var cancel = new CancellationTokenSource();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _render = cancel;
+        _renderDone = done;
+        _renderWork = done.Task;
+        return cancel.Token;
+    }
+
+    private void EndRender()
+    {
+        _renderDone?.TrySetResult();
+    }
+
+    private void Hold(int page)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (_held.Add(page))
+        {
+            _session.Hold(page);
+        }
     }
 
     private DocumentViewState StateFor(DocumentSession session)
@@ -1179,7 +1210,7 @@ internal sealed class DocumentPane
         await Page.Dispatcher.InvokeAsync(() => Page.SetFragments(pageFragments)).Task.ConfigureAwait(true);
     }
 
-    internal void CancelRender()
+    private void CancelRender()
     {
         if (_render is null)
         {
@@ -1193,7 +1224,7 @@ internal sealed class DocumentPane
         CancellationTokenDispose.After(work, cancel);
     }
 
-    internal void DropHeld()
+    private void DropHeld()
     {
         if (_session is null)
         {
