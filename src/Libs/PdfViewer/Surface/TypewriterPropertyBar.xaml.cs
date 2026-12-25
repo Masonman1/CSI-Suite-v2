@@ -9,11 +9,11 @@ public partial class TypewriterPropertyBar : UserControl
 {
     private readonly Brush _solidBorder;
     private Action? _colorClicked;
-    private Func<Task>? _fontSizeLostFocus;
-    private Func<Task>? _boldClicked;
-    private Func<Task>? _italicClicked;
-    private Func<Task>? _underlineClicked;
-    private Func<HorizontalAlignment?, Task>? _alignClicked;
+    private Action? _fontSizeLostFocus;
+    private Action? _boldClicked;
+    private Action? _italicClicked;
+    private Action? _underlineClicked;
+    private Action<HorizontalAlignment?>? _alignClicked;
 
     public TypewriterPropertyBar()
     {
@@ -27,11 +27,11 @@ public partial class TypewriterPropertyBar : UserControl
 
     internal void Attach(
         Action colorClicked,
-        Func<Task> fontSizeLostFocus,
-        Func<Task> boldClicked,
-        Func<Task> italicClicked,
-        Func<Task> underlineClicked,
-        Func<HorizontalAlignment?, Task> alignClicked)
+        Action fontSizeLostFocus,
+        Action boldClicked,
+        Action italicClicked,
+        Action underlineClicked,
+        Action<HorizontalAlignment?> alignClicked)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(fontSizeLostFocus);
@@ -61,7 +61,7 @@ public partial class TypewriterPropertyBar : UserControl
         FontSizeBox.Text = InvariantNumber.Text(fontSize);
     }
 
-    internal void OpenColor(Color current, Func<Color, Task> picked)
+    internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _solidBorder, current, picked);
     }
@@ -76,39 +76,27 @@ public partial class TypewriterPropertyBar : UserControl
         _colorClicked?.Invoke();
     }
 
-    private async void OnFontSize(object sender, RoutedEventArgs e)
+    private void OnFontSize(object sender, RoutedEventArgs e)
     {
-        if (_fontSizeLostFocus is not null)
-        {
-            await _fontSizeLostFocus();
-        }
+        _fontSizeLostFocus?.Invoke();
     }
 
-    private async void OnBold(object sender, RoutedEventArgs e)
+    private void OnBold(object sender, RoutedEventArgs e)
     {
-        if (_boldClicked is not null)
-        {
-            await _boldClicked();
-        }
+        _boldClicked?.Invoke();
     }
 
-    private async void OnItalic(object sender, RoutedEventArgs e)
+    private void OnItalic(object sender, RoutedEventArgs e)
     {
-        if (_italicClicked is not null)
-        {
-            await _italicClicked();
-        }
+        _italicClicked?.Invoke();
     }
 
-    private async void OnUnderline(object sender, RoutedEventArgs e)
+    private void OnUnderline(object sender, RoutedEventArgs e)
     {
-        if (_underlineClicked is not null)
-        {
-            await _underlineClicked();
-        }
+        _underlineClicked?.Invoke();
     }
 
-    private async void OnAlign(object sender, RoutedEventArgs e)
+    private void OnAlign(object sender, RoutedEventArgs e)
     {
         if (sender is not Button clicked)
         {
@@ -129,9 +117,6 @@ public partial class TypewriterPropertyBar : UserControl
             horizontal = HorizontalAlignment.Right;
         }
 
-        if (_alignClicked is not null)
-        {
-            await _alignClicked(horizontal);
-        }
+        _alignClicked?.Invoke(horizontal);
     }
 }

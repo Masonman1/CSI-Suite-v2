@@ -9,7 +9,7 @@ public partial class StrikePropertyBar : UserControl
 {
     private readonly Brush _strikeColorBorder;
     private Action? _strikeColorClicked;
-    private Func<Task>? _strikeThicknessLostFocus;
+    private Action? _strikeThicknessLostFocus;
 
     public StrikePropertyBar()
     {
@@ -21,7 +21,7 @@ public partial class StrikePropertyBar : UserControl
 
     internal string ThicknessText => ThicknessBox.Text;
 
-    internal void Attach(Action colorClicked, Func<Task> thicknessLostFocus)
+    internal void Attach(Action colorClicked, Action thicknessLostFocus)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(thicknessLostFocus);
@@ -37,7 +37,7 @@ public partial class StrikePropertyBar : UserControl
         ThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
-    internal void OpenColor(Color current, Func<Color, Task> picked)
+    internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _strikeColorBorder, current, picked);
     }
@@ -52,11 +52,8 @@ public partial class StrikePropertyBar : UserControl
         _strikeColorClicked?.Invoke();
     }
 
-    private async void OnStrikeThickness(object sender, RoutedEventArgs e)
+    private void OnStrikeThickness(object sender, RoutedEventArgs e)
     {
-        if (_strikeThicknessLostFocus is not null)
-        {
-            await _strikeThicknessLostFocus();
-        }
+        _strikeThicknessLostFocus?.Invoke();
     }
 }

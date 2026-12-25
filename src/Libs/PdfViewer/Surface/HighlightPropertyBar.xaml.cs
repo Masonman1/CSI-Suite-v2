@@ -9,7 +9,7 @@ public partial class HighlightPropertyBar : UserControl
 {
     private readonly Brush _highlightColorBorder;
     private Action? _highlightColorClicked;
-    private Func<Task>? _highlightOpacityLostFocus;
+    private Action? _highlightOpacityLostFocus;
 
     public HighlightPropertyBar()
     {
@@ -21,7 +21,7 @@ public partial class HighlightPropertyBar : UserControl
 
     internal string OpacityText => OpacityBox.Text;
 
-    internal void Attach(Action colorClicked, Func<Task> opacityLostFocus)
+    internal void Attach(Action colorClicked, Action opacityLostFocus)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(opacityLostFocus);
@@ -37,7 +37,7 @@ public partial class HighlightPropertyBar : UserControl
         OpacityBox.Text = InvariantNumber.Text(opacity);
     }
 
-    internal void OpenColor(Color current, Func<Color, Task> picked)
+    internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _highlightColorBorder, current, picked);
     }
@@ -52,11 +52,8 @@ public partial class HighlightPropertyBar : UserControl
         _highlightColorClicked?.Invoke();
     }
 
-    private async void OnHighlightOpacity(object sender, RoutedEventArgs e)
+    private void OnHighlightOpacity(object sender, RoutedEventArgs e)
     {
-        if (_highlightOpacityLostFocus is not null)
-        {
-            await _highlightOpacityLostFocus();
-        }
+        _highlightOpacityLostFocus?.Invoke();
     }
 }

@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
+using PdfViewer.Surface;
 using PdfViewer.Tests;
 using Xunit;
 
@@ -66,6 +67,23 @@ public sealed class CursorHostTests
                     Click(window, "NavSelectButton");
                     WaitForActive(window, "NavSelectButton");
                     Assert.Same(Cursors.Arrow, view.Cursor);
+
+                    var rectCloudBar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    Click(window, "RectangleButton");
+                    WaitForActive(window, "RectangleButton");
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    Click(window, "SelectTextButton");
+                    WaitForActive(window, "SelectTextButton");
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, rectCloudBar.Visibility);
+
+                    Click(window, "RectangleButton");
+                    WaitForActive(window, "RectangleButton");
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Visible);
+                    Click(window, "ZoomToolButton");
+                    WaitForActive(window, "ZoomToolButton");
+                    ViewerTestHost.Until(() => rectCloudBar.Visibility == Visibility.Collapsed);
+                    Assert.Equal(Visibility.Collapsed, rectCloudBar.Visibility);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
                 finally

@@ -13,5 +13,7 @@ internal enum SurfaceToolKind
     Callout,
     Stamp,
     Select,
-    Hand
+    Hand,
+    SelectText,
+    Zoom
 }

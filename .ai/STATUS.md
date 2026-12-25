@@ -1,4 +1,4 @@
-Last completed: ToolSwitch owns the active tool and raises events instead of taking callbacks
+Last completed: Text and zoom modes use the same tool path, and tool and property-bar handlers are no longer async void
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Files: src/Libs/PdfViewer/Surface/SurfaceToolKind.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/PropertyBarColor.cs, src/Libs/PdfViewer/MarkupColorPalette.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, src/Apps/Playground.App.Tests/CursorHostTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none

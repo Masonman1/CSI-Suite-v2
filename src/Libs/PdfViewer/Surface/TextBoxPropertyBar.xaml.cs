@@ -11,16 +11,16 @@ public partial class TextBoxPropertyBar : UserControl
     private readonly Brush _borderColorBorder;
     private readonly Brush _fillColorBorder;
     private Action? _textColorClicked;
-    private Func<Task>? _fontSizeLostFocus;
-    private Func<Task>? _boldClicked;
-    private Func<Task>? _italicClicked;
-    private Func<Task>? _underlineClicked;
-    private Func<HorizontalAlignment?, Task>? _alignClicked;
-    private Func<Task>? _verticalAlignmentChanged;
+    private Action? _fontSizeLostFocus;
+    private Action? _boldClicked;
+    private Action? _italicClicked;
+    private Action? _underlineClicked;
+    private Action<HorizontalAlignment?>? _alignClicked;
+    private Action? _verticalAlignmentChanged;
     private Action? _borderColorClicked;
-    private Func<Task>? _borderThicknessLostFocus;
+    private Action? _borderThicknessLostFocus;
     private Action? _fillColorClicked;
-    private Func<Task>? _fillOpacityLostFocus;
+    private Action? _fillOpacityLostFocus;
 
     public TextBoxPropertyBar()
     {
@@ -44,16 +44,16 @@ public partial class TextBoxPropertyBar : UserControl
 
     internal void Attach(
         Action textColorClicked,
-        Func<Task> fontSizeLostFocus,
-        Func<Task> boldClicked,
-        Func<Task> italicClicked,
-        Func<Task> underlineClicked,
-        Func<HorizontalAlignment?, Task> alignClicked,
-        Func<Task> verticalAlignmentChanged,
+        Action fontSizeLostFocus,
+        Action boldClicked,
+        Action italicClicked,
+        Action underlineClicked,
+        Action<HorizontalAlignment?> alignClicked,
+        Action verticalAlignmentChanged,
         Action borderColorClicked,
-        Func<Task> borderThicknessLostFocus,
+        Action borderThicknessLostFocus,
         Action fillColorClicked,
-        Func<Task> fillOpacityLostFocus)
+        Action fillOpacityLostFocus)
     {
         ArgumentNullException.ThrowIfNull(textColorClicked);
         ArgumentNullException.ThrowIfNull(fontSizeLostFocus);
@@ -123,17 +123,17 @@ public partial class TextBoxPropertyBar : UserControl
         BorderThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
-    internal void OpenTextColor(Color current, Func<Color, Task> picked)
+    internal void OpenTextColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _textColorBorder, current, picked);
     }
 
-    internal void OpenBorderColor(Color current, Func<Color, Task> picked)
+    internal void OpenBorderColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(BorderColorSwatch, BorderColorSwatchTransparentMark, _borderColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Func<Color, Task> picked)
+    internal void OpenFillColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _fillColorBorder, current, picked);
     }
@@ -148,57 +148,39 @@ public partial class TextBoxPropertyBar : UserControl
         _textColorClicked?.Invoke();
     }
 
-    private async void OnFontSize(object sender, RoutedEventArgs e)
+    private void OnFontSize(object sender, RoutedEventArgs e)
     {
-        if (_fontSizeLostFocus is not null)
-        {
-            await _fontSizeLostFocus();
-        }
+        _fontSizeLostFocus?.Invoke();
     }
 
-    private async void OnBold(object sender, RoutedEventArgs e)
+    private void OnBold(object sender, RoutedEventArgs e)
     {
-        if (_boldClicked is not null)
-        {
-            await _boldClicked();
-        }
+        _boldClicked?.Invoke();
     }
 
-    private async void OnItalic(object sender, RoutedEventArgs e)
+    private void OnItalic(object sender, RoutedEventArgs e)
     {
-        if (_italicClicked is not null)
-        {
-            await _italicClicked();
-        }
+        _italicClicked?.Invoke();
     }
 
-    private async void OnUnderline(object sender, RoutedEventArgs e)
+    private void OnUnderline(object sender, RoutedEventArgs e)
     {
-        if (_underlineClicked is not null)
-        {
-            await _underlineClicked();
-        }
+        _underlineClicked?.Invoke();
     }
 
-    private async void OnAlign(object sender, RoutedEventArgs e)
+    private void OnAlign(object sender, RoutedEventArgs e)
     {
-        if (_alignClicked is not null)
-        {
-            await _alignClicked(PropertyBarAlign.Read(sender, AlignLeftButton, AlignCenterButton, AlignRightButton));
-        }
+        _alignClicked?.Invoke(PropertyBarAlign.Read(sender, AlignLeftButton, AlignCenterButton, AlignRightButton));
     }
 
-    private async void OnVerticalAlignment(object sender, SelectionChangedEventArgs e)
+    private void OnVerticalAlignment(object sender, SelectionChangedEventArgs e)
     {
         if (e.RemovedItems.Count == 0)
         {
             return;
         }
 
-        if (_verticalAlignmentChanged is not null)
-        {
-            await _verticalAlignmentChanged();
-        }
+        _verticalAlignmentChanged?.Invoke();
     }
 
     private void OnBorderColor(object sender, RoutedEventArgs e)
@@ -206,12 +188,9 @@ public partial class TextBoxPropertyBar : UserControl
         _borderColorClicked?.Invoke();
     }
 
-    private async void OnBorderThickness(object sender, RoutedEventArgs e)
+    private void OnBorderThickness(object sender, RoutedEventArgs e)
     {
-        if (_borderThicknessLostFocus is not null)
-        {
-            await _borderThicknessLostFocus();
-        }
+        _borderThicknessLostFocus?.Invoke();
     }
 
     private void OnFillColor(object sender, RoutedEventArgs e)
@@ -219,11 +198,8 @@ public partial class TextBoxPropertyBar : UserControl
         _fillColorClicked?.Invoke();
     }
 
-    private async void OnFillOpacity(object sender, RoutedEventArgs e)
+    private void OnFillOpacity(object sender, RoutedEventArgs e)
     {
-        if (_fillOpacityLostFocus is not null)
-        {
-            await _fillOpacityLostFocus();
-        }
+        _fillOpacityLostFocus?.Invoke();
     }
 }

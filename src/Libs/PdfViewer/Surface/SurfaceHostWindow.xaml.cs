@@ -39,8 +39,6 @@ public partial class SurfaceHostWindow : Window
     private PagesPanel? _pages;
     private double _paneWidth;
     private bool _splittersLoaded;
-    private bool _textMode;
-    private bool _zoomMode;
     private bool _idle;
     private bool _exiting;
     private bool _keepBox;
@@ -83,7 +81,8 @@ public partial class SurfaceHostWindow : Window
             new SurfacePropertyView(),
             PersistAsync,
             () => _layout.CurrentPage(),
-            () => _tools.Active);
+            () => _tools.Active,
+            Report);
         WindowBounds.Apply(this, placement);
         _layout = new DocumentPaneLayout(
             DocumentGrid,
@@ -343,16 +342,12 @@ public partial class SurfaceHostWindow : Window
 
     private void OnSelectText(object sender, RoutedEventArgs e)
     {
-        _textMode = true;
-        _zoomMode = false;
-        ApplyInteraction();
+        SwitchTool(SurfaceToolKind.SelectText);
     }
 
     private void OnZoomTool(object sender, RoutedEventArgs e)
     {
-        _zoomMode = true;
-        _textMode = false;
-        ApplyInteraction();
+        SwitchTool(SurfaceToolKind.Zoom);
     }
 
     private void OnPreviousView(object sender, RoutedEventArgs e)
@@ -502,49 +497,54 @@ public partial class SurfaceHostWindow : Window
         ShowPropertyBar();
     }
 
-    private async void OnSelect(object sender, RoutedEventArgs e)
+    private void OnSelect(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Select, _persisting);
+        SwitchTool(SurfaceToolKind.Select);
     }
 
-    private async void OnHand(object sender, RoutedEventArgs e)
+    private void OnHand(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Hand, _persisting);
+        SwitchTool(SurfaceToolKind.Hand);
     }
 
-    private async void OnRectangle(object sender, RoutedEventArgs e)
+    private void OnRectangle(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Rectangle, _persisting);
+        SwitchTool(SurfaceToolKind.Rectangle);
     }
 
-    private async void OnLine(object sender, RoutedEventArgs e)
+    private void OnLine(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Line, _persisting);
+        SwitchTool(SurfaceToolKind.Line);
     }
 
-    private async void OnArrow(object sender, RoutedEventArgs e)
+    private void OnArrow(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Arrow, _persisting);
+        SwitchTool(SurfaceToolKind.Arrow);
     }
 
-    private async void OnCloud(object sender, RoutedEventArgs e)
+    private void OnCloud(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Cloud, _persisting);
+        SwitchTool(SurfaceToolKind.Cloud);
     }
 
-    private async void OnTextBox(object sender, RoutedEventArgs e)
+    private void OnTextBox(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.TextBox, _persisting);
+        SwitchTool(SurfaceToolKind.TextBox);
     }
 
-    private async void OnTypewriter(object sender, RoutedEventArgs e)
+    private void OnTypewriter(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Typewriter, _persisting);
+        SwitchTool(SurfaceToolKind.Typewriter);
     }
 
-    private async void OnCallout(object sender, RoutedEventArgs e)
+    private void OnCallout(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Callout, _persisting);
+        SwitchTool(SurfaceToolKind.Callout);
+    }
+
+    private void SwitchTool(SurfaceToolKind kind)
+    {
+        DiscardedTaskFault.Observe(_tools.SwitchAsync(kind, _persisting), Dispatcher, Report);
     }
 
     private void OnStamp(object sender, RoutedEventArgs e)
@@ -568,17 +568,22 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private async void OnHighlight(object sender, RoutedEventArgs e)
+    private void OnHighlight(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.Highlight, _persisting);
+        SwitchTool(SurfaceToolKind.Highlight);
     }
 
-    private async void OnStrikeThrough(object sender, RoutedEventArgs e)
+    private void OnStrikeThrough(object sender, RoutedEventArgs e)
     {
-        await _tools.SwitchAsync(SurfaceToolKind.StrikeThrough, _persisting);
+        SwitchTool(SurfaceToolKind.StrikeThrough);
     }
 
-    private async void OnChooseStamp(StampEntry entry)
+    private void OnChooseStamp(StampEntry entry)
+    {
+        DiscardedTaskFault.Observe(ChooseStampAsync(entry), Dispatcher, Report);
+    }
+
+    private async Task ChooseStampAsync(StampEntry entry)
     {
         var kind = _tools.Kind;
         var session = _session;
@@ -630,7 +635,12 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private async void OnImportStamp()
+    private void OnImportStamp()
+    {
+        DiscardedTaskFault.Observe(ImportStampAsync(), Dispatcher, Report);
+    }
+
+    private async Task ImportStampAsync()
     {
         var dialog = new OpenFileDialog
         {
@@ -757,8 +767,6 @@ public partial class SurfaceHostWindow : Window
     private void ApplySwitchedTool()
     {
         _idle = false;
-        _textMode = false;
-        _zoomMode = false;
         ApplyInteraction();
         AttachTool();
         ShowPropertyBar();
@@ -1035,7 +1043,7 @@ public partial class SurfaceHostWindow : Window
     {
         var layer = surface.Layer;
         var overlay = surface.Overlay;
-        if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand)
+        if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand or SurfaceToolKind.SelectText or SurfaceToolKind.Zoom)
         {
             return new SurfacePointerTool();
         }
@@ -1115,9 +1123,11 @@ public partial class SurfaceHostWindow : Window
 
     private void ApplyInteraction()
     {
-        var hand = !_idle && !_textMode && !_zoomMode && _tools.Kind == SurfaceToolKind.Hand;
-        var select = !_idle && !_textMode && !_zoomMode && _tools.Kind == SurfaceToolKind.Select;
-        _layout.ApplyTools(hand, select, _textMode, _zoomMode);
+        var hand = !_idle && _tools.Kind == SurfaceToolKind.Hand;
+        var select = !_idle && _tools.Kind == SurfaceToolKind.Select;
+        var text = !_idle && _tools.Kind == SurfaceToolKind.SelectText;
+        var zoom = !_idle && _tools.Kind == SurfaceToolKind.Zoom;
+        _layout.ApplyTools(hand, select, text, zoom);
         Mark(HighlightButton, SurfaceToolKind.Highlight);
         Mark(StrikeThroughButton, SurfaceToolKind.StrikeThrough);
         Mark(TextButton, SurfaceToolKind.TextBox);
@@ -1130,8 +1140,8 @@ public partial class SurfaceHostWindow : Window
         Mark(StampButton, SurfaceToolKind.Stamp);
         MarkActive(PanButton, hand);
         MarkActive(NavSelectButton, select);
-        MarkActive(SelectTextButton, _textMode);
-        MarkActive(ZoomToolButton, _zoomMode);
+        MarkActive(SelectTextButton, text);
+        MarkActive(ZoomToolButton, zoom);
     }
 
     private void Mark(Button button, SurfaceToolKind kind)

@@ -11,16 +11,16 @@ public partial class CalloutPropertyBar : UserControl
     private readonly Brush _calloutBorderColorBorder;
     private readonly Brush _calloutFillColorBorder;
     private Action? _calloutTextColorClicked;
-    private Func<Task>? _calloutFontSizeLostFocus;
-    private Func<Task>? _calloutBoldClicked;
-    private Func<Task>? _calloutItalicClicked;
-    private Func<Task>? _calloutUnderlineClicked;
-    private Func<HorizontalAlignment?, Task>? _calloutAlignClicked;
-    private Func<Task>? _calloutVerticalAlignmentChanged;
+    private Action? _calloutFontSizeLostFocus;
+    private Action? _calloutBoldClicked;
+    private Action? _calloutItalicClicked;
+    private Action? _calloutUnderlineClicked;
+    private Action<HorizontalAlignment?>? _calloutAlignClicked;
+    private Action? _calloutVerticalAlignmentChanged;
     private Action? _calloutBorderColorClicked;
-    private Func<Task>? _calloutBorderThicknessLostFocus;
+    private Action? _calloutBorderThicknessLostFocus;
     private Action? _calloutFillColorClicked;
-    private Func<Task>? _calloutFillOpacityLostFocus;
+    private Action? _calloutFillOpacityLostFocus;
 
     public CalloutPropertyBar()
     {
@@ -44,16 +44,16 @@ public partial class CalloutPropertyBar : UserControl
 
     internal void Attach(
         Action textColorClicked,
-        Func<Task> fontSizeLostFocus,
-        Func<Task> boldClicked,
-        Func<Task> italicClicked,
-        Func<Task> underlineClicked,
-        Func<HorizontalAlignment?, Task> alignClicked,
-        Func<Task> verticalAlignmentChanged,
+        Action fontSizeLostFocus,
+        Action boldClicked,
+        Action italicClicked,
+        Action underlineClicked,
+        Action<HorizontalAlignment?> alignClicked,
+        Action verticalAlignmentChanged,
         Action borderColorClicked,
-        Func<Task> borderThicknessLostFocus,
+        Action borderThicknessLostFocus,
         Action fillColorClicked,
-        Func<Task> fillOpacityLostFocus)
+        Action fillOpacityLostFocus)
     {
         ArgumentNullException.ThrowIfNull(textColorClicked);
         ArgumentNullException.ThrowIfNull(fontSizeLostFocus);
@@ -123,17 +123,17 @@ public partial class CalloutPropertyBar : UserControl
         BorderThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
-    internal void OpenTextColor(Color current, Func<Color, Task> picked)
+    internal void OpenTextColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _calloutTextColorBorder, current, picked);
     }
 
-    internal void OpenBorderColor(Color current, Func<Color, Task> picked)
+    internal void OpenBorderColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(BorderColorSwatch, BorderColorSwatchTransparentMark, _calloutBorderColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Func<Color, Task> picked)
+    internal void OpenFillColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _calloutFillColorBorder, current, picked);
     }
@@ -148,57 +148,39 @@ public partial class CalloutPropertyBar : UserControl
         _calloutTextColorClicked?.Invoke();
     }
 
-    private async void OnCalloutFontSize(object sender, RoutedEventArgs e)
+    private void OnCalloutFontSize(object sender, RoutedEventArgs e)
     {
-        if (_calloutFontSizeLostFocus is not null)
-        {
-            await _calloutFontSizeLostFocus();
-        }
+        _calloutFontSizeLostFocus?.Invoke();
     }
 
-    private async void OnCalloutBold(object sender, RoutedEventArgs e)
+    private void OnCalloutBold(object sender, RoutedEventArgs e)
     {
-        if (_calloutBoldClicked is not null)
-        {
-            await _calloutBoldClicked();
-        }
+        _calloutBoldClicked?.Invoke();
     }
 
-    private async void OnCalloutItalic(object sender, RoutedEventArgs e)
+    private void OnCalloutItalic(object sender, RoutedEventArgs e)
     {
-        if (_calloutItalicClicked is not null)
-        {
-            await _calloutItalicClicked();
-        }
+        _calloutItalicClicked?.Invoke();
     }
 
-    private async void OnCalloutUnderline(object sender, RoutedEventArgs e)
+    private void OnCalloutUnderline(object sender, RoutedEventArgs e)
     {
-        if (_calloutUnderlineClicked is not null)
-        {
-            await _calloutUnderlineClicked();
-        }
+        _calloutUnderlineClicked?.Invoke();
     }
 
-    private async void OnCalloutAlign(object sender, RoutedEventArgs e)
+    private void OnCalloutAlign(object sender, RoutedEventArgs e)
     {
-        if (_calloutAlignClicked is not null)
-        {
-            await _calloutAlignClicked(PropertyBarAlign.Read(sender, AlignLeftButton, AlignCenterButton, AlignRightButton));
-        }
+        _calloutAlignClicked?.Invoke(PropertyBarAlign.Read(sender, AlignLeftButton, AlignCenterButton, AlignRightButton));
     }
 
-    private async void OnCalloutVerticalAlignment(object sender, SelectionChangedEventArgs e)
+    private void OnCalloutVerticalAlignment(object sender, SelectionChangedEventArgs e)
     {
         if (e.RemovedItems.Count == 0)
         {
             return;
         }
 
-        if (_calloutVerticalAlignmentChanged is not null)
-        {
-            await _calloutVerticalAlignmentChanged();
-        }
+        _calloutVerticalAlignmentChanged?.Invoke();
     }
 
     private void OnCalloutBorderColor(object sender, RoutedEventArgs e)
@@ -206,12 +188,9 @@ public partial class CalloutPropertyBar : UserControl
         _calloutBorderColorClicked?.Invoke();
     }
 
-    private async void OnCalloutBorderThickness(object sender, RoutedEventArgs e)
+    private void OnCalloutBorderThickness(object sender, RoutedEventArgs e)
     {
-        if (_calloutBorderThicknessLostFocus is not null)
-        {
-            await _calloutBorderThicknessLostFocus();
-        }
+        _calloutBorderThicknessLostFocus?.Invoke();
     }
 
     private void OnCalloutFillColor(object sender, RoutedEventArgs e)
@@ -219,11 +198,8 @@ public partial class CalloutPropertyBar : UserControl
         _calloutFillColorClicked?.Invoke();
     }
 
-    private async void OnCalloutFillOpacity(object sender, RoutedEventArgs e)
+    private void OnCalloutFillOpacity(object sender, RoutedEventArgs e)
     {
-        if (_calloutFillOpacityLostFocus is not null)
-        {
-            await _calloutFillOpacityLostFocus();
-        }
+        _calloutFillOpacityLostFocus?.Invoke();
     }
 }

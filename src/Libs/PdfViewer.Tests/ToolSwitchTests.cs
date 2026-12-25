@@ -1,5 +1,6 @@
 using System.IO;
 using Common.Core;
+using PdfViewer;
 using Xunit;
 
 namespace PdfViewer.Tests;
@@ -58,6 +59,45 @@ public sealed class ToolSwitchTests
             Assert.Equal(1, switched);
             Assert.Equal(SurfaceToolKind.Select, tools.Kind);
             Assert.NotNull(tools.Active);
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Switch_to_select_text_and_zoom_raises_idle_then_switched()
+    {
+        var path = NewPath();
+        try
+        {
+            var store = new UIPersistence(path);
+            var tools = new ToolSwitch(store, _ => { });
+            var order = new List<string>();
+            tools.ExitedToIdle += () =>
+            {
+                order.Add("idle");
+                tools.Release();
+            };
+            tools.Switched += () => order.Add("switched");
+
+            Assert.True(await tools.SwitchAsync(SurfaceToolKind.SelectText, Task.CompletedTask));
+            Assert.Equal(["idle", "switched"], order);
+            Assert.Equal(SurfaceToolKind.SelectText, tools.Kind);
+            Assert.NotNull(tools.Active);
+            Assert.Equal(SurfaceToolKind.SelectText, tools.Active.Kind);
+            Assert.False(tools.Active.ShowsStroke);
+            Assert.Equal(string.Empty, await store.LoadAsync(SurfaceDefaults.ColorKey(SurfaceToolKind.SelectText)));
+
+            order.Clear();
+            Assert.True(await tools.SwitchAsync(SurfaceToolKind.Zoom, Task.CompletedTask));
+            Assert.Equal(["idle", "switched"], order);
+            Assert.Equal(SurfaceToolKind.Zoom, tools.Kind);
+            Assert.NotNull(tools.Active);
+            Assert.Equal(SurfaceToolKind.Zoom, tools.Active.Kind);
+            Assert.False(tools.Active.ShowsStroke);
+            Assert.Equal(string.Empty, await store.LoadAsync(SurfaceDefaults.ColorKey(SurfaceToolKind.Zoom)));
         }
         finally
         {

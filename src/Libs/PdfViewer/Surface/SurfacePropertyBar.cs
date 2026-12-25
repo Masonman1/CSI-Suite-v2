@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Common.Core;
+using Common.UI;
 using PdfViewer.Surface;
 
 namespace PdfViewer;
@@ -13,6 +14,7 @@ internal sealed class SurfacePropertyBar
     private readonly Func<Func<Task>, Task> _persist;
     private readonly Func<PageSurface?> _page;
     private readonly Func<SurfaceToolDefaults?> _active;
+    private readonly Action<string> _report;
     private readonly TextBoxPropertyBar _textBoxBar;
     private readonly TypewriterPropertyBar _typewriterBar;
     private readonly ShapePropertyBar _shapeBar;
@@ -34,7 +36,8 @@ internal sealed class SurfacePropertyBar
         SurfacePropertyView view,
         Func<Func<Task>, Task> persist,
         Func<PageSurface?> page,
-        Func<SurfaceToolDefaults?> active)
+        Func<SurfaceToolDefaults?> active,
+        Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(textBoxBar);
         ArgumentNullException.ThrowIfNull(typewriterBar);
@@ -48,11 +51,13 @@ internal sealed class SurfacePropertyBar
         ArgumentNullException.ThrowIfNull(persist);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(active);
+        ArgumentNullException.ThrowIfNull(report);
         _commit = commit;
         _view = view;
         _persist = persist;
         _page = page;
         _active = active;
+        _report = report;
         _textBoxBar = textBoxBar;
         _typewriterBar = typewriterBar;
         _shapeBar = shapeBar;
@@ -62,45 +67,45 @@ internal sealed class SurfacePropertyBar
         _strikeBar = strikeBar;
         _textBoxBar.Attach(
             OnTextColor,
-            OnTextBoxFontSize,
-            OnTextBoxBold,
-            OnTextBoxItalic,
-            OnTextBoxUnderline,
-            OnTextBoxAlign,
-            OnTextBoxVerticalAlignment,
+            () => Observe(OnTextBoxFontSize()),
+            () => Observe(OnTextBoxBold()),
+            () => Observe(OnTextBoxItalic()),
+            () => Observe(OnTextBoxUnderline()),
+            horizontal => Observe(OnTextBoxAlign(horizontal)),
+            () => Observe(OnTextBoxVerticalAlignment()),
             OnTextBoxBorderColor,
-            OnTextBoxBorderThickness,
+            () => Observe(OnTextBoxBorderThickness()),
             OnTextBoxFillColor,
-            OnTextBoxFillOpacity);
+            () => Observe(OnTextBoxFillOpacity()));
         _typewriterBar.Attach(
             OnTypewriterTextColor,
-            OnTypewriterFontSize,
-            OnTypewriterBold,
-            OnTypewriterItalic,
-            OnTypewriterUnderline,
-            OnTypewriterAlign);
-        _shapeBar.Attach(OnShapeColor, OnShapeThickness, OnShapeArrowSize);
+            () => Observe(OnTypewriterFontSize()),
+            () => Observe(OnTypewriterBold()),
+            () => Observe(OnTypewriterItalic()),
+            () => Observe(OnTypewriterUnderline()),
+            horizontal => Observe(OnTypewriterAlign(horizontal)));
+        _shapeBar.Attach(OnShapeColor, () => Observe(OnShapeThickness()), () => Observe(OnShapeArrowSize()));
         _rectCloudBar.Attach(
             OnRectCloudColor,
-            OnRectCloudThickness,
+            () => Observe(OnRectCloudThickness()),
             OnRectCloudFillColor,
-            OnRectCloudFillOpacity,
-            OnRectCloudScallop,
-            OnRectCloudInvert);
-        _highlightBar.Attach(OnHighlightColor, OnHighlightOpacity);
-        _strikeBar.Attach(OnStrikeColor, OnStrikeThickness);
+            () => Observe(OnRectCloudFillOpacity()),
+            () => Observe(OnRectCloudScallop()),
+            () => Observe(OnRectCloudInvert()));
+        _highlightBar.Attach(OnHighlightColor, () => Observe(OnHighlightOpacity()));
+        _strikeBar.Attach(OnStrikeColor, () => Observe(OnStrikeThickness()));
         _calloutBar.Attach(
             OnCalloutTextColor,
-            OnCalloutFontSize,
-            OnCalloutBold,
-            OnCalloutItalic,
-            OnCalloutUnderline,
-            OnCalloutAlign,
-            OnCalloutVerticalAlignment,
+            () => Observe(OnCalloutFontSize()),
+            () => Observe(OnCalloutBold()),
+            () => Observe(OnCalloutItalic()),
+            () => Observe(OnCalloutUnderline()),
+            horizontal => Observe(OnCalloutAlign(horizontal)),
+            () => Observe(OnCalloutVerticalAlignment()),
             OnCalloutBorderColor,
-            OnCalloutBorderThickness,
+            () => Observe(OnCalloutBorderThickness()),
             OnCalloutFillColor,
-            OnCalloutFillOpacity);
+            () => Observe(OnCalloutFillOpacity()));
     }
 
     public UserControl? Show()
@@ -210,7 +215,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _highlightBar.OpenColor(color, CommitHighlightColor);
+        _highlightBar.OpenColor(color, chosen => Observe(CommitHighlightColor(chosen)));
     }
 
     private async Task CommitHighlightColor(Color chosen)
@@ -233,14 +238,14 @@ internal sealed class SurfacePropertyBar
         OpenStrokeColor(_strikeBar.OpenColor);
     }
 
-    private void OpenStrokeColor(Action<Color, Func<Color, Task>> open)
+    private void OpenStrokeColor(Action<Color, Action<Color>> open)
     {
         if (_refreshing || !_view.TryViewStroke(_page(), _active(), out var color, out var thickness))
         {
             return;
         }
 
-        open(color, chosen => CommitStrokeColor(chosen, thickness));
+        open(color, chosen => Observe(CommitStrokeColor(chosen, thickness)));
     }
 
     private async Task CommitStrokeColor(Color chosen, double thickness)
@@ -255,7 +260,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _textBoxBar.OpenTextColor(color, chosen => CommitTextColor(fontSize, chosen));
+        _textBoxBar.OpenTextColor(color, chosen => Observe(CommitTextColor(fontSize, chosen)));
     }
 
     private void OnTextBoxBorderColor()
@@ -265,7 +270,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _textBoxBar.OpenBorderColor(border, CommitTextBoxBorderColor);
+        _textBoxBar.OpenBorderColor(border, chosen => Observe(CommitTextBoxBorderColor(chosen)));
     }
 
     private async Task CommitTextBoxBorderColor(Color chosen)
@@ -280,7 +285,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _typewriterBar.OpenColor(color, chosen => CommitTextColor(fontSize, chosen));
+        _typewriterBar.OpenColor(color, chosen => Observe(CommitTextColor(fontSize, chosen)));
     }
 
     private void OnCalloutBorderColor()
@@ -290,7 +295,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenBorderColor(callout.Border, chosen => CommitCalloutBorderColor(callout, chosen));
+        _calloutBar.OpenBorderColor(callout.Border, chosen => Observe(CommitCalloutBorderColor(callout, chosen)));
     }
 
     private async Task CommitCalloutBorderColor(SurfaceCallout callout, Color chosen)
@@ -305,7 +310,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenTextColor(callout.Text, chosen => CommitCalloutTextColor(callout, chosen));
+        _calloutBar.OpenTextColor(callout.Text, chosen => Observe(CommitCalloutTextColor(callout, chosen)));
     }
 
     private async Task CommitCalloutTextColor(SurfaceCallout callout, Color chosen)
@@ -320,7 +325,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _calloutBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
+        _calloutBar.OpenFillColor(fill, chosen => Observe(CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity))));
     }
 
     private void OnRectCloudFillColor()
@@ -330,7 +335,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _rectCloudBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
+        _rectCloudBar.OpenFillColor(fill, chosen => Observe(CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity))));
     }
 
     private void OnTextBoxFillColor()
@@ -340,7 +345,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        _textBoxBar.OpenFillColor(fill, chosen => CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity)));
+        _textBoxBar.OpenFillColor(fill, chosen => Observe(CommitTextBoxFill(chosen, ShownFillOpacity(chosen, opacity))));
     }
 
     private Task OnCalloutFillOpacity()
@@ -720,6 +725,11 @@ internal sealed class SurfacePropertyBar
     private async Task OnTypewriterAlign(HorizontalAlignment? horizontal)
     {
         await CommitTextStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal, tryReadVertical: null);
+    }
+
+    private void Observe(Task work)
+    {
+        DiscardedTaskFault.Observe(work, _textBoxBar.Dispatcher, _report);
     }
 
     private delegate bool TryReadVerticalAlignment(out VerticalAlignment vertical);

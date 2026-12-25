@@ -10,11 +10,11 @@ public partial class RectCloudPropertyBar : UserControl
     private readonly Brush _rectCloudColorBorder;
     private readonly Brush _rectCloudFillColorBorder;
     private Action? _rectCloudColorClicked;
-    private Func<Task>? _rectCloudThicknessLostFocus;
+    private Action? _rectCloudThicknessLostFocus;
     private Action? _rectCloudFillColorClicked;
-    private Func<Task>? _rectCloudFillOpacityLostFocus;
-    private Func<Task>? _rectCloudScallopLostFocus;
-    private Func<Task>? _rectCloudInvertClicked;
+    private Action? _rectCloudFillOpacityLostFocus;
+    private Action? _rectCloudScallopLostFocus;
+    private Action? _rectCloudInvertClicked;
 
     public RectCloudPropertyBar()
     {
@@ -37,11 +37,11 @@ public partial class RectCloudPropertyBar : UserControl
 
     internal void Attach(
         Action colorClicked,
-        Func<Task> thicknessLostFocus,
+        Action thicknessLostFocus,
         Action fillColorClicked,
-        Func<Task> fillOpacityLostFocus,
-        Func<Task> scallopLostFocus,
-        Func<Task> invertClicked)
+        Action fillOpacityLostFocus,
+        Action scallopLostFocus,
+        Action invertClicked)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(thicknessLostFocus);
@@ -85,12 +85,12 @@ public partial class RectCloudPropertyBar : UserControl
         }
     }
 
-    internal void OpenColor(Color current, Func<Color, Task> picked)
+    internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _rectCloudColorBorder, current, picked);
     }
 
-    internal void OpenFillColor(Color current, Func<Color, Task> picked)
+    internal void OpenFillColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(FillColorSwatch, FillColorSwatchTransparentMark, _rectCloudFillColorBorder, current, picked);
     }
@@ -105,12 +105,9 @@ public partial class RectCloudPropertyBar : UserControl
         _rectCloudColorClicked?.Invoke();
     }
 
-    private async void OnRectCloudThickness(object sender, RoutedEventArgs e)
+    private void OnRectCloudThickness(object sender, RoutedEventArgs e)
     {
-        if (_rectCloudThicknessLostFocus is not null)
-        {
-            await _rectCloudThicknessLostFocus();
-        }
+        _rectCloudThicknessLostFocus?.Invoke();
     }
 
     private void OnRectCloudFillColor(object sender, RoutedEventArgs e)
@@ -118,27 +115,18 @@ public partial class RectCloudPropertyBar : UserControl
         _rectCloudFillColorClicked?.Invoke();
     }
 
-    private async void OnRectCloudFillOpacity(object sender, RoutedEventArgs e)
+    private void OnRectCloudFillOpacity(object sender, RoutedEventArgs e)
     {
-        if (_rectCloudFillOpacityLostFocus is not null)
-        {
-            await _rectCloudFillOpacityLostFocus();
-        }
+        _rectCloudFillOpacityLostFocus?.Invoke();
     }
 
-    private async void OnRectCloudScallop(object sender, RoutedEventArgs e)
+    private void OnRectCloudScallop(object sender, RoutedEventArgs e)
     {
-        if (_rectCloudScallopLostFocus is not null)
-        {
-            await _rectCloudScallopLostFocus();
-        }
+        _rectCloudScallopLostFocus?.Invoke();
     }
 
-    private async void OnRectCloudInvert(object sender, RoutedEventArgs e)
+    private void OnRectCloudInvert(object sender, RoutedEventArgs e)
     {
-        if (_rectCloudInvertClicked is not null)
-        {
-            await _rectCloudInvertClicked();
-        }
+        _rectCloudInvertClicked?.Invoke();
     }
 }

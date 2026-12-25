@@ -9,8 +9,8 @@ public partial class ShapePropertyBar : UserControl
 {
     private readonly Brush _shapeColorBorder;
     private Action? _shapeColorClicked;
-    private Func<Task>? _shapeThicknessLostFocus;
-    private Func<Task>? _shapeArrowSizeLostFocus;
+    private Action? _shapeThicknessLostFocus;
+    private Action? _shapeArrowSizeLostFocus;
 
     public ShapePropertyBar()
     {
@@ -26,7 +26,7 @@ public partial class ShapePropertyBar : UserControl
 
     internal string ArrowSizeText => ArrowSizeBox.Text;
 
-    internal void Attach(Action colorClicked, Func<Task> thicknessLostFocus, Func<Task> arrowSizeLostFocus)
+    internal void Attach(Action colorClicked, Action thicknessLostFocus, Action arrowSizeLostFocus)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(thicknessLostFocus);
@@ -51,7 +51,7 @@ public partial class ShapePropertyBar : UserControl
         }
     }
 
-    internal void OpenColor(Color current, Func<Color, Task> picked)
+    internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _shapeColorBorder, current, picked);
     }
@@ -66,19 +66,13 @@ public partial class ShapePropertyBar : UserControl
         _shapeColorClicked?.Invoke();
     }
 
-    private async void OnShapeThickness(object sender, RoutedEventArgs e)
+    private void OnShapeThickness(object sender, RoutedEventArgs e)
     {
-        if (_shapeThicknessLostFocus is not null)
-        {
-            await _shapeThicknessLostFocus();
-        }
+        _shapeThicknessLostFocus?.Invoke();
     }
 
-    private async void OnShapeArrowSize(object sender, RoutedEventArgs e)
+    private void OnShapeArrowSize(object sender, RoutedEventArgs e)
     {
-        if (_shapeArrowSizeLostFocus is not null)
-        {
-            await _shapeArrowSizeLostFocus();
-        }
+        _shapeArrowSizeLostFocus?.Invoke();
     }
 }
