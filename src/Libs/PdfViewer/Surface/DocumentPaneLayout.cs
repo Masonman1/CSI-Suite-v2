@@ -70,6 +70,8 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal event EventHandler? FocusChanged;
 
+    internal event EventHandler? PageChanged;
+
     internal void PublishOpened()
     {
         if (_primary is DocumentPane primary)
@@ -203,11 +205,11 @@ internal sealed class DocumentPaneLayout : IDisposable
         return ReferenceEquals(sender, _focus);
     }
 
-    internal bool Focus(object? sender)
+    private void Activate(object? sender, EventArgs e)
     {
         if (sender is not DocumentPane pane)
         {
-            return false;
+            return;
         }
 
         if (_primary != pane)
@@ -222,12 +224,13 @@ internal sealed class DocumentPaneLayout : IDisposable
 
         if (pane == _focus)
         {
-            return false;
+            return;
         }
 
         _focus = pane;
+        FocusPage();
+        SessionChanged?.Invoke(pane, EventArgs.Empty);
         FocusChanged?.Invoke(this, EventArgs.Empty);
-        return true;
     }
 
     internal void ZoomIn()
@@ -555,6 +558,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         pane.SessionChanged += OnSessionChanged;
         pane.TabClosed += OnTabClosed;
         pane.PageChanged += OnPageChanged;
+        pane.Activated += Activate;
     }
 
     private void Unwire(DocumentPane pane)
@@ -562,6 +566,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         pane.SessionChanged -= OnSessionChanged;
         pane.TabClosed -= OnTabClosed;
         pane.PageChanged -= OnPageChanged;
+        pane.Activated -= Activate;
     }
 
     private void OnPageChanged(object? sender, EventArgs e)
@@ -573,7 +578,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
         if (IsFocus(sender))
         {
-            FocusChanged?.Invoke(this, EventArgs.Empty);
+            PageChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 

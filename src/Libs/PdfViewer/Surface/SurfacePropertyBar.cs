@@ -124,6 +124,7 @@ internal sealed class SurfacePropertyBar
         _layout.PaneOpened += SubscribePane;
         _layout.PaneClosed += UnsubscribePane;
         _layout.FocusChanged += OnLayoutChanged;
+        _layout.PageChanged += OnLayoutChanged;
         _layout.SplitChanged += OnLayoutChanged;
     }
 
@@ -134,6 +135,7 @@ internal sealed class SurfacePropertyBar
         _layout.PaneOpened -= SubscribePane;
         _layout.PaneClosed -= UnsubscribePane;
         _layout.FocusChanged -= OnLayoutChanged;
+        _layout.PageChanged -= OnLayoutChanged;
         _layout.SplitChanged -= OnLayoutChanged;
         foreach (var pane in _panes.ToArray())
         {

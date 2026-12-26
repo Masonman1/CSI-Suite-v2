@@ -83,6 +83,7 @@ internal sealed class ChromeState
         _subscribed = true;
         _layout.SplitChanged += OnChromeChanged;
         _layout.FocusChanged += OnChromeChanged;
+        _layout.PageChanged += OnChromeChanged;
     }
 
     internal void Unsubscribe()
@@ -95,6 +96,7 @@ internal sealed class ChromeState
         _subscribed = false;
         _layout.SplitChanged -= OnChromeChanged;
         _layout.FocusChanged -= OnChromeChanged;
+        _layout.PageChanged -= OnChromeChanged;
     }
 
     internal void Apply(bool hasSession, bool isSplit)

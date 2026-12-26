@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
@@ -352,6 +353,133 @@ public sealed class DocumentTabHostTests
         finally
         {
             Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Activating_the_other_pane_in_a_split_switches_session_chrome_and_tools()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    var primaryView = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var otherView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages.ContainsKey(1) && secondSession.Pages[1].IsRendered);
+                    ClickTab(Strip(primary), 0);
+                    ViewerTestHost.Until(() => firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    Activate(otherView);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, secondSession) && secondSession.Pages[1].IsRendered);
+                    Assert.Same(secondSession, window.Session);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(secondSession.Pages[1].Tool);
+                    Activate(primaryView);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(2) && firstSession.Pages[2].IsRendered);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(firstSession.Pages[2].Tool);
+                    ClickTab(Strip(other), 0);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && SessionAt(Strip(other), 0) == firstSession);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Same(firstSession, SessionAt(Strip(other), 0));
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Activating_the_other_pane_of_the_same_document_updates_page_chrome_without_ending_the_session()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 2);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, path);
+                try
+                {
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primaryView = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    var otherView = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && session.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Activate(primaryView);
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "1");
+                    Assert.Same(session, window.Session);
+                    Assert.Equal(2, session.PageCount);
+                    Assert.NotNull(session.Path);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Activate(otherView);
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2");
+                    Assert.Same(session, window.Session);
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -864,6 +992,15 @@ public sealed class DocumentTabHostTests
     private static void ClickTab(TabControl strip, int index)
     {
         TabAt(strip, index).IsSelected = true;
+    }
+
+    private static void Activate(SurfacePageView view)
+    {
+        var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseDownEvent
+        };
+        view.RaiseEvent(down);
     }
 
     private static void CloseTab(TabControl strip, int index)

@@ -461,7 +461,6 @@ public partial class SurfaceHostWindow : Window
         }
 
         pane.Report = Report;
-        pane.Activated += OnPaneActivated;
         pane.PageChanged += OnPaneChanged;
         _panes.Add(pane);
     }
@@ -470,27 +469,8 @@ public partial class SurfaceHostWindow : Window
     {
         ArgumentNullException.ThrowIfNull(pane);
         pane.Report = null;
-        pane.Activated -= OnPaneActivated;
         pane.PageChanged -= OnPaneChanged;
         _panes.Remove(pane);
-    }
-
-    private void OnPaneActivated(object? sender, EventArgs e)
-    {
-        var previous = _session;
-        if (!_layout.Focus(sender))
-        {
-            return;
-        }
-
-        BindSession();
-        if (!ReferenceEquals(previous, _session))
-        {
-            FillNavigation();
-        }
-
-        SyncFocusedChrome();
-        _layout.FocusPage();
     }
 
     private void OnPaneChanged(object? sender, EventArgs e)
