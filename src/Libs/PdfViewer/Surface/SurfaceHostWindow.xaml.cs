@@ -30,6 +30,7 @@ public partial class SurfaceHostWindow : Window
     private readonly ChromeState _state;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
+    private readonly ToolAttacher _attacher = null!;
     private readonly SurfaceReaction _reaction = null!;
     private readonly List<DocumentPane> _panes = [];
     private DocumentSession? _session;
@@ -111,13 +112,19 @@ public partial class SurfaceHostWindow : Window
             PreviousViewButton,
             NextViewButton,
             _layout);
+        _attacher = new ToolAttacher(
+            Dispatcher,
+            _tools,
+            _layout,
+            () => _stamp,
+            Report);
         _reaction = new SurfaceReaction(
             this,
             _tools,
             _layout,
             _state,
+            _attacher,
             properties,
-            () => _stamp,
             Report,
             TextBoxPropertyBar,
             TypewriterPropertyBar,
@@ -140,6 +147,7 @@ public partial class SurfaceHostWindow : Window
             NavSelectButton,
             SelectTextButton,
             ZoomToolButton);
+        _attacher.Subscribe();
         _reaction.Subscribe();
         _layout.PublishOpened();
         _chrome = new ChromeNavigationSync(
@@ -1064,6 +1072,7 @@ public partial class SurfaceHostWindow : Window
         _layout.FinishRemaining();
 
         _reaction.Unsubscribe();
+        _attacher.Unsubscribe();
         _state.Unsubscribe();
         _layout.PaneOpened -= WatchPane;
         _layout.PaneClosed -= UnwatchPane;

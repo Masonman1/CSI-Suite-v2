@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Common.UI;
 using PdfViewer.Surface;
 
 namespace PdfViewer;
@@ -12,8 +11,8 @@ internal sealed class SurfaceReaction
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
     private readonly ChromeState _state;
+    private readonly ToolAttacher _attacher;
     private readonly SurfacePropertyBar _properties;
-    private readonly Func<StampSource?> _stamp;
     private readonly Action<string> _report;
     private readonly TextBoxPropertyBar _textBoxBar;
     private readonly TypewriterPropertyBar _typewriterBar;
@@ -46,8 +45,8 @@ internal sealed class SurfaceReaction
         ToolSwitch tools,
         DocumentPaneLayout layout,
         ChromeState state,
+        ToolAttacher attacher,
         SurfacePropertyBar properties,
-        Func<StampSource?> stamp,
         Action<string> report,
         TextBoxPropertyBar textBoxBar,
         TypewriterPropertyBar typewriterBar,
@@ -75,8 +74,8 @@ internal sealed class SurfaceReaction
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(attacher);
         ArgumentNullException.ThrowIfNull(properties);
-        ArgumentNullException.ThrowIfNull(stamp);
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(textBoxBar);
         ArgumentNullException.ThrowIfNull(typewriterBar);
@@ -103,8 +102,8 @@ internal sealed class SurfaceReaction
         _tools = tools;
         _layout = layout;
         _state = state;
+        _attacher = attacher;
         _properties = properties;
-        _stamp = stamp;
         _report = report;
         _textBoxBar = textBoxBar;
         _typewriterBar = typewriterBar;
@@ -159,7 +158,6 @@ internal sealed class SurfaceReaction
             return;
         }
 
-        pane.Attach = AttachShown;
         pane.SelectionChanged += OnSelectionChanged;
         pane.DrawCaptureLost += OnDrawCaptureLost;
         pane.EditorEscape += OnEditorEscape;
@@ -169,7 +167,6 @@ internal sealed class SurfaceReaction
     private void UnsubscribePane(DocumentPane pane)
     {
         ArgumentNullException.ThrowIfNull(pane);
-        pane.Attach = null;
         pane.SelectionChanged -= OnSelectionChanged;
         pane.DrawCaptureLost -= OnDrawCaptureLost;
         pane.EditorEscape -= OnEditorEscape;
@@ -181,7 +178,7 @@ internal sealed class SurfaceReaction
         ArgumentNullException.ThrowIfNull(snapshot);
         _idle = false;
         ApplyInteraction(snapshot.Kind);
-        AttachTool();
+        _attacher.AttachTool();
         ShowPropertyBar(snapshot.Active);
         _report(string.Empty);
     }
@@ -217,6 +214,7 @@ internal sealed class SurfaceReaction
             }
 
             _idle = true;
+            _attacher.EnterIdle();
             _tools.Release();
             ApplyInteraction(kind);
             ShowPropertyBar(_tools.Active);
@@ -253,11 +251,6 @@ internal sealed class SurfaceReaction
         MarkActive(_select, select);
         MarkActive(_selectText, text);
         MarkActive(_zoom, zoom);
-    }
-
-    internal void AttachTool()
-    {
-        _layout.AttachShown();
     }
 
     internal void ShowPropertyBar()
@@ -320,100 +313,6 @@ internal sealed class SurfaceReaction
         {
             _keepBox = false;
         }
-    }
-
-    private void AttachShown(int page, PageSurface surface)
-    {
-        if (_idle || _tools.Active is not SurfaceToolDefaults defaults || _layout.SessionOf(surface) is not DocumentSession session)
-        {
-            surface.Stop();
-            return;
-        }
-
-        if (UsesBands(defaults.Kind))
-        {
-            DiscardedTaskFault.Observe(AttachBandAsync(session, page, surface, defaults), _window.Dispatcher, _report);
-            return;
-        }
-
-        surface.Attach(CreateTool(surface, defaults, []));
-    }
-
-    private async Task AttachBandAsync(DocumentSession session, int page, PageSurface surface, SurfaceToolDefaults defaults)
-    {
-        var fragments = await session.FragmentsAsync(page);
-        await _window.Dispatcher.InvokeAsync(() =>
-        {
-            if (_tools.Active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
-            {
-                return;
-            }
-
-            surface.Attach(CreateTool(surface, defaults, fragments));
-            _layout.SetFragments(session, page, fragments);
-        }).Task.ConfigureAwait(true);
-    }
-
-    private ISurfaceTool CreateTool(PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
-    {
-        var layer = surface.Layer;
-        var overlay = surface.Overlay;
-        if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand or SurfaceToolKind.SelectText or SurfaceToolKind.Zoom)
-        {
-            return new SurfacePointerTool();
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Stamp)
-        {
-            return new StampTool(layer, overlay, _stamp());
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Line)
-        {
-            return new LineTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Arrow)
-        {
-            return new ArrowTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Cloud)
-        {
-            return new CloudTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.TextBox)
-        {
-            return new TextBoxTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Typewriter)
-        {
-            return new TypewriterTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Callout)
-        {
-            return new CalloutTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Highlight)
-        {
-            return new HighlightTool(layer, overlay, defaults, fragments);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.StrikeThrough)
-        {
-            return new StrikeThroughTool(layer, overlay, defaults, fragments);
-        }
-
-        return new RectangleTool(layer, overlay, defaults);
-    }
-
-    private static bool UsesBands(SurfaceToolKind kind)
-    {
-        return kind is SurfaceToolKind.Highlight or SurfaceToolKind.StrikeThrough;
     }
 
     private bool StrokeToolActive()

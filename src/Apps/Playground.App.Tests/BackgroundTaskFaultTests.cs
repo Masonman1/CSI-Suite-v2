@@ -138,11 +138,11 @@ public sealed class BackgroundTaskFaultTests
                     disposed = typeof(DocumentSession).GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic);
                     Assert.NotNull(disposed);
                     disposed.SetValue(session, true);
-                    var reaction = typeof(SurfaceHostWindow).GetField("_reaction", BindingFlags.Instance | BindingFlags.NonPublic);
-                    Assert.NotNull(reaction);
-                    var attach = typeof(SurfaceReaction).GetMethod("AttachShown", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(int), typeof(PageSurface)]);
+                    var attacher = typeof(SurfaceHostWindow).GetField("_attacher", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(attacher);
+                    var attach = typeof(ToolAttacher).GetMethod("AttachShown", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(int), typeof(PageSurface)]);
                     Assert.NotNull(attach);
-                    attach.Invoke(reaction.GetValue(window), [1, surface]);
+                    attach.Invoke(attacher.GetValue(window), [1, surface]);
                     var fault = Assert.IsType<TextBlock>(window.FindName("Fault"));
                     ViewerTestHost.Until(() => fault.Text.Length > 0, 10000);
                     Assert.Contains("disposed", fault.Text, StringComparison.OrdinalIgnoreCase);
