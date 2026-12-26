@@ -29,9 +29,9 @@ public partial class SurfaceHostWindow : Window
     private readonly ChromeNavigationSync _chrome;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
+    private readonly SurfaceReaction _reaction = null!;
     private DocumentSession? _session;
     private StampSource? _stamp;
-    private readonly SurfacePropertyBar _properties;
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
@@ -39,9 +39,6 @@ public partial class SurfaceHostWindow : Window
     private PagesPanel? _pages;
     private double _paneWidth;
     private bool _splittersLoaded;
-    private bool _idle;
-    private bool _exiting;
-    private bool _keepBox;
     private bool _closed;
 
     internal Task PlacementSaved => _placementSaved;
@@ -60,8 +57,6 @@ public partial class SurfaceHostWindow : Window
         _stamps = stamps;
         InitializeComponent();
         _tools = new ToolSwitch(_persistence, Report);
-        _tools.Switched += ApplySwitchedTool;
-        _tools.ExitedToIdle += ExitToIdle;
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -69,7 +64,7 @@ public partial class SurfaceHostWindow : Window
         PaneExpander.Expanded += OnPaneExpanded;
         PaneExpander.Collapsed += OnPaneCollapsed;
         PaneSplitter.DragCompleted += OnPaneSplitterDragCompleted;
-        _properties = new SurfacePropertyBar(
+        var properties = new SurfacePropertyBar(
             TextBoxPropertyBar,
             TypewriterPropertyBar,
             ShapePropertyBar,
@@ -93,15 +88,40 @@ public partial class SurfaceHostWindow : Window
             _splitters.SplitRatio,
             ThemeSize("App.SplitterWidth"),
             (Brush)FindResource("App.Border"));
-        _layout.Attach += AttachShown;
         _layout.Report += Report;
         _layout.Activated += OnPaneActivated;
         _layout.PageChanged += OnPaneChanged;
-        _layout.SelectionChanged += OnSelectionChanged;
-        _layout.DrawCaptureLost += OnDrawCaptureLost;
-        _layout.EditorEscape += OnEditorEscape;
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
+        _reaction = new SurfaceReaction(
+            this,
+            _tools,
+            _layout,
+            properties,
+            () => _stamp,
+            Report,
+            TextBoxPropertyBar,
+            TypewriterPropertyBar,
+            ShapePropertyBar,
+            RectCloudPropertyBar,
+            CalloutPropertyBar,
+            HighlightPropertyBar,
+            StrikePropertyBar,
+            HighlightButton,
+            StrikeThroughButton,
+            TextButton,
+            TypewriterButton,
+            CalloutButton,
+            RectangleButton,
+            LineButton,
+            ArrowButton,
+            CloudButton,
+            StampButton,
+            PanButton,
+            NavSelectButton,
+            SelectTextButton,
+            ZoomToolButton);
+        _reaction.Subscribe();
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
@@ -226,7 +246,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnFirstPage(object sender, RoutedEventArgs e)
     {
-        ExitToIdle();
+        _reaction.ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
             ShowSelectedPage(session.IdentityAt(0));
@@ -240,14 +260,14 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ExitToIdle();
+        _reaction.ExitToIdle();
         ApplyTypedPage();
         e.Handled = true;
     }
 
     private void OnPageField(object sender, RoutedEventArgs e)
     {
-        ExitToIdle();
+        _reaction.ExitToIdle();
         ApplyTypedPage();
     }
 
@@ -258,7 +278,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ExitToIdle();
+        _reaction.ExitToIdle();
         ShowSelectedPage(identity);
     }
 
@@ -282,7 +302,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnLastPage(object sender, RoutedEventArgs e)
     {
-        ExitToIdle();
+        _reaction.ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
             ShowSelectedPage(session.IdentityAt(session.PageCount - 1));
@@ -314,7 +334,7 @@ public partial class SurfaceHostWindow : Window
             BindSession();
             FillNavigation();
             SyncFocusedChrome();
-            ShowPropertyBar();
+            _reaction.ShowPropertyBar();
         }
 
         _layout.FocusPage();
@@ -357,7 +377,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ExitToIdle();
+        _reaction.ExitToIdle();
         _layout.RestoreView(state);
     }
 
@@ -368,7 +388,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ExitToIdle();
+        _reaction.ExitToIdle();
         _layout.RestoreView(state);
     }
 
@@ -395,7 +415,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ExitToIdle();
+        _reaction.ExitToIdle();
         ShowSelectedPage(thumb.Identity);
     }
 
@@ -417,7 +437,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        ShowPropertyBar();
+        _reaction.ShowPropertyBar();
         _chrome.EnableNavigation();
         _layout.FocusPage();
     }
@@ -442,7 +462,7 @@ public partial class SurfaceHostWindow : Window
         }
 
         SyncFocusedChrome();
-        ShowPropertyBar();
+        _reaction.ShowPropertyBar();
         _layout.FocusPage();
     }
 
@@ -464,7 +484,7 @@ public partial class SurfaceHostWindow : Window
         BindSession();
         FillNavigation();
         SyncFocusedChrome();
-        ShowPropertyBar();
+        _reaction.ShowPropertyBar();
         if (_session is null)
         {
             _chrome.ClearDocumentChrome();
@@ -487,14 +507,14 @@ public partial class SurfaceHostWindow : Window
         {
             FillNavigation();
             _chrome.ClearDocumentChrome();
-            ShowPropertyBar();
+            _reaction.ShowPropertyBar();
             return;
         }
 
         FillNavigation();
         SyncFocusedChrome();
         _chrome.EnableNavigation();
-        ShowPropertyBar();
+        _reaction.ShowPropertyBar();
     }
 
     private void OnSelect(object sender, RoutedEventArgs e)
@@ -763,16 +783,6 @@ public partial class SurfaceHostWindow : Window
         Report(exception.Message);
     }
 
-
-    private void ApplySwitchedTool()
-    {
-        _idle = false;
-        ApplyInteraction();
-        AttachTool();
-        ShowPropertyBar();
-        Report(string.Empty);
-    }
-
     private Task PersistAsync(Func<Task> work)
     {
         var run = PersistAfterAsync(_persisting, _tools.Switching, work);
@@ -787,376 +797,19 @@ public partial class SurfaceHostWindow : Window
         try
         {
             await work();
-            ShowPropertyBar();
+            _reaction.ShowPropertyBar();
             Report(string.Empty);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Report(ex.Message);
-            ShowPropertyBar();
+            _reaction.ShowPropertyBar();
         }
-    }
-
-
-    private void OnSelectionChanged(object? sender, EventArgs e)
-    {
-        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp() || KeepsCommittedBand())
-        {
-            ExitToIdle();
-        }
-        else if (_idle && SelectedMarkup() is null)
-        {
-            ExitToIdle();
-        }
-
-        ShowPropertyBar();
-    }
-
-    private void OnDrawCaptureLost(object? sender, EventArgs e)
-    {
-        ExitToIdle();
-    }
-
-    private void OnEditorEscape(object? sender, EventArgs e)
-    {
-        _keepBox = true;
-        try
-        {
-            ExitToIdle();
-        }
-        finally
-        {
-            _keepBox = false;
-        }
-    }
-
-    private void ExitToIdle()
-    {
-        if (_exiting)
-        {
-            return;
-        }
-
-        _exiting = true;
-        try
-        {
-            var keepSelection = KeepsCommittedMarkup();
-            CommitOpenEditor();
-            CancelActiveTool();
-            StopActiveTool();
-            if (!keepSelection)
-            {
-                ClearSelection();
-            }
-
-            _idle = true;
-            _tools.Release();
-            ApplyInteraction();
-            ShowPropertyBar();
-        }
-        finally
-        {
-            _exiting = false;
-        }
-    }
-
-    private bool CancelPendingStroke()
-    {
-        if (!StrokeToolActive())
-        {
-            return false;
-        }
-
-        return _layout.CurrentPage() is PageSurface page && page.Cancel();
-    }
-
-    private bool StrokeToolActive()
-    {
-        return !_idle && (_tools.Kind == SurfaceToolKind.Line
-            || _tools.Kind == SurfaceToolKind.Arrow
-            || _tools.Kind == SurfaceToolKind.Rectangle
-            || _tools.Kind == SurfaceToolKind.Cloud);
-    }
-
-    private bool KeepsCommittedStroke()
-    {
-        if (_idle)
-        {
-            return false;
-        }
-
-        if (_tools.Kind == SurfaceToolKind.Line)
-        {
-            return SelectedMarkup() is LineMarkup;
-        }
-
-        if (_tools.Kind == SurfaceToolKind.Arrow)
-        {
-            return SelectedMarkup() is ArrowMarkup;
-        }
-
-        if (_tools.Kind == SurfaceToolKind.Cloud)
-        {
-            return SelectedMarkup() is CloudMarkup;
-        }
-
-        return _tools.Kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
-    }
-
-    private bool KeepsCommittedMarkup()
-    {
-        if (KeepsCommittedStroke())
-        {
-            return true;
-        }
-
-        if (!_idle
-            && _tools.Kind == SurfaceToolKind.Typewriter
-            && SelectedMarkup() is TypewriterMarkup markup
-            && _layout.CurrentPage() is PageSurface page
-            && page.Layer.Items.Contains(markup))
-        {
-            return true;
-        }
-
-        if (KeepsCommittedBox())
-        {
-            return true;
-        }
-
-        if (KeepsCommittedStamp())
-        {
-            return true;
-        }
-
-        return _keepBox
-            && SelectedMarkup() is IMarkup kept
-            && IsBoxedMarkup(kept)
-            && _layout.CurrentPage() is PageSurface textPage
-            && textPage.Layer.Items.Contains(kept);
-    }
-
-    private bool KeepsCommittedBox()
-    {
-        if (_idle || _layout.CurrentPage() is not PageSurface page || SelectedMarkup() is not IMarkup markup)
-        {
-            return false;
-        }
-
-        if (!page.Layer.Items.Contains(markup))
-        {
-            return false;
-        }
-
-        return (_tools.Kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
-            || (_tools.Kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
-    }
-
-    private bool KeepsCommittedStamp()
-    {
-        if (_idle || _tools.Kind != SurfaceToolKind.Stamp || _layout.CurrentPage() is not PageSurface page)
-        {
-            return false;
-        }
-
-        return SelectedMarkup() is Surface.StampMarkup markup && page.Layer.Items.Contains(markup);
-    }
-
-    private bool KeepsCommittedBand()
-    {
-        if (_idle)
-        {
-            return false;
-        }
-
-        if (_tools.Kind == SurfaceToolKind.Highlight)
-        {
-            return SelectedMarkup() is HighlightMarkup;
-        }
-
-        return _tools.Kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
-    }
-
-    private static bool IsBoxedMarkup(IMarkup? markup)
-    {
-        return markup is TextBoxMarkup or PdfViewer.Surface.CalloutMarkup;
-    }
-
-    private void CommitOpenEditor()
-    {
-        _layout.CommitOpenEditors();
-    }
-
-    private void CancelActiveTool()
-    {
-        _layout.EachShown(page => page.Cancel());
-    }
-
-    private void StopActiveTool()
-    {
-        _layout.EachShown(page => page.Stop());
-    }
-
-    private void ClearSelection()
-    {
-        _layout.EachShown(page => page.ClearSelection());
-    }
-
-    private void AttachTool()
-    {
-        _layout.AttachShown();
-    }
-
-    private void AttachShown(int page, PageSurface surface)
-    {
-        if (_idle || _tools.Active is not SurfaceToolDefaults defaults || _layout.SessionOf(surface) is not DocumentSession session)
-        {
-            surface.Stop();
-            return;
-        }
-
-        if (UsesBands(defaults.Kind))
-        {
-            DiscardedTaskFault.Observe(AttachBandAsync(session, page, surface, defaults), Dispatcher, Report);
-            return;
-        }
-
-        surface.Attach(CreateTool(surface, defaults, []));
-    }
-
-    private async Task AttachBandAsync(DocumentSession session, int page, PageSurface surface, SurfaceToolDefaults defaults)
-    {
-        var fragments = await session.FragmentsAsync(page);
-        await Dispatcher.InvokeAsync(() =>
-        {
-            if (_tools.Active is not SurfaceToolDefaults active || active.Kind != defaults.Kind)
-            {
-                return;
-            }
-
-            surface.Attach(CreateTool(surface, defaults, fragments));
-            _layout.SetFragments(session, page, fragments);
-        }).Task.ConfigureAwait(true);
-    }
-
-    private ISurfaceTool CreateTool(PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
-    {
-        var layer = surface.Layer;
-        var overlay = surface.Overlay;
-        if (defaults.Kind is SurfaceToolKind.Select or SurfaceToolKind.Hand or SurfaceToolKind.SelectText or SurfaceToolKind.Zoom)
-        {
-            return new SurfacePointerTool();
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Stamp)
-        {
-            return new StampTool(layer, overlay, _stamp);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Line)
-        {
-            return new LineTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Arrow)
-        {
-            return new ArrowTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Cloud)
-        {
-            return new CloudTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.TextBox)
-        {
-            return new TextBoxTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Typewriter)
-        {
-            return new TypewriterTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Callout)
-        {
-            return new CalloutTool(layer, overlay, defaults);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.Highlight)
-        {
-            return new HighlightTool(layer, overlay, defaults, fragments);
-        }
-
-        if (defaults.Kind == SurfaceToolKind.StrikeThrough)
-        {
-            return new StrikeThroughTool(layer, overlay, defaults, fragments);
-        }
-
-        return new RectangleTool(layer, overlay, defaults);
-    }
-
-    private static bool UsesBands(SurfaceToolKind kind)
-    {
-        return kind is SurfaceToolKind.Highlight or SurfaceToolKind.StrikeThrough;
-    }
-
-    private void ShowPropertyBar()
-    {
-        TextBoxPropertyBar.Visibility = Visibility.Collapsed;
-        TypewriterPropertyBar.Visibility = Visibility.Collapsed;
-        ShapePropertyBar.Visibility = Visibility.Collapsed;
-        RectCloudPropertyBar.Visibility = Visibility.Collapsed;
-        CalloutPropertyBar.Visibility = Visibility.Collapsed;
-        HighlightPropertyBar.Visibility = Visibility.Collapsed;
-        StrikePropertyBar.Visibility = Visibility.Collapsed;
-        if (_properties.Show() is UserControl bar)
-        {
-            bar.Visibility = Visibility.Visible;
-        }
-    }
-
-    private IMarkup? SelectedMarkup()
-    {
-        return _layout.CurrentPage()?.Selected;
-    }
-
-    private void ApplyInteraction()
-    {
-        var hand = !_idle && _tools.Kind == SurfaceToolKind.Hand;
-        var select = !_idle && _tools.Kind == SurfaceToolKind.Select;
-        var text = !_idle && _tools.Kind == SurfaceToolKind.SelectText;
-        var zoom = !_idle && _tools.Kind == SurfaceToolKind.Zoom;
-        _layout.ApplyTools(hand, select, text, zoom);
-        Mark(HighlightButton, SurfaceToolKind.Highlight);
-        Mark(StrikeThroughButton, SurfaceToolKind.StrikeThrough);
-        Mark(TextButton, SurfaceToolKind.TextBox);
-        Mark(TypewriterButton, SurfaceToolKind.Typewriter);
-        Mark(CalloutButton, SurfaceToolKind.Callout);
-        Mark(RectangleButton, SurfaceToolKind.Rectangle);
-        Mark(LineButton, SurfaceToolKind.Line);
-        Mark(ArrowButton, SurfaceToolKind.Arrow);
-        Mark(CloudButton, SurfaceToolKind.Cloud);
-        Mark(StampButton, SurfaceToolKind.Stamp);
-        MarkActive(PanButton, hand);
-        MarkActive(NavSelectButton, select);
-        MarkActive(SelectTextButton, text);
-        MarkActive(ZoomToolButton, zoom);
-    }
-
-    private void Mark(Button button, SurfaceToolKind kind)
-    {
-        button.Background = (Brush)FindResource(!_idle && _tools.Kind == kind ? "App.ActiveTool" : "App.ToolBackground");
-    }
-
-    private void MarkActive(Button button, bool active)
-    {
-        button.Background = (Brush)FindResource(active ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void StepPage(int delta)
     {
-        ExitToIdle();
+        _reaction.ExitToIdle();
         if (_session is DocumentSession session && session.TryStep(_chrome.PageNumber, delta, out var next))
         {
             ShowSelectedPage(next);
@@ -1315,9 +968,9 @@ public partial class SurfaceHostWindow : Window
                 return;
             }
 
-            if (!CancelPendingStroke())
+            if (!_reaction.CancelPendingStroke())
             {
-                ExitToIdle();
+                _reaction.ExitToIdle();
             }
 
             e.Handled = true;
@@ -1390,8 +1043,7 @@ public partial class SurfaceHostWindow : Window
         _layout.CloseSplit();
         _layout.FinishRemaining();
 
-        _tools.Switched -= ApplySwitchedTool;
-        _tools.ExitedToIdle -= ExitToIdle;
+        _reaction.Unsubscribe();
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
@@ -1458,7 +1110,7 @@ public partial class SurfaceHostWindow : Window
 
         BindSession();
         SyncFocusedChrome();
-        ApplyInteraction();
+        _reaction.ApplyInteraction();
         _layout.FocusPage();
     }
 
