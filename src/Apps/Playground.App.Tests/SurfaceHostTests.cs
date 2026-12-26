@@ -3956,9 +3956,10 @@ public sealed class SurfaceHostTests
                     var unsplit = Assert.IsType<Button>(window.FindName("UnsplitButton"));
                     Assert.True(vertical.IsEnabled);
                     Assert.True(horizontal.IsEnabled);
-                    Assert.True(unsplit.IsEnabled);
+                    Assert.False(unsplit.IsEnabled);
                     Assert.Single(grid.Children);
                     vertical.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(unsplit.IsEnabled);
                     Assert.Equal(3, grid.Children.Count);
                     Assert.Equal(3, grid.ColumnDefinitions.Count);
                     var second = Assert.IsType<Grid>(grid.Children[1]);

@@ -63,6 +63,10 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal event EventHandler<DocumentSession>? TabClosed;
 
+    internal event EventHandler? SplitChanged;
+
+    internal event EventHandler? FocusChanged;
+
     internal void PublishOpened()
     {
         if (_primary is DocumentPane primary)
@@ -115,6 +119,8 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         LayoutSplit(vertical);
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+        FocusChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -144,6 +150,8 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         FinishUndisplayed();
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+        FocusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     internal void FinishRemaining()
@@ -164,6 +172,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal void ShowRemaining()
     {
+        CloseEmptySplit();
         var pane = _focus ?? _primary;
         if (pane is null || pane.Session is DocumentSession)
         {
@@ -177,6 +186,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         SessionChanged?.Invoke(pane, EventArgs.Empty);
+        FocusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     internal double CurrentSplitRatio()
@@ -213,6 +223,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         _focus = pane;
+        FocusChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -330,6 +341,8 @@ internal sealed class DocumentPaneLayout : IDisposable
             pane.History.Clear();
             pane.History.Push(pane.Read());
         }
+
+        FocusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     internal void CommitOpenEditors()
@@ -523,6 +536,10 @@ internal sealed class DocumentPaneLayout : IDisposable
     private void OnSessionChanged(object? sender, EventArgs e)
     {
         SessionChanged?.Invoke(sender, e);
+        if (IsFocus(sender))
+        {
+            FocusChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void OnTabClosed(object? sender, DocumentSession session)
@@ -532,7 +549,51 @@ internal sealed class DocumentPaneLayout : IDisposable
             Finish(session);
         }
 
+        if (!CloseEmptySplit())
+        {
+            FocusChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         TabClosed?.Invoke(sender, session);
+    }
+
+    private bool CloseEmptySplit()
+    {
+        if (_second is null || _primary is null)
+        {
+            return false;
+        }
+
+        var primaryEmpty = _primary.TabCount() == 0;
+        var secondEmpty = _second.TabCount() == 0;
+        if (!primaryEmpty && !secondEmpty)
+        {
+            return false;
+        }
+
+        if (primaryEmpty && !secondEmpty)
+        {
+            var shown = _second.Session;
+            for (var index = 0; index < _second.TabCount(); index++)
+            {
+                if (_second.SessionAt(index) is DocumentSession tab)
+                {
+                    _primary.AddTab(tab);
+                }
+            }
+
+            if (shown is DocumentSession session)
+            {
+                _primary.Select(session);
+            }
+            else if (_primary.SessionAt(0) is DocumentSession first)
+            {
+                _primary.Select(first);
+            }
+        }
+
+        CloseSplit();
+        return true;
     }
 
     private void LayoutSplit(bool vertical)

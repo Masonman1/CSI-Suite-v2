@@ -11,6 +11,7 @@ internal sealed class SurfaceReaction
     private readonly Window _window;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
+    private readonly ChromeState _state;
     private readonly SurfacePropertyBar _properties;
     private readonly Func<StampSource?> _stamp;
     private readonly Action<string> _report;
@@ -44,6 +45,7 @@ internal sealed class SurfaceReaction
         Window window,
         ToolSwitch tools,
         DocumentPaneLayout layout,
+        ChromeState state,
         SurfacePropertyBar properties,
         Func<StampSource?> stamp,
         Action<string> report,
@@ -72,6 +74,7 @@ internal sealed class SurfaceReaction
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(properties);
         ArgumentNullException.ThrowIfNull(stamp);
         ArgumentNullException.ThrowIfNull(report);
@@ -99,6 +102,7 @@ internal sealed class SurfaceReaction
         _window = window;
         _tools = tools;
         _layout = layout;
+        _state = state;
         _properties = properties;
         _stamp = stamp;
         _report = report;
@@ -131,6 +135,7 @@ internal sealed class SurfaceReaction
         _tools.ExitedToIdle += ExitToIdleFromSwitch;
         _layout.PaneOpened += SubscribePane;
         _layout.PaneClosed += UnsubscribePane;
+        _state.Subscribe();
     }
 
     internal void Unsubscribe()
@@ -139,6 +144,7 @@ internal sealed class SurfaceReaction
         _tools.ExitedToIdle -= ExitToIdleFromSwitch;
         _layout.PaneOpened -= SubscribePane;
         _layout.PaneClosed -= UnsubscribePane;
+        _state.Unsubscribe();
         foreach (var pane in _panes.ToArray())
         {
             UnsubscribePane(pane);

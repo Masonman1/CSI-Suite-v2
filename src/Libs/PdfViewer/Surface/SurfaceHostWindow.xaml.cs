@@ -27,6 +27,7 @@ public partial class SurfaceHostWindow : Window
     private readonly DocumentSessions _documents = new();
     private readonly DocumentOpenSave _openSave;
     private readonly ChromeNavigationSync _chrome;
+    private readonly ChromeState _state;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
     private readonly SurfaceReaction _reaction = null!;
@@ -94,10 +95,27 @@ public partial class SurfaceHostWindow : Window
         _layout.TabClosed += OnTabClosed;
         _layout.PaneOpened += WatchPane;
         _layout.PaneClosed += UnwatchPane;
+        _state = new ChromeState(
+            OneFullPageButton,
+            ScrollingPagesButton,
+            FitWidth,
+            SplitVerticalButton,
+            SplitHorizontalButton,
+            UnsplitButton,
+            SelectTextButton,
+            ZoomToolButton,
+            FirstPageButton,
+            PreviousPageButton,
+            NextPageButton,
+            LastPageButton,
+            PreviousViewButton,
+            NextViewButton,
+            _layout);
         _reaction = new SurfaceReaction(
             this,
             _tools,
             _layout,
+            _state,
             properties,
             () => _stamp,
             Report,
@@ -127,30 +145,17 @@ public partial class SurfaceHostWindow : Window
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
-            FirstPageButton,
-            PreviousPageButton,
-            NextPageButton,
-            LastPageButton,
             PageList,
             SaveButton,
-            SelectTextButton,
-            ZoomToolButton,
-            OneFullPageButton,
-            ScrollingPagesButton,
-            SplitVerticalButton,
-            SplitHorizontalButton,
-            UnsplitButton,
-            PreviousViewButton,
-            NextViewButton,
             _layout);
         _openSave = new DocumentOpenSave(
             this,
             _documents,
             _tools,
             _layout,
-            _chrome,
             () => _persisting,
             Report);
+        _state.Subscribe();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
@@ -440,13 +445,13 @@ public partial class SurfaceHostWindow : Window
         }
 
         _reaction.ShowPropertyBar();
-        _chrome.EnableNavigation();
         _layout.FocusPage();
     }
 
     private void SyncFocusedChrome()
     {
         _chrome.SyncChrome();
+        _state.Apply(_layout.FocusSession is not null, _layout.IsSplit);
     }
 
     private void WatchPane(DocumentPane pane)
@@ -514,10 +519,6 @@ public partial class SurfaceHostWindow : Window
         {
             _chrome.ClearDocumentChrome();
         }
-        else
-        {
-            _chrome.EnableNavigation();
-        }
     }
 
     private void OnTabClosed(object? sender, DocumentSession session)
@@ -532,13 +533,13 @@ public partial class SurfaceHostWindow : Window
         {
             FillNavigation();
             _chrome.ClearDocumentChrome();
+            SyncFocusedChrome();
             _reaction.ShowPropertyBar();
             return;
         }
 
         FillNavigation();
         SyncFocusedChrome();
-        _chrome.EnableNavigation();
         _reaction.ShowPropertyBar();
     }
 
@@ -1063,6 +1064,7 @@ public partial class SurfaceHostWindow : Window
         _layout.FinishRemaining();
 
         _reaction.Unsubscribe();
+        _state.Unsubscribe();
         _layout.PaneOpened -= WatchPane;
         _layout.PaneClosed -= UnwatchPane;
         _layout.SessionChanged -= OnPaneSessionChanged;

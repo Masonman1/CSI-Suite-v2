@@ -9,79 +9,27 @@ internal sealed class ChromeNavigationSync
 
     private readonly TextBox _pageField;
     private readonly TextBlock _pageLabel;
-    private readonly Button _firstPage;
-    private readonly Button _previousPage;
-    private readonly Button _nextPage;
-    private readonly Button _lastPage;
     private readonly ListBox _pageList;
     private readonly MenuItem _save;
-    private readonly Button _selectText;
-    private readonly Button _zoomTool;
-    private readonly Button _oneFullPage;
-    private readonly Button _scrollingPages;
-    private readonly Button _splitVertical;
-    private readonly Button _splitHorizontal;
-    private readonly Button _unsplit;
-    private readonly Button _previousView;
-    private readonly Button _nextView;
     private readonly DocumentPaneLayout _layout;
     private int _pageNumber;
 
     public ChromeNavigationSync(
         TextBox pageField,
         TextBlock pageLabel,
-        Button firstPage,
-        Button previousPage,
-        Button nextPage,
-        Button lastPage,
         ListBox pageList,
         MenuItem save,
-        Button selectText,
-        Button zoomTool,
-        Button oneFullPage,
-        Button scrollingPages,
-        Button splitVertical,
-        Button splitHorizontal,
-        Button unsplit,
-        Button previousView,
-        Button nextView,
         DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(pageField);
         ArgumentNullException.ThrowIfNull(pageLabel);
-        ArgumentNullException.ThrowIfNull(firstPage);
-        ArgumentNullException.ThrowIfNull(previousPage);
-        ArgumentNullException.ThrowIfNull(nextPage);
-        ArgumentNullException.ThrowIfNull(lastPage);
         ArgumentNullException.ThrowIfNull(pageList);
         ArgumentNullException.ThrowIfNull(save);
-        ArgumentNullException.ThrowIfNull(selectText);
-        ArgumentNullException.ThrowIfNull(zoomTool);
-        ArgumentNullException.ThrowIfNull(oneFullPage);
-        ArgumentNullException.ThrowIfNull(scrollingPages);
-        ArgumentNullException.ThrowIfNull(splitVertical);
-        ArgumentNullException.ThrowIfNull(splitHorizontal);
-        ArgumentNullException.ThrowIfNull(unsplit);
-        ArgumentNullException.ThrowIfNull(previousView);
-        ArgumentNullException.ThrowIfNull(nextView);
         ArgumentNullException.ThrowIfNull(layout);
         _pageField = pageField;
         _pageLabel = pageLabel;
-        _firstPage = firstPage;
-        _previousPage = previousPage;
-        _nextPage = nextPage;
-        _lastPage = lastPage;
         _pageList = pageList;
         _save = save;
-        _selectText = selectText;
-        _zoomTool = zoomTool;
-        _oneFullPage = oneFullPage;
-        _scrollingPages = scrollingPages;
-        _splitVertical = splitVertical;
-        _splitHorizontal = splitHorizontal;
-        _unsplit = unsplit;
-        _previousView = previousView;
-        _nextView = nextView;
         _layout = layout;
     }
 
@@ -117,28 +65,9 @@ internal sealed class ChromeNavigationSync
             _pageList.SelectedIndex = selected;
         }
 
-        var hasPrevious = selected > 0;
-        var hasNext = selected >= 0 && selected < session.PageCount - 1;
-        _firstPage.IsEnabled = hasPrevious;
-        _previousPage.IsEnabled = hasPrevious;
-        _nextPage.IsEnabled = hasNext;
-        _lastPage.IsEnabled = hasNext;
         _pageField.IsEnabled = true;
         _save.IsEnabled = true;
         EndRefresh();
-    }
-
-    internal void EnableNavigation()
-    {
-        _selectText.IsEnabled = true;
-        _zoomTool.IsEnabled = true;
-        _oneFullPage.IsEnabled = true;
-        _scrollingPages.IsEnabled = true;
-        _splitVertical.IsEnabled = true;
-        _splitHorizontal.IsEnabled = true;
-        _unsplit.IsEnabled = true;
-        _previousView.IsEnabled = true;
-        _nextView.IsEnabled = true;
     }
 
     internal void ClearDocumentChrome()
@@ -148,19 +77,6 @@ internal sealed class ChromeNavigationSync
         _pageLabel.Text = string.Empty;
         _pageField.IsEnabled = false;
         _save.IsEnabled = false;
-        _firstPage.IsEnabled = false;
-        _previousPage.IsEnabled = false;
-        _nextPage.IsEnabled = false;
-        _lastPage.IsEnabled = false;
-        _selectText.IsEnabled = false;
-        _zoomTool.IsEnabled = false;
-        _oneFullPage.IsEnabled = false;
-        _scrollingPages.IsEnabled = false;
-        _splitVertical.IsEnabled = false;
-        _splitHorizontal.IsEnabled = false;
-        _unsplit.IsEnabled = false;
-        _previousView.IsEnabled = false;
-        _nextView.IsEnabled = false;
     }
 
     internal bool TrySelectedBookmark(object? selected, out int identity)

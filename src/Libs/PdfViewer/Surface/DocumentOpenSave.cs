@@ -14,7 +14,6 @@ internal sealed class DocumentOpenSave
     private readonly DocumentSessions _documents;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
-    private readonly ChromeNavigationSync _chrome;
     private readonly Func<Task> _persisting;
     private readonly Action<string> _report;
 
@@ -23,7 +22,6 @@ internal sealed class DocumentOpenSave
         DocumentSessions documents,
         ToolSwitch tools,
         DocumentPaneLayout layout,
-        ChromeNavigationSync chrome,
         Func<Task> persisting,
         Action<string> report)
     {
@@ -31,14 +29,12 @@ internal sealed class DocumentOpenSave
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(chrome);
         ArgumentNullException.ThrowIfNull(persisting);
         ArgumentNullException.ThrowIfNull(report);
         _window = window;
         _documents = documents;
         _tools = tools;
         _layout = layout;
-        _chrome = chrome;
         _persisting = persisting;
         _report = report;
     }
@@ -132,7 +128,6 @@ internal sealed class DocumentOpenSave
             _documents.Add(opened);
             _layout.AddTab(opened);
             await _layout.OpenDocumentAsync(opened);
-            _chrome.EnableNavigation();
             opened = null;
             _report(string.Empty);
         }

@@ -345,6 +345,143 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Closing_the_last_tab_in_a_split_pane_closes_the_empty_split()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    Assert.Equal(3, grid.Children.Count);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    CloseTab(Strip(other), 1);
+                    CloseTab(Strip(other), 0);
+                    ViewerTestHost.Until(() => grid.Children.Count == 1);
+                    Assert.Single(grid.Children);
+                    Assert.Same(secondSession, window.Session);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))).Items.Count);
+                    Assert.True(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(2, firstSession.PageCount);
+                    Assert.Equal(1, secondSession.PageCount);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Closing_the_last_tab_in_the_primary_pane_keeps_the_remaining_split_document()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var primary = Assert.IsType<Grid>(grid.Children[0]);
+                    CloseTab(Strip(primary), 1);
+                    CloseTab(Strip(primary), 0);
+                    ViewerTestHost.Until(() => grid.Children.Count == 1 && ReferenceEquals(window.Session, secondSession));
+                    Assert.Single(grid.Children);
+                    Assert.Same(secondSession, window.Session);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))).Items.Count);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Chrome_enables_page_view_and_split_buttons_from_session_and_split()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 2);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    Assert.False(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).IsEnabled);
+                    Assert.False(Assert.IsType<MenuItem>(window.FindName("FitWidth")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("SplitHorizontalButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    window.Show();
+                    WaitForSelect(window);
+                    Open(window, path);
+                    Assert.True(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).IsEnabled);
+                    Assert.True(Assert.IsType<MenuItem>(window.FindName("FitWidth")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("SplitHorizontalButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.IsType<Button>(window.FindName("UnsplitButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Closing_the_final_tab_shows_the_empty_state()
     {
         var settings = TempFiles.NewPath();
@@ -363,6 +500,9 @@ public sealed class DocumentTabHostTests
                     ViewerTestHost.Until(() => window.Session is null && strip.Items.Count == 0);
                     Assert.Null(window.Session);
                     Assert.False(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
+                    Assert.False(Assert.IsType<MenuItem>(window.FindName("FitWidth")).IsEnabled);
                     Assert.Equal(string.Empty, Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     Assert.Empty(Assert.IsType<ListBox>(window.FindName("PageList")).Items);
                 }

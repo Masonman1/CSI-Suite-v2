@@ -140,7 +140,10 @@
                 <MenuItem Header="View">
                     <MenuItem Header="Zoom in" Click="OnZoomIn" />
                     <MenuItem Header="Zoom out" Click="OnZoomOut" />
-                    <MenuItem Header="Fit width" Click="OnFitWidth" />
+                    <MenuItem x:Name="FitWidth"
+                              Header="Fit width"
+                              IsEnabled="False"
+                              Click="OnFitWidth" />
                     <MenuItem Header="Pages" Click="OnTogglePane" />
                 </MenuItem>
                 <MenuItem Header="Document">
