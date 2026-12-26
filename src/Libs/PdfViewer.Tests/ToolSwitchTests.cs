@@ -15,15 +15,32 @@ public sealed class ToolSwitchTests
         {
             var tools = new ToolSwitch(new UIPersistence(path), _ => { });
             var order = new List<string>();
-            tools.ExitedToIdle += () =>
+            ToolSwitchSnapshot? idle = null;
+            ToolSwitchSnapshot? switched = null;
+            tools.ExitedToIdle += snapshot =>
             {
+                idle = snapshot;
                 order.Add("idle");
+                Assert.Equal(SurfaceToolKind.Select, snapshot.Kind);
+                Assert.Null(snapshot.Active);
+                Assert.Same(tools.Switching, snapshot.Switching);
                 tools.Release();
             };
-            tools.Switched += () => order.Add("switched");
+            tools.Switched += snapshot =>
+            {
+                switched = snapshot;
+                order.Add("switched");
+                Assert.Equal(SurfaceToolKind.Rectangle, snapshot.Kind);
+                Assert.NotNull(snapshot.Active);
+                Assert.Equal(SurfaceToolKind.Rectangle, snapshot.Active.Kind);
+                Assert.Same(tools.Active, snapshot.Active);
+                Assert.Same(tools.Switching, snapshot.Switching);
+            };
 
             Assert.True(await tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask));
             Assert.Equal(["idle", "switched"], order);
+            Assert.NotNull(idle);
+            Assert.NotNull(switched);
             Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
             Assert.NotNull(tools.Active);
             Assert.Equal(SurfaceToolKind.Rectangle, tools.Active.Kind);
@@ -46,7 +63,13 @@ public sealed class ToolSwitchTests
         {
             var tools = new ToolSwitch(new UIPersistence(path), _ => { });
             var switched = 0;
-            tools.Switched += () => switched++;
+            tools.Switched += snapshot =>
+            {
+                switched++;
+                Assert.Equal(SurfaceToolKind.Select, snapshot.Kind);
+                Assert.NotNull(snapshot.Active);
+                Assert.Same(tools.Switching, snapshot.Switching);
+            };
             var persisting = new TaskCompletionSource();
             var run = tools.SwitchAsync(SurfaceToolKind.Select, persisting.Task);
 
@@ -75,12 +98,19 @@ public sealed class ToolSwitchTests
             var store = new UIPersistence(path);
             var tools = new ToolSwitch(store, _ => { });
             var order = new List<string>();
-            tools.ExitedToIdle += () =>
+            tools.ExitedToIdle += snapshot =>
             {
                 order.Add("idle");
+                Assert.Same(tools.Switching, snapshot.Switching);
                 tools.Release();
             };
-            tools.Switched += () => order.Add("switched");
+            tools.Switched += snapshot =>
+            {
+                order.Add("switched");
+                Assert.Equal(tools.Kind, snapshot.Kind);
+                Assert.Same(tools.Active, snapshot.Active);
+                Assert.Same(tools.Switching, snapshot.Switching);
+            };
 
             Assert.True(await tools.SwitchAsync(SurfaceToolKind.SelectText, Task.CompletedTask));
             Assert.Equal(["idle", "switched"], order);
@@ -117,12 +147,15 @@ public sealed class ToolSwitchTests
             var tools = new ToolSwitch(new UIPersistence(path), message => fault = message);
             var idle = 0;
             var switched = 0;
-            tools.ExitedToIdle += () =>
+            tools.ExitedToIdle += snapshot =>
             {
                 idle++;
+                Assert.Equal(SurfaceToolKind.Select, snapshot.Kind);
+                Assert.Null(snapshot.Active);
+                Assert.Same(tools.Switching, snapshot.Switching);
                 tools.Release();
             };
-            tools.Switched += () => switched++;
+            tools.Switched += _ => switched++;
 
             Assert.False(await tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask));
             Assert.Equal(1, idle);
@@ -130,6 +163,36 @@ public sealed class ToolSwitchTests
             Assert.False(string.IsNullOrEmpty(fault));
             Assert.Null(tools.Active);
             Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Idle_snapshot_keeps_the_tool_that_is_leaving()
+    {
+        var path = NewPath();
+        try
+        {
+            var tools = new ToolSwitch(new UIPersistence(path), _ => { });
+            Assert.True(await tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask));
+            var leaving = tools.Active;
+            ToolSwitchSnapshot? idle = null;
+            tools.ExitedToIdle += snapshot =>
+            {
+                idle = snapshot;
+                tools.Release();
+            };
+
+            Assert.True(await tools.SwitchAsync(SurfaceToolKind.Highlight, Task.CompletedTask));
+            Assert.NotNull(idle);
+            Assert.Equal(SurfaceToolKind.Rectangle, idle.Kind);
+            Assert.Same(leaving, idle.Active);
+            Assert.Equal(SurfaceToolKind.Highlight, tools.Kind);
+            Assert.NotNull(tools.Active);
+            Assert.Equal(SurfaceToolKind.Highlight, tools.Active.Kind);
         }
         finally
         {

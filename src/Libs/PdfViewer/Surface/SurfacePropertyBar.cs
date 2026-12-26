@@ -108,32 +108,32 @@ internal sealed class SurfacePropertyBar
             () => Observe(OnCalloutFillOpacity()));
     }
 
-    public UserControl? Show()
+    public UserControl? Show(SurfaceToolDefaults? active)
     {
         _refreshing = true;
         try
         {
-            if (_view.ShowsTextBoxBar(_page(), _active())
-                && _view.TryViewText(_page(), _active(), out var textBoxSize, out var textBoxColor))
+            if (_view.ShowsTextBoxBar(_page(), active)
+                && _view.TryViewText(_page(), active, out var textBoxSize, out var textBoxColor))
             {
                 _textBoxBar.ShowTextColor(textBoxColor);
-                if (_view.TryViewTextBorder(_page(), _active(), out var textBoxBorder))
+                if (_view.TryViewTextBorder(_page(), active, out var textBoxBorder))
                 {
                     _textBoxBar.ShowBorderColor(textBoxBorder);
                 }
 
                 _textBoxBar.ShowFontSize(textBoxSize);
-                if (_view.TryViewTextStyle(_page(), _active(), out _, out _, out _, out _, out var textBoxVertical))
+                if (_view.TryViewTextStyle(_page(), active, out _, out _, out _, out _, out var textBoxVertical))
                 {
                     _textBoxBar.ShowVertical(textBoxVertical);
                 }
 
-                if (_view.TryViewFill(_page(), _active(), out var textBoxFill, out var textBoxFillOpacity))
+                if (_view.TryViewFill(_page(), active, out var textBoxFill, out var textBoxFillOpacity))
                 {
                     _textBoxBar.ShowFill(textBoxFill, textBoxFillOpacity);
                 }
 
-                if (_view.TryViewBorderThickness(_page(), _active(), out var textBoxThickness))
+                if (_view.TryViewBorderThickness(_page(), active, out var textBoxThickness))
                 {
                     _textBoxBar.ShowBorderThickness(textBoxThickness);
                 }
@@ -141,22 +141,22 @@ internal sealed class SurfacePropertyBar
                 return _textBoxBar;
             }
 
-            if (_view.ShowsTypewriterBar(_page(), _active())
-                && _view.TryViewText(_page(), _active(), out var typewriterSize, out var typewriterColor))
+            if (_view.ShowsTypewriterBar(_page(), active)
+                && _view.TryViewText(_page(), active, out var typewriterSize, out var typewriterColor))
             {
                 _typewriterBar.Show(typewriterSize, typewriterColor);
                 return _typewriterBar;
             }
 
-            if (_view.ShowsCalloutBar(_page(), _active())
-                && _view.TryViewCallout(_page(), _active(), out var calloutSize, out var callout))
+            if (_view.ShowsCalloutBar(_page(), active)
+                && _view.TryViewCallout(_page(), active, out var calloutSize, out var callout))
             {
                 _calloutBar.ShowTextColor(callout.Text);
                 _calloutBar.ShowBorderColor(callout.Border);
                 _calloutBar.ShowFill(callout.Fill, callout.FillOpacity);
                 _calloutBar.ShowFontSize(calloutSize);
                 _calloutBar.ShowBorderThickness(callout.Thickness);
-                if (_view.TryViewTextStyle(_page(), _active(), out _, out _, out _, out _, out var calloutVertical))
+                if (_view.TryViewTextStyle(_page(), active, out _, out _, out _, out _, out var calloutVertical))
                 {
                     _calloutBar.ShowVertical(calloutVertical);
                 }
@@ -164,38 +164,38 @@ internal sealed class SurfacePropertyBar
                 return _calloutBar;
             }
 
-            if (_view.ShowsHighlightBar(_page(), _active())
-                && _view.TryViewHighlight(_page(), _active(), out var highlightColor, out var highlightOpacity))
+            if (_view.ShowsHighlightBar(_page(), active)
+                && _view.TryViewHighlight(_page(), active, out var highlightColor, out var highlightOpacity))
             {
                 _highlightBar.Show(highlightColor, SurfaceHighlightDefaults.Percent(highlightOpacity));
                 return _highlightBar;
             }
 
-            if (_view.ShowsStrikeBar(_page(), _active())
-                && _view.TryViewStroke(_page(), _active(), out var strikeColor, out var strikeThickness))
+            if (_view.ShowsStrikeBar(_page(), active)
+                && _view.TryViewStroke(_page(), active, out var strikeColor, out var strikeThickness))
             {
                 _strikeBar.Show(strikeColor, strikeThickness);
                 return _strikeBar;
             }
 
-            if (_view.ShowsRectCloudBar(_page(), _active())
-                && _view.TryViewStroke(_page(), _active(), out var rectColor, out var rectThickness))
+            if (_view.ShowsRectCloudBar(_page(), active)
+                && _view.TryViewStroke(_page(), active, out var rectColor, out var rectThickness))
             {
                 _rectCloudBar.ShowStroke(rectColor, rectThickness);
-                if (_view.TryViewFill(_page(), _active(), out var rectFill, out var rectFillOpacity))
+                if (_view.TryViewFill(_page(), active, out var rectFill, out var rectFillOpacity))
                 {
                     _rectCloudBar.ShowFill(rectFill, rectFillOpacity);
                 }
 
-                var showScallop = _view.TryViewScallop(_page(), _active(), out var scallop);
+                var showScallop = _view.TryViewScallop(_page(), active, out var scallop);
                 _rectCloudBar.ShowScallop(showScallop, scallop);
                 return _rectCloudBar;
             }
 
-            if (_view.ShowsShapeBar(_page(), _active())
-                && _view.TryViewStroke(_page(), _active(), out var shapeColor, out var shapeThickness))
+            if (_view.ShowsShapeBar(_page(), active)
+                && _view.TryViewStroke(_page(), active, out var shapeColor, out var shapeThickness))
             {
-                var showArrowSize = _view.TryViewArrowSize(_page(), _active(), out var arrowSize);
+                var showArrowSize = _view.TryViewArrowSize(_page(), active, out var arrowSize);
                 _shapeBar.Show(shapeColor, shapeThickness, showArrowSize, arrowSize);
                 return _shapeBar;
             }
@@ -372,7 +372,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(text, out var entered) || !SurfaceCallout.IsOpacity(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -393,7 +393,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_rectCloudBar.ScallopText, out var entered) || !SurfaceStroke.IsScallop(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -414,7 +414,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_shapeBar.ArrowSizeText, out var entered) || !SurfaceStroke.IsArrowSize(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -445,7 +445,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_calloutBar.BorderThicknessText, out var entered) || !SurfaceStroke.IsThickness(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -466,7 +466,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_textBoxBar.BorderThicknessText, out var entered) || !SurfaceStroke.IsThickness(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -487,7 +487,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_highlightBar.OpacityText, out var entered) || !SurfaceHighlightDefaults.IsPercent(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -509,7 +509,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_calloutBar.FontSizeText, out var entered) || !SurfaceText.IsFontSize(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -530,7 +530,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_textBoxBar.FontSizeText, out var entered) || !SurfaceText.IsFontSize(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -551,7 +551,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(_typewriterBar.FontSizeText, out var entered) || !SurfaceText.IsFontSize(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 
@@ -587,7 +587,7 @@ internal sealed class SurfacePropertyBar
 
         if (!InvariantNumber.TryRead(text, out var entered) || !SurfaceStroke.IsThickness(entered))
         {
-            Show();
+            Show(_active());
             return;
         }
 

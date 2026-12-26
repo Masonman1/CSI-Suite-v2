@@ -18,9 +18,9 @@ internal sealed class ToolSwitch
         _report = report;
     }
 
-    internal event Action? Switched;
+    internal event Action<ToolSwitchSnapshot>? Switched;
 
-    internal event Action? ExitedToIdle;
+    internal event Action<ToolSwitchSnapshot>? ExitedToIdle;
 
     internal SurfaceToolKind Kind => _kind;
 
@@ -47,11 +47,11 @@ internal sealed class ToolSwitch
         await persisting;
         try
         {
-            ExitedToIdle?.Invoke();
+            ExitedToIdle?.Invoke(Snapshot());
             var active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
             _kind = kind;
             _active = active;
-            Switched?.Invoke();
+            Switched?.Invoke(Snapshot());
             return true;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
@@ -59,5 +59,10 @@ internal sealed class ToolSwitch
             _report(ex.Message);
             return false;
         }
+    }
+
+    private ToolSwitchSnapshot Snapshot()
+    {
+        return new ToolSwitchSnapshot(_kind, _active, _switching);
     }
 }

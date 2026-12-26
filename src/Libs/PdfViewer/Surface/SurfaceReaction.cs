@@ -128,7 +128,7 @@ internal sealed class SurfaceReaction
     internal void Subscribe()
     {
         _tools.Switched += ApplySwitchedTool;
-        _tools.ExitedToIdle += ExitToIdle;
+        _tools.ExitedToIdle += ExitToIdleFromSwitch;
         _layout.PaneOpened += SubscribePane;
         _layout.PaneClosed += UnsubscribePane;
     }
@@ -136,7 +136,7 @@ internal sealed class SurfaceReaction
     internal void Unsubscribe()
     {
         _tools.Switched -= ApplySwitchedTool;
-        _tools.ExitedToIdle -= ExitToIdle;
+        _tools.ExitedToIdle -= ExitToIdleFromSwitch;
         _layout.PaneOpened -= SubscribePane;
         _layout.PaneClosed -= UnsubscribePane;
         foreach (var pane in _panes.ToArray())
@@ -170,16 +170,28 @@ internal sealed class SurfaceReaction
         _panes.Remove(pane);
     }
 
-    internal void ApplySwitchedTool()
+    private void ApplySwitchedTool(ToolSwitchSnapshot snapshot)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
         _idle = false;
-        ApplyInteraction();
+        ApplyInteraction(snapshot.Kind);
         AttachTool();
-        ShowPropertyBar();
+        ShowPropertyBar(snapshot.Active);
         _report(string.Empty);
     }
 
+    private void ExitToIdleFromSwitch(ToolSwitchSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ExitToIdle(snapshot.Kind);
+    }
+
     internal void ExitToIdle()
+    {
+        ExitToIdle(_tools.Kind);
+    }
+
+    private void ExitToIdle(SurfaceToolKind kind)
     {
         if (_exiting)
         {
@@ -189,7 +201,7 @@ internal sealed class SurfaceReaction
         _exiting = true;
         try
         {
-            var keepSelection = KeepsCommittedMarkup();
+            var keepSelection = KeepsCommittedMarkup(kind);
             CommitOpenEditor();
             CancelActiveTool();
             StopActiveTool();
@@ -200,8 +212,8 @@ internal sealed class SurfaceReaction
 
             _idle = true;
             _tools.Release();
-            ApplyInteraction();
-            ShowPropertyBar();
+            ApplyInteraction(kind);
+            ShowPropertyBar(_tools.Active);
         }
         finally
         {
@@ -211,21 +223,26 @@ internal sealed class SurfaceReaction
 
     internal void ApplyInteraction()
     {
-        var hand = !_idle && _tools.Kind == SurfaceToolKind.Hand;
-        var select = !_idle && _tools.Kind == SurfaceToolKind.Select;
-        var text = !_idle && _tools.Kind == SurfaceToolKind.SelectText;
-        var zoom = !_idle && _tools.Kind == SurfaceToolKind.Zoom;
+        ApplyInteraction(_tools.Kind);
+    }
+
+    private void ApplyInteraction(SurfaceToolKind kind)
+    {
+        var hand = !_idle && kind == SurfaceToolKind.Hand;
+        var select = !_idle && kind == SurfaceToolKind.Select;
+        var text = !_idle && kind == SurfaceToolKind.SelectText;
+        var zoom = !_idle && kind == SurfaceToolKind.Zoom;
         _layout.ApplyTools(hand, select, text, zoom);
-        Mark(_highlight, SurfaceToolKind.Highlight);
-        Mark(_strikeThrough, SurfaceToolKind.StrikeThrough);
-        Mark(_textBox, SurfaceToolKind.TextBox);
-        Mark(_typewriter, SurfaceToolKind.Typewriter);
-        Mark(_callout, SurfaceToolKind.Callout);
-        Mark(_rectangle, SurfaceToolKind.Rectangle);
-        Mark(_line, SurfaceToolKind.Line);
-        Mark(_arrow, SurfaceToolKind.Arrow);
-        Mark(_cloud, SurfaceToolKind.Cloud);
-        Mark(_stampButton, SurfaceToolKind.Stamp);
+        Mark(_highlight, SurfaceToolKind.Highlight, kind);
+        Mark(_strikeThrough, SurfaceToolKind.StrikeThrough, kind);
+        Mark(_textBox, SurfaceToolKind.TextBox, kind);
+        Mark(_typewriter, SurfaceToolKind.Typewriter, kind);
+        Mark(_callout, SurfaceToolKind.Callout, kind);
+        Mark(_rectangle, SurfaceToolKind.Rectangle, kind);
+        Mark(_line, SurfaceToolKind.Line, kind);
+        Mark(_arrow, SurfaceToolKind.Arrow, kind);
+        Mark(_cloud, SurfaceToolKind.Cloud, kind);
+        Mark(_stampButton, SurfaceToolKind.Stamp, kind);
         MarkActive(_pan, hand);
         MarkActive(_select, select);
         MarkActive(_selectText, text);
@@ -239,6 +256,11 @@ internal sealed class SurfaceReaction
 
     internal void ShowPropertyBar()
     {
+        ShowPropertyBar(_tools.Active);
+    }
+
+    private void ShowPropertyBar(SurfaceToolDefaults? active)
+    {
         _textBoxBar.Visibility = Visibility.Collapsed;
         _typewriterBar.Visibility = Visibility.Collapsed;
         _shapeBar.Visibility = Visibility.Collapsed;
@@ -246,7 +268,7 @@ internal sealed class SurfaceReaction
         _calloutBar.Visibility = Visibility.Collapsed;
         _highlightBar.Visibility = Visibility.Collapsed;
         _strikeBar.Visibility = Visibility.Collapsed;
-        if (_properties.Show() is UserControl bar)
+        if (_properties.Show(active) is UserControl bar)
         {
             bar.Visibility = Visibility.Visible;
         }
@@ -264,7 +286,7 @@ internal sealed class SurfaceReaction
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        if (KeepsCommittedStroke() || KeepsCommittedBox() || KeepsCommittedStamp() || KeepsCommittedBand())
+        if (KeepsCommittedStroke(_tools.Kind) || KeepsCommittedBox(_tools.Kind) || KeepsCommittedStamp(_tools.Kind) || KeepsCommittedBand(_tools.Kind))
         {
             ExitToIdle();
         }
@@ -396,40 +418,40 @@ internal sealed class SurfaceReaction
             || _tools.Kind == SurfaceToolKind.Cloud);
     }
 
-    private bool KeepsCommittedStroke()
+    private bool KeepsCommittedStroke(SurfaceToolKind kind)
     {
         if (_idle)
         {
             return false;
         }
 
-        if (_tools.Kind == SurfaceToolKind.Line)
+        if (kind == SurfaceToolKind.Line)
         {
             return SelectedMarkup() is LineMarkup;
         }
 
-        if (_tools.Kind == SurfaceToolKind.Arrow)
+        if (kind == SurfaceToolKind.Arrow)
         {
             return SelectedMarkup() is ArrowMarkup;
         }
 
-        if (_tools.Kind == SurfaceToolKind.Cloud)
+        if (kind == SurfaceToolKind.Cloud)
         {
             return SelectedMarkup() is CloudMarkup;
         }
 
-        return _tools.Kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
+        return kind == SurfaceToolKind.Rectangle && SelectedMarkup() is RectangleMarkup;
     }
 
-    private bool KeepsCommittedMarkup()
+    private bool KeepsCommittedMarkup(SurfaceToolKind kind)
     {
-        if (KeepsCommittedStroke())
+        if (KeepsCommittedStroke(kind))
         {
             return true;
         }
 
         if (!_idle
-            && _tools.Kind == SurfaceToolKind.Typewriter
+            && kind == SurfaceToolKind.Typewriter
             && SelectedMarkup() is TypewriterMarkup markup
             && _layout.CurrentPage() is PageSurface page
             && page.Layer.Items.Contains(markup))
@@ -437,12 +459,12 @@ internal sealed class SurfaceReaction
             return true;
         }
 
-        if (KeepsCommittedBox())
+        if (KeepsCommittedBox(kind))
         {
             return true;
         }
 
-        if (KeepsCommittedStamp())
+        if (KeepsCommittedStamp(kind))
         {
             return true;
         }
@@ -454,7 +476,7 @@ internal sealed class SurfaceReaction
             && textPage.Layer.Items.Contains(kept);
     }
 
-    private bool KeepsCommittedBox()
+    private bool KeepsCommittedBox(SurfaceToolKind kind)
     {
         if (_idle || _layout.CurrentPage() is not PageSurface page || SelectedMarkup() is not IMarkup markup)
         {
@@ -466,13 +488,13 @@ internal sealed class SurfaceReaction
             return false;
         }
 
-        return (_tools.Kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
-            || (_tools.Kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
+        return (kind == SurfaceToolKind.TextBox && markup is TextBoxMarkup)
+            || (kind == SurfaceToolKind.Callout && markup is PdfViewer.Surface.CalloutMarkup);
     }
 
-    private bool KeepsCommittedStamp()
+    private bool KeepsCommittedStamp(SurfaceToolKind kind)
     {
-        if (_idle || _tools.Kind != SurfaceToolKind.Stamp || _layout.CurrentPage() is not PageSurface page)
+        if (_idle || kind != SurfaceToolKind.Stamp || _layout.CurrentPage() is not PageSurface page)
         {
             return false;
         }
@@ -480,19 +502,19 @@ internal sealed class SurfaceReaction
         return SelectedMarkup() is Surface.StampMarkup markup && page.Layer.Items.Contains(markup);
     }
 
-    private bool KeepsCommittedBand()
+    private bool KeepsCommittedBand(SurfaceToolKind kind)
     {
         if (_idle)
         {
             return false;
         }
 
-        if (_tools.Kind == SurfaceToolKind.Highlight)
+        if (kind == SurfaceToolKind.Highlight)
         {
             return SelectedMarkup() is HighlightMarkup;
         }
 
-        return _tools.Kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
+        return kind == SurfaceToolKind.StrikeThrough && SelectedMarkup() is StrikeThroughMarkup;
     }
 
     private static bool IsBoxedMarkup(IMarkup? markup)
@@ -525,9 +547,9 @@ internal sealed class SurfaceReaction
         return _layout.CurrentPage()?.Selected;
     }
 
-    private void Mark(Button button, SurfaceToolKind kind)
+    private void Mark(Button button, SurfaceToolKind tool, SurfaceToolKind kind)
     {
-        button.Background = (Brush)_window.FindResource(!_idle && _tools.Kind == kind ? "App.ActiveTool" : "App.ToolBackground");
+        button.Background = (Brush)_window.FindResource(!_idle && kind == tool ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void MarkActive(Button button, bool active)
