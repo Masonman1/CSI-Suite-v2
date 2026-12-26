@@ -176,6 +176,98 @@ public sealed class DocumentViewTests
     }
 
     [Fact]
+    public void FitWidth_raises_page_changed_after_the_fitted_zoom()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                var changes = 0;
+                var zoom = 0d;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    zoom = pane.Page.Zoom();
+                };
+                pane.FitWidth(session);
+                ViewerTestHost.Await(pane.Ready);
+                var width = session.PageSize(1).Width;
+                Assert.Equal(1, changes);
+                Assert.Equal(pane.Page.RenderSize.Width, width * zoom, 3);
+                Assert.Equal(zoom, pane.Page.Zoom());
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void ShowOneFullPage_raises_page_changed_after_the_page_is_fitted()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.Page.ZoomIn();
+                pane.Page.SetHand(true);
+                pane.Page.Press(new Point(8, 6), 1);
+                pane.Page.Move(new Point(28, 26));
+                pane.Page.Release(new Point(28, 26));
+                var changes = 0;
+                var fitted = false;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    var size = session.PageSize(1);
+                    var zoom = pane.Page.Zoom();
+                    var fittedWidth = zoom * size.Width;
+                    var fittedHeight = zoom * size.Height;
+                    fitted = fittedWidth <= pane.Page.RenderSize.Width + 1
+                        && fittedHeight <= pane.Page.RenderSize.Height + 1
+                        && (Math.Abs(fittedWidth - pane.Page.RenderSize.Width) < 1.5
+                            || Math.Abs(fittedHeight - pane.Page.RenderSize.Height) < 1.5);
+                };
+                pane.ShowOneFullPage();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(1, changes);
+                Assert.True(fitted);
+                AssertFitted(pane, session, 1);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void ShowFitted_fits_the_current_page_after_it_has_been_shown_panned_or_zoomed()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -651,9 +743,18 @@ public sealed class DocumentViewTests
                 ViewerTestHost.Await(pane.Ready);
                 Assert.Equal(2, pane.Number);
                 Assert.True(session.Pages[2].IsRendered);
+                var changes = 0;
+                var fittedWhenRaised = false;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    fittedWhenRaised = Math.Abs(pane.Page.RenderSize.Width - (session.PageSize(2).Width * pane.Page.Zoom())) < 0.001;
+                };
                 pane.FitWidth(session);
                 var width = session.PageSize(2).Width;
                 Assert.Equal(pane.Page.RenderSize.Width, width * pane.Page.Zoom(), 3);
+                Assert.Equal(1, changes);
+                Assert.True(fittedWhenRaised);
                 var given = Position.SinglePage(2, 1.25, pane.View.Center, pane.View.Position.HorizontalOffset);
                 pane.SetPosition(given);
                 Assert.Equal(given, pane.View.Position);

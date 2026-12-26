@@ -258,18 +258,12 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal void ShowOneFullPage()
     {
-        if (_focus?.Session is not DocumentSession session)
+        if (_focus?.Session is not DocumentSession)
         {
             return;
         }
 
-        if (_focus.View.Mode == DocumentViewMode.Continuous)
-        {
-            _focus.SetMode(session, DocumentViewMode.SinglePage);
-        }
-
-        _focus.ShowFitted(session);
-        _focus.FocusPage();
+        _focus.ShowOneFullPage();
     }
 
     internal void ToggleScrollingPages()

@@ -788,6 +788,83 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Fitting_width_and_one_full_page_update_page_buttons_and_property_bar_from_the_finished_view()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 3);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, path);
+                try
+                {
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.IsType<MenuItem>(window.FindName("FitWidth")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    ViewerTestHost.Until(() => Math.Abs(view.RenderSize.Width - (session.PageSize(2).Width * view.Zoom())) < 0.001);
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 3", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    view.ZoomIn();
+                    Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() =>
+                    {
+                        var size = session.PageSize(2);
+                        var zoom = view.Zoom();
+                        var fittedWidth = zoom * size.Width;
+                        var fittedHeight = zoom * size.Height;
+                        return fittedWidth <= view.RenderSize.Width + 1
+                            && fittedHeight <= view.RenderSize.Height + 1
+                            && (Math.Abs(fittedWidth - view.RenderSize.Width) < 1.5
+                                || Math.Abs(fittedHeight - view.RenderSize.Height) < 1.5);
+                    });
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Collapsed && session.Pages.ContainsKey(2), 10000);
+                    Assert.IsType<Button>(window.FindName("OneFullPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Visible && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered, 10000);
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 3", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(session.Pages[2].Tool);
+                    Assert.True(session.Pages[2].IsRendered);
+                    var fittedSize = session.PageSize(2);
+                    var fittedZoom = view.Zoom();
+                    Assert.True(fittedZoom * fittedSize.Width <= view.RenderSize.Width + 1);
+                    Assert.True(fittedZoom * fittedSize.Height <= view.RenderSize.Height + 1);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Closing_the_final_tab_shows_the_empty_state()
     {
         var settings = TempFiles.NewPath();

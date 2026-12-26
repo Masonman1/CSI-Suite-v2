@@ -184,7 +184,7 @@ internal sealed class DocumentPane
         SetMode(session, _view.Mode == DocumentViewMode.Continuous
             ? DocumentViewMode.SinglePage
             : DocumentViewMode.Continuous);
-        Ready = FinishToggleAsync(Ready);
+        Ready = FinishViewChangeAsync(Ready, FocusPage);
     }
 
     public void SetMode(DocumentSession session, DocumentViewMode mode)
@@ -201,7 +201,7 @@ internal sealed class DocumentPane
         LeaveContinuous(session);
     }
 
-    private async Task FinishToggleAsync(Task applying)
+    private async Task FinishViewChangeAsync(Task applying, Action? finished)
     {
         ArgumentNullException.ThrowIfNull(applying);
         try
@@ -217,13 +217,13 @@ internal sealed class DocumentPane
         {
             await Root.Dispatcher.InvokeAsync(() =>
             {
-                FocusPage();
+                finished?.Invoke();
                 RaisePageChanged();
             }).Task.ConfigureAwait(true);
             return;
         }
 
-        FocusPage();
+        finished?.Invoke();
         RaisePageChanged();
     }
 
@@ -373,7 +373,14 @@ internal sealed class DocumentPane
         ArgumentNullException.ThrowIfNull(session);
         if (_view.Mode == DocumentViewMode.Continuous)
         {
-            FitContinuousWidth(session);
+            _holdingPageChanged = true;
+            if (!FitContinuousWidth(session))
+            {
+                _holdingPageChanged = false;
+                return;
+            }
+
+            Ready = FinishViewChangeAsync(Ready, finished: null);
             return;
         }
 
@@ -382,9 +389,35 @@ internal sealed class DocumentPane
             return;
         }
 
+        _holdingPageChanged = true;
         SetPosition(position);
         _view.Write(new PageViewState(_view.Page, position.Zoom, Page.Center()));
         History.Push(Read());
+        Ready = FinishViewChangeAsync(Task.CompletedTask, finished: null);
+    }
+
+    public void ShowOneFullPage()
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        _holdingPageChanged = true;
+        if (_view.Mode == DocumentViewMode.Continuous)
+        {
+            SetMode(session, DocumentViewMode.SinglePage);
+        }
+
+        Ready = FinishViewChangeAsync(Ready, () =>
+        {
+            if (_session is DocumentSession current)
+            {
+                ShowFitted(current);
+            }
+
+            FocusPage();
+        });
     }
 
     public void ShowFitted(DocumentSession session)
@@ -713,6 +746,7 @@ internal sealed class DocumentPane
             position = SinglePagePosition();
         }
 
+        CancelRender();
         Strip.BeginQuiet();
         try
         {
@@ -768,22 +802,23 @@ internal sealed class DocumentPane
         DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
 
-    private void FitContinuousWidth(DocumentSession session)
+    private bool FitContinuousWidth(DocumentSession session)
     {
         if (_view.Page < 1)
         {
-            return;
+            return false;
         }
 
         var zoom = SinglePagePresentation.FitZoom(Continuous.Viewport, session.PageSize(_view.Page), SinglePagePresentation.FitStyle.Width);
         if (zoom <= 0)
         {
-            return;
+            return false;
         }
 
         var anchorPage = _view.Position.AnchorPage >= 1 ? _view.Position.AnchorPage : Continuous.CurrentPage();
         SetPosition(Position.Continuous(anchorPage, zoom, 0, 0));
-        DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
+        Ready = RenderVisibleClipsAsync(session);
+        return true;
     }
 
     private void OnContinuousViewport(object? sender, EventArgs e)
@@ -821,6 +856,14 @@ internal sealed class DocumentPane
             IReadOnlyList<PageClip> clips = [];
             await Root.Dispatcher.InvokeAsync(() =>
             {
+                if (render.Token.IsCancellationRequested
+                    || _session is null
+                    || _view.Mode != DocumentViewMode.Continuous
+                    || Continuous.Scroll.Visibility != Visibility.Visible)
+                {
+                    return;
+                }
+
                 clips = Continuous.VisibleClips();
                 HoldVisible(clips);
             }).Task.ConfigureAwait(true);

@@ -518,11 +518,85 @@ public sealed class ContinuousViewTests
                 ContinuousPaneView.UpdateLayout(pane);
                 pane.ZoomIn();
                 var zoomed = pane.View.Zoom;
+                var changes = 0;
+                var fittedWhenRaised = false;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    var fittedWidth = session.PageSize(pane.View.Page).Width * pane.View.Zoom;
+                    fittedWhenRaised = Math.Abs(ContinuousPaneView.Viewport(pane).Width - fittedWidth) < 0.001;
+                };
                 pane.FitWidth(session);
+                ViewerTestHost.Await(pane.Ready);
                 var width = session.PageSize(pane.View.Page).Width;
                 Assert.True(ContinuousPaneView.Viewport(pane).Width > 0);
                 Assert.NotEqual(zoomed, pane.View.Zoom);
                 Assert.Equal(ContinuousPaneView.Viewport(pane).Width, width * pane.View.Zoom, 3);
+                Assert.Equal(1, changes);
+                Assert.True(fittedWhenRaised);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                pane.Root.UpdateLayout();
+                ContinuousPaneView.UpdateLayout(pane);
+                pane.Show(session, 2, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                pane.ZoomIn();
+                var changes = 0;
+                DocumentViewMode? mode = null;
+                var pageVisible = false;
+                var rendered = false;
+                var fitted = false;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    mode = pane.View.Mode;
+                    pageVisible = pane.Page.Visibility == Visibility.Visible;
+                    rendered = session.Pages.ContainsKey(2) && session.Pages[2].IsRendered;
+                    var size = session.PageSize(2);
+                    var zoom = pane.Page.Zoom();
+                    var fittedWidth = zoom * size.Width;
+                    var fittedHeight = zoom * size.Height;
+                    fitted = fittedWidth <= pane.Page.RenderSize.Width + 1
+                        && fittedHeight <= pane.Page.RenderSize.Height + 1
+                        && (Math.Abs(fittedWidth - pane.Page.RenderSize.Width) < 1.5
+                            || Math.Abs(fittedHeight - pane.Page.RenderSize.Height) < 1.5);
+                };
+                pane.ShowOneFullPage();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(1, changes);
+                Assert.Equal(DocumentViewMode.SinglePage, mode);
+                Assert.True(pageVisible);
+                Assert.True(rendered);
+                Assert.True(fitted);
+                Assert.Equal(2, pane.View.Page);
             });
         }
         finally
