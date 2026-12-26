@@ -280,7 +280,6 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         _focus.ToggleMode();
-        _focus.FocusPage();
     }
 
     internal bool TryPreviousView(out Position state)

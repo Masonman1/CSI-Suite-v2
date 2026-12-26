@@ -22,6 +22,7 @@ internal sealed class DocumentPane
     private bool _zoomTool;
     private bool _space;
     private bool _record;
+    private bool _holdingPageChanged;
     private int _ready;
 
     public DocumentPane(Grid root, SurfacePageView page, DocumentViewPersistence persistence)
@@ -179,9 +180,11 @@ internal sealed class DocumentPane
             return;
         }
 
+        _holdingPageChanged = true;
         SetMode(session, _view.Mode == DocumentViewMode.Continuous
             ? DocumentViewMode.SinglePage
             : DocumentViewMode.Continuous);
+        Ready = FinishToggleAsync(Ready);
     }
 
     public void SetMode(DocumentSession session, DocumentViewMode mode)
@@ -196,6 +199,32 @@ internal sealed class DocumentPane
         }
 
         LeaveContinuous(session);
+    }
+
+    private async Task FinishToggleAsync(Task applying)
+    {
+        ArgumentNullException.ThrowIfNull(applying);
+        try
+        {
+            await applying.ConfigureAwait(true);
+        }
+        finally
+        {
+            _holdingPageChanged = false;
+        }
+
+        if (!Root.Dispatcher.CheckAccess())
+        {
+            await Root.Dispatcher.InvokeAsync(() =>
+            {
+                FocusPage();
+                RaisePageChanged();
+            }).Task.ConfigureAwait(true);
+            return;
+        }
+
+        FocusPage();
+        RaisePageChanged();
     }
 
     public void AddTab(DocumentSession session)
@@ -563,7 +592,7 @@ internal sealed class DocumentPane
         var surface = session.Page(page);
         Single.Show(surface);
         _record = record;
-        PageChanged?.Invoke(this, EventArgs.Empty);
+        RaisePageChanged();
         var render = BeginRender();
         try
         {
@@ -633,7 +662,7 @@ internal sealed class DocumentPane
                 Continuous.Scroll.UpdateLayout();
                 var position = ContinuousPosition();
                 SetPosition(position);
-                PageChanged?.Invoke(this, EventArgs.Empty);
+                RaisePageChanged();
             }
             finally
             {
@@ -667,7 +696,7 @@ internal sealed class DocumentPane
             var zoom = _view.Zoom > 0 ? _view.Zoom : Continuous.Zoom;
             SetPosition(Position.Continuous(page, zoom, 0, 0));
             _record = record;
-            PageChanged?.Invoke(this, EventArgs.Empty);
+            RaisePageChanged();
             if (_record)
             {
                 History.Push(Read());
@@ -778,7 +807,7 @@ internal sealed class DocumentPane
                 zoom)));
         if (_view.Page > 0 && _view.Page != previous)
         {
-            PageChanged?.Invoke(this, EventArgs.Empty);
+            RaisePageChanged();
         }
 
         DiscardedTaskFault.Observe(RenderVisibleClipsAsync(_session), Root.Dispatcher, Report);
@@ -1321,6 +1350,16 @@ internal sealed class DocumentPane
         _session.Drop(page);
         _session.Abandon(page);
         _held.Remove(page);
+    }
+
+    private void RaisePageChanged()
+    {
+        if (_holdingPageChanged)
+        {
+            return;
+        }
+
+        PageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool HasHighlight(PageSurface surface)

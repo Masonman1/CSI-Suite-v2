@@ -66,6 +66,60 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
+    public void Toggle_raises_page_changed_after_the_finished_view_mode_and_render()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var changes = 0;
+                DocumentViewMode? mode = null;
+                var continuousVisible = false;
+                var pageVisible = false;
+                var rendered = false;
+                pane.PageChanged += (_, _) =>
+                {
+                    changes++;
+                    mode = pane.View.Mode;
+                    continuousVisible = ContinuousPaneView.Visibility(pane) == Visibility.Visible;
+                    pageVisible = pane.Page.Visibility == Visibility.Visible;
+                    rendered = session.Pages.ContainsKey(1) && session.Pages[1].IsRendered;
+                };
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(1, changes);
+                Assert.Equal(DocumentViewMode.Continuous, mode);
+                Assert.True(continuousVisible);
+                Assert.False(pageVisible);
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                Assert.Equal(2, changes);
+                Assert.Equal(DocumentViewMode.SinglePage, mode);
+                Assert.False(continuousVisible);
+                Assert.True(pageVisible);
+                Assert.True(rendered);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Toggle_keeps_a_page_narrower_than_the_viewport_centered()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
