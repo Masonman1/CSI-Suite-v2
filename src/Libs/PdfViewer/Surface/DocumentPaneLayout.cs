@@ -25,6 +25,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private bool _splitVertical = true;
     private bool _closingEmptySplit;
     private bool _openingSplit;
+    private bool _closingTab;
     private bool _disposed;
 
     public DocumentPaneLayout(
@@ -565,7 +566,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnPageChanged(object? sender, EventArgs e)
     {
-        if (_openingSplit)
+        if (_openingSplit || _closingTab)
         {
             return;
         }
@@ -578,7 +579,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
-        if (_closingEmptySplit || _openingSplit)
+        if (_closingEmptySplit || _openingSplit || _closingTab)
         {
             return;
         }
@@ -597,29 +598,55 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnTabClosed(object? sender, DocumentSession session)
     {
-        if (!HasTab(session))
+        var pane = sender as DocumentPane;
+        var splitRemaining = IsSplit && pane is not null && pane.TabCount() > 0;
+        var replaced = false;
+        if (splitRemaining)
         {
-            Finish(session);
+            _closingTab = true;
         }
 
-        _closingEmptySplit = true;
-        bool closed;
         try
         {
-            closed = CloseEmptySplit();
+            if (pane is not null && pane.Session is null && pane.SessionAt(0) is DocumentSession next)
+            {
+                pane.Select(next);
+                replaced = true;
+            }
+
+            if (!HasTab(session))
+            {
+                Finish(session);
+            }
+
+            _closingEmptySplit = true;
+            bool closed;
+            try
+            {
+                closed = CloseEmptySplit();
+            }
+            finally
+            {
+                _closingEmptySplit = false;
+            }
+
+            if (closed)
+            {
+                SessionChanged?.Invoke(_focus ?? _primary, EventArgs.Empty);
+            }
+            else
+            {
+                if (splitRemaining && replaced)
+                {
+                    SessionChanged?.Invoke(pane, EventArgs.Empty);
+                }
+
+                FocusChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
         finally
         {
-            _closingEmptySplit = false;
-        }
-
-        if (closed)
-        {
-            SessionChanged?.Invoke(_focus ?? _primary, EventArgs.Empty);
-        }
-        else
-        {
-            FocusChanged?.Invoke(this, EventArgs.Empty);
+            _closingTab = false;
         }
 
         TabClosed?.Invoke(sender, session);

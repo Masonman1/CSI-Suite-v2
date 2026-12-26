@@ -224,17 +224,124 @@ public sealed class DocumentTabHostTests
                     var other = Assert.IsType<Grid>(grid.Children[1]);
                     ClickTab(Strip(primary), 0);
                     ViewerTestHost.Until(() => firstSession.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     CloseTab(Strip(other), 1);
+                    var otherView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
                     Assert.Equal(1, Strip(other).Items.Count);
                     Assert.Equal(2, Strip(primary).Items.Count);
+                    Assert.Same(firstSession, SessionAt(Strip(other), 0));
+                    Assert.Same(firstSession, window.Session);
                     Assert.Same(secondSession.Path, secondSession.Path);
                     Assert.Equal(1, secondSession.PageCount);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(firstSession.Pages[1].Tool);
                     CloseTab(Strip(primary), 1);
                     ViewerTestHost.Until(() => Strip(primary).Items.Count == 1);
                     Assert.Equal(1, Strip(primary).Items.Count);
                     Assert.Equal(1, Strip(other).Items.Count);
                     Assert.Null(secondSession.Path);
                     Assert.Equal(0, secondSession.PageCount);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(firstSession.Pages[1].Tool);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Closing_the_active_non_last_tab_in_a_focused_split_pane_shows_the_remaining_tab()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    var otherView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages.ContainsKey(1) && secondSession.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    CloseTab(Strip(other), 1);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.Equal(3, grid.Children.Count);
+                    Assert.Single(Strip(other).Items);
+                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[0])).Items.Count);
+                    Assert.Same(firstSession, SessionAt(Strip(other), 0));
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal(1, secondSession.PageCount);
+                    Assert.NotNull(secondSession.Path);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(firstSession.Pages[1].Tool);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
+    public void Closing_a_non_last_tab_without_a_split_shows_the_remaining_tab()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 1);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, first);
+                try
+                {
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    CloseTab(strip, 1);
+                    ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.Single(strip.Items);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Null(secondSession.Path);
+                    Assert.Equal(0, secondSession.PageCount);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
                 }
                 finally
                 {

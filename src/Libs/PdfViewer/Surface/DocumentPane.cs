@@ -1240,13 +1240,17 @@ internal sealed class DocumentPane
             Page.Clear();
             if (Strip.SessionAt(0) is DocumentSession next)
             {
-                Select(next);
+                TabClosed?.Invoke(this, session);
+                if (_session is null)
+                {
+                    Select(next);
+                }
+
+                return;
             }
-            else
-            {
-                Strip.Activate(null);
-                SessionChanged?.Invoke(this, EventArgs.Empty);
-            }
+
+            Strip.Activate(null);
+            SessionChanged?.Invoke(this, EventArgs.Empty);
         }
 
         TabClosed?.Invoke(this, session);
