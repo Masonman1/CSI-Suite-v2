@@ -132,8 +132,8 @@ internal sealed class DocumentOpenSave
             _documents.Add(opened);
             _layout.AddTab(opened);
             await _layout.OpenDocumentAsync(opened);
-            opened = null;
             _chrome.EnableNavigation();
+            opened = null;
             _report(string.Empty);
         }
         catch (IOException ex)

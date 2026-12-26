@@ -1,7 +1,7 @@
-Success: ToolSwitch pushes a small read-only snapshot on Switched and ExitedToIdle
-Files: src/Libs/PdfViewer/Surface/ToolSwitchSnapshot.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/SurfaceReaction.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: Stamp catches sit in the real On* handlers, and open-failure finishes the session only after the full post-registration block.
+Files: src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/HANDOFF.md, .ai/STATUS.md
 Deviation: none
 Notes for next session:
-- Switched and ExitedToIdle carry Kind, Active, and Switching from ToolSwitch.
-- SurfaceReaction and SurfacePropertyBar use the event snapshot. Live ToolSwitch reads remain for attach, selection, persist, stamp loads, and host idle/property refresh.
-- ToolSwitch remains the only writer of tool state.
+- OnChooseStamp and OnImportStamp own the stamp catch clauses; OnStamp still observes those tasks with DiscardedTaskFault.
+- OnChooseStampAsync and OnImportStampAsync are gone; ImportStampFileAsync remains the import worker and has no catches.
+- DocumentOpenSave sets opened = null only after AddTab, OpenDocumentAsync, and EnableNavigation succeed.

@@ -596,7 +596,11 @@ public partial class SurfaceHostWindow : Window
     {
         try
         {
-            StampPicker.Open(StampButton, _stamps.Load(), OnChooseStamp, OnImportStamp);
+            StampPicker.Open(
+                StampButton,
+                _stamps.Load(),
+                entry => DiscardedTaskFault.Observe(OnChooseStamp(entry), Dispatcher, Report),
+                () => DiscardedTaskFault.Observe(OnImportStamp(), Dispatcher, Report));
             Report(string.Empty);
         }
         catch (IOException ex)
@@ -623,12 +627,7 @@ public partial class SurfaceHostWindow : Window
         SwitchTool(SurfaceToolKind.StrikeThrough);
     }
 
-    private void OnChooseStamp(StampEntry entry)
-    {
-        DiscardedTaskFault.Observe(OnChooseStampAsync(entry), Dispatcher, Report);
-    }
-
-    private async Task OnChooseStampAsync(StampEntry entry)
+    private async Task OnChooseStamp(StampEntry entry)
     {
         var kind = _tools.Kind;
         var session = _session;
@@ -680,12 +679,7 @@ public partial class SurfaceHostWindow : Window
         }
     }
 
-    private void OnImportStamp()
-    {
-        DiscardedTaskFault.Observe(OnImportStampAsync(), Dispatcher, Report);
-    }
-
-    private async Task OnImportStampAsync()
+    private async Task OnImportStamp()
     {
         var dialog = new OpenFileDialog
         {
