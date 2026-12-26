@@ -1,7 +1,7 @@
-Success: Make the “change a property-bar value (color, thickness, font) on the active tool” sequence local so that the value update, tool re-application, and chrome reactions complete without depending on subscription order.
-Files: src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Make the “open a document when no split is open” sequence local so that the new tab, focus, session binding, and chrome/tool reactions complete without depending on subscription order.
+Files: src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- After a property-bar persist, ToolSwitch.CompletePropertyChange re-applies the active tool when the page is idle of edit, pending stroke, and selection, then raises Applied.
-- SurfacePropertyBar.CommitPersist calls CompletePropertyChange; OnFinishedTool shows the bar from the Applied or ExitedToIdle snapshot.
-- ToolAttacher and ChromeState still observe finished tool and layout state; they do not need to run before each other after a property change.
+- DocumentPaneLayout.OpenDocumentAsync holds pane SessionChanged and PageChanged, selects the focused pane, waits for Ready, finishes any undisplayed session, then raises SessionChanged and FocusChanged.
+- Opening with or without a split uses that same sequence.
+- SurfaceHostWindow, ToolAttacher, SurfacePropertyBar, and ChromeState observe the finished session, focus, property bar, and tool attachment.

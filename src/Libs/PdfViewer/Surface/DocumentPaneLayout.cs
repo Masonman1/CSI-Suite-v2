@@ -24,7 +24,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private double _splitRatio;
     private bool _splitVertical = true;
     private bool _closingEmptySplit;
-    private bool _openingSplit;
+    private bool _opening;
     private bool _closingTab;
     private bool _disposed;
 
@@ -334,21 +334,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         ArgumentNullException.ThrowIfNull(session);
         AddTab(session);
         var pane = _focus ?? _primary;
-        if (!IsSplit)
-        {
-            pane?.Select(session);
-            if (pane is not null)
-            {
-                await pane.Ready;
-                pane.History.Clear();
-                pane.History.Push(pane.Read());
-            }
-
-            FocusChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        _openingSplit = true;
+        _opening = true;
         try
         {
             pane?.Select(session);
@@ -363,7 +349,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
         finally
         {
-            _openingSplit = false;
+            _opening = false;
         }
 
         SessionChanged?.Invoke(pane ?? _focus ?? _primary, EventArgs.Empty);
@@ -564,7 +550,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnPageChanged(object? sender, EventArgs e)
     {
-        if (_openingSplit || _closingTab)
+        if (_opening || _closingTab)
         {
             return;
         }
@@ -577,7 +563,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
-        if (_closingEmptySplit || _openingSplit || _closingTab)
+        if (_closingEmptySplit || _opening || _closingTab)
         {
             return;
         }

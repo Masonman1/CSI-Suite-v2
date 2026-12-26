@@ -147,6 +147,69 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Opening_a_document_without_a_split_binds_session_chrome_property_bar_and_tool_from_the_finished_state()
+    {
+        var settings = TempFiles.NewPath();
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(first, "One", 2);
+            Write(second, "Two", 3);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                try
+                {
+                    window.Show();
+                    WaitForSelect(window);
+                    Open(window, first);
+                    var firstSession = Assert.IsType<DocumentSession>(window.Session);
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
+                    Assert.Same(firstSession, window.Session);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.NotNull(firstSession.Pages[1].Tool);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
+                    Open(window, second);
+                    var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => view.RenderSize.Width > 0 && secondSession.Pages.ContainsKey(1) && secondSession.Pages[1].IsRendered);
+                    var strip = Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane")));
+                    Assert.Equal(2, strip.Items.Count);
+                    Assert.Same(firstSession, SessionAt(strip, 0));
+                    Assert.Same(secondSession, SessionAt(strip, 1));
+                    Assert.Same(secondSession, window.Session);
+                    Assert.Equal(2, firstSession.PageCount);
+                    Assert.NotNull(firstSession.Path);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 3", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.False(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("OneFullPageButton")).IsEnabled);
+                    Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(secondSession.Pages[1].Tool);
+                    Assert.True(secondSession.Pages[1].IsRendered);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            Cleanup(settings, first, second);
+        }
+    }
+
+    [Fact]
     public void Opening_a_document_while_split_adds_a_tab_to_every_pane_and_binds_only_the_focused_pane()
     {
         var settings = TempFiles.NewPath();

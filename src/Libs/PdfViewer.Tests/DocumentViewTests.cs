@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
@@ -695,6 +696,110 @@ public sealed class DocumentViewTests
             if (File.Exists(path))
             {
                 File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Open_without_a_split_raises_session_and_focus_after_the_pane_is_ready()
+    {
+        var settings = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(first);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(second);
+            ViewerTestHost.Run(() =>
+            {
+                using var documents = new DocumentSessions();
+                var firstSession = new DocumentSession();
+                var secondSession = new DocumentSession();
+                ViewerTestHost.Open(firstSession, first);
+                ViewerTestHost.Open(secondSession, second);
+                documents.Add(firstSession);
+                var page = new SurfacePageView();
+                var root = new Grid();
+                root.Children.Add(page);
+                var grid = new Grid();
+                grid.Children.Add(root);
+                grid.Measure(new Size(400, 500));
+                grid.Arrange(new Rect(0, 0, 400, 500));
+                using var layout = new DocumentPaneLayout(
+                    grid,
+                    root,
+                    page,
+                    new UIPersistence(settings),
+                    documents,
+                    0.5,
+                    4,
+                    Brushes.Black,
+                    _ => { });
+                var sessionChanges = 0;
+                var focusChanges = 0;
+                var pageWhenSession = 0;
+                DocumentSession? sessionWhenFocus = null;
+                DocumentSession? expected = firstSession;
+                layout.SessionChanged += (_, _) =>
+                {
+                    sessionChanges++;
+                    pageWhenSession = layout.FocusNumber;
+                    Assert.Same(expected, layout.FocusSession);
+                    Assert.True(layout.FocusNumber >= 1);
+                    Assert.True(firstSession.PageCount > 0);
+                    Assert.NotNull(firstSession.Path);
+                };
+                layout.FocusChanged += (_, _) =>
+                {
+                    focusChanges++;
+                    sessionWhenFocus = layout.FocusSession;
+                    Assert.Same(expected, layout.FocusSession);
+                    Assert.True(layout.FocusNumber >= 1);
+                };
+                ViewerTestHost.Await(layout.OpenDocumentAsync(firstSession));
+                Assert.Equal(1, sessionChanges);
+                Assert.Equal(1, focusChanges);
+                Assert.Equal(1, pageWhenSession);
+                Assert.Same(firstSession, sessionWhenFocus);
+                Assert.Same(firstSession, layout.FocusSession);
+                Assert.Equal(1, layout.FocusNumber);
+                documents.Add(secondSession);
+                expected = secondSession;
+                sessionChanges = 0;
+                focusChanges = 0;
+                pageWhenSession = 0;
+                sessionWhenFocus = null;
+                ViewerTestHost.Await(layout.OpenDocumentAsync(secondSession));
+                Assert.Equal(1, sessionChanges);
+                Assert.Equal(1, focusChanges);
+                Assert.Equal(1, pageWhenSession);
+                Assert.Same(secondSession, sessionWhenFocus);
+                Assert.Same(secondSession, layout.FocusSession);
+                Assert.Equal(1, layout.FocusNumber);
+                Assert.Equal(2, firstSession.PageCount);
+                Assert.NotNull(firstSession.Path);
+            });
+        }
+        finally
+        {
+            if (File.Exists(settings))
+            {
+                File.Delete(settings);
+            }
+
+            if (File.Exists(first))
+            {
+                File.Delete(first);
+            }
+
+            if (File.Exists(second))
+            {
+                File.Delete(second);
             }
         }
     }
