@@ -1,0 +1,294 @@
+# Static slop scan
+
+Committed tree: `d58f37a769bce552b09a16e3e84d82ea6dfa4d96`
+Focus: `src/Libs/PdfViewer/Surface/`
+Hits: 265
+
+## Duplicate field names
+
+- `src/Libs/PdfViewer/Surface/BandList.cs` — `BandList._bands` — Field name appears on 3 types: BandList, HighlightMarkup, StrikeThroughMarkup.
+- `src/Libs/PdfViewer/Surface/BandTool.cs` — `BandTool._fragments` — Field name appears on 2 types: BandTool, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/BandTool.cs` — `BandTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/BandTool.cs` — `BandTool._origin` — Field name appears on 3 types: BandTool, PagesPanel, SurfaceTool.
+- `src/Libs/PdfViewer/Surface/BandTool.cs` — `BandTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup._box` — Field name appears on 2 types: CalloutMarkup, SurfaceTextEditor.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup._content` — Field name appears on 3 types: CalloutMarkup, ContinuousPageVisual, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup._editing` — Field name appears on 3 types: CalloutMarkup, PageSurface, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/CalloutTool.cs` — `CalloutTool._defaults` — Field name appears on 4 types: CalloutTool, CloudTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CalloutTool.cs` — `CalloutTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CalloutTool.cs` — `CalloutTool._press` — Field name appears on 2 types: CalloutTool, SurfaceTool.
+- `src/Libs/PdfViewer/Surface/CalloutTool.cs` — `CalloutTool._pressed` — Field name appears on 2 types: CalloutTool, PagesPanel.
+- `src/Libs/PdfViewer/Surface/CalloutTool.cs` — `CalloutTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs` — `ChromeNavigationSync.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs` — `ChromeNavigationSync._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState._selectText` — Field name appears on 2 types: ChromeState, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState._splitVertical` — Field name appears on 2 types: ChromeState, DocumentPaneLayout.
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState._zoomTool` — Field name appears on 3 types: ChromeState, DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/CloudMarkup.cs` — `CloudMarkup.HitTolerance` — Field name appears on 2 types: CloudMarkup, SegmentMarkup.
+- `src/Libs/PdfViewer/Surface/CloudMarkup.cs` — `CloudMarkup._closed` — Field name appears on 2 types: CloudMarkup, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/CloudMarkup.cs` — `CloudMarkup._vertices` — Field name appears on 2 types: CloudMarkup, CloudTool.
+- `src/Libs/PdfViewer/Surface/CloudTool.cs` — `CloudTool._defaults` — Field name appears on 4 types: CalloutTool, CloudTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CloudTool.cs` — `CloudTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CloudTool.cs` — `CloudTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/CloudTool.cs` — `CloudTool._vertices` — Field name appears on 2 types: CloudMarkup, CloudTool.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._children` — Field name appears on 2 types: ContinuousPageVisual, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._content` — Field name appears on 3 types: CalloutMarkup, ContinuousPageVisual, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._gap` — Field name appears on 2 types: ContinuousPageVisual, ContinuousPresentation.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._image` — Field name appears on 4 types: ContinuousPageVisual, PageThumbnail, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._page` — Field name appears on 3 types: ContinuousPageVisual, SurfacePageView, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs` — `ContinuousPageVisual._zoom` — Field name appears on 5 types: ContinuousPageVisual, ContinuousPresentation, PageSurface, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._gap` — Field name appears on 2 types: ContinuousPageVisual, ContinuousPresentation.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._items` — Field name appears on 4 types: ContinuousPresentation, DocumentSessions, MarkupLayer, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._pages` — Field name appears on 4 types: ContinuousPresentation, DocumentSession, DocumentViewState, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._quiet` — Field name appears on 2 types: ContinuousPresentation, DocumentTabStrip.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._sizes` — Field name appears on 2 types: ContinuousPresentation, DocumentSession.
+- `src/Libs/PdfViewer/Surface/ContinuousPresentation.cs` — `ContinuousPresentation._zoom` — Field name appears on 5 types: ContinuousPageVisual, ContinuousPresentation, PageSurface, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._documents` — Field name appears on 3 types: DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._persisting` — Field name appears on 2 types: DocumentOpenSave, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._tools` — Field name appears on 5 types: DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave._window` — Field name appears on 3 types: DocumentOpenSave, PagesPanel, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._hand` — Field name appears on 2 types: DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._persist` — Field name appears on 2 types: DocumentPane, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._persistence` — Field name appears on 4 types: DocumentPane, DocumentPaneLayout, SurfaceHostWindow, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._select` — Field name appears on 3 types: DocumentPane, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._session` — Field name appears on 3 types: DocumentPane, PagesPanel, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._space` — Field name appears on 2 types: DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._text` — Field name appears on 4 types: DocumentPane, SurfacePageView, SurfaceToolDefaults, TextContent.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._view` — Field name appears on 2 types: DocumentPane, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane._zoomTool` — Field name appears on 3 types: ChromeState, DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout._disposed` — Field name appears on 5 types: DocumentPaneLayout, DocumentSession, DocumentSessions, StaScheduler, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout._documents` — Field name appears on 3 types: DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout._persistence` — Field name appears on 4 types: DocumentPane, DocumentPaneLayout, SurfaceHostWindow, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout._splitVertical` — Field name appears on 2 types: ChromeState, DocumentPaneLayout.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._cancel` — Field name appears on 3 types: DocumentSession, SurfaceTextEditor, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._dispatcher` — Field name appears on 3 types: DocumentSession, ThumbnailQueue, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._disposed` — Field name appears on 5 types: DocumentPaneLayout, DocumentSession, DocumentSessions, StaScheduler, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._markup` — Field name appears on 2 types: DocumentSession, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._pages` — Field name appears on 4 types: ContinuousPresentation, DocumentSession, DocumentViewState, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._pdf` — Field name appears on 3 types: DocumentSession, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/DocumentSession.cs` — `DocumentSession._sizes` — Field name appears on 2 types: ContinuousPresentation, DocumentSession.
+- `src/Libs/PdfViewer/Surface/DocumentSessions.cs` — `DocumentSessions._disposed` — Field name appears on 5 types: DocumentPaneLayout, DocumentSession, DocumentSessions, StaScheduler, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/DocumentSessions.cs` — `DocumentSessions._items` — Field name appears on 4 types: ContinuousPresentation, DocumentSessions, MarkupLayer, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/DocumentTabStrip.cs` — `DocumentTabStrip._quiet` — Field name appears on 2 types: ContinuousPresentation, DocumentTabStrip.
+- `src/Libs/PdfViewer/Surface/DocumentViewPersistence.cs` — `DocumentViewPersistence._store` — Field name appears on 2 types: DocumentViewPersistence, SurfaceToolDefaults.
+- `src/Libs/PdfViewer/Surface/DocumentViewState.cs` — `DocumentViewState._pages` — Field name appears on 4 types: ContinuousPresentation, DocumentSession, DocumentViewState, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/HandleDrag.cs` — `HandleDrag._item` — Field name appears on 2 types: HandleDrag, MarkupMove.
+- `src/Libs/PdfViewer/Surface/HandleDrag.cs` — `HandleDrag._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/HighlightMarkup.cs` — `HighlightMarkup._bands` — Field name appears on 3 types: BandList, HighlightMarkup, StrikeThroughMarkup.
+- `src/Libs/PdfViewer/Surface/MarkupLayer.cs` — `MarkupLayer._items` — Field name appears on 4 types: ContinuousPresentation, DocumentSessions, MarkupLayer, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/MarkupMove.cs` — `MarkupMove._item` — Field name appears on 2 types: HandleDrag, MarkupMove.
+- `src/Libs/PdfViewer/Surface/MarkupMove.cs` — `MarkupMove._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/MarkupMove.cs` — `MarkupMove._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._editing` — Field name appears on 3 types: CalloutMarkup, PageSurface, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._panX` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._panY` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._selection` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/PageSurface.cs` — `PageSurface._zoom` — Field name appears on 5 types: ContinuousPageVisual, ContinuousPresentation, PageSurface, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/PageThumbnail.cs` — `PageThumbnail._image` — Field name appears on 4 types: ContinuousPageVisual, PageThumbnail, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._bar` — Field name appears on 2 types: PagesPanel, ThumbnailInsertBar.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._origin` — Field name appears on 3 types: BandTool, PagesPanel, SurfaceTool.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._pressed` — Field name appears on 2 types: CalloutTool, PagesPanel.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._session` — Field name appears on 3 types: DocumentPane, PagesPanel, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._source` — Field name appears on 2 types: PagesPanel, StampTool.
+- `src/Libs/PdfViewer/Surface/PagesPanel.cs` — `PagesPanel._window` — Field name appears on 3 types: DocumentOpenSave, PagesPanel, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/RectangleMarkup.cs` — `RectangleMarkup._bounds` — Field name appears on 3 types: RectangleMarkup, StampMarkup, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/SegmentMarkup.cs` — `SegmentMarkup.HitTolerance` — Field name appears on 2 types: CloudMarkup, SegmentMarkup.
+- `src/Libs/PdfViewer/Surface/SinglePagePresentation.cs` — `SinglePagePresentation._root` — Field name appears on 2 types: SinglePagePresentation, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/StaScheduler.cs` — `StaScheduler._disposed` — Field name appears on 5 types: DocumentPaneLayout, DocumentSession, DocumentSessions, StaScheduler, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/StampMarkup.cs` — `StampMarkup._bounds` — Field name appears on 3 types: RectangleMarkup, StampMarkup, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/StampMarkup.cs` — `StampMarkup._image` — Field name appears on 4 types: ContinuousPageVisual, PageThumbnail, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/StampMarkup.cs` — `StampMarkup._pdf` — Field name appears on 3 types: DocumentSession, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/StampSource.cs` — `StampSource._image` — Field name appears on 4 types: ContinuousPageVisual, PageThumbnail, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/StampSource.cs` — `StampSource._pdf` — Field name appears on 3 types: DocumentSession, StampMarkup, StampSource.
+- `src/Libs/PdfViewer/Surface/StampTool.cs` — `StampTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/StampTool.cs` — `StampTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/StampTool.cs` — `StampTool._source` — Field name appears on 2 types: PagesPanel, StampTool.
+- `src/Libs/PdfViewer/Surface/StrikeThroughMarkup.cs` — `StrikeThroughMarkup._bands` — Field name appears on 3 types: BandList, HighlightMarkup, StrikeThroughMarkup.
+- `src/Libs/PdfViewer/Surface/StrokeMarkup.cs` — `StrokeMarkup._stroke` — Field name appears on 2 types: StrokeMarkup, SurfaceToolDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceCallout.cs` — `SurfaceCallout.FallbackFillOpacity` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceCallout.cs` — `SurfaceCallout.FallbackThickness` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceCallout.cs` — `SurfaceCallout.MaximumOpacity` — Field name appears on 2 types: SurfaceCallout, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceCallout.cs` — `SurfaceCallout.MinimumOpacity` — Field name appears on 2 types: SurfaceCallout, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceCalloutDefaults.cs` — `SurfaceCalloutDefaults.OpacityName` — Field name appears on 2 types: SurfaceCalloutDefaults, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceCalloutDefaults.cs` — `SurfaceCalloutDefaults.ThicknessName` — Field name appears on 3 types: SurfaceCalloutDefaults, SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceDefaults.cs` — `SurfaceDefaults.ColorName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceDefaults.cs` — `SurfaceDefaults.FillColorName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceDefaults.cs` — `SurfaceDefaults.FillOpacityName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceDefaults.cs` — `SurfaceDefaults.ThicknessName` — Field name appears on 3 types: SurfaceCalloutDefaults, SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs` — `SurfaceHighlightDefaults.MaximumOpacity` — Field name appears on 2 types: SurfaceCallout, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs` — `SurfaceHighlightDefaults.MinimumOpacity` — Field name appears on 2 types: SurfaceCallout, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceHighlightDefaults.cs` — `SurfaceHighlightDefaults.OpacityName` — Field name appears on 2 types: SurfaceCalloutDefaults, SurfaceHighlightDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._chrome` — Field name appears on 2 types: SurfaceHostWindow, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._closed` — Field name appears on 2 types: CloudMarkup, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._documents` — Field name appears on 3 types: DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._highlight` — Field name appears on 4 types: SurfaceHostWindow, SurfacePageView, SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._pages` — Field name appears on 4 types: ContinuousPresentation, DocumentSession, DocumentViewState, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._panes` — Field name appears on 3 types: SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._persistence` — Field name appears on 4 types: DocumentPane, DocumentPaneLayout, SurfaceHostWindow, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._persisting` — Field name appears on 2 types: DocumentOpenSave, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._session` — Field name appears on 3 types: DocumentPane, PagesPanel, SurfaceHostWindow.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._stamp` — Field name appears on 2 types: SurfaceHostWindow, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow._tools` — Field name appears on 5 types: DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._children` — Field name appears on 2 types: ContinuousPageVisual, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._chrome` — Field name appears on 2 types: SurfaceHostWindow, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._content` — Field name appears on 3 types: CalloutMarkup, ContinuousPageVisual, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._fragments` — Field name appears on 2 types: BandTool, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._hand` — Field name appears on 2 types: DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._highlight` — Field name appears on 4 types: SurfaceHostWindow, SurfacePageView, SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._markup` — Field name appears on 2 types: DocumentSession, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._page` — Field name appears on 3 types: ContinuousPageVisual, SurfacePageView, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._panX` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._panY` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._root` — Field name appears on 2 types: SinglePagePresentation, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._select` — Field name appears on 3 types: DocumentPane, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._selection` — Field name appears on 2 types: PageSurface, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._space` — Field name appears on 2 types: DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._text` — Field name appears on 4 types: DocumentPane, SurfacePageView, SurfaceToolDefaults, TextContent.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._zoom` — Field name appears on 5 types: ContinuousPageVisual, ContinuousPresentation, PageSurface, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfacePageView.cs` — `SurfacePageView._zoomTool` — Field name appears on 3 types: ChromeState, DocumentPane, SurfacePageView.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._active` — Field name appears on 2 types: SurfacePropertyBar, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._commit` — Field name appears on 2 types: SurfacePropertyBar, SurfaceTextEditor.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._page` — Field name appears on 3 types: ContinuousPageVisual, SurfacePageView, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._panes` — Field name appears on 3 types: SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._persist` — Field name appears on 2 types: DocumentPane, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._tools` — Field name appears on 5 types: DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar._view` — Field name appears on 2 types: DocumentPane, SurfacePropertyBar.
+- `src/Libs/PdfViewer/Surface/SurfaceStroke.cs` — `SurfaceStroke.FallbackFillOpacity` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceStroke.cs` — `SurfaceStroke.FallbackThickness` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceText.cs` — `SurfaceText.FallbackFillOpacity` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceText.cs` — `SurfaceText.FallbackThickness` — Field name appears on 3 types: SurfaceCallout, SurfaceStroke, SurfaceText.
+- `src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs` — `SurfaceTextDefaults.ColorName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs` — `SurfaceTextDefaults.FillColorName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs` — `SurfaceTextDefaults.FillOpacityName` — Field name appears on 2 types: SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs` — `SurfaceTextDefaults.ThicknessName` — Field name appears on 3 types: SurfaceCalloutDefaults, SurfaceDefaults, SurfaceTextDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs` — `SurfaceTextEditor._box` — Field name appears on 2 types: CalloutMarkup, SurfaceTextEditor.
+- `src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs` — `SurfaceTextEditor._cancel` — Field name appears on 3 types: DocumentSession, SurfaceTextEditor, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs` — `SurfaceTextEditor._commit` — Field name appears on 2 types: SurfacePropertyBar, SurfaceTextEditor.
+- `src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs` — `SurfaceTextEditor._textBox` — Field name appears on 2 types: SurfaceTextEditor, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfaceTextEditor.cs` — `SurfaceTextEditor._typewriter` — Field name appears on 2 types: SurfaceTextEditor, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfaceTool.cs` — `SurfaceTool._defaults` — Field name appears on 4 types: CalloutTool, CloudTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/SurfaceTool.cs` — `SurfaceTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/SurfaceTool.cs` — `SurfaceTool._origin` — Field name appears on 3 types: BandTool, PagesPanel, SurfaceTool.
+- `src/Libs/PdfViewer/Surface/SurfaceTool.cs` — `SurfaceTool._press` — Field name appears on 2 types: CalloutTool, SurfaceTool.
+- `src/Libs/PdfViewer/Surface/SurfaceTool.cs` — `SurfaceTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs` — `SurfaceToolDefaults._callout` — Field name appears on 2 types: SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs` — `SurfaceToolDefaults._highlight` — Field name appears on 4 types: SurfaceHostWindow, SurfacePageView, SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs` — `SurfaceToolDefaults._store` — Field name appears on 2 types: DocumentViewPersistence, SurfaceToolDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs` — `SurfaceToolDefaults._stroke` — Field name appears on 2 types: StrokeMarkup, SurfaceToolDefaults.
+- `src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs` — `SurfaceToolDefaults._text` — Field name appears on 4 types: DocumentPane, SurfacePageView, SurfaceToolDefaults, TextContent.
+- `src/Libs/PdfViewer/Surface/TextBoxMarkup.cs` — `TextBoxMarkup.MinimumColumns` — Field name appears on 2 types: TextBoxMarkup, TypewriterMarkup.
+- `src/Libs/PdfViewer/Surface/TextBoxMarkup.cs` — `TextBoxMarkup._bounds` — Field name appears on 3 types: RectangleMarkup, StampMarkup, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/TextBoxMarkup.cs` — `TextBoxMarkup._editing` — Field name appears on 3 types: CalloutMarkup, PageSurface, TextBoxMarkup.
+- `src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs` — `TextBoxPropertyBar._alignClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs` — `TextBoxPropertyBar._boldClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs` — `TextBoxPropertyBar._fontSizeLostFocus` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs` — `TextBoxPropertyBar._italicClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs` — `TextBoxPropertyBar._underlineClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TextContent.cs` — `TextContent._text` — Field name appears on 4 types: DocumentPane, SurfacePageView, SurfaceToolDefaults, TextContent.
+- `src/Libs/PdfViewer/Surface/ThumbnailInsertBar.cs` — `ThumbnailInsertBar._bar` — Field name appears on 2 types: PagesPanel, ThumbnailInsertBar.
+- `src/Libs/PdfViewer/Surface/ThumbnailList.cs` — `ThumbnailList.FirstPage` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, DocumentPaneLayout, SurfaceHostWindow, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/ThumbnailList.cs` — `ThumbnailList._items` — Field name appears on 4 types: ContinuousPresentation, DocumentSessions, MarkupLayer, ThumbnailList.
+- `src/Libs/PdfViewer/Surface/ThumbnailQueue.cs` — `ThumbnailQueue._cancel` — Field name appears on 3 types: DocumentSession, SurfaceTextEditor, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/ThumbnailQueue.cs` — `ThumbnailQueue._dispatcher` — Field name appears on 3 types: DocumentSession, ThumbnailQueue, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ThumbnailQueue.cs` — `ThumbnailQueue._disposed` — Field name appears on 5 types: DocumentPaneLayout, DocumentSession, DocumentSessions, StaScheduler, ThumbnailQueue.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._dispatcher` — Field name appears on 3 types: DocumentSession, ThumbnailQueue, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._idle` — Field name appears on 2 types: ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._layout` — Field name appears on 6 types: ChromeNavigationSync, ChromeState, DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._panes` — Field name appears on 3 types: SurfaceHostWindow, SurfacePropertyBar, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._stamp` — Field name appears on 2 types: SurfaceHostWindow, ToolAttacher.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher._tools` — Field name appears on 5 types: DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._callout` — Field name appears on 2 types: SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._highlight` — Field name appears on 4 types: SurfaceHostWindow, SurfacePageView, SurfaceToolDefaults, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._idle` — Field name appears on 2 types: ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._select` — Field name appears on 3 types: DocumentPane, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._selectText` — Field name appears on 2 types: ChromeState, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._textBox` — Field name appears on 2 types: SurfaceTextEditor, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._tools` — Field name appears on 5 types: DocumentOpenSave, SurfaceHostWindow, SurfacePropertyBar, ToolAttacher, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._typewriter` — Field name appears on 2 types: SurfaceTextEditor, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._window` — Field name appears on 3 types: DocumentOpenSave, PagesPanel, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight._zoom` — Field name appears on 5 types: ContinuousPageVisual, ContinuousPresentation, PageSurface, SurfacePageView, ToolStripHighlight.
+- `src/Libs/PdfViewer/Surface/ToolSwitch.cs` — `ToolSwitch._active` — Field name appears on 2 types: SurfacePropertyBar, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/ToolSwitch.cs` — `ToolSwitch._persistence` — Field name appears on 4 types: DocumentPane, DocumentPaneLayout, SurfaceHostWindow, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/ToolSwitch.cs` — `ToolSwitch._report` — Field name appears on 6 types: DocumentOpenSave, DocumentPaneLayout, PagesPanel, SurfacePropertyBar, ToolAttacher, ToolSwitch.
+- `src/Libs/PdfViewer/Surface/TypewriterMarkup.cs` — `TypewriterMarkup.MinimumColumns` — Field name appears on 2 types: TextBoxMarkup, TypewriterMarkup.
+- `src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs` — `TypewriterPropertyBar._alignClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs` — `TypewriterPropertyBar._boldClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs` — `TypewriterPropertyBar._fontSizeLostFocus` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs` — `TypewriterPropertyBar._italicClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs` — `TypewriterPropertyBar._underlineClicked` — Field name appears on 2 types: TextBoxPropertyBar, TypewriterPropertyBar.
+- `src/Libs/PdfViewer/Surface/TypewriterTool.cs` — `TypewriterTool._defaults` — Field name appears on 4 types: CalloutTool, CloudTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/TypewriterTool.cs` — `TypewriterTool._layer` — Field name appears on 9 types: BandTool, CalloutTool, CloudTool, HandleDrag, MarkupMove, PageSurface, StampTool, SurfaceTool, TypewriterTool.
+- `src/Libs/PdfViewer/Surface/TypewriterTool.cs` — `TypewriterTool._preview` — Field name appears on 7 types: BandTool, CalloutTool, CloudTool, MarkupMove, StampTool, SurfaceTool, TypewriterTool.
+
+## Subscribe fan-out
+
+None.
+
+## Forward then local flag
+
+- `src/Libs/PdfViewer/Surface/BandTool.cs` — `BandTool.Cancel` — Forwards to SurfaceTool.ClearPreview and writes local flag _origin.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup.BeginEdit` — Forwards to _content.BeginEdit and writes local flag _editing.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup.Cancel` — Forwards to _content.Cancel and writes local flag _editing.
+- `src/Libs/PdfViewer/Surface/CalloutMarkup.cs` — `CalloutMarkup.Commit` — Forwards to _content.Commit and writes local flag _editing.
+- `src/Libs/PdfViewer/Surface/DocumentPane.cs` — `DocumentPane.SetSpace` — Forwards to Page.SetSpace and writes local flag _space.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.AttachTool` — Forwards to _layout.AttachShown and writes local flag _idle.
+
+## Event listeners
+
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout.PaneClosed` — 3 listeners: src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs SurfaceHostWindow; src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs Subscribe; src/Libs/PdfViewer/Surface/ToolAttacher.cs Subscribe.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout.PaneOpened` — 3 listeners: src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs SurfaceHostWindow; src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs Subscribe; src/Libs/PdfViewer/Surface/ToolAttacher.cs Subscribe.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout.SplitChanged` — 3 listeners: src/Libs/PdfViewer/Surface/ChromeState.cs Subscribe; src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs Subscribe; src/Libs/PdfViewer/Surface/ToolAttacher.cs Subscribe.
+- `src/Libs/PdfViewer/Surface/ToolSwitch.cs` — `ToolSwitch.ExitedToIdle` — 3 listeners: src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs Subscribe; src/Libs/PdfViewer/Surface/ToolAttacher.cs Subscribe; src/Libs/PdfViewer/Surface/ToolStripHighlight.cs Subscribe.
+- `src/Libs/PdfViewer/Surface/ToolSwitch.cs` — `ToolSwitch.Switched` — 3 listeners: src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs Subscribe; src/Libs/PdfViewer/Surface/ToolAttacher.cs Subscribe; src/Libs/PdfViewer/Surface/ToolStripHighlight.cs Subscribe.
+
+## Live ToolSwitch reads
+
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave.OpenDocumentAsync` — Reads ToolSwitch.Active outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/DocumentOpenSave.cs` — `DocumentOpenSave.OpenDocumentAsync` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ApplyLoadedStampAsync` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ApplyLoadedStampAsync` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ImportStampFileAsync` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ImportStampFileAsync` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.OnChooseStamp` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.OnChooseStamp` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.OnImportStamp` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.OnImportStamp` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.PersistAsync` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ShowStampFault` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.ShowStampFault` — Reads ToolSwitch.Switching outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs` — `SurfaceHostWindow.SurfaceHostWindow` — Reads ToolSwitch.Active outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.AttachBandAsync` — Reads ToolSwitch.Active outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.AttachShown` — Reads ToolSwitch.Active outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.OnSelectionChanged` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.OnSplitChanged` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolAttacher.cs` — `ToolAttacher.StrokeToolActive` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight.ToolStripHighlight` — Reads ToolSwitch.Kind outside a Switched or ExitedToIdle handler.
+
+## Subscription-order assumptions
+
+None.
+
+## Constructor parameter counts
+
+- `src/Libs/PdfViewer/Surface/ChromeState.cs` — `ChromeState.ChromeState` — Constructor takes 15 parameters.
+- `src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs` — `DocumentPaneLayout.DocumentPaneLayout` — Constructor takes 9 parameters.
+- `src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs` — `SurfacePropertyBar.SurfacePropertyBar` — Constructor takes 15 parameters.
+- `src/Libs/PdfViewer/Surface/SurfaceText.cs` — `SurfaceText.SurfaceText` — Constructor takes 11 parameters.
+- `src/Libs/PdfViewer/Surface/SurfaceText.cs` — `SurfaceText.SurfaceText` — Constructor takes 12 parameters.
+- `src/Libs/PdfViewer/Surface/TextContent.cs` — `TextPlacement.TextPlacement` — Constructor takes 10 parameters.
+- `src/Libs/PdfViewer/Surface/ToolStripHighlight.cs` — `ToolStripHighlight.ToolStripHighlight` — Constructor takes 16 parameters.
+

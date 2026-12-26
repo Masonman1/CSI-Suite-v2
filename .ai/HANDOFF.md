@@ -1,7 +1,7 @@
-Success: SurfaceReaction is deleted. Its remaining work moves to the owners that already exist, and ChromeState.Apply has one trigger.
-Files: src/Libs/PdfViewer/Surface/ToolStripHighlight.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/ToolAttacher.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceReaction.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, .ai/HANDOFF.md, .ai/STATUS.md
+Success: A one-off console tool scans the committed Surface tree and writes .ai/slop-static.md.
+Files: CSI.Suite.sln, src/Tools/SlopStatic/SlopStatic.csproj, src/Tools/SlopStatic/Program.cs, src/Tools/SlopStatic/Command.cs, src/Tools/SlopStatic/CommittedTree.cs, src/Tools/SlopStatic/SourceFile.cs, src/Tools/SlopStatic/Hit.cs, src/Tools/SlopStatic/SurfaceScope.cs, src/Tools/SlopStatic/ParsedUnit.cs, src/Tools/SlopStatic/TypeIndex.cs, src/Tools/SlopStatic/Scan.cs, src/Tools/SlopStatic/DuplicateFieldScan.cs, src/Tools/SlopStatic/SubscribeFanoutScan.cs, src/Tools/SlopStatic/ForwardFlagScan.cs, src/Tools/SlopStatic/EventFanoutScan.cs, src/Tools/SlopStatic/LiveToolSwitchScan.cs, src/Tools/SlopStatic/OrderCommentScan.cs, src/Tools/SlopStatic/ConstructorArityScan.cs, src/Tools/SlopStatic/MarkdownReport.cs, src/Tools/SlopStatic.Tests/SlopStatic.Tests.csproj, src/Tools/SlopStatic.Tests/ScanTests.cs, .ai/slop-static.md, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- SurfacePropertyBar listens to ToolSwitch.Switched and ExitedToIdle and calls Show itself. It also refreshes from layout focus, split, and pane selection.
-- ToolStripHighlight marks the active tool button from the same ToolSwitch events. SurfacePropertyBar clears the fault on Switched.
-- ChromeState.Apply runs from layout SplitChanged and FocusChanged. DocumentPaneLayout raises FocusChanged when the focused page changes.
+- SlopStatic reads git HEAD, focuses on src/Libs/PdfViewer/Surface/, and writes .ai/slop-static.md. It does not edit source.
+- The committed scan found duplicate field names, forward-then-flag methods, events with three listeners, live ToolSwitch reads, and constructors with more than eight parameters.
+- Subscribe fan-out and subscription-order sections had no hits on this tree.
