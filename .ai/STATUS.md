@@ -1,4 +1,4 @@
-Last completed: A one-off console tool scans the committed Surface tree and writes .ai/slop-static.md.
+Last completed: Make the "close the last tab in one pane of a split" sequence local to DocumentPaneLayout.
 Next allowed: stay on main for the next packet; do not merge.
-Files: CSI.Suite.sln, src/Tools/SlopStatic/SlopStatic.csproj, src/Tools/SlopStatic/Program.cs, src/Tools/SlopStatic/Command.cs, src/Tools/SlopStatic/CommittedTree.cs, src/Tools/SlopStatic/SourceFile.cs, src/Tools/SlopStatic/Hit.cs, src/Tools/SlopStatic/SurfaceScope.cs, src/Tools/SlopStatic/ParsedUnit.cs, src/Tools/SlopStatic/TypeIndex.cs, src/Tools/SlopStatic/Scan.cs, src/Tools/SlopStatic/DuplicateFieldScan.cs, src/Tools/SlopStatic/SubscribeFanoutScan.cs, src/Tools/SlopStatic/ForwardFlagScan.cs, src/Tools/SlopStatic/EventFanoutScan.cs, src/Tools/SlopStatic/LiveToolSwitchScan.cs, src/Tools/SlopStatic/OrderCommentScan.cs, src/Tools/SlopStatic/ConstructorArityScan.cs, src/Tools/SlopStatic/MarkdownReport.cs, src/Tools/SlopStatic.Tests/SlopStatic.Tests.csproj, src/Tools/SlopStatic.Tests/ScanTests.cs, .ai/slop-static.md, .ai/STATUS.md, .ai/HANDOFF.md
+Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none

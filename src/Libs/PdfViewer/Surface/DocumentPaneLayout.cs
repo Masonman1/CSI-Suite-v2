@@ -23,6 +23,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private Task _secondSave = Task.CompletedTask;
     private double _splitRatio;
     private bool _splitVertical = true;
+    private bool _closingEmptySplit;
     private bool _disposed;
 
     public DocumentPaneLayout(
@@ -545,6 +546,16 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
+        if (_closingEmptySplit)
+        {
+            return;
+        }
+
+        if (sender is DocumentPane pane && IsSplit && pane.TabCount() == 0)
+        {
+            return;
+        }
+
         SessionChanged?.Invoke(sender, e);
         if (IsFocus(sender))
         {
@@ -559,7 +570,22 @@ internal sealed class DocumentPaneLayout : IDisposable
             Finish(session);
         }
 
-        if (!CloseEmptySplit())
+        _closingEmptySplit = true;
+        bool closed;
+        try
+        {
+            closed = CloseEmptySplit();
+        }
+        finally
+        {
+            _closingEmptySplit = false;
+        }
+
+        if (closed)
+        {
+            SessionChanged?.Invoke(_focus ?? _primary, EventArgs.Empty);
+        }
+        else
         {
             FocusChanged?.Invoke(this, EventArgs.Empty);
         }

@@ -374,6 +374,8 @@ public sealed class DocumentTabHostTests
                     Assert.Equal(2, Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))).Items.Count);
                     Assert.True(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
                     Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
                     Assert.Equal(2, firstSession.PageCount);
                     Assert.Equal(1, secondSession.PageCount);
                 }
@@ -416,6 +418,8 @@ public sealed class DocumentTabHostTests
                     Assert.Same(secondSession, window.Session);
                     Assert.Equal(2, Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))).Items.Count);
                     Assert.False(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
                 }
                 finally
                 {
