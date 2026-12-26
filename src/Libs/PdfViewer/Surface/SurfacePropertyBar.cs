@@ -120,7 +120,8 @@ internal sealed class SurfacePropertyBar
     internal void Subscribe()
     {
         _tools.Switched += OnSwitched;
-        _tools.ExitedToIdle += OnExitedToIdle;
+        _tools.ExitedToIdle += OnFinishedTool;
+        _tools.Applied += OnFinishedTool;
         _layout.PaneOpened += SubscribePane;
         _layout.PaneClosed += UnsubscribePane;
         _layout.FocusChanged += OnLayoutChanged;
@@ -131,7 +132,8 @@ internal sealed class SurfacePropertyBar
     internal void Unsubscribe()
     {
         _tools.Switched -= OnSwitched;
-        _tools.ExitedToIdle -= OnExitedToIdle;
+        _tools.ExitedToIdle -= OnFinishedTool;
+        _tools.Applied -= OnFinishedTool;
         _layout.PaneOpened -= SubscribePane;
         _layout.PaneClosed -= UnsubscribePane;
         _layout.FocusChanged -= OnLayoutChanged;
@@ -261,7 +263,7 @@ internal sealed class SurfacePropertyBar
         _report(string.Empty);
     }
 
-    private void OnExitedToIdle(ToolSwitchSnapshot snapshot)
+    private void OnFinishedTool(ToolSwitchSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         Show(snapshot.Active);
@@ -818,7 +820,7 @@ internal sealed class SurfacePropertyBar
     private async Task CommitPersist(Func<Task> work)
     {
         await _persist(work);
-        Show(_active());
+        _tools.CompletePropertyChange();
     }
 
     private void Observe(Task work)

@@ -865,6 +865,79 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
+    public void Changing_a_property_bar_value_updates_page_buttons_and_the_attached_tool_from_the_finished_state()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            Write(path, "One", 3);
+            ViewerTestHost.Run(() =>
+            {
+                var window = OpenHost(settings, path);
+                try
+                {
+                    var session = Assert.IsType<DocumentSession>(window.Session);
+                    var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
+                    Assert.IsType<Button>(window.FindName("NextPageButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "2" && session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var bar = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
+                    ViewerTestHost.Until(() => bar.Visibility == Visibility.Visible);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    var thickness = Assert.IsType<TextBox>(bar.FindName("ThicknessBox"));
+                    thickness.Text = InvariantNumber.Text(6);
+                    thickness.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    ViewerTestHost.Until(() =>
+                    {
+                        try
+                        {
+                            return File.Exists(settings)
+                                && File.ReadAllText(settings).Contains("\"Surface.Rectangle.Thickness\":\"" + InvariantNumber.Text(6) + "\"", StringComparison.Ordinal)
+                                && thickness.Text == InvariantNumber.Text(6)
+                                && session.Pages[2].Tool is not null;
+                        }
+                        catch (IOException)
+                        {
+                            return false;
+                        }
+                    });
+                    Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
+                    Assert.Equal("/ 3", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, bar.Visibility);
+                    Assert.NotNull(session.Pages[2].Tool);
+                    Assert.True(session.Pages[2].IsRendered);
+                    view.Press(ViewPoint(view, new Point(40, 40)), 1);
+                    view.Release(ViewPoint(view, new Point(40, 40)));
+                    Assert.True(session.Pages[2].Pending);
+                    view.Move(ViewPoint(view, new Point(90, 80)));
+                    view.Press(ViewPoint(view, new Point(160, 140)), 1);
+                    view.Release(ViewPoint(view, new Point(160, 140)));
+                    var drawn = Assert.IsType<RectangleMarkup>(Assert.Single(session.Pages[2].Layer.Items));
+                    Assert.Equal(6, drawn.Thickness);
+                    Assert.True(Assert.IsType<Button>(window.FindName("PreviousPageButton")).IsEnabled);
+                    Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);
+                }
+                finally
+                {
+                    Close(window);
+                }
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Closing_the_final_tab_shows_the_empty_state()
     {
         var settings = TempFiles.NewPath();

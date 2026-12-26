@@ -229,6 +229,51 @@ public sealed class ToolSwitchTests
     }
 
     [Fact]
+    public void Property_change_raises_applied_after_the_active_tool_holds_the_new_value()
+    {
+        var path = NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                using var layout = NewLayout(path);
+                var tools = new ToolSwitch(new UIPersistence(path), _ => { }, layout);
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask)));
+                Assert.NotNull(tools.Active);
+                ViewerTestHost.Await(tools.Active.SetStrokeAsync(Colors.Blue, 6));
+                ToolSwitchSnapshot? applied = null;
+                var switched = 0;
+                var idle = 0;
+                tools.Applied += snapshot =>
+                {
+                    applied = snapshot;
+                    Assert.Equal(SurfaceToolKind.Rectangle, snapshot.Kind);
+                    Assert.NotNull(snapshot.Active);
+                    Assert.Same(tools.Active, snapshot.Active);
+                    Assert.Equal(Colors.Blue, snapshot.Active.Color);
+                    Assert.Equal(6, snapshot.Active.Thickness);
+                    Assert.False(snapshot.Idle);
+                    Assert.Same(tools.Switching, snapshot.Switching);
+                };
+                tools.Switched += _ => switched++;
+                tools.ExitedToIdle += _ => idle++;
+
+                tools.CompletePropertyChange();
+                Assert.NotNull(applied);
+                Assert.Equal(0, switched);
+                Assert.Equal(0, idle);
+                Assert.Equal(Colors.Blue, tools.Active.Color);
+                Assert.Equal(6, tools.Active.Thickness);
+                Assert.False(tools.Idle);
+            });
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public void Idle_snapshot_is_already_released_when_listeners_run()
     {
         var path = NewPath();
