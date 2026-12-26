@@ -30,6 +30,7 @@ public partial class SurfaceHostWindow : Window
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
     private readonly SurfaceReaction _reaction = null!;
+    private readonly List<DocumentPane> _panes = [];
     private DocumentSession? _session;
     private StampSource? _stamp;
     private Task _persisting = Task.CompletedTask;
@@ -87,12 +88,12 @@ public partial class SurfaceHostWindow : Window
             _documents,
             _splitters.SplitRatio,
             ThemeSize("App.SplitterWidth"),
-            (Brush)FindResource("App.Border"));
-        _layout.Report += Report;
-        _layout.Activated += OnPaneActivated;
-        _layout.PageChanged += OnPaneChanged;
+            (Brush)FindResource("App.Border"),
+            Report);
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
+        _layout.PaneOpened += WatchPane;
+        _layout.PaneClosed += UnwatchPane;
         _reaction = new SurfaceReaction(
             this,
             _tools,
@@ -122,6 +123,7 @@ public partial class SurfaceHostWindow : Window
             SelectTextButton,
             ZoomToolButton);
         _reaction.Subscribe();
+        _layout.PublishOpened();
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
@@ -445,6 +447,29 @@ public partial class SurfaceHostWindow : Window
     private void SyncFocusedChrome()
     {
         _chrome.SyncChrome();
+    }
+
+    private void WatchPane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        if (_panes.Contains(pane))
+        {
+            return;
+        }
+
+        pane.Report = Report;
+        pane.Activated += OnPaneActivated;
+        pane.PageChanged += OnPaneChanged;
+        _panes.Add(pane);
+    }
+
+    private void UnwatchPane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        pane.Report = null;
+        pane.Activated -= OnPaneActivated;
+        pane.PageChanged -= OnPaneChanged;
+        _panes.Remove(pane);
     }
 
     private void OnPaneActivated(object? sender, EventArgs e)
@@ -1044,6 +1069,10 @@ public partial class SurfaceHostWindow : Window
         _layout.FinishRemaining();
 
         _reaction.Unsubscribe();
+        _layout.PaneOpened -= WatchPane;
+        _layout.PaneClosed -= UnwatchPane;
+        _layout.SessionChanged -= OnPaneSessionChanged;
+        _layout.TabClosed -= OnTabClosed;
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;

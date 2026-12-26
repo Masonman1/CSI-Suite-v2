@@ -16,6 +16,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private readonly DocumentSessions _documents;
     private readonly double _splitterSize;
     private readonly Brush _splitterBrush;
+    private readonly Action<string> _report;
     private DocumentPane? _primary;
     private DocumentPane? _second;
     private DocumentPane? _focus;
@@ -32,7 +33,8 @@ internal sealed class DocumentPaneLayout : IDisposable
         DocumentSessions documents,
         double splitRatio,
         double splitterSize,
-        Brush splitterBrush)
+        Brush splitterBrush,
+        Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(primaryRoot);
@@ -40,34 +42,39 @@ internal sealed class DocumentPaneLayout : IDisposable
         ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(splitterBrush);
+        ArgumentNullException.ThrowIfNull(report);
         _grid = grid;
         _persistence = persistence;
         _documents = documents;
         _splitRatio = splitRatio;
         _splitterSize = splitterSize;
         _splitterBrush = splitterBrush;
+        _report = report;
         _primary = new DocumentPane(primaryRoot, primaryPage, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Primary));
         Wire(_primary);
         _focus = _primary;
     }
 
-    internal event Action<int, PageSurface>? Attach;
+    internal event Action<DocumentPane>? PaneOpened;
 
-    internal event Action<string>? Report;
-
-    internal event EventHandler? Activated;
-
-    internal event EventHandler? PageChanged;
-
-    internal event EventHandler? SelectionChanged;
-
-    internal event EventHandler? DrawCaptureLost;
-
-    internal event EventHandler? EditorEscape;
+    internal event Action<DocumentPane>? PaneClosed;
 
     internal event EventHandler? SessionChanged;
 
     internal event EventHandler<DocumentSession>? TabClosed;
+
+    internal void PublishOpened()
+    {
+        if (_primary is DocumentPane primary)
+        {
+            PaneOpened?.Invoke(primary);
+        }
+
+        if (_second is DocumentPane second)
+        {
+            PaneOpened?.Invoke(second);
+        }
+    }
 
     internal Task SecondSave => _secondSave;
 
@@ -96,6 +103,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         if (_second is null)
         {
             _second = CreatePane();
+            PaneOpened?.Invoke(_second);
             _grid.Children.Add(_second.Root);
             foreach (var open in _documents.Items)
             {
@@ -117,6 +125,7 @@ internal sealed class DocumentPaneLayout : IDisposable
             return;
         }
 
+        PaneClosed?.Invoke(_second);
         Unwire(_second);
         CaptureSplitRatio();
         if (DocumentSplitLayout.Find(_grid) is GridSplitter splitter)
@@ -478,11 +487,13 @@ internal sealed class DocumentPaneLayout : IDisposable
         _disposed = true;
         if (_primary is not null)
         {
+            PaneClosed?.Invoke(_primary);
             Unwire(_primary);
         }
 
         if (_second is not null)
         {
+            PaneClosed?.Invoke(_second);
             Unwire(_second);
         }
     }
@@ -499,63 +510,14 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void Wire(DocumentPane pane)
     {
-        pane.Attach = OnAttach;
-        pane.Report = OnReport;
-        pane.Activated += OnPaneActivated;
-        pane.PageChanged += OnPageChanged;
-        pane.SelectionChanged += OnSelectionChanged;
-        pane.DrawCaptureLost += OnDrawCaptureLost;
-        pane.EditorEscape += OnEditorEscape;
         pane.SessionChanged += OnSessionChanged;
         pane.TabClosed += OnTabClosed;
     }
 
     private void Unwire(DocumentPane pane)
     {
-        pane.Attach = null;
-        pane.Report = null;
-        pane.Activated -= OnPaneActivated;
-        pane.PageChanged -= OnPageChanged;
-        pane.SelectionChanged -= OnSelectionChanged;
-        pane.DrawCaptureLost -= OnDrawCaptureLost;
-        pane.EditorEscape -= OnEditorEscape;
         pane.SessionChanged -= OnSessionChanged;
         pane.TabClosed -= OnTabClosed;
-    }
-
-    private void OnAttach(int page, PageSurface surface)
-    {
-        Attach?.Invoke(page, surface);
-    }
-
-    private void OnReport(string message)
-    {
-        Report?.Invoke(message);
-    }
-
-    private void OnPaneActivated(object? sender, EventArgs e)
-    {
-        Activated?.Invoke(sender, e);
-    }
-
-    private void OnPageChanged(object? sender, EventArgs e)
-    {
-        PageChanged?.Invoke(sender, e);
-    }
-
-    private void OnSelectionChanged(object? sender, EventArgs e)
-    {
-        SelectionChanged?.Invoke(sender, e);
-    }
-
-    private void OnDrawCaptureLost(object? sender, EventArgs e)
-    {
-        DrawCaptureLost?.Invoke(sender, e);
-    }
-
-    private void OnEditorEscape(object? sender, EventArgs e)
-    {
-        EditorEscape?.Invoke(sender, e);
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)
@@ -625,7 +587,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
-            Report?.Invoke(ex.Message);
+            _report(ex.Message);
         }
     }
 

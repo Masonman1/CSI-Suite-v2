@@ -35,6 +35,7 @@ internal sealed class SurfaceReaction
     private readonly Button _select;
     private readonly Button _selectText;
     private readonly Button _zoom;
+    private readonly List<DocumentPane> _panes = [];
     private bool _idle;
     private bool _exiting;
     private bool _keepBox;
@@ -128,20 +129,45 @@ internal sealed class SurfaceReaction
     {
         _tools.Switched += ApplySwitchedTool;
         _tools.ExitedToIdle += ExitToIdle;
-        _layout.Attach += AttachShown;
-        _layout.SelectionChanged += OnSelectionChanged;
-        _layout.DrawCaptureLost += OnDrawCaptureLost;
-        _layout.EditorEscape += OnEditorEscape;
+        _layout.PaneOpened += SubscribePane;
+        _layout.PaneClosed += UnsubscribePane;
     }
 
     internal void Unsubscribe()
     {
         _tools.Switched -= ApplySwitchedTool;
         _tools.ExitedToIdle -= ExitToIdle;
-        _layout.Attach -= AttachShown;
-        _layout.SelectionChanged -= OnSelectionChanged;
-        _layout.DrawCaptureLost -= OnDrawCaptureLost;
-        _layout.EditorEscape -= OnEditorEscape;
+        _layout.PaneOpened -= SubscribePane;
+        _layout.PaneClosed -= UnsubscribePane;
+        foreach (var pane in _panes.ToArray())
+        {
+            UnsubscribePane(pane);
+        }
+    }
+
+    private void SubscribePane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        if (_panes.Contains(pane))
+        {
+            return;
+        }
+
+        pane.Attach = AttachShown;
+        pane.SelectionChanged += OnSelectionChanged;
+        pane.DrawCaptureLost += OnDrawCaptureLost;
+        pane.EditorEscape += OnEditorEscape;
+        _panes.Add(pane);
+    }
+
+    private void UnsubscribePane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        pane.Attach = null;
+        pane.SelectionChanged -= OnSelectionChanged;
+        pane.DrawCaptureLost -= OnDrawCaptureLost;
+        pane.EditorEscape -= OnEditorEscape;
+        _panes.Remove(pane);
     }
 
     internal void ApplySwitchedTool()
