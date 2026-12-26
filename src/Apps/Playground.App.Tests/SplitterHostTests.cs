@@ -283,6 +283,41 @@ public sealed class SplitterHostTests
         }
     }
 
+    [Fact]
+    public void Close_while_split_with_an_open_document_does_not_throw()
+    {
+        var settings = TempFiles.NewPath();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
+                window.Show();
+                WaitForSelect(window);
+                var opening = window.OpenDocumentAsync(path);
+                ViewerTestHost.Until(() => opening.IsCompleted, 10000);
+                opening.GetAwaiter().GetResult();
+                Assert.IsType<Button>(window.FindName("SplitVerticalButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.UpdateLayout();
+                Assert.Equal(3, Assert.IsType<Grid>(window.FindName("DocumentGrid")).Children.Count);
+                window.Close();
+                ViewerTestHost.Await(window.PlacementSaved);
+            });
+        }
+        finally
+        {
+            TempFiles.Delete(settings);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     private static void Drag(GridSplitter splitter, double horizontal, double vertical)
     {
         splitter.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });

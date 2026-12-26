@@ -1028,7 +1028,6 @@ public partial class SurfaceHostWindow : Window
     {
         Closed -= OnClosed;
         _closed = true;
-        _layout.Dispose();
 
         var bounds = WindowBounds.Read(this);
         var paneWidth = CurrentPaneWidth();
@@ -1042,19 +1041,6 @@ public partial class SurfaceHostWindow : Window
         double paneWidth,
         double splitRatio)
     {
-        try
-        {
-            await _layout.SecondSave;
-            await _layout.SaveViewsAsync();
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            Report(ex.Message);
-        }
-
-        _layout.CloseSplit();
-        _layout.FinishRemaining();
-
         _properties.Unsubscribe();
         _highlight.Unsubscribe();
         _attacher.Unsubscribe();
@@ -1064,6 +1050,11 @@ public partial class SurfaceHostWindow : Window
         _layout.PaneClosed -= UnwatchPane;
         _layout.SessionChanged -= OnPaneSessionChanged;
         _layout.TabClosed -= OnTabClosed;
+        foreach (var pane in _panes.ToArray())
+        {
+            UnwatchPane(pane);
+        }
+
         PaneExpander.Expanded -= OnPaneExpanded;
         PaneExpander.Collapsed -= OnPaneCollapsed;
         PaneSplitter.DragCompleted -= OnPaneSplitterDragCompleted;
@@ -1075,6 +1066,20 @@ public partial class SurfaceHostWindow : Window
 
         DetachThumbnails();
         _thumbs.Clear();
+
+        try
+        {
+            await _layout.SecondSave;
+            await _layout.SaveViewsAsync();
+        }
+        catch (Exception ex) when (PersistenceFault.Is(ex))
+        {
+            Report(ex.Message);
+        }
+
+        _layout.Dispose();
+        _layout.CloseSplit();
+        _layout.FinishRemaining();
         _documents.Dispose();
         _stampSta.Dispose();
         _session = null;
