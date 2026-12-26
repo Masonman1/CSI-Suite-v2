@@ -33,6 +33,11 @@ internal sealed class ToolSwitch
         _active = null;
     }
 
+    internal void ExitToIdle()
+    {
+        ExitedToIdle?.Invoke(Snapshot());
+    }
+
     internal Task<bool> SwitchAsync(SurfaceToolKind kind, Task persisting)
     {
         ArgumentNullException.ThrowIfNull(persisting);

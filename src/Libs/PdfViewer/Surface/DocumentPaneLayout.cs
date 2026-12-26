@@ -525,12 +525,22 @@ internal sealed class DocumentPaneLayout : IDisposable
     {
         pane.SessionChanged += OnSessionChanged;
         pane.TabClosed += OnTabClosed;
+        pane.PageChanged += OnPageChanged;
     }
 
     private void Unwire(DocumentPane pane)
     {
         pane.SessionChanged -= OnSessionChanged;
         pane.TabClosed -= OnTabClosed;
+        pane.PageChanged -= OnPageChanged;
+    }
+
+    private void OnPageChanged(object? sender, EventArgs e)
+    {
+        if (IsFocus(sender))
+        {
+            FocusChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)

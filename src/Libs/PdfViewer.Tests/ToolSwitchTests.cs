@@ -171,6 +171,38 @@ public sealed class ToolSwitchTests
     }
 
     [Fact]
+    public async Task ExitToIdle_raises_idle_without_switching()
+    {
+        var path = NewPath();
+        try
+        {
+            var tools = new ToolSwitch(new UIPersistence(path), _ => { });
+            Assert.True(await tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask));
+            var leaving = tools.Active;
+            ToolSwitchSnapshot? idle = null;
+            var switched = 0;
+            tools.ExitedToIdle += snapshot =>
+            {
+                idle = snapshot;
+                tools.Release();
+            };
+            tools.Switched += _ => switched++;
+
+            tools.ExitToIdle();
+            Assert.NotNull(idle);
+            Assert.Equal(SurfaceToolKind.Rectangle, idle.Kind);
+            Assert.Same(leaving, idle.Active);
+            Assert.Equal(0, switched);
+            Assert.Null(tools.Active);
+            Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Idle_snapshot_keeps_the_tool_that_is_leaving()
     {
         var path = NewPath();

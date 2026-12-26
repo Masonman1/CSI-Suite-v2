@@ -15,6 +15,8 @@ internal sealed class SurfacePropertyBar
     private readonly Func<PageSurface?> _page;
     private readonly Func<SurfaceToolDefaults?> _active;
     private readonly Action<string> _report;
+    private readonly ToolSwitch _tools;
+    private readonly DocumentPaneLayout _layout;
     private readonly TextBoxPropertyBar _textBoxBar;
     private readonly TypewriterPropertyBar _typewriterBar;
     private readonly ShapePropertyBar _shapeBar;
@@ -22,6 +24,7 @@ internal sealed class SurfacePropertyBar
     private readonly CalloutPropertyBar _calloutBar;
     private readonly HighlightPropertyBar _highlightBar;
     private readonly StrikePropertyBar _strikeBar;
+    private readonly List<DocumentPane> _panes = [];
     private bool _refreshing;
 
     public SurfacePropertyBar(
@@ -37,7 +40,9 @@ internal sealed class SurfacePropertyBar
         Func<Func<Task>, Task> persist,
         Func<PageSurface?> page,
         Func<SurfaceToolDefaults?> active,
-        Action<string> report)
+        Action<string> report,
+        ToolSwitch tools,
+        DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(textBoxBar);
         ArgumentNullException.ThrowIfNull(typewriterBar);
@@ -52,12 +57,16 @@ internal sealed class SurfacePropertyBar
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(active);
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(layout);
         _commit = commit;
         _view = view;
         _persist = persist;
         _page = page;
         _active = active;
         _report = report;
+        _tools = tools;
+        _layout = layout;
         _textBoxBar = textBoxBar;
         _typewriterBar = typewriterBar;
         _shapeBar = shapeBar;
@@ -108,8 +117,39 @@ internal sealed class SurfacePropertyBar
             () => Observe(OnCalloutFillOpacity()));
     }
 
-    public UserControl? Show(SurfaceToolDefaults? active)
+    internal void Subscribe()
     {
+        _tools.Switched += OnSwitched;
+        _tools.ExitedToIdle += OnExitedToIdle;
+        _layout.PaneOpened += SubscribePane;
+        _layout.PaneClosed += UnsubscribePane;
+        _layout.FocusChanged += OnLayoutChanged;
+        _layout.SplitChanged += OnLayoutChanged;
+    }
+
+    internal void Unsubscribe()
+    {
+        _tools.Switched -= OnSwitched;
+        _tools.ExitedToIdle -= OnExitedToIdle;
+        _layout.PaneOpened -= SubscribePane;
+        _layout.PaneClosed -= UnsubscribePane;
+        _layout.FocusChanged -= OnLayoutChanged;
+        _layout.SplitChanged -= OnLayoutChanged;
+        foreach (var pane in _panes.ToArray())
+        {
+            UnsubscribePane(pane);
+        }
+    }
+
+    public void Show(SurfaceToolDefaults? active)
+    {
+        _textBoxBar.Visibility = Visibility.Collapsed;
+        _typewriterBar.Visibility = Visibility.Collapsed;
+        _shapeBar.Visibility = Visibility.Collapsed;
+        _rectCloudBar.Visibility = Visibility.Collapsed;
+        _calloutBar.Visibility = Visibility.Collapsed;
+        _highlightBar.Visibility = Visibility.Collapsed;
+        _strikeBar.Visibility = Visibility.Collapsed;
         _refreshing = true;
         try
         {
@@ -138,14 +178,16 @@ internal sealed class SurfacePropertyBar
                     _textBoxBar.ShowBorderThickness(textBoxThickness);
                 }
 
-                return _textBoxBar;
+                _textBoxBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsTypewriterBar(_page(), active)
                 && _view.TryViewText(_page(), active, out var typewriterSize, out var typewriterColor))
             {
                 _typewriterBar.Show(typewriterSize, typewriterColor);
-                return _typewriterBar;
+                _typewriterBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsCalloutBar(_page(), active)
@@ -161,21 +203,24 @@ internal sealed class SurfacePropertyBar
                     _calloutBar.ShowVertical(calloutVertical);
                 }
 
-                return _calloutBar;
+                _calloutBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsHighlightBar(_page(), active)
                 && _view.TryViewHighlight(_page(), active, out var highlightColor, out var highlightOpacity))
             {
                 _highlightBar.Show(highlightColor, SurfaceHighlightDefaults.Percent(highlightOpacity));
-                return _highlightBar;
+                _highlightBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsStrikeBar(_page(), active)
                 && _view.TryViewStroke(_page(), active, out var strikeColor, out var strikeThickness))
             {
                 _strikeBar.Show(strikeColor, strikeThickness);
-                return _strikeBar;
+                _strikeBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsRectCloudBar(_page(), active)
@@ -189,7 +234,8 @@ internal sealed class SurfacePropertyBar
 
                 var showScallop = _view.TryViewScallop(_page(), active, out var scallop);
                 _rectCloudBar.ShowScallop(showScallop, scallop);
-                return _rectCloudBar;
+                _rectCloudBar.Visibility = Visibility.Visible;
+                return;
             }
 
             if (_view.ShowsShapeBar(_page(), active)
@@ -197,15 +243,55 @@ internal sealed class SurfacePropertyBar
             {
                 var showArrowSize = _view.TryViewArrowSize(_page(), active, out var arrowSize);
                 _shapeBar.Show(shapeColor, shapeThickness, showArrowSize, arrowSize);
-                return _shapeBar;
+                _shapeBar.Visibility = Visibility.Visible;
             }
-
-            return null;
         }
         finally
         {
             _refreshing = false;
         }
+    }
+
+    private void OnSwitched(ToolSwitchSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        Show(snapshot.Active);
+        _report(string.Empty);
+    }
+
+    private void OnExitedToIdle(ToolSwitchSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        Show(_tools.Active);
+    }
+
+    private void OnLayoutChanged(object? sender, EventArgs e)
+    {
+        Show(_active());
+    }
+
+    private void SubscribePane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        if (_panes.Contains(pane))
+        {
+            return;
+        }
+
+        pane.SelectionChanged += OnSelectionChanged;
+        _panes.Add(pane);
+    }
+
+    private void UnsubscribePane(DocumentPane pane)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        pane.SelectionChanged -= OnSelectionChanged;
+        _panes.Remove(pane);
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        Show(_active());
     }
 
     private void OnHighlightColor()
@@ -220,7 +306,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitHighlightColor(Color chosen)
     {
-        await _persist(() => _commit.HighlightAsync(_page(), _active(), chosen));
+        await CommitPersist(() => _commit.HighlightAsync(_page(), _active(), chosen));
     }
 
     private void OnShapeColor()
@@ -250,7 +336,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitStrokeColor(Color chosen, double thickness)
     {
-        await _persist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
+        await CommitPersist(() => _commit.StrokeAsync(_page(), _active(), chosen, thickness));
     }
 
     private void OnTextColor()
@@ -275,7 +361,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitTextBoxBorderColor(Color chosen)
     {
-        await _persist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
+        await CommitPersist(() => _commit.TextBorderAsync(_page(), _active(), chosen));
     }
 
     private void OnTypewriterTextColor()
@@ -300,7 +386,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitCalloutBorderColor(SurfaceCallout callout, Color chosen)
     {
-        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
+        await CommitPersist(() => _commit.CalloutAsync(_page(), _active(), callout.WithBorder(chosen)));
     }
 
     private void OnCalloutTextColor()
@@ -315,7 +401,7 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitCalloutTextColor(SurfaceCallout callout, Color chosen)
     {
-        await _persist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
+        await CommitPersist(() => _commit.CalloutAsync(_page(), _active(), callout.WithText(chosen)));
     }
 
     private void OnCalloutFillColor()
@@ -381,7 +467,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.FillAsync(_page(), _active(), fill, entered));
+        await CommitPersist(() => _commit.FillAsync(_page(), _active(), fill, entered));
     }
 
     private async Task OnRectCloudScallop()
@@ -402,7 +488,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.ScallopAsync(_page(), _active(), entered));
+        await CommitPersist(() => _commit.ScallopAsync(_page(), _active(), entered));
     }
 
     private async Task OnShapeArrowSize()
@@ -423,7 +509,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.ArrowSizeAsync(_page(), _active(), entered));
+        await CommitPersist(() => _commit.ArrowSizeAsync(_page(), _active(), entered));
     }
 
     private async Task OnRectCloudInvert()
@@ -433,7 +519,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.InvertAsync(_page(), _active(), !invert));
+        await CommitPersist(() => _commit.InvertAsync(_page(), _active(), !invert));
     }
 
     private async Task OnCalloutBorderThickness()
@@ -454,7 +540,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
+        await CommitPersist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
     }
 
     private async Task OnTextBoxBorderThickness()
@@ -475,7 +561,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
+        await CommitPersist(() => _commit.BorderThicknessAsync(_page(), _active(), entered));
     }
 
     private async Task OnHighlightOpacity()
@@ -497,7 +583,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.HighlightOpacityAsync(_page(), _active(), next));
+        await CommitPersist(() => _commit.HighlightOpacityAsync(_page(), _active(), next));
     }
 
     private async Task OnCalloutFontSize()
@@ -518,7 +604,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
+        await CommitPersist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
     private async Task OnTextBoxFontSize()
@@ -539,7 +625,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
+        await CommitPersist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
     private async Task OnTypewriterFontSize()
@@ -560,7 +646,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.TextAsync(_page(), _active(), entered, color));
+        await CommitPersist(() => _commit.TextAsync(_page(), _active(), entered, color));
     }
 
     private Task OnShapeThickness()
@@ -596,7 +682,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.StrokeAsync(_page(), _active(), color, entered));
+        await CommitPersist(() => _commit.StrokeAsync(_page(), _active(), color, entered));
     }
 
     private async Task OnTextBoxBold()
@@ -677,7 +763,7 @@ internal sealed class SurfacePropertyBar
             return;
         }
 
-        await _persist(() => _commit.TextStyleAsync(
+        await CommitPersist(() => _commit.TextStyleAsync(
             _page(),
             _active(),
             nextBold,
@@ -689,12 +775,12 @@ internal sealed class SurfacePropertyBar
 
     private async Task CommitTextColor(double fontSize, Color chosen)
     {
-        await _persist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
+        await CommitPersist(() => _commit.TextAsync(_page(), _active(), fontSize, chosen));
     }
 
     private async Task CommitTextBoxFill(Color chosen, double opacity)
     {
-        await _persist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
+        await CommitPersist(() => _commit.FillAsync(_page(), _active(), chosen, opacity));
     }
 
     private static double ShownFillOpacity(Color chosen, double opacity)
@@ -725,6 +811,12 @@ internal sealed class SurfacePropertyBar
     private async Task OnTypewriterAlign(HorizontalAlignment? horizontal)
     {
         await CommitTextStyleAsync(toggleBold: false, toggleItalic: false, toggleUnderline: false, horizontal, tryReadVertical: null);
+    }
+
+    private async Task CommitPersist(Func<Task> work)
+    {
+        await _persist(work);
+        Show(_active());
     }
 
     private void Observe(Task work)

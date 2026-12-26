@@ -31,7 +31,8 @@ public partial class SurfaceHostWindow : Window
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout = null!;
     private readonly ToolAttacher _attacher = null!;
-    private readonly SurfaceReaction _reaction = null!;
+    private readonly SurfacePropertyBar _properties = null!;
+    private readonly ToolStripHighlight _highlight = null!;
     private readonly List<DocumentPane> _panes = [];
     private DocumentSession? _session;
     private StampSource? _stamp;
@@ -67,20 +68,6 @@ public partial class SurfaceHostWindow : Window
         PaneExpander.Expanded += OnPaneExpanded;
         PaneExpander.Collapsed += OnPaneCollapsed;
         PaneSplitter.DragCompleted += OnPaneSplitterDragCompleted;
-        var properties = new SurfacePropertyBar(
-            TextBoxPropertyBar,
-            TypewriterPropertyBar,
-            ShapePropertyBar,
-            RectCloudPropertyBar,
-            CalloutPropertyBar,
-            HighlightPropertyBar,
-            StrikePropertyBar,
-            new SurfacePropertyCommit(),
-            new SurfacePropertyView(),
-            PersistAsync,
-            () => _layout.CurrentPage(),
-            () => _tools.Active,
-            Report);
         WindowBounds.Apply(this, placement);
         _layout = new DocumentPaneLayout(
             DocumentGrid,
@@ -96,6 +83,22 @@ public partial class SurfaceHostWindow : Window
         _layout.TabClosed += OnTabClosed;
         _layout.PaneOpened += WatchPane;
         _layout.PaneClosed += UnwatchPane;
+        _properties = new SurfacePropertyBar(
+            TextBoxPropertyBar,
+            TypewriterPropertyBar,
+            ShapePropertyBar,
+            RectCloudPropertyBar,
+            CalloutPropertyBar,
+            HighlightPropertyBar,
+            StrikePropertyBar,
+            new SurfacePropertyCommit(),
+            new SurfacePropertyView(),
+            PersistAsync,
+            () => _layout.CurrentPage(),
+            () => _tools.Active,
+            Report,
+            _tools,
+            _layout);
         _state = new ChromeState(
             OneFullPageButton,
             ScrollingPagesButton,
@@ -112,27 +115,9 @@ public partial class SurfaceHostWindow : Window
             PreviousViewButton,
             NextViewButton,
             _layout);
-        _attacher = new ToolAttacher(
-            Dispatcher,
-            _tools,
-            _layout,
-            () => _stamp,
-            Report);
-        _reaction = new SurfaceReaction(
+        _highlight = new ToolStripHighlight(
             this,
             _tools,
-            _layout,
-            _state,
-            _attacher,
-            properties,
-            Report,
-            TextBoxPropertyBar,
-            TypewriterPropertyBar,
-            ShapePropertyBar,
-            RectCloudPropertyBar,
-            CalloutPropertyBar,
-            HighlightPropertyBar,
-            StrikePropertyBar,
             HighlightButton,
             StrikeThroughButton,
             TextButton,
@@ -147,8 +132,15 @@ public partial class SurfaceHostWindow : Window
             NavSelectButton,
             SelectTextButton,
             ZoomToolButton);
+        _attacher = new ToolAttacher(
+            Dispatcher,
+            _tools,
+            _layout,
+            () => _stamp,
+            Report);
         _attacher.Subscribe();
-        _reaction.Subscribe();
+        _highlight.Subscribe();
+        _properties.Subscribe();
         _layout.PublishOpened();
         _chrome = new ChromeNavigationSync(
             PageField,
@@ -261,7 +253,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnFirstPage(object sender, RoutedEventArgs e)
     {
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
             ShowSelectedPage(session.IdentityAt(0));
@@ -275,14 +267,14 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         ApplyTypedPage();
         e.Handled = true;
     }
 
     private void OnPageField(object sender, RoutedEventArgs e)
     {
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         ApplyTypedPage();
     }
 
@@ -293,7 +285,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         ShowSelectedPage(identity);
     }
 
@@ -317,7 +309,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnLastPage(object sender, RoutedEventArgs e)
     {
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         if (_session is DocumentSession session && session.PageCount >= FirstPage)
         {
             ShowSelectedPage(session.IdentityAt(session.PageCount - 1));
@@ -349,7 +341,6 @@ public partial class SurfaceHostWindow : Window
             BindSession();
             FillNavigation();
             SyncFocusedChrome();
-            _reaction.ShowPropertyBar();
         }
 
         _layout.FocusPage();
@@ -392,7 +383,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         _layout.RestoreView(state);
     }
 
@@ -403,7 +394,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         _layout.RestoreView(state);
     }
 
@@ -430,7 +421,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         ShowSelectedPage(thumb.Identity);
     }
 
@@ -452,14 +443,12 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _reaction.ShowPropertyBar();
         _layout.FocusPage();
     }
 
     private void SyncFocusedChrome()
     {
         _chrome.SyncChrome();
-        _state.Apply(_layout.FocusSession is not null, _layout.IsSplit);
     }
 
     private void WatchPane(DocumentPane pane)
@@ -500,7 +489,6 @@ public partial class SurfaceHostWindow : Window
         }
 
         SyncFocusedChrome();
-        _reaction.ShowPropertyBar();
         _layout.FocusPage();
     }
 
@@ -522,7 +510,6 @@ public partial class SurfaceHostWindow : Window
         BindSession();
         FillNavigation();
         SyncFocusedChrome();
-        _reaction.ShowPropertyBar();
         if (_session is null)
         {
             _chrome.ClearDocumentChrome();
@@ -542,13 +529,11 @@ public partial class SurfaceHostWindow : Window
             FillNavigation();
             _chrome.ClearDocumentChrome();
             SyncFocusedChrome();
-            _reaction.ShowPropertyBar();
             return;
         }
 
         FillNavigation();
         SyncFocusedChrome();
-        _reaction.ShowPropertyBar();
     }
 
     private void OnSelect(object sender, RoutedEventArgs e)
@@ -825,19 +810,17 @@ public partial class SurfaceHostWindow : Window
         try
         {
             await work();
-            _reaction.ShowPropertyBar();
             Report(string.Empty);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Report(ex.Message);
-            _reaction.ShowPropertyBar();
         }
     }
 
     private void StepPage(int delta)
     {
-        _reaction.ExitToIdle();
+        _tools.ExitToIdle();
         if (_session is DocumentSession session && session.TryStep(_chrome.PageNumber, delta, out var next))
         {
             ShowSelectedPage(next);
@@ -996,9 +979,9 @@ public partial class SurfaceHostWindow : Window
                 return;
             }
 
-            if (!_reaction.CancelPendingStroke())
+            if (!_attacher.CancelPendingStroke())
             {
-                _reaction.ExitToIdle();
+                _tools.ExitToIdle();
             }
 
             e.Handled = true;
@@ -1071,7 +1054,8 @@ public partial class SurfaceHostWindow : Window
         _layout.CloseSplit();
         _layout.FinishRemaining();
 
-        _reaction.Unsubscribe();
+        _properties.Unsubscribe();
+        _highlight.Unsubscribe();
         _attacher.Unsubscribe();
         _state.Unsubscribe();
         _layout.PaneOpened -= WatchPane;
@@ -1144,7 +1128,6 @@ public partial class SurfaceHostWindow : Window
 
         BindSession();
         SyncFocusedChrome();
-        _reaction.ApplyInteraction();
         _layout.FocusPage();
     }
 
