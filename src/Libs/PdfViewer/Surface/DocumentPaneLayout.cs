@@ -24,6 +24,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private double _splitRatio;
     private bool _splitVertical = true;
     private bool _closingEmptySplit;
+    private bool _openingSplit;
     private bool _disposed;
 
     public DocumentPaneLayout(
@@ -334,15 +335,41 @@ internal sealed class DocumentPaneLayout : IDisposable
     internal async Task OpenDocumentAsync(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        AddTab(session);
         var pane = _focus ?? _primary;
-        pane?.Select(session);
-        if (pane is not null)
+        if (!IsSplit)
         {
-            await pane.Ready;
-            pane.History.Clear();
-            pane.History.Push(pane.Read());
+            pane?.Select(session);
+            if (pane is not null)
+            {
+                await pane.Ready;
+                pane.History.Clear();
+                pane.History.Push(pane.Read());
+            }
+
+            FocusChanged?.Invoke(this, EventArgs.Empty);
+            return;
         }
 
+        _openingSplit = true;
+        try
+        {
+            pane?.Select(session);
+            if (pane is not null)
+            {
+                await pane.Ready;
+                pane.History.Clear();
+                pane.History.Push(pane.Read());
+            }
+
+            FinishUndisplayed();
+        }
+        finally
+        {
+            _openingSplit = false;
+        }
+
+        SessionChanged?.Invoke(pane ?? _focus ?? _primary, EventArgs.Empty);
         FocusChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -443,7 +470,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
     }
 
-    internal void AddTab(DocumentSession session)
+    private void AddTab(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         _primary?.AddTab(session);
@@ -538,6 +565,11 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnPageChanged(object? sender, EventArgs e)
     {
+        if (_openingSplit)
+        {
+            return;
+        }
+
         if (IsFocus(sender))
         {
             FocusChanged?.Invoke(this, EventArgs.Empty);
@@ -546,7 +578,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
-        if (_closingEmptySplit)
+        if (_closingEmptySplit || _openingSplit)
         {
             return;
         }

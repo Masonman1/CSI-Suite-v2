@@ -126,7 +126,6 @@ internal sealed class DocumentOpenSave
             opened = session;
             session = null;
             _documents.Add(opened);
-            _layout.AddTab(opened);
             await _layout.OpenDocumentAsync(opened);
             opened = null;
             _report(string.Empty);

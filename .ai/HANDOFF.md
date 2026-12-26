@@ -1,7 +1,7 @@
-Success: Make the window-close sequence local so that no listener receives events after it has been unsubscribed and CloseSplit/FinishRemaining do not depend on subscription order.
-Files: src/Apps/Playground.App.Tests/SplitterHostTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Make the “open a second document while a split is already open” sequence local so that the new tab, focus change, session finish of any displaced tab, and chrome/tool reactions complete without depending on subscription order.
+Files: src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- Window close unsubscribes ToolAttacher, ToolStripHighlight, SurfacePropertyBar, ChromeState, ToolSwitch, and SurfaceHostWindow layout listeners before CloseSplit or FinishRemaining.
-- Layout disposal and session finish run after those listeners are detached.
-- Unsplit, tab close, and successful open paths are unchanged.
+- DocumentPaneLayout.OpenDocumentAsync adds the tab; when a split is open it holds pane SessionChanged and PageChanged until Ready and FinishUndisplayed, then raises SessionChanged and FocusChanged.
+- DocumentOpenSave no longer calls AddTab; the layout copies the new tab onto both panes and binds only the focused pane.
+- Unsplit open, tab activation, and window close are unchanged.

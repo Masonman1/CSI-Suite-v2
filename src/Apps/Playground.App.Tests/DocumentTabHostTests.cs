@@ -166,14 +166,27 @@ public sealed class DocumentTabHostTests
                     Assert.Equal(3, grid.Children.Count);
                     var primaryView = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     ViewerTestHost.Until(() => primaryView.RenderSize.Width > 0 && firstSession.Pages[1].IsRendered);
+                    Assert.IsType<Button>(window.FindName("RectangleButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Open(window, second);
                     var secondSession = Assert.IsType<DocumentSession>(window.Session);
+                    var other = Assert.IsType<Grid>(grid.Children[1]);
+                    var otherView = ViewerTestHost.PaneView(other);
+                    ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages.ContainsKey(1) && secondSession.Pages[1].IsRendered);
                     Assert.Equal(3, grid.Children.Count);
                     Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[0])).Items.Count);
-                    Assert.Equal(2, Strip(Assert.IsType<Grid>(grid.Children[1])).Items.Count);
+                    Assert.Equal(2, Strip(other).Items.Count);
                     Assert.Same(secondSession, window.Session);
+                    Assert.Equal(2, firstSession.PageCount);
+                    Assert.NotNull(firstSession.Path);
                     Assert.True(firstSession.Pages[1].IsRendered);
+                    Assert.Same(firstSession, SessionAt(Strip(Assert.IsType<Grid>(grid.Children[0])), 0));
+                    Assert.Same(secondSession, SessionAt(Strip(other), 1));
+                    Assert.Equal("1", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
+                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    Assert.Equal(Visibility.Visible, Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility);
+                    Assert.NotNull(secondSession.Pages[1].Tool);
                 }
                 finally
                 {
