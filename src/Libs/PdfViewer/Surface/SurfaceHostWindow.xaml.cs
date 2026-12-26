@@ -60,7 +60,6 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _tools = new ToolSwitch(_persistence, Report);
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -79,6 +78,7 @@ public partial class SurfaceHostWindow : Window
             ThemeSize("App.SplitterWidth"),
             (Brush)FindResource("App.Border"),
             Report);
+        _tools = new ToolSwitch(_persistence, Report, _layout);
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
         _layout.PaneOpened += WatchPane;
@@ -138,6 +138,7 @@ public partial class SurfaceHostWindow : Window
             _layout,
             () => _stamp,
             Report);
+        _tools.Subscribe();
         _attacher.Subscribe();
         _highlight.Subscribe();
         _properties.Subscribe();
@@ -1057,6 +1058,7 @@ public partial class SurfaceHostWindow : Window
         _properties.Unsubscribe();
         _highlight.Unsubscribe();
         _attacher.Unsubscribe();
+        _tools.Unsubscribe();
         _state.Unsubscribe();
         _layout.PaneOpened -= WatchPane;
         _layout.PaneClosed -= UnwatchPane;

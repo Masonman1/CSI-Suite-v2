@@ -1,7 +1,7 @@
-Success: Make the "close the last tab in one pane of a split" sequence local to DocumentPaneLayout.
-Files: src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Make the tool-switch and exit-to-idle sequences local so that no subscription order is required and the dual _idle flags disappear.
+Files: src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/ToolAttacher.cs, src/Libs/PdfViewer/Surface/ToolStripHighlight.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/ToolSwitchSnapshot.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- DocumentPaneLayout holds the empty split pane SessionChanged, copies the other pane's tabs, then CloseSplit before any listener sees the final state.
-- After CloseSplit, DocumentPaneLayout raises SessionChanged from the surviving focused pane, then TabClosed.
-- Tab copy onto the primary pane still happens before CloseSplit resets the second pane.
+- ToolSwitch.ExitToIdle finishes commit, cancel, stop, selection, release, and ApplyInteraction before it raises ExitedToIdle.
+- Idle is derived from Active is null; ToolSwitchSnapshot.Idle is true when Active is null.
+- SurfacePropertyBar.OnExitedToIdle shows snapshot.Active and does not read ToolSwitch.Active live.

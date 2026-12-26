@@ -15,4 +15,6 @@ internal sealed class ToolSwitchSnapshot
     public SurfaceToolDefaults? Active { get; }
 
     public Task Switching { get; }
+
+    public bool Idle => Active is null;
 }

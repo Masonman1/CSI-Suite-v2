@@ -262,7 +262,7 @@ internal sealed class SurfacePropertyBar
     private void OnExitedToIdle(ToolSwitchSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        Show(_tools.Active);
+        Show(snapshot.Active);
     }
 
     private void OnLayoutChanged(object? sender, EventArgs e)

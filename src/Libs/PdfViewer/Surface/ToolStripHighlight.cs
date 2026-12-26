@@ -22,7 +22,6 @@ internal sealed class ToolStripHighlight
     private readonly Button _select;
     private readonly Button _selectText;
     private readonly Button _zoom;
-    private bool _idle = true;
 
     public ToolStripHighlight(
         Window window,
@@ -74,60 +73,52 @@ internal sealed class ToolStripHighlight
         _select = select;
         _selectText = selectText;
         _zoom = zoom;
-        Mark(_tools.Kind);
+        Mark(_tools.Kind, _tools.Idle);
     }
 
     internal void Subscribe()
     {
-        _tools.Switched += OnSwitched;
-        _tools.ExitedToIdle += OnExitedToIdle;
+        _tools.Switched += OnToolChanged;
+        _tools.ExitedToIdle += OnToolChanged;
     }
 
     internal void Unsubscribe()
     {
-        _tools.Switched -= OnSwitched;
-        _tools.ExitedToIdle -= OnExitedToIdle;
+        _tools.Switched -= OnToolChanged;
+        _tools.ExitedToIdle -= OnToolChanged;
     }
 
-    private void OnSwitched(ToolSwitchSnapshot snapshot)
+    private void OnToolChanged(ToolSwitchSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        _idle = false;
-        Mark(snapshot.Kind);
+        Mark(snapshot.Kind, snapshot.Idle);
     }
 
-    private void OnExitedToIdle(ToolSwitchSnapshot snapshot)
+    private void Mark(SurfaceToolKind kind, bool idle)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        _idle = true;
-        Mark(snapshot.Kind);
-    }
-
-    private void Mark(SurfaceToolKind kind)
-    {
-        var hand = !_idle && kind == SurfaceToolKind.Hand;
-        var select = !_idle && kind == SurfaceToolKind.Select;
-        var text = !_idle && kind == SurfaceToolKind.SelectText;
-        var zoom = !_idle && kind == SurfaceToolKind.Zoom;
-        MarkButton(_highlight, SurfaceToolKind.Highlight, kind);
-        MarkButton(_strikeThrough, SurfaceToolKind.StrikeThrough, kind);
-        MarkButton(_textBox, SurfaceToolKind.TextBox, kind);
-        MarkButton(_typewriter, SurfaceToolKind.Typewriter, kind);
-        MarkButton(_callout, SurfaceToolKind.Callout, kind);
-        MarkButton(_rectangle, SurfaceToolKind.Rectangle, kind);
-        MarkButton(_line, SurfaceToolKind.Line, kind);
-        MarkButton(_arrow, SurfaceToolKind.Arrow, kind);
-        MarkButton(_cloud, SurfaceToolKind.Cloud, kind);
-        MarkButton(_stampButton, SurfaceToolKind.Stamp, kind);
+        var hand = !idle && kind == SurfaceToolKind.Hand;
+        var select = !idle && kind == SurfaceToolKind.Select;
+        var text = !idle && kind == SurfaceToolKind.SelectText;
+        var zoom = !idle && kind == SurfaceToolKind.Zoom;
+        MarkButton(_highlight, SurfaceToolKind.Highlight, kind, idle);
+        MarkButton(_strikeThrough, SurfaceToolKind.StrikeThrough, kind, idle);
+        MarkButton(_textBox, SurfaceToolKind.TextBox, kind, idle);
+        MarkButton(_typewriter, SurfaceToolKind.Typewriter, kind, idle);
+        MarkButton(_callout, SurfaceToolKind.Callout, kind, idle);
+        MarkButton(_rectangle, SurfaceToolKind.Rectangle, kind, idle);
+        MarkButton(_line, SurfaceToolKind.Line, kind, idle);
+        MarkButton(_arrow, SurfaceToolKind.Arrow, kind, idle);
+        MarkButton(_cloud, SurfaceToolKind.Cloud, kind, idle);
+        MarkButton(_stampButton, SurfaceToolKind.Stamp, kind, idle);
         MarkActive(_pan, hand);
         MarkActive(_select, select);
         MarkActive(_selectText, text);
         MarkActive(_zoom, zoom);
     }
 
-    private void MarkButton(Button button, SurfaceToolKind tool, SurfaceToolKind kind)
+    private void MarkButton(Button button, SurfaceToolKind tool, SurfaceToolKind kind, bool idle)
     {
-        button.Background = (Brush)_window.FindResource(!_idle && kind == tool ? "App.ActiveTool" : "App.ToolBackground");
+        button.Background = (Brush)_window.FindResource(!idle && kind == tool ? "App.ActiveTool" : "App.ToolBackground");
     }
 
     private void MarkActive(Button button, bool active)
