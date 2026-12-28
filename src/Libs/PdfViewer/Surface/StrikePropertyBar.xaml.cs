@@ -37,6 +37,12 @@ public partial class StrikePropertyBar : UserControl
         ThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
+    internal bool Displays(Color color, double thickness)
+    {
+        return PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
+            && ThicknessBox.Text == InvariantNumber.Text(thickness);
+    }
+
     internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _strikeColorBorder, current, picked);

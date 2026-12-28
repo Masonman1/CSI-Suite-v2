@@ -123,6 +123,37 @@ public partial class TextBoxPropertyBar : UserControl
         BorderThicknessBox.Text = InvariantNumber.Text(thickness);
     }
 
+    internal bool DisplaysTextColor(Color color)
+    {
+        return PropertyBarColor.Matches(TextColorSwatch, TextColorSwatchTransparentMark, color);
+    }
+
+    internal bool DisplaysBorderColor(Color color)
+    {
+        return PropertyBarColor.Matches(BorderColorSwatch, BorderColorSwatchTransparentMark, color);
+    }
+
+    internal bool DisplaysFontSize(double fontSize)
+    {
+        return FontSizeBox.Text == InvariantNumber.Text(fontSize);
+    }
+
+    internal bool DisplaysVertical(VerticalAlignment vertical)
+    {
+        return TryReadVertical(out var shown) && shown == vertical;
+    }
+
+    internal bool DisplaysFill(Color fill, double opacity)
+    {
+        return PropertyBarColor.Matches(FillColorSwatch, FillColorSwatchTransparentMark, fill)
+            && FillOpacityBox.Text == InvariantNumber.Text(opacity);
+    }
+
+    internal bool DisplaysBorderThickness(double thickness)
+    {
+        return BorderThicknessBox.Text == InvariantNumber.Text(thickness);
+    }
+
     internal void OpenTextColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(TextColorSwatch, TextColorSwatchTransparentMark, _textColorBorder, current, picked);

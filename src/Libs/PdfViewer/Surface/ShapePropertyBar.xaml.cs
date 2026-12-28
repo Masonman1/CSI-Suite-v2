@@ -51,6 +51,23 @@ public partial class ShapePropertyBar : UserControl
         }
     }
 
+    internal bool Displays(Color color, double thickness, bool showArrowSize, double arrowSize)
+    {
+        if (!PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
+            || ThicknessBox.Text != InvariantNumber.Text(thickness))
+        {
+            return false;
+        }
+
+        var arrow = showArrowSize ? Visibility.Visible : Visibility.Collapsed;
+        if (ArrowSizeSeparator.Visibility != arrow || ArrowSizeGroup.Visibility != arrow)
+        {
+            return false;
+        }
+
+        return !showArrowSize || ArrowSizeBox.Text == InvariantNumber.Text(arrowSize);
+    }
+
     internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _shapeColorBorder, current, picked);

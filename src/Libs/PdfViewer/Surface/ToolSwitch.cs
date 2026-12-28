@@ -55,7 +55,6 @@ internal sealed class ToolSwitch
 
     internal void CompletePropertyChange()
     {
-        ReapplyIfNeeded();
         Applied?.Invoke(Snapshot());
     }
 
@@ -215,21 +214,6 @@ internal sealed class ToolSwitch
         var text = !Idle && _kind == SurfaceToolKind.SelectText;
         var zoom = !Idle && _kind == SurfaceToolKind.Zoom;
         _layout.ApplyTools(hand, select, text, zoom);
-    }
-
-    private void ReapplyIfNeeded()
-    {
-        if (Idle || _layout.CurrentPage() is not PageSurface page)
-        {
-            return;
-        }
-
-        if (page.IsEditing || page.Pending || page.Selected is not null)
-        {
-            return;
-        }
-
-        _layout.AttachShown();
     }
 
     private bool ShownMarkupSelectedOrEdited()

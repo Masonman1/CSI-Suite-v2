@@ -1,4 +1,4 @@
-Last completed: Skip switching to the tool that is already active.
+Last completed: Skip re-attaching the tool and rebuilding the property bar after a property-bar value change when that work is not required.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Apps/Playground.App.Tests/ActiveToolButtonHostTests.cs, src/Libs/PdfViewer.Tests/ToolSwitchTests.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Files: src/Apps/Playground.App.Tests/PropertyChangeHostTests.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/PropertyBarColor.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none

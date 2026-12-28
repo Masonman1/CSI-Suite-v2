@@ -37,6 +37,12 @@ public partial class HighlightPropertyBar : UserControl
         OpacityBox.Text = InvariantNumber.Text(opacity);
     }
 
+    internal bool Displays(Color color, double opacity)
+    {
+        return PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
+            && OpacityBox.Text == InvariantNumber.Text(opacity);
+    }
+
     internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _highlightColorBorder, current, picked);

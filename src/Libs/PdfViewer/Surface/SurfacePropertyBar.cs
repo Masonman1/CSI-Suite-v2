@@ -152,6 +152,12 @@ internal sealed class SurfacePropertyBar
 
     public void Show(SurfaceToolDefaults? active)
     {
+        if (AlreadyDisplays(active))
+        {
+            Remember(active);
+            return;
+        }
+
         _textBoxBar.Visibility = Visibility.Collapsed;
         _typewriterBar.Visibility = Visibility.Collapsed;
         _shapeBar.Visibility = Visibility.Collapsed;
@@ -257,13 +263,157 @@ internal sealed class SurfacePropertyBar
         }
         finally
         {
-            _shownTool = active;
-            _shownSelection = _page()?.Selected;
-            _shownPane = FocusedPane();
-            _shownSession = _layout.FocusSession;
-            _shown = true;
+            Remember(active);
             _refreshing = false;
         }
+    }
+
+    private bool AlreadyDisplays(SurfaceToolDefaults? active)
+    {
+        if (!_shown)
+        {
+            return false;
+        }
+
+        var page = _page();
+        if (_view.ShowsTextBoxBar(page, active)
+            && _view.TryViewText(page, active, out var textBoxSize, out var textBoxColor))
+        {
+            return OnlyVisible(_textBoxBar) && DisplaysTextBox(page, active, textBoxSize, textBoxColor);
+        }
+
+        if (_view.ShowsTypewriterBar(page, active)
+            && _view.TryViewText(page, active, out var typewriterSize, out var typewriterColor))
+        {
+            return OnlyVisible(_typewriterBar) && _typewriterBar.Displays(typewriterSize, typewriterColor);
+        }
+
+        if (_view.ShowsCalloutBar(page, active)
+            && _view.TryViewCallout(page, active, out var calloutSize, out var callout))
+        {
+            return OnlyVisible(_calloutBar) && DisplaysCallout(page, active, calloutSize, callout);
+        }
+
+        if (_view.ShowsHighlightBar(page, active)
+            && _view.TryViewHighlight(page, active, out var highlightColor, out var highlightOpacity))
+        {
+            return OnlyVisible(_highlightBar)
+                && _highlightBar.Displays(highlightColor, SurfaceHighlightDefaults.Percent(highlightOpacity));
+        }
+
+        if (_view.ShowsStrikeBar(page, active)
+            && _view.TryViewStroke(page, active, out var strikeColor, out var strikeThickness))
+        {
+            return OnlyVisible(_strikeBar) && _strikeBar.Displays(strikeColor, strikeThickness);
+        }
+
+        if (_view.ShowsRectCloudBar(page, active)
+            && _view.TryViewStroke(page, active, out var rectColor, out var rectThickness))
+        {
+            return OnlyVisible(_rectCloudBar) && DisplaysRectCloud(page, active, rectColor, rectThickness);
+        }
+
+        if (_view.ShowsShapeBar(page, active)
+            && _view.TryViewStroke(page, active, out var shapeColor, out var shapeThickness))
+        {
+            var showArrowSize = _view.TryViewArrowSize(page, active, out var arrowSize);
+            return OnlyVisible(_shapeBar) && _shapeBar.Displays(shapeColor, shapeThickness, showArrowSize, arrowSize);
+        }
+
+        return NoneVisible();
+    }
+
+    private bool DisplaysTextBox(PageSurface? page, SurfaceToolDefaults? active, double fontSize, Color color)
+    {
+        if (!_textBoxBar.DisplaysTextColor(color) || !_textBoxBar.DisplaysFontSize(fontSize))
+        {
+            return false;
+        }
+
+        if (_view.TryViewTextBorder(page, active, out var border) && !_textBoxBar.DisplaysBorderColor(border))
+        {
+            return false;
+        }
+
+        if (_view.TryViewTextStyle(page, active, out _, out _, out _, out _, out var vertical)
+            && !_textBoxBar.DisplaysVertical(vertical))
+        {
+            return false;
+        }
+
+        if (_view.TryViewFill(page, active, out var fill, out var fillOpacity) && !_textBoxBar.DisplaysFill(fill, fillOpacity))
+        {
+            return false;
+        }
+
+        return !_view.TryViewBorderThickness(page, active, out var thickness) || _textBoxBar.DisplaysBorderThickness(thickness);
+    }
+
+    private bool DisplaysCallout(PageSurface? page, SurfaceToolDefaults? active, double fontSize, SurfaceCallout callout)
+    {
+        if (!_calloutBar.DisplaysTextColor(callout.Text)
+            || !_calloutBar.DisplaysBorderColor(callout.Border)
+            || !_calloutBar.DisplaysFill(callout.Fill, callout.FillOpacity)
+            || !_calloutBar.DisplaysFontSize(fontSize)
+            || !_calloutBar.DisplaysBorderThickness(callout.Thickness))
+        {
+            return false;
+        }
+
+        return !_view.TryViewTextStyle(page, active, out _, out _, out _, out _, out var vertical)
+            || _calloutBar.DisplaysVertical(vertical);
+    }
+
+    private bool DisplaysRectCloud(PageSurface? page, SurfaceToolDefaults? active, Color color, double thickness)
+    {
+        if (!_rectCloudBar.DisplaysStroke(color, thickness))
+        {
+            return false;
+        }
+
+        if (_view.TryViewFill(page, active, out var fill, out var fillOpacity) && !_rectCloudBar.DisplaysFill(fill, fillOpacity))
+        {
+            return false;
+        }
+
+        var showScallop = _view.TryViewScallop(page, active, out var scallop);
+        return _rectCloudBar.DisplaysScallop(showScallop, scallop);
+    }
+
+    private bool OnlyVisible(FrameworkElement bar)
+    {
+        return bar.Visibility == Visibility.Visible
+            && OtherBarsCollapsed(bar);
+    }
+
+    private bool OtherBarsCollapsed(FrameworkElement shown)
+    {
+        return CollapsedUnless(_textBoxBar, shown)
+            && CollapsedUnless(_typewriterBar, shown)
+            && CollapsedUnless(_shapeBar, shown)
+            && CollapsedUnless(_rectCloudBar, shown)
+            && CollapsedUnless(_calloutBar, shown)
+            && CollapsedUnless(_highlightBar, shown)
+            && CollapsedUnless(_strikeBar, shown);
+    }
+
+    private bool NoneVisible()
+    {
+        return OtherBarsCollapsed(_textBoxBar) && _textBoxBar.Visibility == Visibility.Collapsed;
+    }
+
+    private static bool CollapsedUnless(FrameworkElement bar, FrameworkElement shown)
+    {
+        return ReferenceEquals(bar, shown) || bar.Visibility == Visibility.Collapsed;
+    }
+
+    private void Remember(SurfaceToolDefaults? active)
+    {
+        _shownTool = active;
+        _shownSelection = _page()?.Selected;
+        _shownPane = FocusedPane();
+        _shownSession = _layout.FocusSession;
+        _shown = true;
     }
 
     private void OnSwitched(ToolSwitchSnapshot snapshot)

@@ -61,6 +61,12 @@ public partial class TypewriterPropertyBar : UserControl
         FontSizeBox.Text = InvariantNumber.Text(fontSize);
     }
 
+    internal bool Displays(double fontSize, Color color)
+    {
+        return PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
+            && FontSizeBox.Text == InvariantNumber.Text(fontSize);
+    }
+
     internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _solidBorder, current, picked);

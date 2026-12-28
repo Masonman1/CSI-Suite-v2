@@ -22,6 +22,20 @@ internal static class PropertyBarColor
         mark.Visibility = Visibility.Collapsed;
     }
 
+    internal static bool Matches(Button button, Line mark, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+        ArgumentNullException.ThrowIfNull(mark);
+        if (color.A == 0)
+        {
+            return button.Background == Brushes.Transparent && mark.Visibility == Visibility.Visible;
+        }
+
+        return mark.Visibility == Visibility.Collapsed
+            && button.Background is SolidColorBrush brush
+            && brush.Color == color;
+    }
+
     internal static void Open(Button button, Line mark, Brush solidBorder, Color current, Action<Color> picked)
     {
         ArgumentNullException.ThrowIfNull(button);

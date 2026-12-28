@@ -85,6 +85,29 @@ public partial class RectCloudPropertyBar : UserControl
         }
     }
 
+    internal bool DisplaysStroke(Color color, double thickness)
+    {
+        return PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
+            && ThicknessBox.Text == InvariantNumber.Text(thickness);
+    }
+
+    internal bool DisplaysFill(Color fill, double opacity)
+    {
+        return PropertyBarColor.Matches(FillColorSwatch, FillColorSwatchTransparentMark, fill)
+            && FillOpacityBox.Text == InvariantNumber.Text(opacity);
+    }
+
+    internal bool DisplaysScallop(bool showScallop, double scallop)
+    {
+        var scallopVisibility = showScallop ? Visibility.Visible : Visibility.Collapsed;
+        if (ScallopSeparator.Visibility != scallopVisibility || ScallopGroup.Visibility != scallopVisibility)
+        {
+            return false;
+        }
+
+        return !showScallop || ScallopBox.Text == InvariantNumber.Text(scallop);
+    }
+
     internal void OpenColor(Color current, Action<Color> picked)
     {
         PropertyBarColor.Open(ColorSwatch, ColorSwatchTransparentMark, _rectCloudColorBorder, current, picked);
