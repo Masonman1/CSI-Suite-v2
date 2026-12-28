@@ -313,6 +313,137 @@ public sealed class ToolSwitchTests
     }
 
     [Fact]
+    public void Switch_returns_immediately_when_the_requested_kind_is_already_active()
+    {
+        var path = NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                using var layout = NewLayout(path);
+                var store = new UIPersistence(path);
+                var tools = new ToolSwitch(store, _ => { }, layout);
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask)));
+                Assert.NotNull(tools.Active);
+                ViewerTestHost.Await(tools.Active.SetStrokeAsync(Colors.Blue, 6));
+                var active = tools.Active;
+                var switching = tools.Switching;
+                var idle = 0;
+                var switched = 0;
+                tools.ExitedToIdle += _ => idle++;
+                tools.Switched += _ => switched++;
+                ViewerTestHost.Await(store.SaveAsync(SurfaceDefaults.ThicknessKey(SurfaceToolKind.Rectangle), "11"));
+
+                var persisting = new TaskCompletionSource();
+                var run = tools.SwitchAsync(SurfaceToolKind.Rectangle, persisting.Task);
+                Assert.True(run.IsCompleted);
+                Assert.True(ViewerTestHost.Await(run));
+                Assert.Equal(0, idle);
+                Assert.Equal(0, switched);
+                Assert.Same(active, tools.Active);
+                Assert.Same(switching, tools.Switching);
+                Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
+                Assert.Equal(Colors.Blue, tools.Active.Color);
+                Assert.Equal(6, tools.Active.Thickness);
+                Assert.False(tools.Idle);
+
+                persisting.SetResult();
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Highlight, Task.CompletedTask)));
+                Assert.Equal(1, idle);
+                Assert.Equal(1, switched);
+                Assert.Equal(SurfaceToolKind.Highlight, tools.Kind);
+                Assert.NotNull(tools.Active);
+                Assert.Equal(SurfaceToolKind.Highlight, tools.Active.Kind);
+            });
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Switch_still_runs_when_the_kind_matches_but_the_tool_is_idle()
+    {
+        var path = NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                using var layout = NewLayout(path);
+                var tools = new ToolSwitch(new UIPersistence(path), _ => { }, layout);
+                var idle = 0;
+                var switched = 0;
+                tools.ExitedToIdle += _ => idle++;
+                tools.Switched += _ => switched++;
+
+                Assert.True(tools.Idle);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Select, Task.CompletedTask)));
+                Assert.Equal(0, idle);
+                Assert.Equal(1, switched);
+                Assert.False(tools.Idle);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+
+                tools.ExitToIdle();
+                Assert.Equal(1, idle);
+                Assert.True(tools.Idle);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Select, Task.CompletedTask)));
+                Assert.Equal(1, idle);
+                Assert.Equal(2, switched);
+                Assert.False(tools.Idle);
+                Assert.NotNull(tools.Active);
+                Assert.Equal(SurfaceToolKind.Select, tools.Active.Kind);
+            });
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Switch_waits_when_the_same_kind_is_requested_while_a_switch_is_in_progress()
+    {
+        var path = NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                using var layout = NewLayout(path);
+                var tools = new ToolSwitch(new UIPersistence(path), _ => { }, layout);
+                var idle = 0;
+                var switched = 0;
+                tools.ExitedToIdle += _ => idle++;
+                tools.Switched += _ => switched++;
+                var persisting = new TaskCompletionSource();
+                var first = tools.SwitchAsync(SurfaceToolKind.Rectangle, persisting.Task);
+                var second = tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask);
+
+                Assert.False(first.IsCompleted);
+                Assert.False(second.IsCompleted);
+                Assert.Equal(0, switched);
+                Assert.Null(tools.Active);
+
+                persisting.SetResult();
+                Assert.True(ViewerTestHost.Await(first));
+                Assert.True(ViewerTestHost.Await(second));
+                Assert.Equal(0, idle);
+                Assert.Equal(1, switched);
+                Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
+                Assert.NotNull(tools.Active);
+                Assert.False(tools.Idle);
+            });
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public void Idle_snapshot_is_already_released_when_listeners_run()
     {
         var path = NewPath();

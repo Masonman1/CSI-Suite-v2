@@ -96,6 +96,11 @@ internal sealed class ToolSwitch
     internal Task<bool> SwitchAsync(SurfaceToolKind kind, Task persisting)
     {
         ArgumentNullException.ThrowIfNull(persisting);
+        if (_active is not null && _kind == kind && _switching.IsCompleted)
+        {
+            return Task.FromResult(true);
+        }
+
         var run = SwitchAfterAsync(_switching, persisting, kind);
         _switching = run;
         return run;
@@ -175,6 +180,11 @@ internal sealed class ToolSwitch
     private async Task<bool> SwitchAfterAsync(Task previous, Task persisting, SurfaceToolKind kind)
     {
         await previous;
+        if (_active is not null && _kind == kind)
+        {
+            return true;
+        }
+
         await persisting;
         try
         {
