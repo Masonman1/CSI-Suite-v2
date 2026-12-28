@@ -7,24 +7,33 @@ internal readonly record struct TextHit(string Text, IReadOnlyList<Rect> Bands);
 
 internal static class TextSelection
 {
+    private const double WordGapFactor = 0.5;
+
     public static TextHit Hit(IReadOnlyList<PageFragment> fragments, Point start, Point end)
     {
         ArgumentNullException.ThrowIfNull(fragments);
         var chosen = Selected(fragments, start, end);
         var text = new StringBuilder();
         var bands = new List<Rect>();
-        Rect? line = null;
+        PageFragment? prior = null;
         foreach (var index in chosen)
         {
             var fragment = fragments[index];
-            if (text.Length > 0)
+            if (text.Length > 0 && prior is PageFragment previous)
             {
-                var same = line is Rect previous && previous == fragment.LineBox;
-                text.Append(same ? ' ' : '\n');
+                var same = previous.LineBox == fragment.LineBox;
+                if (!same)
+                {
+                    text.Append('\n');
+                }
+                else if (WordGap(previous, fragment))
+                {
+                    text.Append(' ');
+                }
             }
 
             text.Append(fragment.Text);
-            line = fragment.LineBox;
+            prior = fragment;
             bands.Add(fragment.Bounds);
         }
 
@@ -266,5 +275,27 @@ internal static class TextSelection
     private static bool HasArea(Rect bounds)
     {
         return !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0;
+    }
+
+    private static bool WordGap(PageFragment left, PageFragment right)
+    {
+        var gap = right.Bounds.Left - left.Bounds.Right;
+        if (gap <= 0)
+        {
+            return false;
+        }
+
+        var wider = Math.Max(AverageGlyphWidth(left), AverageGlyphWidth(right));
+        return gap > wider * WordGapFactor;
+    }
+
+    private static double AverageGlyphWidth(PageFragment fragment)
+    {
+        if (fragment.Text.Length == 0)
+        {
+            return fragment.Bounds.Width;
+        }
+
+        return fragment.Bounds.Width / fragment.Text.Length;
     }
 }
