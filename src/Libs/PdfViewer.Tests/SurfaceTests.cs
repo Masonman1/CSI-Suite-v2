@@ -370,6 +370,7 @@ public sealed class SurfaceTests
 
                 var onFirst = new Point(90, 110);
                 Assert.Same(first, layer.HitTest(onFirst));
+                surface.Stop();
                 surface.PointerDown(onFirst);
                 Assert.Same(first, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
@@ -500,6 +501,7 @@ public sealed class SurfaceTests
                 Assert.Equal(start, drawn.StartPoint);
                 Assert.Equal(end, drawn.EndPoint);
 
+                surface.Stop();
                 surface.PointerDown(onSegment);
                 Assert.Same(line, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
@@ -545,6 +547,7 @@ public sealed class SurfaceTests
                 Assert.Equal(new Rect(rectStart, rectEnd), rectangle.Bounds);
                 Assert.Same(line, layer.Items[0]);
                 var onRectangle = new Point(280, 100);
+                surface.Stop();
                 surface.PointerDown(onRectangle);
                 Assert.Same(rectangle, surface.Selected);
                 var moved = new Point(310, 130);
@@ -618,6 +621,7 @@ public sealed class SurfaceTests
                 Assert.NotEmpty(layer.Marks.Children);
                 AssertStroke(layer, 0, SurfaceStroke.FallbackColor, SurfaceStroke.FallbackThickness);
 
+                surface.Stop();
                 surface.PointerDown(onSegment);
                 Assert.Same(arrow, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
@@ -659,6 +663,7 @@ public sealed class SurfaceTests
                 Assert.Equal(lineEnd, line.End);
                 Assert.Same(arrow, layer.Items[0]);
                 var onLine = new Point(280, 100);
+                surface.Stop();
                 surface.PointerDown(onLine);
                 Assert.Same(line, surface.Selected);
                 var moved = new Point(310, 130);
@@ -760,6 +765,7 @@ public sealed class SurfaceTests
                 Assert.Same(cloud, layer.HitTest(new Point(100, 70)));
                 Assert.Null(layer.HitTest(new Point(8, 8)));
 
+                surface.Stop();
                 var delta = new Vector(12, 8);
                 var onCloud = new Point(100, 70);
                 surface.PointerDown(onCloud);
@@ -1794,6 +1800,7 @@ public sealed class SurfaceTests
                 var first = Assert.IsType<RectangleMarkup>(layer.Items[0]);
                 var second = Assert.IsType<RectangleMarkup>(layer.Items[1]);
                 var onFirst = new Point(40, 50);
+                surface.Stop();
                 surface.PointerDown(onFirst);
                 Assert.Same(first, surface.Selected);
                 Assert.True(surface.TryDisplayedStroke(rectangleDefaults, out var selectedColor, out var selectedThickness));
@@ -2132,6 +2139,7 @@ public sealed class SurfaceTests
                 Assert.Equal(Colors.Blue, second.Color);
                 Assert.Equal(SurfaceText.FallbackFamily, second.FontFamily);
                 surface.CommitEdit("Two");
+                surface.Stop();
                 surface.PointerDown(new Point(300, 90));
                 Assert.Same(second, surface.Selected);
                 surface.UpdateText(second, 20, Colors.Green);
@@ -2347,6 +2355,7 @@ public sealed class SurfaceTests
                 var beforeBox = callout.Box;
                 var center = new Point(beforeBox.Left + (beforeBox.Width / 2), beforeBox.Top + (beforeBox.Height / 2));
                 var delta = new Vector(30, 12);
+                surface.Stop();
                 surface.PointerDown(center);
                 surface.PointerMove(center + delta);
                 surface.PointerUp(center + delta);
@@ -2819,7 +2828,7 @@ public sealed class SurfaceTests
                     }
                 }
 
-                surface.Attach(new LineTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Line)));
+                surface.Stop();
                 var completeHandle = line.End;
                 var completeStart = line.Start;
                 var completeEnd = completeHandle + new Vector(8, -6);
@@ -2966,6 +2975,7 @@ public sealed class SurfaceTests
                 var border = first.BorderColor;
                 var textColor = first.Color;
                 var select = new Point(first.Box.Left + 20, first.Box.Top + 16);
+                surface.Stop();
                 surface.PointerDown(select);
                 surface.PointerUp(select);
                 Assert.Same(first, surface.Selected);
@@ -2991,6 +3001,7 @@ public sealed class SurfaceTests
                 Assert.True(HasFill(layer.Marks, Colors.Blue, 40));
 
                 defaults.SetCalloutAsync(defaults.Callout.WithFill(Colors.Green, 25)).GetAwaiter().GetResult();
+                surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
                 PlaceCallout(surface, new Point(360, 200), new Point(480, 40));
                 surface.CommitEdit("Three");
                 var third = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[2]);
@@ -3083,6 +3094,7 @@ public sealed class SurfaceTests
                 Assert.Same(second, layer.HitTest(secondClick));
                 Assert.Same(stamp, layer.HitTest(click));
 
+                surface.Stop();
                 surface.PointerDown(click);
                 Assert.Same(stamp, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
@@ -3307,6 +3319,7 @@ public sealed class SurfaceTests
                     Assert.True(highlight.HitTest(gap));
                 }
 
+                surface.Stop();
                 surface.PointerDown(Center(line));
                 Assert.Same(highlight, surface.Selected);
                 var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));
@@ -3323,6 +3336,7 @@ public sealed class SurfaceTests
                 AssertFilledBands(layer, highlight);
 
                 SetColor(defaults, Colors.Orange);
+                surface.Attach(new HighlightTool(layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, new Point(next.Bounds.Left, Center(next.Bounds).Y), new Point(next.Bounds.Right, Center(next.Bounds).Y));
                 var second = Assert.IsType<HighlightMarkup>(layer.Items[1]);
                 Assert.Same(second, surface.Selected);
@@ -4278,6 +4292,7 @@ public sealed class SurfaceTests
                 Assert.True(strike.HitTest(Center(next.Bounds)));
                 Assert.False(strike.HitsHandle(Center(hello.Bounds)));
 
+                surface.Stop();
                 surface.PointerDown(Center(strike.Bands[0]));
                 Assert.Same(strike, surface.Selected);
                 var adorners = Assert.IsType<GeometryDrawing>(Assert.Single(surface.Adorners.Children));

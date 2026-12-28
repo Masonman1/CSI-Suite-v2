@@ -629,33 +629,41 @@ internal sealed class PageSurface
             return;
         }
 
-        var hit = _layer.HitTest(point);
-        if (hit is not null)
+        if (SelectsMarkup())
         {
-            _selection.Select(hit, Adorners);
-            NotifySelection();
-            if (hit is Surface.CalloutMarkup target && target.TryTipHandle(point, out var index))
+            var hit = _layer.HitTest(point);
+            if (hit is not null)
             {
-                _tipCallout = target;
-                _tipIndex = index;
+                _selection.Select(hit, Adorners);
+                NotifySelection();
+                if (hit is Surface.CalloutMarkup target && target.TryTipHandle(point, out var index))
+                {
+                    _tipCallout = target;
+                    _tipIndex = index;
+                    return;
+                }
+
+                if (_handleDrag.Begin(hit, point))
+                {
+                    return;
+                }
+
+                if (hit is not HighlightMarkup && hit is not StrikeThroughMarkup && !hit.HitsHandle(point))
+                {
+                    _move.Begin(hit, point);
+                }
+
                 return;
             }
-
-            if (_handleDrag.Begin(hit, point))
-            {
-                return;
-            }
-
-            if (hit is not HighlightMarkup && hit is not StrikeThroughMarkup && !hit.HitsHandle(point))
-            {
-                _move.Begin(hit, point);
-            }
-
-            return;
         }
 
         ClearSelection();
         _tool?.PointerDown(point);
+    }
+
+    private bool SelectsMarkup()
+    {
+        return _tool is null || _tool is SurfacePointerTool;
     }
 
     public void PointerMove(Point point)
