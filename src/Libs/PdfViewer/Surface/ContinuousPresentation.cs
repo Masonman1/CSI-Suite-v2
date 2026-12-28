@@ -173,6 +173,15 @@ internal sealed class ContinuousPresentation
         }
     }
 
+    internal void SetFragments(int page, IReadOnlyList<PageFragment> fragments)
+    {
+        ArgumentNullException.ThrowIfNull(fragments);
+        if (_shown.TryGetValue(page, out var visual))
+        {
+            visual.SetFragments(fragments);
+        }
+    }
+
     public IReadOnlyList<PageClip> VisibleClips()
     {
         var viewport = Viewport;

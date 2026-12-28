@@ -3479,6 +3479,139 @@ public sealed class SurfaceTests
     }
 
     [Fact]
+    public void Continuous_highlight_draws_behind_page_text_and_strike_through_stays_on_top()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var continuousSource = RepoFile("src/Libs/PdfViewer/Surface/ContinuousPageVisual.cs");
+            var highlightAt = continuousSource.IndexOf("context.DrawDrawing(_surface.Highlights);", StringComparison.Ordinal);
+            var textAt = continuousSource.IndexOf("PageText.Draw(context, _surface.Content, _fragments);", StringComparison.Ordinal);
+            var marksAt = continuousSource.IndexOf("context.DrawDrawing(_surface.Marks);", StringComparison.Ordinal);
+            Assert.True(highlightAt >= 0 && textAt > highlightAt && marksAt > textAt);
+
+            var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            var strikeDefaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                var hello = Assert.Single(fragments);
+                var surface = session.Page(1);
+                var size = session.PageSize(1);
+                var clip = ViewerTestHost.Await(session.EnsureClipAsync(1, new Rect(size), 96));
+                var visual = new ContinuousPageVisual();
+                visual.Show(1, size, 1, 0, 0);
+                visual.ApplySurface(surface);
+                visual.SetFragments(fragments);
+                visual.ApplyClip(clip.Image, clip.Clip);
+                var start = new Point(hello.Bounds.Left, hello.Bounds.Top);
+                var end = new Point(hello.Bounds.Right, hello.Bounds.Bottom);
+                var ink = GlyphInk(surface.Content, hello);
+
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
+                Draw(surface, start, end);
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                var band = Assert.Single(highlight.Bands);
+                surface.ClearSelection();
+                visual.ApplySurface(surface);
+                var width = Math.Max(1, (int)Math.Ceiling(size.Width));
+                var height = Math.Max(1, (int)Math.Ceiling(size.Height));
+                var committedHighlight = Render(visual, width, height);
+                var committedGlyph = DarkPixel(committedHighlight, ink);
+                Assert.True(committedGlyph.R < 40 && committedGlyph.G < 40 && committedGlyph.B < 40, $"continuous highlight covered glyph pixel {committedGlyph}");
+                var highlightFill = BandPixel(committedHighlight, band, ink);
+                Assert.True(highlightFill.R > 180 && highlightFill.G > 180 && highlightFill.B < 180, $"continuous highlight pixel {highlightFill} is not the highlight fill");
+                surface.Layer.Clear();
+
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
+                Draw(surface, start, end);
+                var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
+                var strikeBand = Assert.Single(strike.Bands);
+                surface.ClearSelection();
+                visual.ApplySurface(surface);
+                var committedStrike = Render(visual, width, height);
+                var drawn = DrawnBand(strikeBand);
+                var mid = new Rect(drawn.Left, drawn.Top + (drawn.Height / 2) - 1, drawn.Width, 2);
+                var committedStroke = StrokePixel(committedStrike, mid);
+                Assert.True(committedStroke.R > 180 && committedStroke.G < 80 && committedStroke.B < 80, $"continuous strike-through pixel {committedStroke} is not the strike-through color");
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Continuous_pane_keeps_previously_highlighted_text_readable()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var defaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                var hello = Assert.Single(fragments);
+                var pageView = new SurfacePageView();
+                var root = new Grid();
+                root.Children.Add(pageView);
+                root.Measure(new Size(400, 500));
+                root.Arrange(new Rect(0, 0, 400, 500));
+                pageView.Measure(new Size(400, 500));
+                pageView.Arrange(new Rect(0, 0, 400, 500));
+                var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
+                var pane = new DocumentPane(root, pageView, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+                root.Measure(new Size(400, 500));
+                root.Arrange(new Rect(0, 0, 400, 500));
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                var surface = session.Page(1);
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
+                Draw(surface, new Point(hello.Bounds.Left, hello.Bounds.Top), new Point(hello.Bounds.Right, hello.Bounds.Bottom));
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                var band = Assert.Single(highlight.Bands);
+                surface.ClearSelection();
+                pane.ToggleMode();
+                ViewerTestHost.Await(pane.Ready);
+                var visual = ContinuousPaneView.Visual(pane, 1);
+                Assert.NotNull(visual);
+                Assert.NotNull(visual.ClipImage);
+                Assert.NotNull(visual.Surface);
+                Assert.True(visual.Surface.IsRendered);
+                var zoom = pane.View.Zoom > 0 ? pane.View.Zoom : 1;
+                var size = session.PageSize(1);
+                var width = Math.Max(1, (int)Math.Ceiling(size.Width * zoom));
+                var height = Math.Max(1, (int)Math.Ceiling(size.Height * zoom));
+                var bitmap = Render(visual, width, height);
+                var ink = Scale(GlyphInk(visual.Surface.Content, hello), zoom);
+                var glyph = DarkPixel(bitmap, ink);
+                Assert.True(glyph.R < 40 && glyph.G < 40 && glyph.B < 40, $"continuous pane highlight covered glyph pixel {glyph}");
+                var fill = BandPixel(bitmap, Scale(band, zoom), ink);
+                Assert.True(fill.R > 180 && fill.G > 180 && fill.B < 180, $"continuous pane highlight pixel {fill} is not the highlight fill");
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
     public void Highlight_preview_draws_under_page_text_and_strike_through_stays_on_top()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -4401,7 +4534,12 @@ public sealed class SurfaceTests
         ink = ink.IsEmpty ? bounds : Rect.Union(ink, bounds);
     }
 
-    private static RenderTargetBitmap Render(SurfacePageView view, int width, int height)
+    private static Rect Scale(Rect area, double zoom)
+    {
+        return new Rect(area.X * zoom, area.Y * zoom, area.Width * zoom, area.Height * zoom);
+    }
+
+    private static RenderTargetBitmap Render(FrameworkElement view, int width, int height)
     {
         view.Measure(new Size(width, height));
         view.Arrange(new Rect(0, 0, width, height));

@@ -881,9 +881,35 @@ internal sealed class DocumentPane
                     return;
                 }
 
+                var highlighted = false;
+                await Root.Dispatcher.InvokeAsync(() =>
+                {
+                    highlighted = HasHighlight(session.Page(clip.Page));
+                }).Task.ConfigureAwait(true);
+                IReadOnlyList<PageFragment>? fragments = null;
+                if (highlighted)
+                {
+                    await session.EnsureRenderedAsync(clip.Page, render.Token).ConfigureAwait(true);
+                    if (render.Token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    fragments = await session.FragmentsAsync(clip.Page).ConfigureAwait(true);
+                    if (render.Token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                }
+
                 await Root.Dispatcher.InvokeAsync(() =>
                 {
                     Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
+                    if (fragments is not null)
+                    {
+                        Continuous.SetFragments(clip.Page, fragments);
+                    }
+
                     Continuous.ApplyClip(image);
                 }).Task.ConfigureAwait(true);
             }

@@ -15,6 +15,7 @@ internal sealed class ContinuousPageVisual : FrameworkElement
     private BitmapSource? _image;
     private Rect _clip;
     private PageSurface? _surface;
+    private IReadOnlyList<PageFragment> _fragments = [];
 
     public ContinuousPageVisual()
     {
@@ -63,11 +64,19 @@ internal sealed class ContinuousPageVisual : FrameworkElement
         Draw();
     }
 
+    internal void SetFragments(IReadOnlyList<PageFragment> fragments)
+    {
+        ArgumentNullException.ThrowIfNull(fragments);
+        _fragments = fragments;
+        Draw();
+    }
+
     public void ClearClip()
     {
         _image = null;
         _clip = default;
         _surface = null;
+        _fragments = [];
         Draw();
     }
 
@@ -185,6 +194,11 @@ internal sealed class ContinuousPageVisual : FrameworkElement
 
         context.PushTransform(new ScaleTransform(_zoom, _zoom));
         context.DrawDrawing(_surface.Highlights);
+        if (!_surface.IsBitmap)
+        {
+            PageText.Draw(context, _surface.Content, _fragments);
+        }
+
         context.DrawDrawing(_surface.Marks);
         context.Pop();
     }
