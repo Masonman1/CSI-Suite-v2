@@ -267,7 +267,7 @@ public sealed class SurfaceTests
                 Assert.True(highlight.HitTest(Center(echo.Bounds)));
 
                 surface.Layer.Clear();
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
                 Draw(surface, Center(bravo.Bounds), Center(echo.Bounds));
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal<Rect>(highlightBands, strike.Bands);
@@ -3479,7 +3479,7 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Highlight_and_strike_through_preview_draw_under_page_text()
+    public void Highlight_preview_draws_under_page_text_and_strike_through_stays_on_top()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var storePath = NewStorePath();
@@ -3493,15 +3493,18 @@ public sealed class SurfaceTests
             var highlightAt = pageViewSource.IndexOf("_root.Children.Add(_highlight);", StringComparison.Ordinal);
             var previewAt = pageViewSource.IndexOf("_root.Children.Add(_bandPreview);", StringComparison.Ordinal);
             var textAt = pageViewSource.IndexOf("_root.Children.Add(_text);", StringComparison.Ordinal);
+            var markupAt = pageViewSource.IndexOf("_root.Children.Add(_markup);", StringComparison.Ordinal);
             var overlayAt = pageViewSource.IndexOf("_root.Children.Add(_overlay);", StringComparison.Ordinal);
-            Assert.True(highlightAt >= 0 && previewAt > highlightAt && textAt > previewAt && overlayAt > textAt);
+            Assert.True(highlightAt >= 0 && previewAt > highlightAt && textAt > previewAt && markupAt > textAt && overlayAt > markupAt);
+            Assert.Contains("Draw(_highlight, _page.Highlights);", pageViewSource, StringComparison.Ordinal);
             Assert.Contains("Draw(_bandPreview, _page.BandPreview);", pageViewSource, StringComparison.Ordinal);
+            Assert.Contains("Draw(_markup, _page.Marks);", pageViewSource, StringComparison.Ordinal);
             Assert.Contains("Draw(_overlay, _page.Overlay);", pageViewSource, StringComparison.Ordinal);
             Assert.Contains("new HighlightTool(layer, surface.BandPreview, defaults, fragments)", attacherSource, StringComparison.Ordinal);
-            Assert.Contains("new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+            Assert.Contains("new StrikeThroughTool(layer, overlay, defaults, fragments)", attacherSource, StringComparison.Ordinal);
             Assert.Contains("new RectangleTool(layer, overlay, defaults)", attacherSource, StringComparison.Ordinal);
             Assert.DoesNotContain("new HighlightTool(layer, overlay, defaults, fragments)", attacherSource, StringComparison.Ordinal);
-            Assert.DoesNotContain("new StrikeThroughTool(layer, overlay, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments)", attacherSource, StringComparison.Ordinal);
 
             var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
             var strikeDefaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
@@ -3523,6 +3526,8 @@ public sealed class SurfaceTests
                 var bands = HighlightBand.Lines(fragments, start, end);
                 var band = Assert.Single(bands);
                 var ink = GlyphInk(surface.Content, hello);
+                var drawn = DrawnBand(band);
+                var mid = new Rect(drawn.Left, drawn.Top + (drawn.Height / 2) - 1, drawn.Width, 2);
 
                 surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
                 surface.PointerDown(start);
@@ -3542,23 +3547,31 @@ public sealed class SurfaceTests
                 Assert.Empty(surface.Overlay.Children);
                 Assert.NotEmpty(surface.Highlights.Children);
                 surface.ClearSelection();
+                view.SetFragments(fragments);
+                var committedHighlight = Render(view, 820, 720);
+                var committedGlyph = DarkPixel(committedHighlight, ink);
+                Assert.True(committedGlyph.R < 40 && committedGlyph.G < 40 && committedGlyph.B < 40, $"committed highlight covered glyph pixel {committedGlyph}");
                 surface.Layer.Clear();
 
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                AssertStrikePreview(surface.BandPreview, bands, strikeDefaults.Color, strikeDefaults.Thickness);
-                Assert.Empty(surface.Overlay.Children);
+                AssertStrikePreview(surface.Overlay, bands, strikeDefaults.Color, strikeDefaults.Thickness);
+                Assert.Empty(surface.BandPreview.Children);
                 Assert.Empty(surface.Layer.Items);
                 var strikePreview = Render(view, 820, 720);
-                var strikeGlyph = DarkPixel(strikePreview, ink);
-                Assert.True(strikeGlyph.R < 40 && strikeGlyph.G < 40 && strikeGlyph.B < 40, $"strike-through preview covered glyph pixel {strikeGlyph}");
+                var strikePreviewStroke = StrokePixel(strikePreview, mid);
+                Assert.True(strikePreviewStroke.R > 180 && strikePreviewStroke.G < 80 && strikePreviewStroke.B < 80, $"strike-through preview pixel {strikePreviewStroke} is not the strike-through color");
                 surface.PointerUp(end);
                 Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Empty(surface.BandPreview.Children);
                 Assert.Empty(surface.Overlay.Children);
                 Assert.NotEmpty(surface.Marks.Children);
                 surface.ClearSelection();
+                view.SetFragments(fragments);
+                var committedStrike = Render(view, 820, 720);
+                var committedStroke = StrokePixel(committedStrike, mid);
+                Assert.True(committedStroke.R > 180 && committedStroke.G < 80 && committedStroke.B < 80, $"committed strike-through pixel {committedStroke} is not the strike-through color");
                 surface.Layer.Clear();
 
                 surface.Attach(new RectangleTool(surface.Layer, surface.Overlay, rectangleDefaults));
@@ -4102,7 +4115,7 @@ public sealed class SurfaceTests
                 var next = fragments[2];
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -4110,8 +4123,8 @@ public sealed class SurfaceTests
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                AssertStrikePreview(surface.BandPreview, bands, defaults.Color, defaults.Thickness);
-                Assert.Empty(surface.Overlay.Children);
+                AssertStrikePreview(surface.Overlay, bands, defaults.Color, defaults.Thickness);
+                Assert.Empty(surface.BandPreview.Children);
                 Assert.Empty(layer.Items);
                 surface.PointerUp(end);
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(layer.Items));
@@ -4153,7 +4166,7 @@ public sealed class SurfaceTests
                 Draw(surface, Center(next.Bounds), new Point(next.Bounds.Right, Center(next.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
                 surface.ClearSelection();
-                surface.Attach(new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 strike = Assert.IsType<StrikeThroughMarkup>(layer.Items[1]);
                 surface.UpdateStroke(strike, Colors.Blue, 5);
@@ -4203,7 +4216,7 @@ public sealed class SurfaceTests
                 view.Arrange(new Rect(0, 0, 820, 720));
                 view.Show(surface);
                 view.SetFragments(fragments);
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, defaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(strike.Bands);
@@ -4276,7 +4289,7 @@ public sealed class SurfaceTests
                 Assert.Equal(highlightBand.Top + ((0.74 - 0.5) * highlightBand.Height), fill.Top, 3);
 
                 surface.ClearSelection();
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left - 8, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var strike = Assert.IsType<StrikeThroughMarkup>(surface.Layer.Items[1]);
                 var strikeBand = Assert.Single(strike.Bands);
