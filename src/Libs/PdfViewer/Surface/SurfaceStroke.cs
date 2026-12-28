@@ -18,6 +18,8 @@ internal readonly struct SurfaceStroke
 
     public const bool FallbackInvert = false;
 
+    public const bool FallbackRectangle = false;
+
     public static Color FallbackColor => Colors.Red;
 
     public static Color FallbackFill => Colors.Transparent;
@@ -44,7 +46,8 @@ internal readonly struct SurfaceStroke
         double fillOpacity,
         double scallop,
         double arrowSize,
-        bool invert)
+        bool invert,
+        bool rectangle = FallbackRectangle)
     {
         if (!IsThickness(thickness))
         {
@@ -73,6 +76,7 @@ internal readonly struct SurfaceStroke
         Scallop = scallop;
         ArrowSize = arrowSize;
         Invert = invert;
+        Rectangle = rectangle;
     }
 
     public Color Color { get; }
@@ -88,6 +92,8 @@ internal readonly struct SurfaceStroke
     public double ArrowSize { get; }
 
     public bool Invert { get; }
+
+    public bool Rectangle { get; }
 
     public static bool IsThickness(double thickness)
     {

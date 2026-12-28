@@ -94,6 +94,16 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetInvertAsync(invert);
     }
 
+    public Task RectangleAsync(SurfaceToolDefaults? active, bool rectangle)
+    {
+        if (active is null || active.Kind != SurfaceToolKind.Cloud)
+        {
+            return Task.CompletedTask;
+        }
+
+        return active.SetRectangleAsync(rectangle);
+    }
+
     public Task TextBorderAsync(PageSurface? page, SurfaceToolDefaults? active, Color border)
     {
         if (page?.Selected is TextBoxMarkup box)

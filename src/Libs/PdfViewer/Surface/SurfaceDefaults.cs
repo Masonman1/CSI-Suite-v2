@@ -11,6 +11,7 @@ internal static class SurfaceDefaults
     private const string ScallopName = "ScallopSize";
     private const string ArrowSizeName = "ArrowSize";
     private const string InvertName = "Invert";
+    private const string RectangleName = "Rectangle";
 
     public static async Task<SurfaceStroke> LoadAsync(
         UIPersistence store,
@@ -34,6 +35,7 @@ internal static class SurfaceDefaults
         var scallop = SurfaceStroke.FallbackScallop;
         var arrowSize = SurfaceStroke.FallbackArrowSize;
         var invert = SurfaceStroke.FallbackInvert;
+        var rectangle = SurfaceStroke.FallbackRectangle;
         if (HasFill(kind))
         {
             fill = await SurfaceValue.LoadColorAsync(
@@ -62,6 +64,11 @@ internal static class SurfaceDefaults
                 InvertKey(kind),
                 SurfaceStroke.FallbackInvert,
                 cancellationToken).ConfigureAwait(false);
+            rectangle = await SurfaceValue.LoadBoolAsync(
+                store,
+                RectangleKey(kind),
+                SurfaceStroke.FallbackRectangle,
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (kind == SurfaceToolKind.Arrow)
@@ -74,7 +81,7 @@ internal static class SurfaceDefaults
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop, arrowSize, invert);
+        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop, arrowSize, invert, rectangle);
     }
 
     public static async Task SaveAsync(
@@ -96,6 +103,7 @@ internal static class SurfaceDefaults
         {
             await store.SaveAsync(ScallopKey(kind), InvariantNumber.Text(stroke.Scallop), cancellationToken).ConfigureAwait(false);
             await store.SaveAsync(InvertKey(kind), stroke.Invert.ToString(), cancellationToken).ConfigureAwait(false);
+            await store.SaveAsync(RectangleKey(kind), stroke.Rectangle.ToString(), cancellationToken).ConfigureAwait(false);
         }
 
         if (kind == SurfaceToolKind.Arrow)
@@ -137,6 +145,11 @@ internal static class SurfaceDefaults
     internal static string InvertKey(SurfaceToolKind kind)
     {
         return SurfaceValue.Key(kind, InvertName);
+    }
+
+    internal static string RectangleKey(SurfaceToolKind kind)
+    {
+        return SurfaceValue.Key(kind, RectangleName);
     }
 
     private static bool HasFill(SurfaceToolKind kind)

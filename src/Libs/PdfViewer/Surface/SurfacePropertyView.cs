@@ -142,6 +142,18 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    public bool TryViewCloudRectangle(SurfaceToolDefaults? active, out bool rectangle)
+    {
+        rectangle = false;
+        if (active is not SurfaceToolDefaults defaults || defaults.Kind != SurfaceToolKind.Cloud)
+        {
+            return false;
+        }
+
+        rectangle = defaults.Rectangle;
+        return true;
+    }
+
     public bool TryViewInvert(PageSurface? page, SurfaceToolDefaults? active, out bool invert)
     {
         invert = false;

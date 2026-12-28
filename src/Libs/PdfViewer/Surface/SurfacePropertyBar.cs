@@ -105,7 +105,8 @@ internal sealed class SurfacePropertyBar
             OnRectCloudFillColor,
             () => Observe(OnRectCloudFillOpacity()),
             () => Observe(OnRectCloudScallop()),
-            () => Observe(OnRectCloudInvert()));
+            () => Observe(OnRectCloudInvert()),
+            () => Observe(OnRectCloudRectangle()));
         _highlightBar.Attach(OnHighlightColor, () => Observe(OnHighlightOpacity()));
         _strikeBar.Attach(OnStrikeColor, () => Observe(OnStrikeThickness()));
         _calloutBar.Attach(
@@ -249,6 +250,8 @@ internal sealed class SurfacePropertyBar
 
                 var showScallop = _view.TryViewScallop(_page(), active, out var scallop);
                 _rectCloudBar.ShowScallop(showScallop, scallop);
+                var showRectangle = _view.TryViewCloudRectangle(active, out var rectangle);
+                _rectCloudBar.ShowRectangle(showRectangle, rectangle);
                 _rectCloudBar.Visibility = Visibility.Visible;
                 return;
             }
@@ -377,7 +380,13 @@ internal sealed class SurfacePropertyBar
         }
 
         var showScallop = _view.TryViewScallop(page, active, out var scallop);
-        return _rectCloudBar.DisplaysScallop(showScallop, scallop);
+        if (!_rectCloudBar.DisplaysScallop(showScallop, scallop))
+        {
+            return false;
+        }
+
+        var showRectangle = _view.TryViewCloudRectangle(active, out var rectangle);
+        return _rectCloudBar.DisplaysRectangle(showRectangle, rectangle);
     }
 
     private bool OnlyVisible(FrameworkElement bar)
@@ -723,6 +732,16 @@ internal sealed class SurfacePropertyBar
         }
 
         await CommitPersist(() => _commit.InvertAsync(_page(), _active(), !invert));
+    }
+
+    private Task OnRectCloudRectangle()
+    {
+        if (_refreshing || !_view.TryViewCloudRectangle(_active(), out var rectangle))
+        {
+            return Task.CompletedTask;
+        }
+
+        return CommitPersist(() => _commit.RectangleAsync(_active(), !rectangle));
     }
 
     private async Task OnCalloutBorderThickness()

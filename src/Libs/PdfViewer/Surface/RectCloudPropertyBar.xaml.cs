@@ -15,6 +15,7 @@ public partial class RectCloudPropertyBar : UserControl
     private Action? _rectCloudFillOpacityLostFocus;
     private Action? _rectCloudScallopLostFocus;
     private Action? _rectCloudInvertClicked;
+    private Action? _rectCloudRectangleClicked;
 
     public RectCloudPropertyBar()
     {
@@ -41,7 +42,8 @@ public partial class RectCloudPropertyBar : UserControl
         Action fillColorClicked,
         Action fillOpacityLostFocus,
         Action scallopLostFocus,
-        Action invertClicked)
+        Action invertClicked,
+        Action rectangleClicked)
     {
         ArgumentNullException.ThrowIfNull(colorClicked);
         ArgumentNullException.ThrowIfNull(thicknessLostFocus);
@@ -49,18 +51,21 @@ public partial class RectCloudPropertyBar : UserControl
         ArgumentNullException.ThrowIfNull(fillOpacityLostFocus);
         ArgumentNullException.ThrowIfNull(scallopLostFocus);
         ArgumentNullException.ThrowIfNull(invertClicked);
+        ArgumentNullException.ThrowIfNull(rectangleClicked);
         _rectCloudColorClicked = colorClicked;
         _rectCloudThicknessLostFocus = thicknessLostFocus;
         _rectCloudFillColorClicked = fillColorClicked;
         _rectCloudFillOpacityLostFocus = fillOpacityLostFocus;
         _rectCloudScallopLostFocus = scallopLostFocus;
         _rectCloudInvertClicked = invertClicked;
+        _rectCloudRectangleClicked = rectangleClicked;
         ColorSwatch.Click += OnRectCloudColor;
         ThicknessBox.LostFocus += OnRectCloudThickness;
         FillColorSwatch.Click += OnRectCloudFillColor;
         FillOpacityBox.LostFocus += OnRectCloudFillOpacity;
         ScallopBox.LostFocus += OnRectCloudScallop;
         InvertButton.Click += OnRectCloudInvert;
+        RectangleToggle.Click += OnRectCloudRectangle;
     }
 
     internal void ShowStroke(Color color, double thickness)
@@ -85,6 +90,16 @@ public partial class RectCloudPropertyBar : UserControl
         }
     }
 
+    internal void ShowRectangle(bool showRectangle, bool rectangle)
+    {
+        RectangleSeparator.Visibility = showRectangle ? Visibility.Visible : Visibility.Collapsed;
+        RectangleGroup.Visibility = showRectangle ? Visibility.Visible : Visibility.Collapsed;
+        if (showRectangle)
+        {
+            RectangleToggle.IsChecked = rectangle;
+        }
+    }
+
     internal bool DisplaysStroke(Color color, double thickness)
     {
         return PropertyBarColor.Matches(ColorSwatch, ColorSwatchTransparentMark, color)
@@ -106,6 +121,17 @@ public partial class RectCloudPropertyBar : UserControl
         }
 
         return !showScallop || ScallopBox.Text == InvariantNumber.Text(scallop);
+    }
+
+    internal bool DisplaysRectangle(bool showRectangle, bool rectangle)
+    {
+        var rectangleVisibility = showRectangle ? Visibility.Visible : Visibility.Collapsed;
+        if (RectangleSeparator.Visibility != rectangleVisibility || RectangleGroup.Visibility != rectangleVisibility)
+        {
+            return false;
+        }
+
+        return !showRectangle || RectangleToggle.IsChecked == rectangle;
     }
 
     internal void OpenColor(Color current, Action<Color> picked)
@@ -151,5 +177,10 @@ public partial class RectCloudPropertyBar : UserControl
     private void OnRectCloudInvert(object sender, RoutedEventArgs e)
     {
         _rectCloudInvertClicked?.Invoke();
+    }
+
+    private void OnRectCloudRectangle(object sender, RoutedEventArgs e)
+    {
+        _rectCloudRectangleClicked?.Invoke();
     }
 }

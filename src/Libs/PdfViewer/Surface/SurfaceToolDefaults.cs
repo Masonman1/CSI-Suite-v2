@@ -69,6 +69,8 @@ internal sealed class SurfaceToolDefaults
 
     public SurfaceStroke Stroke => _stroke ?? throw new InvalidOperationException("The tool has no stroke.");
 
+    public bool Rectangle => Kind == SurfaceToolKind.Cloud && Stroke.Rectangle;
+
     public SurfaceText Text => _text ?? throw new InvalidOperationException("The tool has no text.");
 
     public SurfaceCallout Callout => _callout ?? throw new InvalidOperationException("The tool has no callout.");
@@ -159,7 +161,7 @@ internal sealed class SurfaceToolDefaults
     public Task SetStrokeAsync(Color color, double thickness, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert),
+            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
             cancellationToken);
     }
 
@@ -185,28 +187,40 @@ internal sealed class SurfaceToolDefaults
         }
 
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
             cancellationToken);
     }
 
     public Task SetScallopAsync(double scallop, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop, Stroke.ArrowSize, Stroke.Invert),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
             cancellationToken);
     }
 
     public Task SetArrowSizeAsync(double arrowSize, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, arrowSize, Stroke.Invert),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, arrowSize, Stroke.Invert, Stroke.Rectangle),
             cancellationToken);
     }
 
     public Task SetInvertAsync(bool invert, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, invert),
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, invert, Stroke.Rectangle),
+            cancellationToken);
+    }
+
+    public Task SetRectangleAsync(bool rectangle, CancellationToken cancellationToken = default)
+    {
+        if (Kind != SurfaceToolKind.Cloud)
+        {
+            throw new InvalidOperationException("The tool has no rectangle mode.");
+        }
+
+        return SaveStrokeAsync(
+            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, rectangle),
             cancellationToken);
     }
 

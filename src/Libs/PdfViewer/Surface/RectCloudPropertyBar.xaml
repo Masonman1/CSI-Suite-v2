@@ -64,5 +64,9 @@
                       Stretch="Uniform"/>
             </Button>
         </StackPanel>
+        <Border x:Name="RectangleSeparator" Style="{StaticResource PropertyBar.Separator}" Visibility="Collapsed"/>
+        <StackPanel x:Name="RectangleGroup" Orientation="Horizontal" Visibility="Collapsed">
+            <ToggleButton x:Name="RectangleToggle" Style="{StaticResource PropertyBar.RectangleToggle}" Content="Rectangle"/>
+        </StackPanel>
     </StackPanel>
 </UserControl>

@@ -13,6 +13,7 @@ internal sealed class CloudTool : ISurfaceTool
     private readonly SurfaceToolDefaults _defaults;
     private readonly List<Point> _vertices = [];
     private Point? _cursor;
+    private Point? _origin;
 
     public CloudTool(MarkupLayer layer, DrawingGroup preview, SurfaceToolDefaults defaults)
     {
@@ -28,10 +29,23 @@ internal sealed class CloudTool : ISurfaceTool
 
     public Cursor Cursor => Cursors.Cross;
 
-    public bool Pending => _vertices.Count > 0;
+    public bool Pending => _origin is not null || _vertices.Count > 0;
 
     public void PointerDown(Point point)
     {
+        if (_origin is not null)
+        {
+            return;
+        }
+
+        if (_vertices.Count == 0 && _defaults.Rectangle)
+        {
+            _origin = point;
+            _cursor = point;
+            ShowRectangle();
+            return;
+        }
+
         if (_vertices.Count >= CloudMarkup.MinimumVertices && NearStart(point))
         {
             TryCommit();
@@ -45,6 +59,13 @@ internal sealed class CloudTool : ISurfaceTool
 
     public void PointerMove(Point point)
     {
+        if (_origin is not null)
+        {
+            _cursor = point;
+            ShowRectangle();
+            return;
+        }
+
         if (_vertices.Count == 0)
         {
             return;
@@ -56,6 +77,12 @@ internal sealed class CloudTool : ISurfaceTool
 
     public void PointerUp(Point point)
     {
+        if (_origin is not Point origin)
+        {
+            return;
+        }
+
+        CommitRectangle(origin, point);
     }
 
     public bool DoubleClick(Point point)
@@ -76,6 +103,12 @@ internal sealed class CloudTool : ISurfaceTool
 
     private bool CommitPending()
     {
+        if (_origin is not null)
+        {
+            Cancel();
+            return true;
+        }
+
         if (_vertices.Count == 0)
         {
             return false;
@@ -92,7 +125,23 @@ internal sealed class CloudTool : ISurfaceTool
 
     private void TryCommit()
     {
-        var vertices = _vertices.ToArray();
+        Place(_vertices.ToArray());
+    }
+
+    private void CommitRectangle(Point origin, Point point)
+    {
+        if (!SurfaceHandle.HasMinimumSize(origin, point))
+        {
+            Reset();
+            SurfaceTool.ClearPreview(_preview);
+            return;
+        }
+
+        Place(Corners(origin, point));
+    }
+
+    private void Place(IReadOnlyList<Point> vertices)
+    {
         Reset();
         SurfaceTool.ClearPreview(_preview);
         if (!CloudMarkup.IsValid(vertices))
@@ -124,6 +173,17 @@ internal sealed class CloudTool : ISurfaceTool
         SurfaceHandle.Draw(context, pen, _vertices[0]);
     }
 
+    private void ShowRectangle()
+    {
+        if (_origin is not Point origin || _cursor is not Point cursor)
+        {
+            return;
+        }
+
+        using var context = _preview.Open();
+        context.DrawRectangle(null, _defaults.Stroke.CreatePen(), new Rect(origin, cursor));
+    }
+
     private List<Point> PreviewPoints(Point cursor)
     {
         var points = new List<Point>(_vertices.Count + 1);
@@ -145,5 +205,12 @@ internal sealed class CloudTool : ISurfaceTool
     {
         _vertices.Clear();
         _cursor = null;
+        _origin = null;
+    }
+
+    private static Point[] Corners(Point origin, Point point)
+    {
+        var box = new Rect(origin, point);
+        return [box.TopLeft, box.TopRight, box.BottomRight, box.BottomLeft];
     }
 }
