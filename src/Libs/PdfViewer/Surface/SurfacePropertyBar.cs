@@ -281,7 +281,15 @@ internal sealed class SurfacePropertyBar
 
     private void OnLayoutChanged(object? sender, EventArgs e)
     {
-        Show(_active());
+        var active = _active();
+        if (_shown
+            && ReferenceEquals(active, _shownTool)
+            && ReferenceEquals(_page()?.Selected, _shownSelection))
+        {
+            return;
+        }
+
+        Show(active);
     }
 
     private void OnPaneFocusChanged(object? sender, EventArgs e)
@@ -336,7 +344,7 @@ internal sealed class SurfacePropertyBar
 
     private void OnSelectionChanged(object? sender, EventArgs e)
     {
-        Show(_active());
+        OnLayoutChanged(sender, e);
     }
 
     private void OnHighlightColor()
