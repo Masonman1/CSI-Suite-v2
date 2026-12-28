@@ -73,6 +73,30 @@ internal sealed class DocumentPane
 
     public bool IsEditing => Page.IsEditing;
 
+    public bool IsFitted
+    {
+        get
+        {
+            if (_session is not DocumentSession session
+                || _view.Mode != DocumentViewMode.SinglePage
+                || _view.Page < 1
+                || !session.TryPageSize(_view.Page, out var size))
+            {
+                return false;
+            }
+
+            if (Single.ShowFitted(_view.Page, size) is not Position fitted)
+            {
+                return false;
+            }
+
+            var current = Read();
+            return current.Zoom == fitted.Zoom
+                && current.Center.X == fitted.Center.X
+                && current.Center.Y == fitted.Center.Y;
+        }
+    }
+
     public void CommitOpenEditor()
     {
         Page.CommitOpenEditor();
@@ -85,6 +109,8 @@ internal sealed class DocumentPane
     public event EventHandler? Activated;
 
     public event EventHandler? PageChanged;
+
+    public event EventHandler? ViewChanged;
 
     public event EventHandler? SelectionChanged;
 
@@ -437,6 +463,7 @@ internal sealed class DocumentPane
         SetPosition(position);
         _view.Write(new PageViewState(_view.Position.Page, _view.Position.Zoom, _view.Position.Center));
         History.Push(Read());
+        RaiseViewChanged();
     }
 
     public void ApplyTools(bool hand, bool select, bool text, bool zoom)
@@ -659,6 +686,8 @@ internal sealed class DocumentPane
                 {
                     History.Push(Read());
                 }
+
+                RaiseViewChanged();
             }).Task.ConfigureAwait(true);
         }
         finally
@@ -1130,6 +1159,7 @@ internal sealed class DocumentPane
         }
 
         History.Push(Read());
+        RaiseViewChanged();
     }
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
@@ -1157,6 +1187,7 @@ internal sealed class DocumentPane
         }
 
         SetPosition(_view.Position);
+        RaiseViewChanged();
     }
 
     private void ApplyPosition(Position position)
@@ -1197,6 +1228,7 @@ internal sealed class DocumentPane
 
         _view.Write(new PageViewState(_view.Position.Page, _view.Position.Zoom, _view.Position.Center));
         History.Push(Read());
+        RaiseViewChanged();
     }
 
     private void Bind(DocumentSession? session)
@@ -1429,6 +1461,11 @@ internal sealed class DocumentPane
         }
 
         PageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RaiseViewChanged()
+    {
+        ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool HasHighlight(PageSurface surface)

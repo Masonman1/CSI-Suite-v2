@@ -33,6 +33,7 @@ public partial class SurfaceHostWindow : Window
     private readonly ToolAttacher _attacher = null!;
     private readonly SurfacePropertyBar _properties = null!;
     private readonly ToolStripHighlight _highlight = null!;
+    private readonly ModeButtonHighlight _modes = null!;
     private readonly List<DocumentPane> _panes = [];
     private DocumentSession? _session;
     private StampSource? _stamp;
@@ -132,6 +133,13 @@ public partial class SurfaceHostWindow : Window
             NavSelectButton,
             SelectTextButton,
             ZoomToolButton);
+        _modes = new ModeButtonHighlight(
+            this,
+            _layout,
+            OneFullPageButton,
+            ScrollingPagesButton,
+            SplitVerticalButton,
+            SplitHorizontalButton);
         _attacher = new ToolAttacher(
             Dispatcher,
             _tools,
@@ -141,6 +149,7 @@ public partial class SurfaceHostWindow : Window
         _tools.Subscribe();
         _attacher.Subscribe();
         _highlight.Subscribe();
+        _modes.Subscribe();
         _properties.Subscribe();
         _layout.PublishOpened();
         _chrome = new ChromeNavigationSync(
@@ -1023,6 +1032,7 @@ public partial class SurfaceHostWindow : Window
     {
         _properties.Unsubscribe();
         _highlight.Unsubscribe();
+        _modes.Unsubscribe();
         _attacher.Unsubscribe();
         _tools.Unsubscribe();
         _state.Unsubscribe();

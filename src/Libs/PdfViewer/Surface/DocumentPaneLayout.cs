@@ -72,6 +72,8 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal event EventHandler? PageChanged;
 
+    internal event EventHandler? ViewChanged;
+
     internal void PublishOpened()
     {
         if (_primary is DocumentPane primary)
@@ -96,6 +98,10 @@ internal sealed class DocumentPaneLayout : IDisposable
     internal bool IsEditing => _focus?.IsEditing == true;
 
     internal bool IsSplit => _second is not null;
+
+    internal bool IsSplitVertical => IsSplit && _splitVertical;
+
+    internal bool IsFitted => _focus?.IsFitted == true;
 
     internal void SetSplitRatio(double ratio)
     {
@@ -537,6 +543,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         pane.SessionChanged += OnSessionChanged;
         pane.TabClosed += OnTabClosed;
         pane.PageChanged += OnPageChanged;
+        pane.ViewChanged += OnViewChanged;
         pane.Activated += Activate;
     }
 
@@ -545,6 +552,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         pane.SessionChanged -= OnSessionChanged;
         pane.TabClosed -= OnTabClosed;
         pane.PageChanged -= OnPageChanged;
+        pane.ViewChanged -= OnViewChanged;
         pane.Activated -= Activate;
     }
 
@@ -558,6 +566,14 @@ internal sealed class DocumentPaneLayout : IDisposable
         if (IsFocus(sender))
         {
             PageChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OnViewChanged(object? sender, EventArgs e)
+    {
+        if (IsFocus(sender))
+        {
+            ViewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
