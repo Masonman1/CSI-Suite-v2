@@ -17,6 +17,7 @@ public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
+    internal const string GoToBookmarkHeader = "Go to bookmark";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -63,6 +64,7 @@ public partial class SurfaceHostWindow : Window
         InitializeComponent();
         _pages = new PagesPanel(PageList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
+        _pages.GoToPage += OnThumbnailGoToPage;
         _paneWidth = ThemeSize("App.PaneWidth");
         ApplyPaneSplitter(true);
         PaneExpander.Expanded += OnPaneExpanded;
@@ -290,13 +292,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (!_chrome.TrySelectedBookmark(e.NewValue, out var identity))
-        {
-            return;
-        }
-
-        _tools.ExitToIdle();
-        ShowSelectedPage(identity);
+        GoToBookmark(e.NewValue);
     }
 
     private void ApplyTypedPage()
@@ -431,8 +427,33 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        NavigateToPage(thumb.Identity);
+    }
+
+    private void OnThumbnailGoToPage(int identity)
+    {
+        if (_chrome.Refreshing || _pages?.Dragging == true)
+        {
+            return;
+        }
+
+        NavigateToPage(identity);
+    }
+
+    private void NavigateToPage(int identity)
+    {
         _tools.ExitToIdle();
-        ShowSelectedPage(thumb.Identity);
+        ShowSelectedPage(identity);
+    }
+
+    private void GoToBookmark(object? selected)
+    {
+        if (!_chrome.TrySelectedBookmark(selected, out var identity))
+        {
+            return;
+        }
+
+        NavigateToPage(identity);
     }
 
     private void OnPagesMoved(object? sender, EventArgs e)
@@ -902,6 +923,10 @@ public partial class SurfaceHostWindow : Window
             Tag = bookmark.Page,
             IsExpanded = true
         };
+        item.ContextMenu = NavigationContextMenu.Create(
+            GoToBookmarkHeader,
+            () => _chrome.TrySelectedBookmark(item, out _),
+            () => GoToBookmark(item));
         foreach (var child in bookmark.Children)
         {
             item.Items.Add(CreateBookmark(child));

@@ -544,6 +544,8 @@ internal sealed class PageSurface
 
     internal bool Pending => _tool?.Pending == true;
 
+    internal bool CanFinish => _tool?.CanFinish == true;
+
     public bool Cancel()
     {
         _handleDrag.Cancel();

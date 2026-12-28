@@ -21,6 +21,8 @@ internal interface ISurfaceTool
 
     bool Finish() => false;
 
+    bool CanFinish => false;
+
     void Cancel()
     {
     }

@@ -11,6 +11,8 @@ namespace PdfViewer.Surface;
 
 internal sealed class PagesPanel
 {
+    internal const string GoToPageHeader = "Go to page";
+
     private readonly ListBox _list;
     private readonly Window _window;
     private readonly Func<DocumentSession?> _session;
@@ -58,6 +60,7 @@ internal sealed class PagesPanel
         _list.PreviewMouseLeftButtonDown += OnPointerDown;
         _list.PreviewMouseMove += OnPointerMove;
         _list.PreviewMouseLeftButtonUp += OnPointerUp;
+        _list.PreviewMouseRightButtonDown += OnRightButtonDown;
         _list.LostMouseCapture += OnCaptureLost;
         _list.PreviewDragEnter += OnFileDrag;
         _list.PreviewDragOver += OnFileDrag;
@@ -67,6 +70,8 @@ internal sealed class PagesPanel
     }
 
     public event EventHandler? Moved;
+
+    internal event Action<int>? GoToPage;
 
     internal bool Dragging => _dragging || _external;
 
@@ -220,6 +225,36 @@ internal sealed class PagesPanel
         {
             RestoreSelection(selected);
         }
+    }
+
+    internal void RightDown(Point point)
+    {
+        var source = SourceIndex(point);
+        var identity = 0;
+        var canGo = false;
+        if (!_dragging
+            && !_external
+            && source >= 0
+            && _session() is DocumentSession session
+            && source < session.PageCount)
+        {
+            identity = session.IdentityAt(source);
+            canGo = identity >= 1;
+        }
+
+        var page = identity;
+        var enabled = canGo;
+        var menu = NavigationContextMenu.Create(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page));
+        menu.PlacementTarget = _list;
+        menu.Placement = PlacementMode.MousePoint;
+        _list.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        RightDown(e.GetPosition(_list));
+        e.Handled = true;
     }
 
     private void OnPointerDown(object sender, MouseButtonEventArgs e)

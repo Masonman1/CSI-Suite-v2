@@ -455,11 +455,11 @@ public sealed class SurfacePageView : FrameworkElement
         }
     }
 
-    private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
+    internal bool RightDown(Point viewPoint)
     {
-        if (_page is null || _drawing || _panning || _draggingText || _zoomDragging)
+        if (_page is null || _panning || _draggingText || _zoomDragging)
         {
-            return;
+            return false;
         }
 
         if (_adorner is not null)
@@ -468,7 +468,16 @@ public sealed class SurfacePageView : FrameworkElement
         }
 
         Focus();
-        var point = ToPage(e.GetPosition(this));
+        if (_drawing || _page.Pending)
+        {
+            var gesture = GestureContextMenu.Create(_page, EndInput);
+            gesture.PlacementTarget = this;
+            gesture.Placement = PlacementMode.MousePoint;
+            OpenMenu(gesture);
+            return true;
+        }
+
+        var point = ToPage(viewPoint);
         if (_page.TryPrepareCalloutMenu(point, out var deleteLeader, out var deleteEnabled))
         {
             var menu = new ContextMenu
@@ -495,23 +504,34 @@ public sealed class SurfacePageView : FrameworkElement
             }
 
             OpenMenu(menu);
+            return true;
+        }
+
+        if (_page.TryPrepareTextBoxMenu(point))
+        {
+            var textMenu = new ContextMenu
+            {
+                PlacementTarget = this,
+                Placement = PlacementMode.MousePoint
+            };
+            textMenu.Items.Add(FitItem());
+            OpenMenu(textMenu);
+            return true;
+        }
+
+        var idle = GestureContextMenu.Create(_page, EndInput);
+        idle.PlacementTarget = this;
+        idle.Placement = PlacementMode.MousePoint;
+        OpenMenu(idle);
+        return true;
+    }
+
+    private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (RightDown(e.GetPosition(this)))
+        {
             e.Handled = true;
-            return;
         }
-
-        if (!_page.TryPrepareTextBoxMenu(point))
-        {
-            return;
-        }
-
-        var textMenu = new ContextMenu
-        {
-            PlacementTarget = this,
-            Placement = PlacementMode.MousePoint
-        };
-        textMenu.Items.Add(FitItem());
-        OpenMenu(textMenu);
-        e.Handled = true;
     }
 
     private MenuItem FitItem()

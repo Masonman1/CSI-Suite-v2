@@ -31,6 +31,8 @@ internal sealed class CloudTool : ISurfaceTool
 
     public bool Pending => _origin is not null || _vertices.Count > 0;
 
+    public bool CanFinish => _origin is null && _vertices.Count > 0;
+
     public void PointerDown(Point point)
     {
         if (_origin is not null)

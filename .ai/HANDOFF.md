@@ -1,7 +1,7 @@
-Success: Add a rectangle mode to the cloud tool.
-Files: src/Libs/Common.UI/Themes/PropertyBar.xaml, src/Libs/PdfViewer.Tests/CloudRectangleTests.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceDefaults.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Add right-click ContextMenus for the commands that already have an owner.
+Files: src/Libs/PdfViewer.Tests/BookmarkContextMenuTests.cs, src/Libs/PdfViewer.Tests/GestureContextMenuTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/GestureContextMenu.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/NavigationContextMenu.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- CloudTool owns both freeform and rectangle gestures; the toggle off keeps click-to-vertex freeform unchanged.
-- A committed rectangle cloud is a normal four-vertex CloudMarkup; handles, scallop, and invert stay on that markup.
-- The cloud Rectangle toggle persists as the Cloud Rectangle default in ui.json via UIPersistence (off when absent), so toggle on, restart, and confirm it is still on.
+- PagesPanel owns thumbnail Go to page; SurfaceHostWindow.CreateBookmark owns Go to bookmark; SurfacePageView owns canvas Cancel/Finish.
+- NavigationContextMenu builds the guarded Go to item; GestureContextMenu builds Cancel/Finish; owners attach and open the menus.
+- CloudTool is the only ISurfaceTool that overrides Finish(); CanFinish is true only for freeform cloud vertices.
