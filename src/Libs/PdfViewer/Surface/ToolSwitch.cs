@@ -66,6 +66,11 @@ internal sealed class ToolSwitch
             return;
         }
 
+        if (_active is null && !ShownMarkupSelectedOrEdited())
+        {
+            return;
+        }
+
         _exiting = true;
         try
         {
@@ -215,6 +220,19 @@ internal sealed class ToolSwitch
         }
 
         _layout.AttachShown();
+    }
+
+    private bool ShownMarkupSelectedOrEdited()
+    {
+        var busy = false;
+        _layout.EachShown(page =>
+        {
+            if (page.IsEditing || page.Selected is not null)
+            {
+                busy = true;
+            }
+        });
+        return busy;
     }
 
     private bool KeepsCommittedMarkup(SurfaceToolKind kind)

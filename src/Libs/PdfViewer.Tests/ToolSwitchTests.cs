@@ -10,7 +10,7 @@ namespace PdfViewer.Tests;
 public sealed class ToolSwitchTests
 {
     [Fact]
-    public void Switch_raises_idle_then_switched_and_owns_the_active_tool()
+    public void Switch_from_idle_raises_switched_and_owns_the_active_tool()
     {
         var path = NewPath();
         try
@@ -26,11 +26,6 @@ public sealed class ToolSwitchTests
                 {
                     idle = snapshot;
                     order.Add("idle");
-                    Assert.Equal(SurfaceToolKind.Select, snapshot.Kind);
-                    Assert.Null(snapshot.Active);
-                    Assert.True(snapshot.Idle);
-                    Assert.Same(tools.Switching, snapshot.Switching);
-                    Assert.Null(tools.Active);
                 };
                 tools.Switched += snapshot =>
                 {
@@ -45,8 +40,8 @@ public sealed class ToolSwitchTests
                 };
 
                 Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask)));
-                Assert.Equal(["idle", "switched"], order);
-                Assert.NotNull(idle);
+                Assert.Equal(["switched"], order);
+                Assert.Null(idle);
                 Assert.NotNull(switched);
                 Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
                 Assert.NotNull(tools.Active);
@@ -127,7 +122,7 @@ public sealed class ToolSwitchTests
                 };
 
                 Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.SelectText, Task.CompletedTask)));
-                Assert.Equal(["idle", "switched"], order);
+                Assert.Equal(["switched"], order);
                 Assert.Equal(SurfaceToolKind.SelectText, tools.Kind);
                 Assert.NotNull(tools.Active);
                 Assert.Equal(SurfaceToolKind.SelectText, tools.Active.Kind);
@@ -176,7 +171,7 @@ public sealed class ToolSwitchTests
                 tools.Switched += _ => switched++;
 
                 Assert.False(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask)));
-                Assert.Equal(1, idle);
+                Assert.Equal(0, idle);
                 Assert.Equal(0, switched);
                 Assert.False(string.IsNullOrEmpty(fault));
                 Assert.Null(tools.Active);
@@ -220,6 +215,50 @@ public sealed class ToolSwitchTests
                 Assert.Null(tools.Active);
                 Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
                 Assert.True(tools.Idle);
+            });
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ExitToIdle_returns_immediately_when_already_idle_and_nothing_is_selected_or_edited()
+    {
+        var path = NewPath();
+        try
+        {
+            ViewerTestHost.Run(() =>
+            {
+                using var layout = NewLayout(path);
+                var tools = new ToolSwitch(new UIPersistence(path), _ => { }, layout);
+                var idle = 0;
+                var switched = 0;
+                tools.ExitedToIdle += _ => idle++;
+                tools.Switched += _ => switched++;
+
+                Assert.True(tools.Idle);
+                Assert.Null(tools.Active);
+                tools.ExitToIdle();
+                Assert.Equal(0, idle);
+                Assert.Equal(0, switched);
+                Assert.True(tools.Idle);
+                Assert.Null(tools.Active);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+
+                Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Rectangle, Task.CompletedTask)));
+                Assert.Equal(1, switched);
+                tools.ExitToIdle();
+                Assert.Equal(1, idle);
+                Assert.True(tools.Idle);
+
+                tools.ExitToIdle();
+                Assert.Equal(1, idle);
+                Assert.Equal(1, switched);
+                Assert.True(tools.Idle);
+                Assert.Null(tools.Active);
+                Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
             });
         }
         finally
