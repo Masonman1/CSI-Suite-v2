@@ -34,6 +34,7 @@ internal sealed class PageSurface
         _layer = layer ?? new MarkupLayer();
         Content = new DrawingGroup();
         Overlay = new DrawingGroup();
+        BandPreview = new DrawingGroup();
         Adorners = new DrawingGroup();
         _move = new MarkupMove(_layer, Overlay);
         _handleDrag = new HandleDrag(_layer);
@@ -62,6 +63,8 @@ internal sealed class PageSurface
     internal MarkupLayer Layer => _layer;
 
     public DrawingGroup Overlay { get; }
+
+    internal DrawingGroup BandPreview { get; }
 
     public DrawingGroup Adorners { get; }
 
@@ -176,6 +179,7 @@ internal sealed class PageSurface
 
         ClearSelection();
         SurfaceTool.ClearPreview(Overlay);
+        SurfaceTool.ClearPreview(BandPreview);
         ToolChanged?.Invoke(this, EventArgs.Empty);
     }
 

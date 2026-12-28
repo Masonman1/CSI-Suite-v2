@@ -18,6 +18,7 @@ public sealed class SurfacePageView : FrameworkElement
     private readonly ContainerVisual _root = new();
     private readonly DrawingVisual _content = new();
     private readonly DrawingVisual _highlight = new();
+    private readonly DrawingVisual _bandPreview = new();
     private readonly DrawingVisual _text = new();
     private readonly DrawingVisual _markup = new();
     private readonly DrawingVisual _overlay = new();
@@ -63,6 +64,7 @@ public sealed class SurfacePageView : FrameworkElement
         _children = new VisualCollection(this);
         _root.Children.Add(_content);
         _root.Children.Add(_highlight);
+        _root.Children.Add(_bandPreview);
         _root.Children.Add(_text);
         _root.Children.Add(_markup);
         _root.Children.Add(_overlay);
@@ -415,6 +417,7 @@ public sealed class SurfacePageView : FrameworkElement
 
         DrawPageContent();
         Draw(_highlight, _page.Highlights);
+        Draw(_bandPreview, _page.BandPreview);
         DrawText();
         Draw(_markup, _page.Marks);
         Draw(_overlay, _page.Overlay);
@@ -1020,6 +1023,7 @@ public sealed class SurfacePageView : FrameworkElement
     {
         ClearDrawing(_content);
         ClearDrawing(_highlight);
+        ClearDrawing(_bandPreview);
         ClearDrawing(_text);
         ClearDrawing(_markup);
         ClearDrawing(_overlay);

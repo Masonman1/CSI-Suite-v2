@@ -1,4 +1,4 @@
-Last completed: Make the “open a document when no split is open” sequence local so that the new tab, focus, session binding, and chrome/tool reactions complete without depending on subscription order.
+Last completed: Make the live highlight and strike-through preview draw under the text, matching the finished highlight layer.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Files: src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/ToolAttacher.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none

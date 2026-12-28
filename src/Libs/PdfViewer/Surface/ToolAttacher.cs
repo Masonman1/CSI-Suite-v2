@@ -212,12 +212,12 @@ internal sealed class ToolAttacher
 
         if (defaults.Kind == SurfaceToolKind.Highlight)
         {
-            return new HighlightTool(layer, overlay, defaults, fragments);
+            return new HighlightTool(layer, surface.BandPreview, defaults, fragments);
         }
 
         if (defaults.Kind == SurfaceToolKind.StrikeThrough)
         {
-            return new StrikeThroughTool(layer, overlay, defaults, fragments);
+            return new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments);
         }
 
         return new RectangleTool(layer, overlay, defaults);

@@ -36,6 +36,8 @@ public sealed class SurfaceTests
             Assert.Empty(page.Marks.Children);
             Assert.NotNull(page.Overlay);
             Assert.Empty(page.Overlay.Children);
+            Assert.NotNull(page.BandPreview);
+            Assert.Empty(page.BandPreview.Children);
             Assert.NotNull(page.Adorners);
             Assert.Empty(page.Adorners.Children);
             Assert.Null(page.Selected);
@@ -245,7 +247,7 @@ public sealed class SurfaceTests
                 Assert.False(highlightBands[0].IntersectsWith(alpha.Bounds));
                 Assert.False(highlightBands[1].IntersectsWith(foxtrot.Bounds));
 
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
                 Draw(surface, Center(alpha.Bounds), new Point(alpha.Bounds.Right, Center(alpha.Bounds).Y));
                 var oneHighlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 AssertGlyphBand(alpha, Assert.Single(oneHighlight.Bands));
@@ -253,7 +255,7 @@ public sealed class SurfaceTests
                 Assert.False(oneHighlight.HitTest(Center(charlie.Bounds)));
 
                 surface.Layer.Clear();
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
                 Draw(surface, Center(bravo.Bounds), Center(echo.Bounds));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal<Rect>(highlightBands, highlight.Bands);
@@ -265,7 +267,7 @@ public sealed class SurfaceTests
                 Assert.True(highlight.HitTest(Center(echo.Bounds)));
 
                 surface.Layer.Clear();
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
                 Draw(surface, Center(bravo.Bounds), Center(echo.Bounds));
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal<Rect>(highlightBands, strike.Bands);
@@ -3281,7 +3283,7 @@ public sealed class SurfaceTests
 
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new HighlightTool(layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
                 Assert.Same(highlight, surface.Selected);
@@ -3292,6 +3294,7 @@ public sealed class SurfaceTests
                 Assert.Equal(hello.LineBox, line);
                 Assert.Equal(line, highlight.Bounds);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
                 AssertFilledBands(layer, highlight);
                 Assert.NotEmpty(surface.Content.Children);
                 Assert.True(highlight.HitTest(Center(hello.Bounds)));
@@ -3349,7 +3352,7 @@ public sealed class SurfaceTests
                 var loadedHello = loadedFragments[0];
                 var loadedWorld = loadedFragments[1];
                 var loadedNext = loadedFragments[2];
-                loaded.Page(1).Attach(new HighlightTool(loaded.Page(1).Layer, loaded.Page(1).Overlay, defaults, loadedFragments));
+                loaded.Page(1).Attach(new HighlightTool(loaded.Page(1).Layer, loaded.Page(1).BandPreview, defaults, loadedFragments));
                 Draw(loaded.Page(1), new Point(loadedHello.Bounds.Left, Center(loadedHello.Bounds).Y), new Point(loadedWorld.Bounds.Right, Center(loadedNext.Bounds).Y));
                 var across = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[1]);
                 Assert.Equal(2, across.Bands.Count);
@@ -3383,7 +3386,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
 
                 var click = Center(hello.Bounds);
                 surface.PointerDown(click);
@@ -3391,6 +3394,7 @@ public sealed class SurfaceTests
                 Assert.Empty(surface.Layer.Items);
                 Assert.False(surface.Pending);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
 
                 surface.PointerDown(new Point(20, 20));
                 surface.PointerMove(new Point(40, 40));
@@ -3404,6 +3408,7 @@ public sealed class SurfaceTests
                 Assert.False(surface.Pending);
                 Assert.Empty(surface.Layer.Items);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
 
                 Draw(surface, new Point(hello.Bounds.Left, click.Y), new Point(hello.Bounds.Right, click.Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
@@ -3446,7 +3451,7 @@ public sealed class SurfaceTests
                 view.Arrange(new Rect(0, 0, 820, 720));
                 view.Show(surface);
                 view.SetFragments(fragments);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(highlight.Bands);
@@ -3464,6 +3469,106 @@ public sealed class SurfaceTests
                 Draw(surface, new Point(descenders.Bounds.Left, Center(descenders.Bounds).Y), new Point(descenders.Bounds.Right, Center(descenders.Bounds).Y));
                 var second = Assert.IsType<HighlightMarkup>(surface.Layer.Items[1]);
                 AssertGlyphBand(descenders, Assert.Single(second.Bands));
+            });
+        }
+        finally
+        {
+            DeleteFile(path);
+            DeleteStore(storePath);
+        }
+    }
+
+    [Fact]
+    public void Highlight_and_strike_through_preview_draw_under_page_text()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = NewStorePath();
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pageViewSource = RepoFile("src/Libs/PdfViewer/Surface/SurfacePageView.cs");
+            var attacherSource = RepoFile("src/Libs/PdfViewer/Surface/ToolAttacher.cs");
+            var highlightAt = pageViewSource.IndexOf("_root.Children.Add(_highlight);", StringComparison.Ordinal);
+            var previewAt = pageViewSource.IndexOf("_root.Children.Add(_bandPreview);", StringComparison.Ordinal);
+            var textAt = pageViewSource.IndexOf("_root.Children.Add(_text);", StringComparison.Ordinal);
+            var overlayAt = pageViewSource.IndexOf("_root.Children.Add(_overlay);", StringComparison.Ordinal);
+            Assert.True(highlightAt >= 0 && previewAt > highlightAt && textAt > previewAt && overlayAt > textAt);
+            Assert.Contains("Draw(_bandPreview, _page.BandPreview);", pageViewSource, StringComparison.Ordinal);
+            Assert.Contains("Draw(_overlay, _page.Overlay);", pageViewSource, StringComparison.Ordinal);
+            Assert.Contains("new HighlightTool(layer, surface.BandPreview, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+            Assert.Contains("new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+            Assert.Contains("new RectangleTool(layer, overlay, defaults)", attacherSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("new HighlightTool(layer, overlay, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("new StrikeThroughTool(layer, overlay, defaults, fragments)", attacherSource, StringComparison.Ordinal);
+
+            var highlightDefaults = LoadDefaults(storePath, SurfaceToolKind.Highlight);
+            var strikeDefaults = LoadDefaults(storePath, SurfaceToolKind.StrikeThrough);
+            var rectangleDefaults = LoadDefaults(storePath, SurfaceToolKind.Rectangle);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
+                var hello = Assert.Single(fragments);
+                var surface = session.Page(1);
+                var view = new SurfacePageView();
+                view.Measure(new Size(820, 720));
+                view.Arrange(new Rect(0, 0, 820, 720));
+                view.Show(surface);
+                view.SetFragments(fragments);
+                var start = new Point(hello.Bounds.Left, hello.Bounds.Top);
+                var end = new Point(hello.Bounds.Right, hello.Bounds.Bottom);
+                var bands = HighlightBand.Lines(fragments, start, end);
+                var band = Assert.Single(bands);
+                var ink = GlyphInk(surface.Content, hello);
+
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
+                surface.PointerDown(start);
+                surface.PointerMove(end);
+                AssertHighlightPreview(surface.BandPreview, bands, highlightDefaults.Color);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.Layer.Items);
+                var highlightPreview = Render(view, 820, 720);
+                var highlightGlyph = DarkPixel(highlightPreview, ink);
+                Assert.True(highlightGlyph.R < 40 && highlightGlyph.G < 40 && highlightGlyph.B < 40, $"highlight preview covered glyph pixel {highlightGlyph}");
+                var highlightFill = BandPixel(highlightPreview, band, ink);
+                Assert.True(highlightFill.R > 180 && highlightFill.G > 180 && highlightFill.B < 180, $"highlight preview pixel {highlightFill} is not the highlight fill");
+                surface.PointerUp(end);
+                var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Equal<Rect>(bands, highlight.Bands);
+                Assert.Empty(surface.BandPreview.Children);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.NotEmpty(surface.Highlights.Children);
+                surface.ClearSelection();
+                surface.Layer.Clear();
+
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
+                surface.PointerDown(start);
+                surface.PointerMove(end);
+                AssertStrikePreview(surface.BandPreview, bands, strikeDefaults.Color, strikeDefaults.Thickness);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.Layer.Items);
+                var strikePreview = Render(view, 820, 720);
+                var strikeGlyph = DarkPixel(strikePreview, ink);
+                Assert.True(strikeGlyph.R < 40 && strikeGlyph.G < 40 && strikeGlyph.B < 40, $"strike-through preview covered glyph pixel {strikeGlyph}");
+                surface.PointerUp(end);
+                Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
+                Assert.Empty(surface.BandPreview.Children);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.NotEmpty(surface.Marks.Children);
+                surface.ClearSelection();
+                surface.Layer.Clear();
+
+                surface.Attach(new RectangleTool(surface.Layer, surface.Overlay, rectangleDefaults));
+                surface.PointerDown(new Point(40, 50));
+                surface.PointerMove(new Point(90, 100));
+                Assert.NotEmpty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
+                surface.PointerUp(new Point(140, 180));
+                Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
             });
         }
         finally
@@ -3499,7 +3604,7 @@ public sealed class SurfaceTests
                 Assert.Equal("TightA", first.Text);
                 Assert.Equal("TightB", second.Text);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var ink = GlyphInk(surface.Content, first);
                 Assert.False(ink.IsEmpty);
                 Assert.True(ink.Bottom > second.Bounds.Top, $"ink {ink} does not reach the next fragment {second.Bounds}");
@@ -3561,7 +3666,7 @@ public sealed class SurfaceTests
                 Assert.NotEqual(body.LineBox, note.LineBox);
 
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, new Point(title.Bounds.Left, Center(title.Bounds).Y), new Point(more.Bounds.Right, Center(note.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 Assert.Equal(3, highlight.Bands.Count);
@@ -3579,6 +3684,7 @@ public sealed class SurfaceTests
                 Assert.NotEqual(highlight.Bands[1].Width, highlight.Bands[2].Width);
                 Assert.True(highlight.Bands[1].Right > body.Bounds.Right);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
             });
         }
         finally
@@ -3654,7 +3760,7 @@ public sealed class SurfaceTests
                 Assert.False(PageFragments.SameTextLine(laterLeft.Bounds, endLeft.Bounds));
 
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var right = Math.Max(titleRight.Bounds.Right, endRight.Bounds.Right);
                 Draw(surface, new Point(titleLeft.Bounds.Left, Center(titleLeft.Bounds).Y), new Point(right, Center(endLeft.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
@@ -3698,6 +3804,7 @@ public sealed class SurfaceTests
                 }
 
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
             });
         }
         finally
@@ -3745,7 +3852,7 @@ public sealed class SurfaceTests
                 var world = fragments[1];
                 var next = fragments[2];
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -3753,8 +3860,9 @@ public sealed class SurfaceTests
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
-                Assert.NotEqual(DrawnBand(drag), Assert.IsType<RectangleGeometry>(Assert.IsType<GeometryDrawing>(surface.Overlay.Children[0]).Geometry).Rect);
+                AssertHighlightPreview(surface.BandPreview, bands, defaults.Color);
+                Assert.Empty(surface.Overlay.Children);
+                Assert.NotEqual(DrawnBand(drag), Assert.IsType<RectangleGeometry>(Assert.IsType<GeometryDrawing>(surface.BandPreview.Children[0]).Geometry).Rect);
                 Assert.Empty(surface.Layer.Items);
                 surface.PointerUp(end);
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
@@ -3765,6 +3873,7 @@ public sealed class SurfaceTests
                 Assert.NotEqual(drag, highlight.Bands[0]);
                 Assert.NotEqual(drag, highlight.Bands[1]);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
                 AssertFilledBands(surface.Layer, highlight);
             });
         }
@@ -3802,7 +3911,7 @@ public sealed class SurfaceTests
                 var next = fragments[2];
                 Assert.Equal(hello.LineBox, world.LineBox);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(hello.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -3811,7 +3920,8 @@ public sealed class SurfaceTests
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
+                AssertHighlightPreview(surface.BandPreview, bands, defaults.Color);
+                Assert.Empty(surface.Overlay.Children);
                 Assert.True(bands[0].Right > world.Bounds.Left);
                 surface.PointerUp(end);
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
@@ -3821,6 +3931,7 @@ public sealed class SurfaceTests
                 AssertLineBand(highlight.Bands[1], next);
                 Assert.True(highlight.Bands[0].Right > world.Bounds.Left);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
                 AssertFilledBands(surface.Layer, highlight);
             });
         }
@@ -3855,7 +3966,7 @@ public sealed class SurfaceTests
                 var hello = fragments[0];
                 var descenders = fragments[1];
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var helloInk = GlyphInk(surface.Content, hello);
                 var descenderInk = GlyphInk(surface.Content, descenders);
                 Assert.True(descenderInk.Bottom - descenders.Bounds.Bottom > helloInk.Bottom - hello.Bounds.Bottom + 1);
@@ -3906,7 +4017,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 Assert.Equal(320, fragments.Count);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 var start = Center(fragments[0].Bounds);
                 var end = Center(fragments[fragments.Count - 1].Bounds);
                 var clock = Stopwatch.StartNew();
@@ -3915,11 +4026,13 @@ public sealed class SurfaceTests
                 surface.PointerMove(mid);
                 var midBands = HighlightBand.Lines(fragments, start, mid);
                 Assert.NotEmpty(midBands);
-                AssertHighlightPreview(surface.Overlay, midBands, defaults.Color);
+                AssertHighlightPreview(surface.BandPreview, midBands, defaults.Color);
+                Assert.Empty(surface.Overlay.Children);
                 surface.PointerMove(end);
                 var bands = HighlightBand.Lines(fragments, start, end);
                 Assert.Equal(40, bands.Count);
-                AssertHighlightPreview(surface.Overlay, bands, defaults.Color);
+                AssertHighlightPreview(surface.BandPreview, bands, defaults.Color);
+                Assert.Empty(surface.Overlay.Children);
                 surface.PointerUp(end);
                 clock.Stop();
                 Assert.True(clock.ElapsedMilliseconds < 1000, $"highlight drag took {clock.ElapsedMilliseconds} ms");
@@ -3927,6 +4040,7 @@ public sealed class SurfaceTests
                 Assert.Equal(40, highlight.Bands.Count);
                 Assert.Equal<Rect>(bands, highlight.Bands);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
                 AssertFilledBands(surface.Layer, highlight);
                 foreach (var band in highlight.Bands)
                 {
@@ -3988,7 +4102,7 @@ public sealed class SurfaceTests
                 var next = fragments[2];
                 var surface = session.Page(1);
                 var layer = surface.Layer;
-                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments));
                 var start = new Point(hello.Bounds.Left, Center(hello.Bounds).Y);
                 var end = new Point(world.Bounds.Right, Center(next.Bounds).Y);
                 var drag = new Rect(start, end);
@@ -3996,7 +4110,8 @@ public sealed class SurfaceTests
                 Assert.Equal(2, bands.Count);
                 surface.PointerDown(start);
                 surface.PointerMove(end);
-                AssertStrikePreview(surface.Overlay, bands, defaults.Color, defaults.Thickness);
+                AssertStrikePreview(surface.BandPreview, bands, defaults.Color, defaults.Thickness);
+                Assert.Empty(surface.Overlay.Children);
                 Assert.Empty(layer.Items);
                 surface.PointerUp(end);
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(layer.Items));
@@ -4009,6 +4124,7 @@ public sealed class SurfaceTests
                 AssertLineBand(strike.Bands[0], hello, world);
                 AssertLineBand(strike.Bands[1], next);
                 Assert.Empty(surface.Overlay.Children);
+                Assert.Empty(surface.BandPreview.Children);
                 Assert.Empty(layer.Highlights.Children);
                 Assert.Equal(2, layer.Marks.Children.Count);
                 AssertStrokeBands(layer, strike);
@@ -4033,11 +4149,11 @@ public sealed class SurfaceTests
                 AssertStrokeBands(layer, strike);
 
                 surface.Layer.Clear();
-                surface.Attach(new HighlightTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Highlight), fragments));
+                surface.Attach(new HighlightTool(layer, surface.BandPreview, LoadDefaults(storePath, SurfaceToolKind.Highlight), fragments));
                 Draw(surface, Center(next.Bounds), new Point(next.Bounds.Right, Center(next.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(layer.Items));
                 surface.ClearSelection();
-                surface.Attach(new StrikeThroughTool(layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, Center(hello.Bounds), Center(world.Bounds));
                 strike = Assert.IsType<StrikeThroughMarkup>(layer.Items[1]);
                 surface.UpdateStroke(strike, Colors.Blue, 5);
@@ -4087,7 +4203,7 @@ public sealed class SurfaceTests
                 view.Arrange(new Rect(0, 0, 820, 720));
                 view.Show(surface);
                 view.SetFragments(fragments);
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, defaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, defaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var strike = Assert.IsType<StrikeThroughMarkup>(Assert.Single(surface.Layer.Items));
                 var band = Assert.Single(strike.Bands);
@@ -4146,7 +4262,7 @@ public sealed class SurfaceTests
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
                 var surface = session.Page(1);
-                surface.Attach(new HighlightTool(surface.Layer, surface.Overlay, highlightDefaults, fragments));
+                surface.Attach(new HighlightTool(surface.Layer, surface.BandPreview, highlightDefaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(Assert.Single(surface.Layer.Items));
                 var highlightBand = Assert.Single(highlight.Bands);
@@ -4160,7 +4276,7 @@ public sealed class SurfaceTests
                 Assert.Equal(highlightBand.Top + ((0.74 - 0.5) * highlightBand.Height), fill.Top, 3);
 
                 surface.ClearSelection();
-                surface.Attach(new StrikeThroughTool(surface.Layer, surface.Overlay, strikeDefaults, fragments));
+                surface.Attach(new StrikeThroughTool(surface.Layer, surface.BandPreview, strikeDefaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left - 8, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var strike = Assert.IsType<StrikeThroughMarkup>(surface.Layer.Items[1]);
                 var strikeBand = Assert.Single(strike.Bands);
@@ -4823,7 +4939,7 @@ public sealed class SurfaceTests
 
                 var fragments = ViewerTestHost.Await(session.FragmentsAsync(1));
                 var hello = Assert.Single(fragments);
-                surface.Attach(new HighlightTool(layer, surface.Overlay, highlightDefaults, fragments));
+                surface.Attach(new HighlightTool(layer, surface.BandPreview, highlightDefaults, fragments));
                 Draw(surface, new Point(hello.Bounds.Left, Center(hello.Bounds).Y), new Point(hello.Bounds.Right, Center(hello.Bounds).Y));
                 var highlight = Assert.IsType<HighlightMarkup>(layer.Items[6]);
                 Assert.Equal(0.8, highlight.Opacity);
