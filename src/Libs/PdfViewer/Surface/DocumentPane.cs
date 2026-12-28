@@ -23,6 +23,7 @@ internal sealed class DocumentPane
     private bool _space;
     private bool _record;
     private bool _holdingPageChanged;
+    private bool _continuousResizeQueued;
     private int _ready;
 
     public DocumentPane(Grid root, SurfacePageView page, DocumentViewPersistence persistence)
@@ -1164,7 +1165,7 @@ internal sealed class DocumentPane
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (Strip.Quiet || _session is not DocumentSession session)
+        if (Strip.Quiet || _session is null)
         {
             return;
         }
@@ -1177,7 +1178,7 @@ internal sealed class DocumentPane
             }
 
             SetPosition(_view.Position);
-            DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
+            QueueContinuousResizeRender();
             return;
         }
 
@@ -1188,6 +1189,33 @@ internal sealed class DocumentPane
 
         SetPosition(_view.Position);
         RaiseViewChanged();
+    }
+
+    private void QueueContinuousResizeRender()
+    {
+        if (_continuousResizeQueued)
+        {
+            return;
+        }
+
+        _continuousResizeQueued = true;
+        Root.Dispatcher.BeginInvoke(RenderContinuousResize);
+    }
+
+    private void RenderContinuousResize()
+    {
+        _continuousResizeQueued = false;
+        if (Strip.Quiet || _session is not DocumentSession session || _view.Mode != DocumentViewMode.Continuous)
+        {
+            return;
+        }
+
+        if (_view.Position.AnchorPage < 1)
+        {
+            return;
+        }
+
+        DiscardedTaskFault.Observe(RenderVisibleClipsAsync(session), Root.Dispatcher, Report);
     }
 
     private void ApplyPosition(Position position)

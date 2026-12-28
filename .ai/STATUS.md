@@ -1,4 +1,4 @@
-Last completed: Skip re-attaching the tool and rebuilding the property bar after a property-bar value change when that work is not required.
+Last completed: Coalesce continuous clip renders on window resize so one resize does not start RenderVisibleClipsAsync multiple times.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Apps/Playground.App.Tests/PropertyChangeHostTests.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/HighlightPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/PropertyBarColor.cs, src/Libs/PdfViewer/Surface/RectCloudPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ShapePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/StrikePropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ToolSwitch.cs, src/Libs/PdfViewer/Surface/TypewriterPropertyBar.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Files: src/Libs/PdfViewer.Tests/ContinuousResizeClipTests.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
