@@ -1,7 +1,7 @@
-Success: Make mode buttons update from the focused pane’s actual view mode when a pane is activated.
-Files: src/Apps/Playground.App.Tests/ModeButtonHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Stop rebuilding navigation chrome and property bars on pane focus changes when the focused document, tool, and selection did not change.
+Files: AGENTS.md, ARCHITECTURE.md, src/Apps/Playground.App.Tests/PaneFocusChromeHostTests.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- ModeButtonHighlight still paints from DocumentPaneLayout focus: IsContinuous, IsFitted, and split orientation.
-- Opening a split still creates the new pane in single-page mode and moves focus to it.
-- Activating a continuous pane lights ScrollingPagesButton; a single-page pane leaves it inactive.
+- FillNavigation runs only when the focused DocumentSession actually changed; SelectAsync finishing for the same session still syncs chrome.
+- Clicking an unselected tab selects that session before the pane is activated.
+- SurfacePropertyBar.Show is skipped on a pane switch when the active tool and selection did not change; open and close still refresh.

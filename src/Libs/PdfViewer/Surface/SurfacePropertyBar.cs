@@ -25,6 +25,11 @@ internal sealed class SurfacePropertyBar
     private readonly HighlightPropertyBar _highlightBar;
     private readonly StrikePropertyBar _strikeBar;
     private readonly List<DocumentPane> _panes = [];
+    private SurfaceToolDefaults? _shownTool;
+    private IMarkup? _shownSelection;
+    private DocumentPane? _shownPane;
+    private DocumentSession? _shownSession;
+    private bool _shown;
     private bool _refreshing;
 
     public SurfacePropertyBar(
@@ -124,9 +129,9 @@ internal sealed class SurfacePropertyBar
         _tools.Applied += OnFinishedTool;
         _layout.PaneOpened += SubscribePane;
         _layout.PaneClosed += UnsubscribePane;
-        _layout.FocusChanged += OnLayoutChanged;
+        _layout.FocusChanged += OnPaneFocusChanged;
         _layout.PageChanged += OnLayoutChanged;
-        _layout.SplitChanged += OnLayoutChanged;
+        _layout.SplitChanged += OnPaneFocusChanged;
     }
 
     internal void Unsubscribe()
@@ -136,9 +141,9 @@ internal sealed class SurfacePropertyBar
         _tools.Applied -= OnFinishedTool;
         _layout.PaneOpened -= SubscribePane;
         _layout.PaneClosed -= UnsubscribePane;
-        _layout.FocusChanged -= OnLayoutChanged;
+        _layout.FocusChanged -= OnPaneFocusChanged;
         _layout.PageChanged -= OnLayoutChanged;
-        _layout.SplitChanged -= OnLayoutChanged;
+        _layout.SplitChanged -= OnPaneFocusChanged;
         foreach (var pane in _panes.ToArray())
         {
             UnsubscribePane(pane);
@@ -252,6 +257,11 @@ internal sealed class SurfacePropertyBar
         }
         finally
         {
+            _shownTool = active;
+            _shownSelection = _page()?.Selected;
+            _shownPane = FocusedPane();
+            _shownSession = _layout.FocusSession;
+            _shown = true;
             _refreshing = false;
         }
     }
@@ -272,6 +282,37 @@ internal sealed class SurfacePropertyBar
     private void OnLayoutChanged(object? sender, EventArgs e)
     {
         Show(_active());
+    }
+
+    private void OnPaneFocusChanged(object? sender, EventArgs e)
+    {
+        var active = _active();
+        var pane = FocusedPane();
+        var session = _layout.FocusSession;
+        if (_shown
+            && ReferenceEquals(active, _shownTool)
+            && ReferenceEquals(_page()?.Selected, _shownSelection)
+            && (!ReferenceEquals(pane, _shownPane) || ReferenceEquals(session, _shownSession)))
+        {
+            _shownPane = pane;
+            _shownSession = session;
+            return;
+        }
+
+        Show(active);
+    }
+
+    private DocumentPane? FocusedPane()
+    {
+        foreach (var pane in _panes)
+        {
+            if (_layout.IsFocus(pane))
+            {
+                return pane;
+            }
+        }
+
+        return null;
     }
 
     private void SubscribePane(DocumentPane pane)

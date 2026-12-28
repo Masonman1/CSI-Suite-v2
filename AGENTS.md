@@ -67,3 +67,4 @@ Call sites use only the public methods.
 - One concern per file. A second concern is a new file in that plan.  
 - No copied helper. If an owner exists, the plan calls it and lists that file. If none exists, the plan creates it in the appropriate library and lists every caller.  
 - One named apply point. A view effect names the single place that applies it.
+- Focus and session events must not rebuild navigation chrome or property bars when the focused document, tool, and selection are unchanged.

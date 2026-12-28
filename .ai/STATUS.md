@@ -1,4 +1,4 @@
-Last completed: Make mode buttons update from the focused pane’s actual view mode when a pane is activated.
+Last completed: Stop rebuilding navigation chrome and property bars on pane focus changes when the focused document, tool, and selection did not change.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Apps/Playground.App.Tests/ModeButtonHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Files: AGENTS.md, ARCHITECTURE.md, src/Apps/Playground.App.Tests/PaneFocusChromeHostTests.cs, src/Libs/PdfViewer/Surface/DocumentTabStrip.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none

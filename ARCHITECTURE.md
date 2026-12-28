@@ -11,6 +11,7 @@ These are always-on invariants. Every plan and review checks against them.
 - Copied helper is forbidden. Call the existing owner or create the owner in the shared library.
 - No global surface state. Each method receives the exact target.
 - The designated store is the source of truth for persisted values. No in-memory bag that the UI treats as authoritative.
+- Focus and session events must not rebuild navigation chrome or property bars when the focused document, tool, and selection are unchanged.
 
 ## Shared-library boundary
 

@@ -166,8 +166,8 @@ internal sealed class DocumentTabStrip
             return;
         }
 
-        Activated?.Invoke(this, EventArgs.Empty);
         Selected?.Invoke(this, session);
+        Activated?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -183,13 +183,19 @@ internal sealed class DocumentTabStrip
             return;
         }
 
-        if (SessionFrom(e.OriginalSource as DependencyObject) is null)
+        if (SessionFrom(e.OriginalSource as DependencyObject) is not DocumentSession session)
         {
             return;
         }
 
         if (_quiet > 0)
         {
+            return;
+        }
+
+        if (!ReferenceEquals(SessionOf(Control.SelectedItem), session))
+        {
+            Control.SelectedItem = Find(session);
             return;
         }
 

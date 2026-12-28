@@ -497,8 +497,13 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
+        var previous = _session;
         BindSession();
-        FillNavigation();
+        if (!ReferenceEquals(previous, _session))
+        {
+            FillNavigation();
+        }
+
         SyncFocusedChrome();
         if (_session is null)
         {
