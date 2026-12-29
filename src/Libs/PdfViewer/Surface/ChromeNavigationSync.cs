@@ -9,7 +9,7 @@ internal sealed class ChromeNavigationSync
 
     private readonly TextBox _pageField;
     private readonly TextBlock _pageLabel;
-    private readonly ListBox _pageList;
+    private readonly Func<ListBox> _pageList;
     private readonly MenuItem _save;
     private readonly DocumentPaneLayout _layout;
     private int _pageNumber;
@@ -17,7 +17,7 @@ internal sealed class ChromeNavigationSync
     public ChromeNavigationSync(
         TextBox pageField,
         TextBlock pageLabel,
-        ListBox pageList,
+        Func<ListBox> pageList,
         MenuItem save,
         DocumentPaneLayout layout)
     {
@@ -60,9 +60,10 @@ internal sealed class ChromeNavigationSync
         var selected = session.IndexOf(page);
         _pageField.Text = (selected + FirstPage).ToString(CultureInfo.InvariantCulture);
         _pageLabel.Text = string.Create(CultureInfo.InvariantCulture, $"/ {session.PageCount}");
-        if (selected >= 0 && selected < _pageList.Items.Count)
+        var pageList = _pageList();
+        if (selected >= 0 && selected < pageList.Items.Count)
         {
-            _pageList.SelectedIndex = selected;
+            pageList.SelectedIndex = selected;
         }
 
         _pageField.IsEnabled = true;

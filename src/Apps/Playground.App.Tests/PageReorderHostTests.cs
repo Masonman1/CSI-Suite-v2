@@ -142,7 +142,7 @@ public sealed class PageReorderHostTests
     {
         RunHost(3, (window, list, session, pages) =>
         {
-            var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+            var tree = window.CurrentBookmarkTree;
             var bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
             Assert.Equal(2, session.Bookmarks[0].Page);
 
@@ -204,7 +204,7 @@ public sealed class PageReorderHostTests
                 Assert.Equal(0, list.SelectedIndex);
                 Assert.Equal(1, Assert.IsType<PageThumbnail>(list.SelectedItem).Identity);
 
-                var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+                var tree = window.CurrentBookmarkTree;
                 Assert.Equal(2, tree.Items.Count);
                 Assert.Equal(2, session.Bookmarks[0].Page);
                 Assert.Equal(4, session.Bookmarks[1].Page);
@@ -336,7 +336,7 @@ public sealed class PageReorderHostTests
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 20000);
                     opening.GetAwaiter().GetResult();
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     ViewerTestHost.Until(() => list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem, 10000);
                     list.UpdateLayout();
                     var session = Assert.IsType<DocumentSession>(window.Session);

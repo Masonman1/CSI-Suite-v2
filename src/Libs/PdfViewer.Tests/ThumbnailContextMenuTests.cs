@@ -1,8 +1,10 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Common.Core;
 using Common.UI;
 using PdfLibrary.Builder;
+using PdfViewer;
 using PdfViewer.Surface;
 using Xunit;
 
@@ -80,15 +82,17 @@ public sealed class ThumbnailContextMenuTests
                     ItemsPanel = WrapPanelTemplate()
                 };
                 window.Content = list;
+                var storePath = Path.Combine(Path.GetTempPath(), "csi-thumb-menu-" + Guid.NewGuid().ToString("N"), "ui.json");
+                var host = DocumentPaneTabs.OpenHost(storePath);
                 try
                 {
                     ThemeManager.Apply(window.Resources);
-                    var thumbs = new ThumbnailList();
+                    var thumbs = DocumentPaneTabs.AttachNavigation(host);
                     thumbs.Reset(session);
                     list.ItemsSource = thumbs.Ordered(session);
                     window.UpdateLayout();
                     var chosen = 0;
-                    var panel = new PagesPanel(list, window, () => session, _ => { });
+                    var panel = new PagesPanel(list, () => list, window, () => session, _ => { });
                     panel.GoToPage += identity => chosen = identity;
                     var first = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
                     var center = first.TranslatePoint(new Point(first.ActualWidth / 2, first.ActualHeight / 2), list);
@@ -104,6 +108,13 @@ public sealed class ThumbnailContextMenuTests
                 {
                     window.Content = null;
                     window.Close();
+                    host.Close();
+                    ViewerTestHost.Await(host.PlacementSaved);
+                    var directory = Path.GetDirectoryName(storePath);
+                    if (directory is not null && Directory.Exists(directory))
+                    {
+                        Directory.Delete(directory, true);
+                    }
                 }
             });
         }
@@ -129,7 +140,7 @@ public sealed class ThumbnailContextMenuTests
                 ThemeManager.Apply(window.Resources);
                 window.UpdateLayout();
                 var chosen = 0;
-                var panel = new PagesPanel(list, window, () => null, _ => { });
+                var panel = new PagesPanel(list, () => list, window, () => null, _ => { });
                 panel.GoToPage += identity => chosen = identity;
                 panel.RightDown(new Point(8, 8));
                 var menu = Assert.IsType<ContextMenu>(list.ContextMenu);

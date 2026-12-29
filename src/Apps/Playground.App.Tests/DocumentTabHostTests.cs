@@ -1023,7 +1023,7 @@ public sealed class DocumentTabHostTests
                     Assert.False(Assert.IsType<Button>(window.FindName("SplitVerticalButton")).IsEnabled);
                     Assert.False(Assert.IsType<MenuItem>(window.FindName("FitWidth")).IsEnabled);
                     Assert.Equal(string.Empty, Assert.IsType<TextBox>(window.FindName("PageField")).Text);
-                    Assert.Empty(Assert.IsType<ListBox>(window.FindName("PageList")).Items);
+                    Assert.Empty(window.CurrentPageList.Items);
                 }
                 finally
                 {

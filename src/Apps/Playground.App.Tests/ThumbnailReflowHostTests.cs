@@ -48,7 +48,7 @@ public sealed class ThumbnailReflowHostTests
                     var opening = window.OpenDocumentAsync(path);
                     ViewerTestHost.Until(() => opening.IsCompleted, 20000);
                     opening.GetAwaiter().GetResult();
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     var pane = Assert.IsType<ColumnDefinition>(window.FindName("PaneColumn"));
                     var thumbWidth = Assert.IsType<double>(window.FindResource("App.ThumbWidth"));
                     var thumbHeight = Assert.IsType<double>(window.FindResource("App.ThumbHeight"));

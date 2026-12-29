@@ -13,7 +13,8 @@ internal sealed class PagesPanel
 {
     internal const string GoToPageHeader = "Go to page";
 
-    private readonly ListBox _list;
+    private readonly UIElement _surface;
+    private readonly Func<ListBox> _list;
     private readonly Window _window;
     private readonly Func<DocumentSession?> _session;
     private readonly Action<string> _report;
@@ -31,12 +32,14 @@ internal sealed class PagesPanel
     private ListBoxItem? _sourceItem;
     private double _sourceOpacity = 1;
 
-    public PagesPanel(ListBox list, Window window, Func<DocumentSession?> session, Action<string> report)
+    public PagesPanel(UIElement surface, Func<ListBox> list, Window window, Func<DocumentSession?> session, Action<string> report)
     {
+        ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(report);
+        _surface = surface;
         _list = list;
         _window = window;
         _session = session;
@@ -56,18 +59,11 @@ internal sealed class PagesPanel
             IsHitTestVisible = false,
             Child = _ghostFrame
         };
-        _list.AllowDrop = true;
-        _list.PreviewMouseLeftButtonDown += OnPointerDown;
-        _list.PreviewMouseMove += OnPointerMove;
-        _list.PreviewMouseLeftButtonUp += OnPointerUp;
-        _list.PreviewMouseRightButtonDown += OnRightButtonDown;
-        _list.LostMouseCapture += OnCaptureLost;
-        _list.PreviewDragEnter += OnFileDrag;
-        _list.PreviewDragOver += OnFileDrag;
-        _list.PreviewDragLeave += OnFileDragLeave;
-        _list.PreviewDrop += OnFileDrop;
+        Hook(_surface);
         _window.PreviewKeyDown += OnPreviewKeyDown;
     }
+
+    private ListBox List => _list();
 
     public event EventHandler? Moved;
 
@@ -216,9 +212,9 @@ internal sealed class PagesPanel
         var selected = _selected;
         var dragged = _dragging || _external;
         Clear();
-        if (_list.IsMouseCaptured)
+        if (List.IsMouseCaptured)
         {
-            _list.ReleaseMouseCapture();
+            List.ReleaseMouseCapture();
         }
 
         if (dragged)
@@ -245,21 +241,35 @@ internal sealed class PagesPanel
         var page = identity;
         var enabled = canGo;
         var menu = NavigationContextMenu.Create(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page));
-        menu.PlacementTarget = _list;
+        menu.PlacementTarget = List;
         menu.Placement = PlacementMode.MousePoint;
-        _list.ContextMenu = menu;
+        List.ContextMenu = menu;
         menu.IsOpen = true;
+    }
+
+    private void Hook(UIElement surface)
+    {
+        surface.AllowDrop = true;
+        surface.PreviewMouseLeftButtonDown += OnPointerDown;
+        surface.PreviewMouseMove += OnPointerMove;
+        surface.PreviewMouseLeftButtonUp += OnPointerUp;
+        surface.PreviewMouseRightButtonDown += OnRightButtonDown;
+        surface.LostMouseCapture += OnCaptureLost;
+        surface.PreviewDragEnter += OnFileDrag;
+        surface.PreviewDragOver += OnFileDrag;
+        surface.PreviewDragLeave += OnFileDragLeave;
+        surface.PreviewDrop += OnFileDrop;
     }
 
     private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        RightDown(e.GetPosition(_list));
+        RightDown(e.GetPosition(List));
         e.Handled = true;
     }
 
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
-        var point = e.GetPosition(_list);
+        var point = e.GetPosition(List);
         var source = SourceIndex(point);
         if (source < 0)
         {
@@ -267,7 +277,7 @@ internal sealed class PagesPanel
         }
 
         PointerDown(source, point);
-        _list.CaptureMouse();
+        List.CaptureMouse();
         e.Handled = true;
     }
 
@@ -278,7 +288,7 @@ internal sealed class PagesPanel
             return;
         }
 
-        PointerMove(e.GetPosition(_list));
+        PointerMove(e.GetPosition(List));
         if (_dragging)
         {
             e.Handled = true;
@@ -292,11 +302,11 @@ internal sealed class PagesPanel
             return;
         }
 
-        var point = e.GetPosition(_list);
+        var point = e.GetPosition(List);
         var dragged = PointerUp(point, Inside(point));
-        if (_list.IsMouseCaptured)
+        if (List.IsMouseCaptured)
         {
-            _list.ReleaseMouseCapture();
+            List.ReleaseMouseCapture();
         }
 
         if (dragged)
@@ -327,14 +337,14 @@ internal sealed class PagesPanel
     private void OnFileDrag(object sender, DragEventArgs e)
     {
         var files = Files(e);
-        FileOver(e.GetPosition(_list), files);
+        FileOver(e.GetPosition(List), files);
         e.Effects = _external ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void OnFileDragLeave(object sender, DragEventArgs e)
     {
-        var point = e.GetPosition(_list);
+        var point = e.GetPosition(List);
         if (!Inside(point))
         {
             ClearExternal();
@@ -345,7 +355,7 @@ internal sealed class PagesPanel
 
     private async void OnFileDrop(object sender, DragEventArgs e)
     {
-        var point = e.GetPosition(_list);
+        var point = e.GetPosition(List);
         try
         {
             await FileDrop(point, Files(e), Inside(point)).ConfigureAwait(true);
@@ -380,7 +390,7 @@ internal sealed class PagesPanel
 
     private void Follow(Point point)
     {
-        var windowPoint = _list.TranslatePoint(point, _window);
+        var windowPoint = List.TranslatePoint(point, _window);
         _ghost.HorizontalOffset = windowPoint.X - (_ghostFrame.Width / 2);
         _ghost.VerticalOffset = windowPoint.Y - (_ghostFrame.Height / 2);
         _ghost.IsOpen = true;
@@ -388,17 +398,17 @@ internal sealed class PagesPanel
 
     private void ShowInsertion(Point point)
     {
-        var wrap = ThumbnailWrapLayout.Find(_list);
+        var wrap = ThumbnailWrapLayout.Find(List);
         if (wrap is null)
         {
             return;
         }
 
-        var layout = ThumbnailWrapLayout.Read(_list, wrap);
-        _insertion = ThumbnailInsert.Index(layout, _list.TranslatePoint(point, wrap));
+        var layout = ThumbnailWrapLayout.Read(List, wrap);
+        _insertion = ThumbnailInsert.Index(layout, List.TranslatePoint(point, wrap));
         var thickness = ThemeSize("App.ThumbInsertThickness");
         var bar = ThumbnailInsert.Bar(layout, _insertion, thickness);
-        var adorned = AdornerLayer.GetAdornerLayer(_list);
+        var adorned = AdornerLayer.GetAdornerLayer(List);
         if (adorned is null)
         {
             return;
@@ -406,11 +416,11 @@ internal sealed class PagesPanel
 
         if (_bar is null)
         {
-            _bar = new ThumbnailInsertBar(_list, ThemeBrush("App.ThumbInsert"));
+            _bar = new ThumbnailInsertBar(List, ThemeBrush("App.ThumbInsert"));
             adorned.Add(_bar);
         }
 
-        var origin = wrap.TranslatePoint(new Point(0, 0), _list);
+        var origin = wrap.TranslatePoint(new Point(0, 0), List);
         _bar.Show(new Rect(bar.X + origin.X, bar.Y + origin.Y, bar.Width, bar.Height));
     }
 
@@ -500,12 +510,12 @@ internal sealed class PagesPanel
 
     private void SelectSource(int source)
     {
-        if (source < 0 || source >= _list.Items.Count)
+        if (source < 0 || source >= List.Items.Count)
         {
             return;
         }
 
-        _list.SelectedIndex = source;
+        List.SelectedIndex = source;
     }
 
     private void RestoreSelection(int identity)
@@ -521,12 +531,12 @@ internal sealed class PagesPanel
             return;
         }
 
-        _list.SelectedIndex = index;
+        List.SelectedIndex = index;
     }
 
     private int SelectedIdentity()
     {
-        if (_list.SelectedItem is PageThumbnail thumb)
+        if (List.SelectedItem is PageThumbnail thumb)
         {
             return thumb.Identity;
         }
@@ -536,14 +546,14 @@ internal sealed class PagesPanel
 
     private int SourceIndex(Point point)
     {
-        var wrap = ThumbnailWrapLayout.Find(_list);
+        var wrap = ThumbnailWrapLayout.Find(List);
         if (wrap is null || _session() is not DocumentSession session)
         {
             return -1;
         }
 
-        var layout = ThumbnailWrapLayout.Read(_list, wrap);
-        var wrapPoint = _list.TranslatePoint(point, wrap);
+        var layout = ThumbnailWrapLayout.Read(List, wrap);
+        var wrapPoint = List.TranslatePoint(point, wrap);
         for (var index = 0; index < session.PageCount; index++)
         {
             if (ThumbnailInsert.Slot(layout, index).Contains(wrapPoint))
@@ -562,7 +572,7 @@ internal sealed class PagesPanel
             return null;
         }
 
-        return _list.ItemContainerGenerator.ContainerFromIndex(_source) as ListBoxItem;
+        return List.ItemContainerGenerator.ContainerFromIndex(_source) as ListBoxItem;
     }
 
     private bool PastThreshold(Point point)
@@ -573,22 +583,22 @@ internal sealed class PagesPanel
 
     private bool Inside(Point point)
     {
-        return point.X >= 0 && point.Y >= 0 && point.X <= _list.ActualWidth && point.Y <= _list.ActualHeight;
+        return point.X >= 0 && point.Y >= 0 && point.X <= List.ActualWidth && point.Y <= List.ActualHeight;
     }
 
     private double ThemeSize(string key)
     {
-        return (double)_list.FindResource(key);
+        return (double)List.FindResource(key);
     }
 
     private double ThemeOpacity(string key)
     {
-        return (double)_list.FindResource(key);
+        return (double)List.FindResource(key);
     }
 
     private Brush ThemeBrush(string key)
     {
-        return (Brush)_list.FindResource(key);
+        return (Brush)List.FindResource(key);
     }
 
     private static BitmapSource Snapshot(Visual visual, double width, double height)

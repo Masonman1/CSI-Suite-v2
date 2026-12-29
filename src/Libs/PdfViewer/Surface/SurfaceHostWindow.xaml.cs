@@ -41,7 +41,7 @@ public partial class SurfaceHostWindow : Window
     private Task _persisting = Task.CompletedTask;
     private Task _placementSaved = Task.CompletedTask;
     private string? _afterTools;
-    private readonly ThumbnailList _thumbs = new();
+    private readonly NavigationList _navigation = new();
     private PagesPanel? _pages;
     private double _paneWidth;
     private bool _splittersLoaded;
@@ -53,6 +53,12 @@ public partial class SurfaceHostWindow : Window
 
     internal PagesPanel? Pages => _pages;
 
+    internal ListBox CurrentPageList => _navigation.CurrentList;
+
+    internal TreeView CurrentBookmarkTree => _navigation.CurrentTree;
+
+    internal bool HasNavigation(DocumentSession session) => _navigation.Has(session);
+
     public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
     {
         ArgumentNullException.ThrowIfNull(persistence);
@@ -62,7 +68,8 @@ public partial class SurfaceHostWindow : Window
         _placement = placement;
         _stamps = stamps;
         InitializeComponent();
-        _pages = new PagesPanel(PageList, this, () => _session, Report);
+        _navigation.Attach(PageHost, BookmarkHost, CreateBookmark);
+        _pages = new PagesPanel(PageHost, () => _navigation.CurrentList, this, () => _session, Report);
         _pages.Moved += OnPagesMoved;
         _pages.GoToPage += OnThumbnailGoToPage;
         _paneWidth = ThemeSize("App.PaneWidth");
@@ -159,7 +166,7 @@ public partial class SurfaceHostWindow : Window
         _chrome = new ChromeNavigationSync(
             PageField,
             PageLabel,
-            PageList,
+            () => _navigation.CurrentList,
             SaveButton,
             _layout);
         _openSave = new DocumentOpenSave(
@@ -424,7 +431,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnPageSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (_chrome.Refreshing || _pages?.Dragging == true || PageList.SelectedItem is not PageThumbnail thumb)
+        if (_chrome.Refreshing || _pages?.Dragging == true || sender is not ListBox list || list.SelectedItem is not PageThumbnail thumb)
         {
             return;
         }
@@ -539,6 +546,11 @@ public partial class SurfaceHostWindow : Window
         if (sender is not DocumentPane)
         {
             return;
+        }
+
+        if (!_documents.Contains(session))
+        {
+            _navigation.Release(session);
         }
 
         BindSession();
@@ -868,7 +880,7 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _thumbs.Ensure(session);
+        _navigation.Ensure(session);
     }
 
     private void ApplyPageOrder()
@@ -879,58 +891,26 @@ public partial class SurfaceHostWindow : Window
         }
 
         _chrome.BeginRefresh();
-        PageList.ItemsSource = _thumbs.Ordered(session);
+        _navigation.ApplyOrder(session);
         _chrome.EndRefresh();
     }
 
     private void FillNavigation()
     {
         _chrome.BeginRefresh();
-        DetachThumbnails();
-        PageList.ItemsSource = null;
-        BookmarkTree.Items.Clear();
-        _thumbs.Clear();
-        if (_session is DocumentSession session)
-        {
-            _thumbs.Reset(session);
-            session.Thumbnails.Ready += OnThumbnailReady;
-            PageList.ItemsSource = _thumbs.Ordered(session);
-            FillBookmarks();
-        }
+        _navigation.Show(_session);
 
         _chrome.EndRefresh();
     }
 
     private void FillBookmarks()
     {
-        BookmarkTree.Items.Clear();
         if (_session is not DocumentSession session)
         {
             return;
         }
 
-        foreach (var bookmark in session.Bookmarks)
-        {
-            BookmarkTree.Items.Add(CreateBookmark(bookmark));
-        }
-    }
-
-    private void DetachThumbnails()
-    {
-        if (_session is DocumentSession session)
-        {
-            session.Thumbnails.Ready -= OnThumbnailReady;
-        }
-    }
-
-    private void OnThumbnailReady(object? sender, ThumbnailReadyEventArgs e)
-    {
-        if (_session is not DocumentSession session || !ReferenceEquals(sender, session.Thumbnails))
-        {
-            return;
-        }
-
-        _thumbs.Apply(e.Page, e.Image);
+        _navigation.BindBookmarks(session);
     }
 
     private TreeViewItem CreateBookmark(PdfBookmark bookmark)
@@ -1102,8 +1082,7 @@ public partial class SurfaceHostWindow : Window
             _pages.Cancel();
         }
 
-        DetachThumbnails();
-        _thumbs.Clear();
+        _navigation.Clear();
 
         try
         {

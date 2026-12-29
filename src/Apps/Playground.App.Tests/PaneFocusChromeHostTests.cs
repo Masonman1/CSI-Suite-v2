@@ -40,7 +40,7 @@ public sealed class PaneFocusChromeHostTests
                     ViewerTestHost.Until(() => bar.Visibility == Visibility.Visible);
                     var thickness = Assert.IsType<TextBox>(bar.FindName("ThicknessBox"));
                     thickness.Text = "9";
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     Activate(primaryView);
                     ViewerTestHost.Until(() => Assert.IsType<TextBox>(window.FindName("PageField")).Text == "1");
@@ -102,12 +102,13 @@ public sealed class PaneFocusChromeHostTests
                     ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages[1].IsRendered);
                     ClickTab(Strip(primary), 0);
                     ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     Assert.Equal(2, list.Items.Count);
                     var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     Activate(otherView);
                     ViewerTestHost.Until(() => ReferenceEquals(window.Session, secondSession) && secondSession.Pages[1].IsRendered);
                     Assert.Same(secondSession, window.Session);
+                    list = window.CurrentPageList;
                     Assert.Single(list.Items);
                     Assert.NotSame(thumb, Assert.IsType<PageThumbnail>(list.Items[0]));
                     Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
@@ -152,7 +153,7 @@ public sealed class PaneFocusChromeHostTests
                     ViewerTestHost.Until(() => otherView.RenderSize.Width > 0 && secondSession.Pages[1].IsRendered);
                     ClickTab(Strip(primary), 0);
                     ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     Assert.Equal(2, list.Items.Count);
                     var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     ClickTab(Strip(other), 0);
@@ -193,7 +194,7 @@ public sealed class PaneFocusChromeHostTests
                 try
                 {
                     var firstSession = Assert.IsType<DocumentSession>(window.Session);
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     Assert.Equal(2, list.Items.Count);
                     var firstThumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     Assert.IsType<Button>(window.FindName("LineButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -205,6 +206,7 @@ public sealed class PaneFocusChromeHostTests
                     var secondSession = Assert.IsType<DocumentSession>(window.Session);
                     ViewerTestHost.Until(() => secondSession.Pages.ContainsKey(1) && secondSession.Pages[1].IsRendered);
                     Assert.Same(secondSession, window.Session);
+                    list = window.CurrentPageList;
                     Assert.Single(list.Items);
                     Assert.NotSame(firstThumb, Assert.IsType<PageThumbnail>(list.Items[0]));
                     Assert.Equal("/ 1", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
@@ -213,6 +215,7 @@ public sealed class PaneFocusChromeHostTests
                     CloseTab(Strip(Assert.IsType<Grid>(window.FindName("PrimaryPane"))), 1);
                     ViewerTestHost.Until(() => ReferenceEquals(window.Session, firstSession) && firstSession.Pages.ContainsKey(1) && firstSession.Pages[1].IsRendered);
                     Assert.Same(firstSession, window.Session);
+                    list = window.CurrentPageList;
                     Assert.Equal(2, list.Items.Count);
                     Assert.Equal("/ 2", Assert.IsType<TextBlock>(window.FindName("PageLabel")).Text);
                     Assert.True(Assert.IsType<Button>(window.FindName("NextPageButton")).IsEnabled);

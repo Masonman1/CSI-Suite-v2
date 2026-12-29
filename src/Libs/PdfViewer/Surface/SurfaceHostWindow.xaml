@@ -13,6 +13,74 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
     <Window.Resources>
+        <ItemsPanelTemplate x:Key="ThumbItemsPanel">
+            <WrapPanel Orientation="Horizontal"
+                       HorizontalAlignment="Center"
+                       Margin="{StaticResource App.ThumbWrapMargin}"
+                       MaxWidth="{StaticResource App.ThumbPanelMaxWidth}" />
+        </ItemsPanelTemplate>
+        <DataTemplate x:Key="ThumbItemTemplate">
+            <StackPanel>
+                <Grid Width="{StaticResource App.ThumbWidth}"
+                      Height="{StaticResource App.ThumbHeight}">
+                    <Border Background="{StaticResource App.ThumbPlaceholder}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Number}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <Image Source="{Binding Image}"
+                           Stretch="Uniform">
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
+                </Grid>
+                <TextBlock Text="{Binding Number}"
+                           Margin="{StaticResource App.ThumbCaptionMargin}"
+                           HorizontalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="ThumbItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="{StaticResource App.ThumbItemMargin}" />
+            <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
+            <Setter Property="Height" Value="{StaticResource App.PageRowHeight}" />
+        </Style>
+        <Style x:Key="SessionPageList" TargetType="ListBox">
+            <Setter Property="Background" Value="{StaticResource App.PaneBackground}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemsPanel" Value="{StaticResource ThumbItemsPanel}" />
+            <Setter Property="ItemTemplate" Value="{StaticResource ThumbItemTemplate}" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ThumbItemStyle}" />
+            <EventSetter Event="SelectionChanged" Handler="OnPageSelected" />
+        </Style>
+        <Style x:Key="SessionBookmarkTree" TargetType="TreeView">
+            <Setter Property="Background" Value="{StaticResource App.PaneBackground}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <EventSetter Event="SelectedItemChanged" Handler="OnBookmarkSelected" />
+        </Style>
         <Style x:Key="ToolButton" TargetType="Button">
             <Setter Property="Margin" Value="{StaticResource App.ItemMargin}" />
             <Setter Property="Padding" Value="{StaticResource App.BarPadding}" />
@@ -660,78 +728,10 @@
                     <Border x:Name="SidePane">
                         <TabControl Background="{StaticResource App.PaneBackground}" BorderThickness="0">
                             <TabItem Header="Pages">
-                                <ListBox x:Name="PageList"
-                                         SelectionChanged="OnPageSelected"
-                                         Background="{StaticResource App.PaneBackground}"
-                                         BorderThickness="0"
-                                         HorizontalContentAlignment="Center"
-                                         ScrollViewer.CanContentScroll="False"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel Orientation="Horizontal"
-                                                       HorizontalAlignment="Center"
-                                                       Margin="{StaticResource App.ThumbWrapMargin}"
-                                                       MaxWidth="{StaticResource App.ThumbPanelMaxWidth}" />
-                                        </ItemsPanelTemplate>
-                                    </ListBox.ItemsPanel>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel>
-                                                <Grid Width="{StaticResource App.ThumbWidth}"
-                                                      Height="{StaticResource App.ThumbHeight}">
-                                                    <Border Background="{StaticResource App.ThumbPlaceholder}">
-                                                        <Border.Style>
-                                                            <Style TargetType="Border">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding HasImage}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Border.Style>
-                                                        <TextBlock Text="{Binding Number}"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center" />
-                                                    </Border>
-                                                    <Image Source="{Binding Image}"
-                                                           Stretch="Uniform">
-                                                        <Image.Style>
-                                                            <Style TargetType="Image">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding HasImage}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Image.Style>
-                                                    </Image>
-                                                </Grid>
-                                                <TextBlock Text="{Binding Number}"
-                                                           Margin="{StaticResource App.ThumbCaptionMargin}"
-                                                           HorizontalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="VerticalContentAlignment" Value="Center" />
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="Margin" Value="{StaticResource App.ThumbItemMargin}" />
-                                            <Setter Property="Width" Value="{StaticResource App.ThumbWidth}" />
-                                            <Setter Property="Height" Value="{StaticResource App.PageRowHeight}" />
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                </ListBox>
+                                <Grid x:Name="PageHost" />
                             </TabItem>
                             <TabItem Header="Bookmarks">
-                                <TreeView x:Name="BookmarkTree"
-                                          Background="{StaticResource App.PaneBackground}"
-                                          BorderThickness="0"
-                                          SelectedItemChanged="OnBookmarkSelected" />
+                                <Grid x:Name="BookmarkHost" />
                             </TabItem>
                         </TabControl>
                     </Border>

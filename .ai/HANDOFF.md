@@ -1,7 +1,7 @@
-Success: When the showing tab closes and another tab remains, keep the remaining page drawing if it is still valid so close returns without a full re-render.
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer.Tests/TabCloseDrawingTests.cs, src/Libs/PdfViewer.Tests/DocumentPaneTabs.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: none
+Success: Store the thumbnail list with the document session and keep it until that document is closed.
+Files: src/Libs/PdfViewer/Surface/NavigationList.cs, src/Libs/PdfViewer/Surface/ThumbnailList.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer.Tests/NavigationSessionTests.cs, src/Libs/PdfViewer.Tests/ThumbnailListTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer.Tests/PagesPanelTests.cs, src/Libs/PdfViewer.Tests/DocumentPaneTabs.cs, src/Apps/Playground.App.Tests/DocumentTabHostTests.cs, src/Apps/Playground.App.Tests/PageReorderHostTests.cs, src/Apps/Playground.App.Tests/PaneFocusChromeHostTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Apps/Playground.App.Tests/ThumbnailReflowHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Existing test files outside the two named classes were updated only to read the current list via CurrentPageList/CurrentBookmarkTree after ThumbnailList.cs was replaced by NavigationList; SurfaceHostTests was updated but not run; DocumentTabHostTests.Closing_the_active_non_last_tab_in_a_focused_split_pane_shows_the_remaining_tab fails '/ 1' vs '/ 2' on base 8191392 and was not changed.
 Notes for next session:
-- DocumentPane.LeaveSession drops single-page holds without Abandon; DropHeld still abandons on page switch, continuous leave, close, and dispose. ShowsContinuous is the one continuous-visible predicate.
-- DocumentPaneTabs owns LaidOutPane, CloseTab, TabStrip, and FindCloseButton for ContinuousViewTests and TabCloseDrawingTests.
-- Pre-existing copies left unchanged: LaidOutPane in ContinuousResizeClipTests and DocumentViewTests; CloseTab in DocumentTabHostTests and PaneFocusChromeHostTests.
+- NavigationList is the only navigation owner; each open session keeps one Entry until that document is closed.
+- DocumentPaneTabs owns OpenHost, AttachNavigation, HostStrip, SelectTab, and CloseTab for the host-window tests.
+- Pre-existing failure: DocumentTabHostTests.Closing_the_active_non_last_tab_in_a_focused_split_pane_shows_the_remaining_tab expects '/ 2' and gets '/ 1' on base 8191392; SurfaceHostTests was updated but not run.

@@ -3248,7 +3248,7 @@ public sealed class SurfaceHostTests
                     opening.GetAwaiter().GetResult();
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     var stroke = Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar"));
                     Assert.Equal(3, list.Items.Count);
                     Assert.Equal(1, Assert.IsType<PageThumbnail>(list.Items[0]).Number);
@@ -3258,7 +3258,7 @@ public sealed class SurfaceHostTests
                     list.SelectedIndex = 2;
                     Assert.Equal("3", field.Text);
                     Assert.Equal("/ 3", label.Text);
-                    var tree = Assert.IsType<TreeView>(window.FindName("BookmarkTree"));
+                    var tree = window.CurrentBookmarkTree;
                     var bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
                     Assert.Equal("Notes", bookmark.Header);
                     bookmark.IsSelected = true;
@@ -3376,7 +3376,7 @@ public sealed class SurfaceHostTests
                     opening.GetAwaiter().GetResult();
                     var field = Assert.IsType<TextBox>(window.FindName("PageField"));
                     var label = Assert.IsType<TextBlock>(window.FindName("PageLabel"));
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     Assert.Equal("1", field.Text);
                     Assert.Equal("/ 300", label.Text);
@@ -3479,7 +3479,7 @@ public sealed class SurfaceHostTests
                     window.Show();
                     WaitForSelect(window);
                     var opening = window.OpenDocumentAsync(path);
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     ViewerTestHost.Until(() => list.Items.Count == 40 && list.ItemContainerGenerator.ContainerFromIndex(39) is ListBoxItem, 10000);
                     var last = Assert.IsType<PageThumbnail>(list.Items[39]);
                     Assert.Equal(40, last.Number);
@@ -3558,7 +3558,7 @@ public sealed class SurfaceHostTests
                     opening.GetAwaiter().GetResult();
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     var session = Assert.IsType<DocumentSession>(window.Session);
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && session.Pages[1].IsRendered && thumb.HasImage, 10000);
                     var snapshot = thumb.Image;
@@ -3615,13 +3615,14 @@ public sealed class SurfaceHostTests
                     var opening = window.OpenDocumentAsync(first);
                     ViewerTestHost.Until(() => opening.IsCompleted, 10000);
                     opening.GetAwaiter().GetResult();
-                    var list = Assert.IsType<ListBox>(window.FindName("PageList"));
+                    var list = window.CurrentPageList;
                     Assert.Equal(3, list.Items.Count);
                     ViewerTestHost.Until(() => Assert.IsType<PageThumbnail>(list.Items[0]).HasImage, 10000);
                     var firstSession = Assert.IsType<DocumentSession>(window.Session);
                     var again = window.OpenDocumentAsync(second);
                     ViewerTestHost.Until(() => again.IsCompleted, 10000);
                     again.GetAwaiter().GetResult();
+                    list = window.CurrentPageList;
                     Assert.Single(list.Items);
                     var thumb = Assert.IsType<PageThumbnail>(list.Items[0]);
                     Assert.Equal(1, thumb.Number);

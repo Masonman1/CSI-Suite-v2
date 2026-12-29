@@ -60,7 +60,7 @@ public sealed class PagesPanelTests
             {
                 window.Show();
                 window.UpdateLayout();
-                var panel = new PagesPanel(list, window, () => null, message => fault = message);
+                var panel = new PagesPanel(list, () => list, window, () => null, message => fault = message);
                 Assert.IsNotType<SurfaceHostWindow>(window);
                 var report = typeof(PagesPanel).GetMethod("Report", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.NotNull(report);
