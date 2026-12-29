@@ -2,15 +2,18 @@ namespace PdfViewer;
 
 internal sealed class ToolSwitchSnapshot
 {
-    public ToolSwitchSnapshot(SurfaceToolKind kind, SurfaceToolDefaults? active, Task switching)
+    public ToolSwitchSnapshot(SurfaceToolKind basis, SurfaceToolDefaults? active, Task switching)
     {
         ArgumentNullException.ThrowIfNull(switching);
-        Kind = kind;
+        Base = basis;
         Active = active;
+        Kind = active?.Kind ?? basis;
         Switching = switching;
     }
 
     public SurfaceToolKind Kind { get; }
+
+    public SurfaceToolKind Base { get; }
 
     public SurfaceToolDefaults? Active { get; }
 

@@ -8,7 +8,7 @@ internal sealed class ToolSwitch
     private readonly UIPersistence _persistence;
     private readonly Action<string> _report;
     private readonly DocumentPaneLayout _layout;
-    private SurfaceToolKind _kind = SurfaceToolKind.Select;
+    private SurfaceToolKind _base = SurfaceToolKind.Select;
     private SurfaceToolDefaults? _active;
     private Task _switching = Task.CompletedTask;
     private bool _exiting;
@@ -30,7 +30,9 @@ internal sealed class ToolSwitch
 
     internal event Action<ToolSwitchSnapshot>? Applied;
 
-    internal SurfaceToolKind Kind => _kind;
+    internal SurfaceToolKind Kind => _active?.Kind ?? _base;
+
+    internal SurfaceToolKind Base => _base;
 
     internal SurfaceToolDefaults? Active => _active;
 
@@ -73,7 +75,7 @@ internal sealed class ToolSwitch
         _exiting = true;
         try
         {
-            var keepSelection = KeepsCommittedMarkup(_kind);
+            var keepSelection = KeepsCommittedMarkup(Kind);
             _layout.CommitOpenEditors();
             _layout.EachShown(page => page.Cancel());
             _layout.EachShown(page => page.Stop());
@@ -95,7 +97,7 @@ internal sealed class ToolSwitch
     internal Task<bool> SwitchAsync(SurfaceToolKind kind, Task persisting)
     {
         ArgumentNullException.ThrowIfNull(persisting);
-        if (_active is not null && _kind == kind && _switching.IsCompleted)
+        if (_active is not null && Kind == kind && _switching.IsCompleted)
         {
             return Task.FromResult(true);
         }
@@ -179,7 +181,7 @@ internal sealed class ToolSwitch
     private async Task<bool> SwitchAfterAsync(Task previous, Task persisting, SurfaceToolKind kind)
     {
         await previous;
-        if (_active is not null && _kind == kind)
+        if (_active is not null && Kind == kind)
         {
             return true;
         }
@@ -189,7 +191,11 @@ internal sealed class ToolSwitch
         {
             ExitToIdle();
             var active = await SurfaceToolDefaults.OpenAsync(_persistence, kind);
-            _kind = kind;
+            if (IsBase(kind))
+            {
+                _base = kind;
+            }
+
             _active = active;
             ApplyInteraction();
             Switched?.Invoke(Snapshot());
@@ -209,10 +215,11 @@ internal sealed class ToolSwitch
 
     private void ApplyInteraction()
     {
-        var hand = !Idle && _kind == SurfaceToolKind.Hand;
-        var select = !Idle && _kind == SurfaceToolKind.Select;
-        var text = !Idle && _kind == SurfaceToolKind.SelectText;
-        var zoom = !Idle && _kind == SurfaceToolKind.Zoom;
+        var markup = !Idle && !IsBase(Kind);
+        var hand = !markup && _base == SurfaceToolKind.Hand;
+        var select = !markup && _base == SurfaceToolKind.Select;
+        var text = !markup && _base == SurfaceToolKind.SelectText;
+        var zoom = !markup && _base == SurfaceToolKind.Zoom;
         _layout.ApplyTools(hand, select, text, zoom);
     }
 
@@ -267,8 +274,13 @@ internal sealed class ToolSwitch
         return markup is TextBoxMarkup or CalloutMarkup;
     }
 
+    private static bool IsBase(SurfaceToolKind kind)
+    {
+        return kind is SurfaceToolKind.Select or SurfaceToolKind.Hand or SurfaceToolKind.SelectText or SurfaceToolKind.Zoom;
+    }
+
     private ToolSwitchSnapshot Snapshot()
     {
-        return new ToolSwitchSnapshot(_kind, _active, _switching);
+        return new ToolSwitchSnapshot(_base, _active, _switching);
     }
 }

@@ -140,9 +140,9 @@ internal sealed class DocumentOpenSave
     public async Task OpenSessionAsync(Func<DocumentSession, Task> load)
     {
         ArgumentNullException.ThrowIfNull(load);
-        if (_tools.Active is null && !await _tools.SwitchAsync(_tools.Kind, _persisting()))
+        if (_tools.Active is null)
         {
-            return;
+            _tools.ExitToIdle();
         }
 
         DocumentSession? session = new DocumentSession();

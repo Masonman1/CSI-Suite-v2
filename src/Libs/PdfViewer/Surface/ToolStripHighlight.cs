@@ -77,7 +77,7 @@ internal sealed class ToolStripHighlight
         _select = select;
         _selectText = selectText;
         _zoom = zoom;
-        Mark(_tools.Kind, _tools.Idle);
+        Mark(_tools.Base, _tools.Kind, _tools.Idle);
     }
 
     internal void Subscribe()
@@ -95,15 +95,15 @@ internal sealed class ToolStripHighlight
     private void OnToolChanged(ToolSwitchSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        Mark(snapshot.Kind, snapshot.Idle);
+        Mark(snapshot.Base, snapshot.Kind, snapshot.Idle);
     }
 
-    private void Mark(SurfaceToolKind kind, bool idle)
+    private void Mark(SurfaceToolKind basis, SurfaceToolKind kind, bool idle)
     {
-        var hand = !idle && kind == SurfaceToolKind.Hand;
-        var select = !idle && kind == SurfaceToolKind.Select;
-        var text = !idle && kind == SurfaceToolKind.SelectText;
-        var zoom = !idle && kind == SurfaceToolKind.Zoom;
+        var hand = basis == SurfaceToolKind.Hand;
+        var select = basis == SurfaceToolKind.Select;
+        var text = basis == SurfaceToolKind.SelectText;
+        var zoom = basis == SurfaceToolKind.Zoom;
         MarkButton(_highlight, SurfaceToolKind.Highlight, kind, idle);
         MarkButton(_strikeThrough, SurfaceToolKind.StrikeThrough, kind, idle);
         MarkButton(_textBox, SurfaceToolKind.TextBox, kind, idle);

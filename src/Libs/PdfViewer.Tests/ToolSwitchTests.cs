@@ -208,12 +208,14 @@ public sealed class ToolSwitchTests
 
                 tools.ExitToIdle();
                 Assert.NotNull(idle);
-                Assert.Equal(SurfaceToolKind.Rectangle, idle.Kind);
+                Assert.Equal(SurfaceToolKind.Select, idle.Kind);
+                Assert.Equal(SurfaceToolKind.Select, idle.Base);
                 Assert.Null(idle.Active);
                 Assert.True(idle.Idle);
                 Assert.Equal(0, switched);
                 Assert.Null(tools.Active);
-                Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+                Assert.Equal(SurfaceToolKind.Select, tools.Base);
                 Assert.True(tools.Idle);
             });
         }
@@ -258,7 +260,8 @@ public sealed class ToolSwitchTests
                 Assert.Equal(1, switched);
                 Assert.True(tools.Idle);
                 Assert.Null(tools.Active);
-                Assert.Equal(SurfaceToolKind.Rectangle, tools.Kind);
+                Assert.Equal(SurfaceToolKind.Select, tools.Kind);
+                Assert.Equal(SurfaceToolKind.Select, tools.Base);
             });
         }
         finally
@@ -459,10 +462,12 @@ public sealed class ToolSwitchTests
 
                 Assert.True(ViewerTestHost.Await(tools.SwitchAsync(SurfaceToolKind.Highlight, Task.CompletedTask)));
                 Assert.NotNull(idle);
-                Assert.Equal(SurfaceToolKind.Rectangle, idle.Kind);
+                Assert.Equal(SurfaceToolKind.Select, idle.Kind);
+                Assert.Equal(SurfaceToolKind.Select, idle.Base);
                 Assert.Null(idle.Active);
                 Assert.True(idle.Idle);
                 Assert.Equal(SurfaceToolKind.Highlight, tools.Kind);
+                Assert.Equal(SurfaceToolKind.Select, tools.Base);
                 Assert.NotNull(tools.Active);
                 Assert.Equal(SurfaceToolKind.Highlight, tools.Active.Kind);
             });
