@@ -106,6 +106,12 @@ internal abstract class SurfaceTool : ISurfaceTool
         }
     }
 
+    internal static void ClearDrag(ref Point? origin, DrawingGroup preview)
+    {
+        origin = null;
+        ClearPreview(preview);
+    }
+
     protected abstract IMarkup Create(Point origin, Point point);
 
     protected abstract bool IsValid(Point origin, Point point);

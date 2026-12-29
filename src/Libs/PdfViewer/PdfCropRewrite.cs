@@ -8,30 +8,22 @@ namespace PdfViewer;
 
 internal static class PdfCropRewrite
 {
-    internal const int MinimumVertices = 3;
     internal const double MinimumSize = 1;
 
     private const int FirstPage = 1;
 
-    public static byte[] Rewrite(byte[] pdf, int page, IReadOnlyList<Point> crop)
+    public static byte[] Rewrite(byte[] pdf, int page, Rect crop)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        ArgumentNullException.ThrowIfNull(crop);
         if (page < FirstPage)
         {
             throw new ArgumentOutOfRangeException(nameof(page));
         }
 
-        if (crop.Count < MinimumVertices)
-        {
-            throw new ArgumentException("A crop needs a closed shape.", nameof(crop));
-        }
-
-        var polygon = ToPdf(pdf, page, crop);
-        var bounds = Bounds(polygon);
+        var bounds = ToPdf(pdf, page, crop);
         if (bounds.Width < MinimumSize || bounds.Height < MinimumSize)
         {
-            throw new ArgumentException("A crop needs a closed shape.", nameof(crop));
+            throw new ArgumentException("A crop needs a rectangle.", nameof(crop));
         }
 
         PdfLibrary.EnsureInitialized();
@@ -48,7 +40,7 @@ internal static class PdfCropRewrite
             FpdfPageT? rewritten = null;
             try
             {
-                KeepIntersecting(imported, polygon, bounds);
+                KeepIntersecting(imported, bounds);
                 Translate(imported, -bounds.X, -bounds.Y);
                 rewritten = fpdf_edit.FPDFPageNew(destination, 1, bounds.Width, bounds.Height)
                     ?? throw new InvalidOperationException("PDFium could not create the cropped page.");
@@ -83,24 +75,19 @@ internal static class PdfCropRewrite
         }
     }
 
-    private static Point[] ToPdf(byte[] pdf, int page, IReadOnlyList<Point> crop)
+    private static Rect ToPdf(byte[] pdf, int page, Rect crop)
     {
         using var document = PdfDocument.Load(new MemoryStream(pdf), leaveOpen: false);
         var pdfPage = document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         var media = pdfPage.GetMediaBox();
-        var polygon = new Point[crop.Count];
-        for (var index = 0; index < crop.Count; index++)
-        {
-            var point = crop[index];
-            polygon[index] = new Point(
-                media.X1 + PdfUnits.ToPoints(point.X),
-                media.Y2 - PdfUnits.ToPoints(point.Y));
-        }
-
-        return polygon;
+        var left = media.X1 + PdfUnits.ToPoints(crop.Left);
+        var right = media.X1 + PdfUnits.ToPoints(crop.Right);
+        var top = media.Y2 - PdfUnits.ToPoints(crop.Top);
+        var bottom = media.Y2 - PdfUnits.ToPoints(crop.Bottom);
+        return new Rect(new Point(left, bottom), new Point(right, top));
     }
 
-    private static void KeepIntersecting(FpdfPageT page, Point[] polygon, Rect bounds)
+    private static void KeepIntersecting(FpdfPageT page, Rect bounds)
     {
         for (var index = fpdf_edit.FPDFPageCountObjects(page) - 1; index >= 0; index--)
         {
@@ -110,7 +97,7 @@ internal static class PdfCropRewrite
                 continue;
             }
 
-            if (Intersects(item, polygon, bounds))
+            if (Intersects(item, bounds))
             {
                 continue;
             }
@@ -149,7 +136,7 @@ internal static class PdfCropRewrite
         }
     }
 
-    private static bool Intersects(FpdfPageobjectT item, Point[] polygon, Rect bounds)
+    private static bool Intersects(FpdfPageobjectT item, Rect bounds)
     {
         float left = 0;
         float bottom = 0;
@@ -161,17 +148,7 @@ internal static class PdfCropRewrite
         }
 
         var box = new Rect(new Point(left, bottom), new Point(right, top));
-        if (!box.IntersectsWith(bounds))
-        {
-            return false;
-        }
-
-        if (IsRectangle(polygon))
-        {
-            return true;
-        }
-
-        return Overlaps(box, polygon);
+        return box.IntersectsWith(bounds);
     }
 
     private static void Translate(FpdfPageT page, double dx, double dy)
@@ -200,122 +177,5 @@ internal static class PdfCropRewrite
         {
             fpdf_transformpage.FPDF_DestroyClipPath(clip);
         }
-    }
-
-    private static bool Overlaps(Rect box, Point[] polygon)
-    {
-        if (Contains(polygon, box.TopLeft)
-            || Contains(polygon, box.TopRight)
-            || Contains(polygon, box.BottomLeft)
-            || Contains(polygon, box.BottomRight))
-        {
-            return true;
-        }
-
-        foreach (var vertex in polygon)
-        {
-            if (box.Contains(vertex))
-            {
-                return true;
-            }
-        }
-
-        var edges = new[]
-        {
-            (box.TopLeft, box.TopRight),
-            (box.TopRight, box.BottomRight),
-            (box.BottomRight, box.BottomLeft),
-            (box.BottomLeft, box.TopLeft)
-        };
-        for (var index = 0; index < polygon.Length; index++)
-        {
-            var start = polygon[index];
-            var end = polygon[(index + 1) % polygon.Length];
-            foreach (var edge in edges)
-            {
-                if (Crosses(start, end, edge.Item1, edge.Item2))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static bool Contains(Point[] polygon, Point point)
-    {
-        var inside = false;
-        for (int index = 0, previous = polygon.Length - 1; index < polygon.Length; previous = index++)
-        {
-            var current = polygon[index];
-            var prior = polygon[previous];
-            var straddles = (current.Y > point.Y) != (prior.Y > point.Y);
-            if (!straddles)
-            {
-                continue;
-            }
-
-            var at = ((prior.X - current.X) * (point.Y - current.Y) / (prior.Y - current.Y)) + current.X;
-            if (point.X < at)
-            {
-                inside = !inside;
-            }
-        }
-
-        return inside;
-    }
-
-    private static bool Crosses(Point a1, Point a2, Point b1, Point b2)
-    {
-        var d1 = Direction(a1, a2, b1);
-        var d2 = Direction(a1, a2, b2);
-        var d3 = Direction(b1, b2, a1);
-        var d4 = Direction(b1, b2, a2);
-        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
-            && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
-    }
-
-    private static double Direction(Point start, Point end, Point point)
-    {
-        return ((point.X - start.X) * (end.Y - start.Y)) - ((point.Y - start.Y) * (end.X - start.X));
-    }
-
-    private static bool IsRectangle(Point[] polygon)
-    {
-        if (polygon.Length != 4)
-        {
-            return false;
-        }
-
-        var bounds = Bounds(polygon);
-        foreach (var point in polygon)
-        {
-            var onVertical = point.X == bounds.Left || point.X == bounds.Right;
-            var onHorizontal = point.Y == bounds.Top || point.Y == bounds.Bottom;
-            if (!onVertical || !onHorizontal)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static Rect Bounds(Point[] polygon)
-    {
-        var left = polygon[0].X;
-        var right = polygon[0].X;
-        var bottom = polygon[0].Y;
-        var top = polygon[0].Y;
-        for (var index = 1; index < polygon.Length; index++)
-        {
-            left = Math.Min(left, polygon[index].X);
-            right = Math.Max(right, polygon[index].X);
-            bottom = Math.Min(bottom, polygon[index].Y);
-            top = Math.Max(top, polygon[index].Y);
-        }
-
-        return new Rect(new Point(left, bottom), new Point(right, top));
     }
 }

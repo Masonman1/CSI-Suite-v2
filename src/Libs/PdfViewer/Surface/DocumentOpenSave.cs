@@ -127,10 +127,9 @@ internal sealed class DocumentOpenSave
         return OpenSessionAsync(session => session.LoadAsync(path));
     }
 
-    public Task OpenCropAsync(DocumentSession session, int page, IReadOnlyList<Point> crop)
+    public Task OpenCropAsync(DocumentSession session, int page, Rect crop)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(crop);
         return OpenSessionAsync(opened =>
         {
             var rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), page, crop);

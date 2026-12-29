@@ -589,10 +589,9 @@ public partial class SurfaceHostWindow : Window
         SwitchTool(SurfaceToolKind.Crop);
     }
 
-    internal void CompleteCrop(int page, PageSurface surface, IReadOnlyList<Point> crop)
+    internal void CompleteCrop(int page, PageSurface surface, Rect crop)
     {
         ArgumentNullException.ThrowIfNull(surface);
-        ArgumentNullException.ThrowIfNull(crop);
         if (_layout.SessionOf(surface) is not DocumentSession session)
         {
             return;

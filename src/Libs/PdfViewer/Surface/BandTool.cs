@@ -57,8 +57,7 @@ internal abstract class BandTool : ISurfaceTool
             return;
         }
 
-        _origin = null;
-        SurfaceTool.ClearPreview(_preview);
+        SurfaceTool.ClearDrag(ref _origin, _preview);
         if (NearZero(origin, point))
         {
             return;
@@ -78,8 +77,7 @@ internal abstract class BandTool : ISurfaceTool
 
     public void Cancel()
     {
-        _origin = null;
-        SurfaceTool.ClearPreview(_preview);
+        SurfaceTool.ClearDrag(ref _origin, _preview);
     }
 
     protected abstract IMarkup Create(IReadOnlyList<Rect> bands);

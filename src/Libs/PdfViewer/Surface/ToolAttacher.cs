@@ -11,7 +11,7 @@ internal sealed class ToolAttacher
     private readonly DocumentPaneLayout _layout;
     private readonly Func<StampSource?> _stamp;
     private readonly Action<string> _report;
-    private readonly Action<int, PageSurface, IReadOnlyList<System.Windows.Point>> _cropped;
+    private readonly Action<int, PageSurface, System.Windows.Rect> _cropped;
     private readonly List<DocumentPane> _panes = [];
 
     public ToolAttacher(
@@ -20,7 +20,7 @@ internal sealed class ToolAttacher
         DocumentPaneLayout layout,
         Func<StampSource?> stamp,
         Action<string> report,
-        Action<int, PageSurface, IReadOnlyList<System.Windows.Point>> cropped)
+        Action<int, PageSurface, System.Windows.Rect> cropped)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(tools);
@@ -202,7 +202,7 @@ internal sealed class ToolAttacher
 
         if (defaults.Kind == SurfaceToolKind.Crop)
         {
-            return new CropTool(overlay, vertices => _cropped(page, surface, vertices));
+            return new CropTool(overlay, crop => _cropped(page, surface, crop));
         }
 
         if (defaults.Kind == SurfaceToolKind.TextBox)

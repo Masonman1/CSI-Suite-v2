@@ -20,9 +20,9 @@ public sealed class CropGestureTests
         WithPage((session, surface) =>
         {
             byte[]? rewritten = null;
-            surface.Attach(new CropTool(surface.Overlay, vertices =>
+            surface.Attach(new CropTool(surface.Overlay, crop =>
             {
-                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, vertices);
+                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, crop);
             }));
 
             var origin = Dip(80, 680);
@@ -41,50 +41,20 @@ public sealed class CropGestureTests
     }
 
     [Fact]
-    public void Polyline_enter_and_double_click_close_the_crop_and_escape_cancels()
+    public void Rectangle_escape_cancels_the_crop()
     {
         WithPage((session, surface) =>
         {
             byte[]? rewritten = null;
-            surface.Attach(new CropTool(surface.Overlay, vertices =>
+            surface.Attach(new CropTool(surface.Overlay, crop =>
             {
-                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, vertices);
+                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, crop);
             }));
 
             surface.PointerDown(Dip(80, 680));
-            surface.PointerUp(Dip(80, 680));
-            surface.PointerDown(Dip(220, 680));
-            surface.PointerUp(Dip(220, 680));
-            surface.PointerDown(Dip(220, 740));
-            surface.PointerUp(Dip(220, 740));
-            surface.PointerDown(Dip(80, 740));
-            surface.PointerUp(Dip(80, 740));
-            Assert.True(surface.CanFinish);
-            Assert.True(surface.Finish());
-            Assert.NotNull(rewritten);
-            Assert.False(surface.Pending);
-
-            rewritten = null;
-            surface.Attach(new CropTool(surface.Overlay, vertices =>
-            {
-                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, vertices);
-            }));
-            surface.PointerDown(Dip(80, 680));
-            surface.PointerUp(Dip(80, 680));
-            surface.PointerDown(Dip(220, 680));
-            surface.PointerUp(Dip(220, 680));
-            surface.PointerDown(Dip(150, 740));
-            surface.PointerUp(Dip(150, 740));
-            Assert.True(surface.DoubleClick(Dip(150, 740)));
-            Assert.NotNull(rewritten);
-
-            rewritten = null;
-            surface.Attach(new CropTool(surface.Overlay, vertices =>
-            {
-                rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), 1, vertices);
-            }));
-            surface.PointerDown(Dip(80, 680));
-            surface.PointerUp(Dip(80, 680));
+            surface.PointerMove(Dip(140, 700));
+            Assert.True(surface.Pending);
+            Assert.False(surface.CanFinish);
             Assert.True(surface.Cancel());
             Assert.False(surface.Pending);
             Assert.Null(rewritten);
