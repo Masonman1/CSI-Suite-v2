@@ -1,7 +1,7 @@
-Success: Add Extract pages.
-Files: src/Libs/PdfViewer.Tests/ExtractPagesTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/BookmarkDestinations.cs, src/Libs/PdfViewer/PdfPageImport.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/ExtractPagesDialog.cs, src/Libs/PdfViewer/Surface/ExtractPagesLaunch.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Tests were scoped to ExtractPagesTests, ThumbnailContextMenuTests, PagesPanelTests and PageReorderHostTests; there is no BookmarkDestinations test class; the pre-existing DocumentTabHostTests split-close failure is unrelated.
+Success: Make ExtractPagesDialog match the approved sample layout.
+Files: src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ExtractPagesTests.cs, src/Libs/PdfViewer/Surface/ExtractPagesDialog.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The range box is collapsed and disabled unless Page range is selected; no approved-sample asset exists in the repo, so the layout follows the listed requirements; App.SectionMargin was added to Theme.xaml.
 Notes for next session:
-- ExtractPagesLaunch is the single command entry; PagesPanel.SelectedPages is the only thumbnail selection reader, and ExtractPagesDialog.DocumentOrder is the only dedupe-and-sort.
-- DocumentSession.Extract maps visual pages through PageOrder, calls PdfPageImport.Copy, BookmarkDestinations.Subset, and ExtractMarkups, then WriteOutlineAndMarkup, which SaveAsync also uses.
-- AssignTitle names the extracted tab; AssignPath clears that title so a later save uses the file name.
+- ApplyRangeBox is the only place that shows, hides, enables, and disables the range box; it is visible and enabled only when Page range is checked.
+- ExtractPagesDialog.HideIcon is private to that dialog and runs from OnSourceInitialized; no shared icon-hiding helper existed.
+- Dialog padding uses App.Padding, field width uses App.FieldWidth, section gaps use App.SectionMargin, and Cancel spacing uses App.CloseButtonMargin.

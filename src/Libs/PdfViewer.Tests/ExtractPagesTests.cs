@@ -43,6 +43,34 @@ public sealed class ExtractPagesTests
     }
 
     [Fact]
+    public void Range_box_is_shown_and_enabled_only_when_page_range_is_checked()
+    {
+        ViewerTestHost.RunSta(() =>
+        {
+            var dialog = new ExtractPagesDialog(5, 2, [2, 4], ExtractPagesChoice.CurrentPage);
+            try
+            {
+                dialog.Show();
+                Assert.False(dialog.RangeText.IsEnabled);
+                Assert.Equal(Visibility.Collapsed, dialog.RangeText.Visibility);
+                dialog.SelectedChoice.IsChecked = true;
+                Assert.False(dialog.RangeText.IsEnabled);
+                Assert.Equal(Visibility.Collapsed, dialog.RangeText.Visibility);
+                dialog.RangeChoice.IsChecked = true;
+                Assert.True(dialog.RangeText.IsEnabled);
+                Assert.Equal(Visibility.Visible, dialog.RangeText.Visibility);
+                dialog.CurrentChoice.IsChecked = true;
+                Assert.False(dialog.RangeText.IsEnabled);
+                Assert.Equal(Visibility.Collapsed, dialog.RangeText.Visibility);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Ok_stays_disabled_until_the_choice_resolves_and_a_name_is_present()
     {
         ViewerTestHost.RunSta(() =>

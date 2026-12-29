@@ -1,4 +1,4 @@
-Last completed: Add Extract pages.
+Last completed: Restyle Extract pages dialog.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer.Tests/ExtractPagesTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/BookmarkDestinations.cs, src/Libs/PdfViewer/PdfPageImport.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/ExtractPagesDialog.cs, src/Libs/PdfViewer/Surface/ExtractPagesLaunch.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Tests were scoped to ExtractPagesTests, ThumbnailContextMenuTests, PagesPanelTests and PageReorderHostTests; there is no BookmarkDestinations test class; the pre-existing DocumentTabHostTests split-close failure is unrelated.
+Files: src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ExtractPagesTests.cs, src/Libs/PdfViewer/Surface/ExtractPagesDialog.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The range box is collapsed and disabled unless Page range is selected; no approved-sample asset exists in the repo, so the layout follows the listed requirements; App.SectionMargin was added to Theme.xaml.

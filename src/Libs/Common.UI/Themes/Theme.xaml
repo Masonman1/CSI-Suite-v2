@@ -20,6 +20,7 @@
     <sys:Double x:Key="App.CloseButtonGlyphSize">10</sys:Double>
     <sys:Double x:Key="App.IconSize">32</sys:Double>
     <Thickness x:Key="App.Padding">16</Thickness>
+    <Thickness x:Key="App.SectionMargin">0,16,0,0</Thickness>
     <Thickness x:Key="App.CloseButtonMargin">8,0,0,0</Thickness>
     <Thickness x:Key="App.BarPadding">8,4,7,4</Thickness>
     <Thickness x:Key="App.ItemMargin">6,0,0,0</Thickness>

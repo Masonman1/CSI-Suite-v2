@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using Common.UI;
 
 namespace PdfViewer.Surface;
@@ -15,6 +17,12 @@ internal enum ExtractPagesChoice
 internal sealed class ExtractPagesDialog : Window
 {
     private const int FirstPage = 1;
+    private const int ExtendedStyleIndex = -20;
+    private const int DialogModalFrame = 0x00000001;
+    private const uint NoSize = 0x0001;
+    private const uint NoMove = 0x0002;
+    private const uint NoZOrder = 0x0004;
+    private const uint FrameChanged = 0x0020;
 
     private readonly int _pageCount;
     private readonly int _currentPage;
@@ -58,6 +66,7 @@ internal sealed class ExtractPagesDialog : Window
         _name = Field();
         _ok = new Button { Content = "OK", IsDefault = true };
         var cancel = new Button { Content = "Cancel", IsCancel = true };
+        cancel.SetResourceReference(MarginProperty, "App.CloseButtonMargin");
         _ok.Click += OnOk;
         cancel.Click += OnCancel;
         _current.Checked += OnChoiceChanged;
@@ -70,22 +79,34 @@ internal sealed class ExtractPagesDialog : Window
         choices.Children.Add(_current);
         choices.Children.Add(_selected);
         choices.Children.Add(_range);
-        choices.Children.Add(_rangeText);
-        choices.Children.Add(Label("Name"));
-        choices.Children.Add(_name);
+
+        _rangeText.SetResourceReference(MarginProperty, "App.SectionMargin");
+        var nameLabel = Label("Name");
+        nameLabel.SetResourceReference(MarginProperty, "App.SectionMargin");
+        nameLabel.SetResourceReference(WidthProperty, "App.FieldWidth");
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.SetResourceReference(MarginProperty, "App.SectionMargin");
         buttons.Children.Add(_ok);
         buttons.Children.Add(cancel);
 
         var root = new StackPanel();
         root.SetResourceReference(MarginProperty, "App.Padding");
         root.Children.Add(choices);
+        root.Children.Add(_rangeText);
+        root.Children.Add(nameLabel);
+        root.Children.Add(_name);
         root.Children.Add(buttons);
         Content = root;
 
         ApplyChoice(choice);
         RefreshOk();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HideIcon();
     }
 
     internal RadioButton CurrentChoice => _current;
@@ -292,14 +313,38 @@ internal sealed class ExtractPagesDialog : Window
         _current.IsChecked = choice == ExtractPagesChoice.CurrentPage;
         _selected.IsChecked = choice == ExtractPagesChoice.SelectedThumbnails;
         _range.IsChecked = choice == ExtractPagesChoice.PageRange;
-        _rangeText.IsEnabled = choice == ExtractPagesChoice.PageRange;
+        ApplyRangeBox();
     }
 
     private void OnChoiceChanged(object sender, RoutedEventArgs e)
     {
-        _rangeText.IsEnabled = _range.IsChecked == true;
+        ApplyRangeBox();
         RefreshOk();
     }
+
+    private void ApplyRangeBox()
+    {
+        var range = _range.IsChecked == true;
+        _rangeText.IsEnabled = range;
+        _rangeText.Visibility = range ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void HideIcon()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var style = GetWindowLong(hwnd, ExtendedStyleIndex);
+        SetWindowLong(hwnd, ExtendedStyleIndex, style | DialogModalFrame);
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoZOrder | FrameChanged);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {
