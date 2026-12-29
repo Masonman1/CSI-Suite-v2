@@ -28,6 +28,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private readonly PageOrder _order = new();
     private readonly Dictionary<MarkupLayer, EventHandler> _watched = [];
     private string? _path;
+    private string? _title;
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
@@ -49,13 +50,42 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _path = path;
+        _title = null;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
+    }
+
+    internal void AssignTitle(string title)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        _title = title.Trim();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
+    }
+
+    internal byte[] Extract(IReadOnlyList<int> visualPages)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(visualPages);
+        var identities = new int[visualPages.Count];
+        for (var index = 0; index < visualPages.Count; index++)
+        {
+            identities[index] = _order.IdentityAt(visualPages[index] - 1);
+        }
+
+        var copied = PdfPageImport.Copy(RequirePdf(), identities);
+        var bookmarks = BookmarkDestinations.Subset(Bookmarks, visualPages);
+        return WriteOutlineAndMarkup(copied, bookmarks, ExtractMarkups(identities));
     }
 
     public string Title
     {
         get
         {
+            if (!string.IsNullOrWhiteSpace(_title))
+            {
+                return _title;
+            }
+
             if (string.IsNullOrWhiteSpace(_path))
             {
                 return "Document";
@@ -318,6 +348,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         _order.Clear();
         Bookmarks = [];
         _path = null;
+        _title = null;
         _pdf = null;
         _pageCount = 0;
         ClearDirty();
@@ -480,7 +511,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         var captured = Capture();
         var written = await OnSta(() =>
         {
-            var saved = SurfaceMarkupFile.Write(PdfOutlineWriter.Write(pdf, bookmarks), captured);
+            var saved = WriteOutlineAndMarkup(pdf, bookmarks, captured);
             File.WriteAllBytes(path, saved);
             _vector.Open(saved);
             return saved;
@@ -527,6 +558,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         _order.Clear();
         Bookmarks = [];
         _path = null;
+        _title = null;
         _pdf = null;
         _pageCount = 0;
         foreach (var pair in _watched)
@@ -815,6 +847,41 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         return markups;
+    }
+
+    private List<PlacedSurfaceMarkup> ExtractMarkups(IReadOnlyList<int> identities)
+    {
+        var captured = Capture();
+        var kept = new List<PlacedSurfaceMarkup>();
+        foreach (var placed in captured)
+        {
+            var extracted = -1;
+            for (var index = 0; index < identities.Count; index++)
+            {
+                if (identities[index] == placed.Page)
+                {
+                    extracted = index;
+                    break;
+                }
+            }
+
+            if (extracted < 0)
+            {
+                continue;
+            }
+
+            kept.Add(new PlacedSurfaceMarkup(extracted + 1, placed.Markup));
+        }
+
+        return kept;
+    }
+
+    private static byte[] WriteOutlineAndMarkup(
+        byte[] pdf,
+        IReadOnlyList<PdfBookmark> bookmarks,
+        IReadOnlyList<PlacedSurfaceMarkup> markups)
+    {
+        return SurfaceMarkupFile.Write(PdfOutlineWriter.Write(pdf, bookmarks), markups);
     }
 
     private void Place(IReadOnlyList<PlacedSurfaceMarkup> markups)

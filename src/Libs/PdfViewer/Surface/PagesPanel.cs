@@ -13,6 +13,8 @@ internal sealed class PagesPanel
 {
     internal const string GoToPageHeader = "Go to page";
 
+    internal const string ExtractPagesHeader = "Extract pages";
+
     private readonly UIElement _surface;
     private readonly Func<ListBox> _list;
     private readonly Window _window;
@@ -68,6 +70,8 @@ internal sealed class PagesPanel
     public event EventHandler? Moved;
 
     internal event Action<int>? GoToPage;
+
+    internal event Action<IReadOnlyList<int>>? ExtractPages;
 
     internal bool Dragging => _dragging || _external;
 
@@ -240,11 +244,52 @@ internal sealed class PagesPanel
 
         var page = identity;
         var enabled = canGo;
+        var extractPages = PrefillPages(source, enabled);
         var menu = NavigationContextMenu.Create(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page));
+        var extract = new MenuItem { Header = ExtractPagesHeader, IsEnabled = enabled && extractPages.Length > 0 };
+        extract.Click += (_, _) =>
+        {
+            if (extract.IsEnabled)
+            {
+                ExtractPages?.Invoke(extractPages);
+            }
+        };
+        menu.Items.Add(extract);
         menu.PlacementTarget = List;
         menu.Placement = PlacementMode.MousePoint;
         List.ContextMenu = menu;
         menu.IsOpen = true;
+    }
+
+    internal int[] SelectedPages()
+    {
+        var pages = new List<int>();
+        foreach (var item in List.SelectedItems)
+        {
+            if (item is PageThumbnail thumb && thumb.Number >= 1)
+            {
+                pages.Add(thumb.Number);
+            }
+        }
+
+        return ExtractPagesDialog.DocumentOrder(pages);
+    }
+
+    private int[] PrefillPages(int source, bool enabled)
+    {
+        if (!enabled || source < 0)
+        {
+            return [];
+        }
+
+        var clicked = source + 1;
+        var selected = SelectedPages();
+        if (selected.Length > 1 && Array.IndexOf(selected, clicked) >= 0)
+        {
+            return selected;
+        }
+
+        return [clicked];
     }
 
     private void Hook(UIElement surface)

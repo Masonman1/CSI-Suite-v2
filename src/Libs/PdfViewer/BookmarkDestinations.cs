@@ -75,6 +75,28 @@ internal static class BookmarkDestinations
         return merged;
     }
 
+    public static IReadOnlyList<PdfBookmark> Subset(IReadOnlyList<PdfBookmark> bookmarks, IReadOnlyList<int> visualPages)
+    {
+        ArgumentNullException.ThrowIfNull(bookmarks);
+        ArgumentNullException.ThrowIfNull(visualPages);
+        if (bookmarks.Count == 0)
+        {
+            return [];
+        }
+
+        var kept = new List<PdfBookmark>();
+        foreach (var bookmark in bookmarks)
+        {
+            var mapped = Subset(bookmark, visualPages);
+            if (mapped is not null)
+            {
+                kept.Add(mapped);
+            }
+        }
+
+        return kept.Count == 0 ? [] : kept;
+    }
+
     public static IReadOnlyList<PdfBookmark> PdfPages(IReadOnlyList<PdfBookmark> bookmarks, PageOrder order)
     {
         ArgumentNullException.ThrowIfNull(bookmarks);
@@ -189,6 +211,49 @@ internal static class BookmarkDestinations
         }
 
         return null;
+    }
+
+    private static PdfBookmark? Subset(PdfBookmark bookmark, IReadOnlyList<int> visualPages)
+    {
+        var children = new List<PdfBookmark>();
+        foreach (var child in bookmark.Children)
+        {
+            var mapped = Subset(child, visualPages);
+            if (mapped is not null)
+            {
+                children.Add(mapped);
+            }
+        }
+
+        int? page = null;
+        if (bookmark.Page is int visual)
+        {
+            var extracted = IndexOf(visualPages, visual);
+            if (extracted >= 0)
+            {
+                page = extracted + 1;
+            }
+        }
+
+        if (page is null && children.Count == 0)
+        {
+            return null;
+        }
+
+        return new PdfBookmark(bookmark.Title, page, children.Count == 0 ? [] : children);
+    }
+
+    private static int IndexOf(IReadOnlyList<int> pages, int page)
+    {
+        for (var index = 0; index < pages.Count; index++)
+        {
+            if (pages[index] == page)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private static PdfBookmark PdfPages(PdfBookmark bookmark, PageOrder order)

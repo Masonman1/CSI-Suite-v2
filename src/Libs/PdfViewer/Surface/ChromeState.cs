@@ -9,6 +9,7 @@ internal sealed class ChromeState
     private readonly Button _singlePage;
     private readonly Button _scrollingPages;
     private readonly MenuItem _fitWidth;
+    private readonly MenuItem _extractPages;
     private readonly Button _splitVertical;
     private readonly Button _splitHorizontal;
     private readonly Button _autoFit;
@@ -27,6 +28,7 @@ internal sealed class ChromeState
         Button singlePage,
         Button scrollingPages,
         MenuItem fitWidth,
+        MenuItem extractPages,
         Button splitVertical,
         Button splitHorizontal,
         Button autoFit,
@@ -43,6 +45,7 @@ internal sealed class ChromeState
         ArgumentNullException.ThrowIfNull(singlePage);
         ArgumentNullException.ThrowIfNull(scrollingPages);
         ArgumentNullException.ThrowIfNull(fitWidth);
+        ArgumentNullException.ThrowIfNull(extractPages);
         ArgumentNullException.ThrowIfNull(splitVertical);
         ArgumentNullException.ThrowIfNull(splitHorizontal);
         ArgumentNullException.ThrowIfNull(autoFit);
@@ -58,6 +61,7 @@ internal sealed class ChromeState
         _singlePage = singlePage;
         _scrollingPages = scrollingPages;
         _fitWidth = fitWidth;
+        _extractPages = extractPages;
         _splitVertical = splitVertical;
         _splitHorizontal = splitHorizontal;
         _autoFit = autoFit;
@@ -104,6 +108,7 @@ internal sealed class ChromeState
         _singlePage.IsEnabled = hasSession;
         _scrollingPages.IsEnabled = hasSession;
         _fitWidth.IsEnabled = hasSession;
+        _extractPages.IsEnabled = hasSession;
         _splitVertical.IsEnabled = hasSession;
         _splitHorizontal.IsEnabled = hasSession;
         _autoFit.IsEnabled = hasSession;

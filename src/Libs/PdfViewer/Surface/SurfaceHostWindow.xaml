@@ -74,6 +74,7 @@
             <Setter Property="ItemsPanel" Value="{StaticResource ThumbItemsPanel}" />
             <Setter Property="ItemTemplate" Value="{StaticResource ThumbItemTemplate}" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource ThumbItemStyle}" />
+            <Setter Property="SelectionMode" Value="Extended" />
             <EventSetter Event="SelectionChanged" Handler="OnPageSelected" />
         </Style>
         <Style x:Key="SessionBookmarkTree" TargetType="TreeView">
@@ -219,6 +220,9 @@
                     <MenuItem Header="Previous page" Click="OnPreviousPage" />
                     <MenuItem Header="Next page" Click="OnNextPage" />
                     <MenuItem Header="Last page" Click="OnLastPage" />
+                    <MenuItem x:Name="ExtractPagesItem"
+                              Header="Extract pages"
+                              IsEnabled="False" />
                 </MenuItem>
                 <MenuItem Header="Tools">
                     <MenuItem Header="Select" Click="OnSelect" />

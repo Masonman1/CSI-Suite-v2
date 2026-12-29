@@ -137,6 +137,19 @@ internal sealed class DocumentOpenSave
         });
     }
 
+    public Task OpenExtractAsync(DocumentSession session, IReadOnlyList<int> visualPages, string name)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(visualPages);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return OpenSessionAsync(async opened =>
+        {
+            var copied = session.Extract(visualPages);
+            await opened.LoadBytesAsync(copied).ConfigureAwait(true);
+            opened.AssignTitle(name);
+        });
+    }
+
     public async Task OpenSessionAsync(Func<DocumentSession, Task> load)
     {
         ArgumentNullException.ThrowIfNull(load);
