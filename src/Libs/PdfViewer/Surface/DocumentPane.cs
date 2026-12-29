@@ -653,6 +653,25 @@ internal sealed class DocumentPane
         var render = BeginRender();
         try
         {
+            if (!surface.IsRendered && !session.TryPageSize(page, out _))
+            {
+                await session.EnsureSizeAsync(page, render.Token).ConfigureAwait(true);
+                await Page.Dispatcher.InvokeAsync(() =>
+                {
+                    if (render.Token.IsCancellationRequested || _view.Page != page)
+                    {
+                        return;
+                    }
+
+                    surface = session.Page(page);
+                    Single.Show(surface);
+                }).Task.ConfigureAwait(true);
+                if (render.Token.IsCancellationRequested || _view.Page != page)
+                {
+                    return;
+                }
+            }
+
             await session.EnsureRenderedAsync(page, render.Token).ConfigureAwait(true);
             if (render.Token.IsCancellationRequested || _view.Page != page)
             {

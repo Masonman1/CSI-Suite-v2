@@ -1,7 +1,7 @@
-Success: Add Split document. One PDF per page. No options in this version.
-Files: src/Libs/PdfViewer.Tests/SplitDocumentTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/BookmarkDestinations.cs, src/Libs/PdfViewer/PageLabels.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SplitDocumentLaunch.cs, src/Libs/PdfViewer/Surface/SplitDocumentName.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Invalid characters become _; duplicate names get (n) suffixes; an existing Split folder is reused and same-named files are overwritten; Split is disabled when the document has no path; the first bookmark in preorder wins; the completion dialog is an owned MessageBox; Split runs synchronously on the UI thread, so large documents may block the UI; tests were scoped to SplitDocumentTests, ExtractPagesTests and ThumbnailContextMenuTests.
+Success: Restore the non-blocking page show and zoom path.
+Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Zoom was already transform-only, so it was not changed; the real show defect was an unsized unrendered surface drawing nothing until Apply (introduced in 5de6668) and was fixed with a known-size placeholder fill; per the packet, no tests were added; the pre-existing ContinuousViewTests ShowOneFullPage failure is unrelated.
 Notes for next session:
-- PageLabels is the only PDFium page-label reader; BookmarkDestinations.TitleAt is the only bookmark-title lookup used for split names.
-- DocumentSession.HasPath is the single enable predicate for Split on the Document menu and the thumbnail menu.
-- SplitDocumentLaunch writes one session.Extract([visual]) file per page into Split beside the source and reports faults through DiscardedTaskFault.Observe.
+- DocumentSession.RaceAsync remains the only vector/bitmap chooser; PageSurface.Apply remains the upgrade point after the race.
+- PageSurface.UseSize lets DrawPageContent paint the existing page fill before Apply when the session already knows the page size.
+- DocumentSession.EnsureSizeAsync measures one missing page on the existing STA scheduler; Present shows first, then redraws the fill if that measure was needed.

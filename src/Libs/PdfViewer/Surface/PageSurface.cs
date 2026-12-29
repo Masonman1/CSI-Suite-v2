@@ -122,6 +122,21 @@ internal sealed class PageSurface
 
     internal Size Size { get; private set; }
 
+    internal void UseSize(Size size)
+    {
+        if (_rendered)
+        {
+            return;
+        }
+
+        if (size.Width <= 0 || size.Height <= 0 || !double.IsFinite(size.Width) || !double.IsFinite(size.Height))
+        {
+            return;
+        }
+
+        Size = size;
+    }
+
     public void Apply(Drawing drawing, double scale, Size size, double dpi = 0)
     {
         ArgumentNullException.ThrowIfNull(drawing);

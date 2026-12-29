@@ -254,18 +254,46 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             return;
         }
 
+        await MeasureSizesAsync(missing, CancellationToken.None).ConfigureAwait(true);
+    }
+
+    public async Task EnsureSizeAsync(int page, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (page < 1 || page > _pageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        var missing = false;
+        await OnUi(() => missing = !_sizes.ContainsKey(page)).ConfigureAwait(true);
+        if (!missing || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        await MeasureSizesAsync([page], cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task MeasureSizesAsync(IReadOnlyList<int> pages, CancellationToken cancellationToken)
+    {
         var measured = await OnSta(() =>
         {
             var sizes = new Dictionary<int, Size>();
-            foreach (var page in missing)
+            foreach (var page in pages)
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return sizes;
+                }
+
                 var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                 var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
                 sizes[page] = new Size(geometry.PixelWidth, geometry.PixelHeight);
             }
 
             return sizes;
-        }).ConfigureAwait(true);
+        }, cancellationToken).ConfigureAwait(true);
 
         await OnUi(() =>
         {
@@ -316,6 +344,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             Watch(surface.Layer, page);
             _pages.Add(page, surface);
             ApplyPending(page, surface);
+        }
+
+        if (!surface.IsRendered && _sizes.TryGetValue(page, out var size))
+        {
+            surface.UseSize(size);
         }
 
         Touch(page);
