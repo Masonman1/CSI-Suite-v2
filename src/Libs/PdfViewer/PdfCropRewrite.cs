@@ -45,7 +45,6 @@ internal static class PdfCropRewrite
                 rewritten = fpdf_edit.FPDFPageNew(destination, 1, bounds.Width, bounds.Height)
                     ?? throw new InvalidOperationException("PDFium could not create the cropped page.");
                 MoveObjects(imported, rewritten);
-                Clip(rewritten, bounds);
                 fpdf_transformpage.FPDFPageSetMediaBox(rewritten, 0, 0, (float)bounds.Width, (float)bounds.Height);
                 fpdf_transformpage.FPDFPageSetCropBox(rewritten, 0, 0, (float)bounds.Width, (float)bounds.Height);
             }
@@ -57,6 +56,12 @@ internal static class PdfCropRewrite
             fpdf_edit.FPDFPageDelete(destination, 0);
             try
             {
+                if (fpdf_edit.FPDFPageGenerateContent(rewritten) == 0)
+                {
+                    throw new InvalidOperationException("PDFium could not write the cropped content.");
+                }
+
+                Clip(rewritten, bounds);
                 if (fpdf_edit.FPDFPageGenerateContent(rewritten) == 0)
                 {
                     throw new InvalidOperationException("PDFium could not write the cropped content.");

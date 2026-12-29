@@ -1,13 +1,10 @@
 using System.IO;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfLibrary.Structure;
 using PdfViewer;
-using PDFiumCore;
 using Xunit;
 
 namespace PdfViewer.Tests;
@@ -141,7 +138,7 @@ public sealed class CropGestureTests
                     Assert.Equal(media.Y2, cropBox.Y2, 1);
                     Assert.Contains("Keep", document.GetPage(0)!.ExtractText());
                     Assert.DoesNotContain("Drop", document.GetPage(0)!.ExtractText());
-                    Assert.Equal(1, ContentStreamCount(cropped.RequirePdf()));
+                    Assert.Equal(2, ContentStreamCount(cropped.RequirePdf()));
                     Assert.Equal(0, media.X1, 1);
                     Assert.Equal(0, media.Y1, 1);
                     AssertNoOutsideObject(cropped.RequirePdf(), media.Width, media.Height);
@@ -184,7 +181,7 @@ public sealed class CropGestureTests
         Assert.Equal(media.Y1, cropBox.Y1, 1);
         Assert.Equal(media.X2, cropBox.X2, 1);
         Assert.Equal(media.Y2, cropBox.Y2, 1);
-        Assert.Equal(1, ContentStreamCount(rewritten));
+        Assert.Equal(2, ContentStreamCount(rewritten));
         var text = page.ExtractText();
         Assert.Contains(kept, text);
         Assert.DoesNotContain(dropped, text);
@@ -197,58 +194,17 @@ public sealed class CropGestureTests
 
     private static int ContentStreamCount(byte[] pdf)
     {
-        var text = Encoding.Latin1.GetString(pdf);
-        var type = Regex.Match(text, @"/Type\s*/Page(?!s)");
-        Assert.True(type.Success);
-        var start = text.LastIndexOf(" obj", type.Index, StringComparison.Ordinal);
-        var end = text.IndexOf("endobj", type.Index, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start);
-        var page = text.Substring(start, end - start);
-        var contents = Regex.Match(page, @"/Contents\s*(\[(.*?)\]|(\d+)\s+0\s+R)", RegexOptions.Singleline);
-        Assert.True(contents.Success);
-        if (!string.IsNullOrEmpty(contents.Groups[2].Value))
-        {
-            return Regex.Matches(contents.Groups[2].Value, @"\d+\s+0\s+R").Count;
-        }
-
-        var objectNumber = contents.Groups[3].Value;
-        var array = Regex.Match(
-            text,
-            @"(?m)^" + objectNumber + @" 0 obj\s*\[(.*?)\]\s*endobj",
-            RegexOptions.Singleline);
-        if (!array.Success)
-        {
-            return 1;
-        }
-
-        return Regex.Matches(array.Groups[1].Value, @"\d+\s+0\s+R").Count;
+        return RewrittenPdfPage.ContentRefs(pdf).Count;
     }
 
     private static void AssertNoOutsideObject(byte[] pdf, double width, double height)
     {
-        using var document = PdfMemDocument.Open(pdf);
-        var page = fpdfview.FPDF_LoadPage(document.Handle, 0);
-        try
+        foreach (var bounds in RewrittenPdfPage.ObjectBounds(pdf))
         {
-            var count = fpdf_edit.FPDFPageCountObjects(page);
-            Assert.True(count > 0);
-            for (var index = 0; index < count; index++)
-            {
-                var item = fpdf_edit.FPDFPageGetObject(page, index);
-                float left = 0;
-                float bottom = 0;
-                float right = 0;
-                float top = 0;
-                Assert.NotEqual(0, fpdf_edit.FPDFPageObjGetBounds(item, ref left, ref bottom, ref right, ref top));
-                Assert.InRange(left, -1, width + 1);
-                Assert.InRange(bottom, -1, height + 1);
-                Assert.InRange(right, -1, width + 1);
-                Assert.InRange(top, -1, height + 1);
-            }
-        }
-        finally
-        {
-            fpdfview.FPDF_ClosePage(page);
+            Assert.InRange(bounds.Left, -1, width + 1);
+            Assert.InRange(bounds.Bottom, -1, height + 1);
+            Assert.InRange(bounds.Right, -1, width + 1);
+            Assert.InRange(bounds.Top, -1, height + 1);
         }
     }
 
