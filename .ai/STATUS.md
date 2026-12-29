@@ -1,4 +1,4 @@
-Last completed: Restore highlight-behind-text in single-page and continuous modes.
+Last completed: Restore zoom-tool +/- cursors and modifier-driven click zoom.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer.Tests/HighlightBehindTextTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Tests were reduced to HighlightBehindTextTests and SurfaceTests; DocumentSession.cs and the DocumentPaneLayout.Dispose Reset were also touched; the pre-existing DocumentTabHostTests split-pane label failure is still there.
+Files: src/Apps/Playground.App.Tests/CursorHostTests.cs, src/Libs/PdfViewer.Tests/CursorTests.cs, src/Libs/PdfViewer.Tests/ZoomModifierTests.cs, src/Libs/PdfViewer/Assets/Cursors/zoom.cur, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/ZoomTool.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Tests were reduced to ZoomModifierTests and CursorTests; CursorHostTests was updated and build-checked, but not run; the unused zoom.cur was deleted and replaced by zoom-in.cur and zoom-out.cur; the pre-existing DocumentTabHostTests split-pane label failure is still there.

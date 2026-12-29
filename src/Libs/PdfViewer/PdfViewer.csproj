@@ -36,7 +36,8 @@
     <Resource Include="Assets\Navigation\split-vertical.png" />
     <Resource Include="Assets\Navigation\unsplit.png" />
     <Resource Include="Assets\Navigation\zoom.png" />
-    <Resource Include="Assets\Cursors\zoom.cur" />
+    <Resource Include="Assets\Cursors\zoom-in.cur" />
+    <Resource Include="Assets\Cursors\zoom-out.cur" />
     <None Remove="Assets\Navigation\*.png" />
     <Resource Include="Assets\Markup\arrow.png" />
     <Resource Include="Assets\Markup\callout.png" />

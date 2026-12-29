@@ -25,10 +25,10 @@ public sealed class CursorTests
                 Assert.Same(Cursors.Arrow, SurfacePointerTool.Declared);
                 Assert.Same(Cursors.Hand, HandTool.Cursor);
                 Assert.Same(Cursors.IBeam, TextSelectTool.Cursor);
-                Assert.NotSame(Cursors.Cross, ZoomTool.Cursor);
-                Assert.NotSame(Cursors.Arrow, ZoomTool.Cursor);
-                Assert.NotSame(Cursors.Hand, ZoomTool.Cursor);
-                Assert.NotSame(Cursors.IBeam, ZoomTool.Cursor);
+                Assert.NotSame(Cursors.Cross, ZoomTool.Matching(ModifierKeys.None));
+                Assert.NotSame(Cursors.Arrow, ZoomTool.Matching(ModifierKeys.None));
+                Assert.NotSame(Cursors.Hand, ZoomTool.Matching(ModifierKeys.None));
+                Assert.NotSame(Cursors.IBeam, ZoomTool.Matching(ModifierKeys.None));
                 Assert.Same(Cursors.Cross, new RectangleTool(layer, preview, Defaults(storePath, SurfaceToolKind.Rectangle)).Cursor);
                 Assert.Same(Cursors.Cross, new LineTool(layer, preview, Defaults(storePath, SurfaceToolKind.Line)).Cursor);
                 Assert.Same(Cursors.Cross, new ArrowTool(layer, preview, Defaults(storePath, SurfaceToolKind.Arrow)).Cursor);
@@ -89,7 +89,7 @@ public sealed class CursorTests
                 view.SetTextSelect(false);
 
                 view.SetZoomTool(true);
-                Assert.Same(ZoomTool.Cursor, view.Cursor);
+                Assert.Same(ZoomTool.Matching(ModifierKeys.None), view.Cursor);
                 Assert.NotSame(Cursors.Cross, view.Cursor);
                 view.SetZoomTool(false);
                 Assert.Same(Cursors.Cross, view.Cursor);

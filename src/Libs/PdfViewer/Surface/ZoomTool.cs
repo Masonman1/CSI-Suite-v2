@@ -5,15 +5,28 @@ namespace PdfViewer;
 
 internal static class ZoomTool
 {
-    private const string Resource = "pack://application:,,,/PdfViewer;component/Assets/Cursors/zoom.cur";
+    private const string ZoomInResource = "pack://application:,,,/PdfViewer;component/Assets/Cursors/zoom-in.cur";
+    private const string ZoomOutResource = "pack://application:,,,/PdfViewer;component/Assets/Cursors/zoom-out.cur";
 
-    internal static Cursor Cursor { get; } = Load();
+    private static readonly Cursor ZoomInCursor = Load(ZoomInResource);
+    private static readonly Cursor ZoomOutCursor = Load(ZoomOutResource);
 
-    private static Cursor Load()
+    internal static Cursor Matching(ModifierKeys modifiers)
     {
-        var resource = Application.GetResourceStream(new Uri(Resource, UriKind.Absolute))
+        return ZoomOut(modifiers) ? ZoomOutCursor : ZoomInCursor;
+    }
+
+    internal static bool ZoomOut(ModifierKeys modifiers)
+    {
+        return (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift
+            || (modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+    }
+
+    private static Cursor Load(string resource)
+    {
+        var pack = Application.GetResourceStream(new Uri(resource, UriKind.Absolute))
             ?? throw new InvalidOperationException("The zoom cursor resource is missing.");
-        using var stream = resource.Stream;
+        using var stream = pack.Stream;
         return new Cursor(stream);
     }
 }

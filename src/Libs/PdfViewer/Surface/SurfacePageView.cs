@@ -43,6 +43,8 @@ public sealed class SurfacePageView : FrameworkElement
     private bool _select;
     private bool _textSelect;
     private bool _zoomTool;
+    private ModifierKeys _zoomModifiers;
+    private Window? _zoomKeys;
     private bool _draggingText;
     private bool _zoomDragging;
     private bool _suppressDraw;
@@ -60,7 +62,9 @@ public sealed class SurfacePageView : FrameworkElement
 
     public SurfacePageView()
     {
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        LostKeyboardFocus += OnZoomFocusLost;
         _children = new VisualCollection(this);
         _root.Children.Add(_content);
         _root.Children.Add(_highlight);
@@ -201,9 +205,14 @@ public sealed class SurfacePageView : FrameworkElement
     internal void SetZoomTool(bool zoom)
     {
         _zoomTool = zoom;
-        if (!zoom)
+        if (zoom)
+        {
+            _zoomModifiers = Keyboard.Modifiers;
+        }
+        else
         {
             ClearBand();
+            ClearZoomModifiers();
         }
 
         UpdateCursor();
@@ -364,10 +373,103 @@ public sealed class SurfacePageView : FrameworkElement
         return base.HitTestCore(hitTestParameters);
     }
 
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Unloaded -= OnUnloaded;
+        Unloaded += OnUnloaded;
+        AttachZoomKeys();
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Unloaded -= OnUnloaded;
+        DetachZoomKeys();
+        ClearZoomModifiers();
         DetachPage();
+    }
+
+    private void AttachZoomKeys()
+    {
+        DetachZoomKeys();
+        _zoomKeys = Window.GetWindow(this);
+        if (_zoomKeys is null)
+        {
+            return;
+        }
+
+        _zoomKeys.PreviewKeyDown += OnZoomModifierKey;
+        _zoomKeys.PreviewKeyUp += OnZoomModifierKey;
+        _zoomKeys.Deactivated += OnZoomWindowDeactivated;
+    }
+
+    private void DetachZoomKeys()
+    {
+        if (_zoomKeys is null)
+        {
+            return;
+        }
+
+        _zoomKeys.PreviewKeyDown -= OnZoomModifierKey;
+        _zoomKeys.PreviewKeyUp -= OnZoomModifierKey;
+        _zoomKeys.Deactivated -= OnZoomWindowDeactivated;
+        _zoomKeys = null;
+    }
+
+    private void OnZoomModifierKey(object sender, KeyEventArgs e)
+    {
+        if (!_zoomTool)
+        {
+            return;
+        }
+
+        ModifierKeys flag;
+        if (e.Key is Key.LeftShift or Key.RightShift)
+        {
+            flag = ModifierKeys.Shift;
+        }
+        else if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            flag = ModifierKeys.Control;
+        }
+        else
+        {
+            return;
+        }
+
+        if (e.RoutedEvent == Keyboard.PreviewKeyDownEvent)
+        {
+            _zoomModifiers |= flag;
+        }
+        else
+        {
+            _zoomModifiers &= ~flag;
+        }
+
+        UpdateCursor();
+    }
+
+    private void OnZoomFocusLost(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        DropZoomModifiers();
+    }
+
+    private void OnZoomWindowDeactivated(object? sender, EventArgs e)
+    {
+        DropZoomModifiers();
+    }
+
+    private void DropZoomModifiers()
+    {
+        ClearZoomModifiers();
+        if (_zoomTool)
+        {
+            UpdateCursor();
+        }
+    }
+
+    private void ClearZoomModifiers()
+    {
+        _zoomModifiers = ModifierKeys.None;
     }
 
     private void DetachPage()
@@ -722,6 +824,12 @@ public sealed class SurfacePageView : FrameworkElement
         _zoomDragging = false;
         ClearBand();
         ReleaseCapture();
+        if (band.Width <= 0 || band.Height <= 0)
+        {
+            ZoomAt(_zoomOrigin, ZoomTool.ZoomOut(_zoomModifiers) ? 1d / WheelFactor : WheelFactor);
+            return;
+        }
+
         ZoomTo(band);
     }
 
@@ -1000,7 +1108,7 @@ public sealed class SurfacePageView : FrameworkElement
 
         if (_zoomTool)
         {
-            Cursor = ZoomTool.Cursor;
+            Cursor = ZoomTool.Matching(_zoomModifiers);
             return;
         }
 

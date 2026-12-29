@@ -49,7 +49,7 @@ public sealed class CursorHostTests
 
                     Click(window, "ZoomToolButton");
                     WaitForActive(window, "ZoomToolButton");
-                    Assert.Same(ZoomTool.Cursor, view.Cursor);
+                    Assert.Same(ZoomTool.Matching(ModifierKeys.None), view.Cursor);
                     Assert.NotSame(Cursors.Cross, view.Cursor);
 
                     Click(window, "RectangleButton");
