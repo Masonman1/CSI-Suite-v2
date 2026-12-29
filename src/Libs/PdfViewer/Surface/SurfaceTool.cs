@@ -137,7 +137,7 @@ internal abstract class SurfaceTool : ISurfaceTool
         _awaitingEnd = false;
     }
 
-    private static bool Dragged(Point press, Point point)
+    internal static bool Dragged(Point press, Point point)
     {
         var threshold = Math.Max(
             SystemParameters.MinimumHorizontalDragDistance,

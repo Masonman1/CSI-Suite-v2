@@ -6,6 +6,7 @@ internal enum SurfaceToolKind
     Line,
     Arrow,
     Cloud,
+    Crop,
     Highlight,
     StrikeThrough,
     TextBox,

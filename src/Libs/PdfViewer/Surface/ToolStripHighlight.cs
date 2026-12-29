@@ -17,6 +17,7 @@ internal sealed class ToolStripHighlight
     private readonly Button _line;
     private readonly Button _arrow;
     private readonly Button _cloud;
+    private readonly Button _crop;
     private readonly Button _stampButton;
     private readonly Button _pan;
     private readonly Button _select;
@@ -35,6 +36,7 @@ internal sealed class ToolStripHighlight
         Button line,
         Button arrow,
         Button cloud,
+        Button crop,
         Button stampButton,
         Button pan,
         Button select,
@@ -52,6 +54,7 @@ internal sealed class ToolStripHighlight
         ArgumentNullException.ThrowIfNull(line);
         ArgumentNullException.ThrowIfNull(arrow);
         ArgumentNullException.ThrowIfNull(cloud);
+        ArgumentNullException.ThrowIfNull(crop);
         ArgumentNullException.ThrowIfNull(stampButton);
         ArgumentNullException.ThrowIfNull(pan);
         ArgumentNullException.ThrowIfNull(select);
@@ -68,6 +71,7 @@ internal sealed class ToolStripHighlight
         _line = line;
         _arrow = arrow;
         _cloud = cloud;
+        _crop = crop;
         _stampButton = stampButton;
         _pan = pan;
         _select = select;
@@ -109,6 +113,7 @@ internal sealed class ToolStripHighlight
         MarkButton(_line, SurfaceToolKind.Line, kind, idle);
         MarkButton(_arrow, SurfaceToolKind.Arrow, kind, idle);
         MarkButton(_cloud, SurfaceToolKind.Cloud, kind, idle);
+        MarkButton(_crop, SurfaceToolKind.Crop, kind, idle);
         MarkButton(_stampButton, SurfaceToolKind.Stamp, kind, idle);
         MarkActive(_pan, hand);
         MarkActive(_select, select);

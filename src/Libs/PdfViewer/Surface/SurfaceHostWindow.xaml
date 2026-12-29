@@ -164,6 +164,7 @@
                     <MenuItem Header="Line" Click="OnLine" />
                     <MenuItem Header="Arrow" Click="OnArrow" />
                     <MenuItem Header="Cloud" Click="OnCloud" />
+                    <MenuItem Header="Crop" Click="OnCrop" />
                     <MenuItem Header="Stamp" Click="OnStamp" />
                 </MenuItem>
             </Menu>
@@ -304,6 +305,27 @@
                                 BorderThickness="{StaticResource App.MarkupLabelBorder}"
                                 Padding="{StaticResource App.MarkupLabelPadding}">
                             <TextBlock Text="Cloud"
+                                       FontSize="{StaticResource App.MarkupLabelFontSize}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="CropButton"
+                        Style="{StaticResource MarkupButton}"
+                        Click="OnCrop">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupIconBorder}">
+                            <Image Style="{StaticResource MarkupIcon}">
+                                <Image.Source>
+                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Markup/crop.png" />
+                                </Image.Source>
+                            </Image>
+                        </Border>
+                        <Border BorderBrush="{StaticResource App.Border}"
+                                BorderThickness="{StaticResource App.MarkupLabelBorder}"
+                                Padding="{StaticResource App.MarkupLabelPadding}">
+                            <TextBlock Text="Crop"
                                        FontSize="{StaticResource App.MarkupLabelFontSize}"
                                        HorizontalAlignment="Center" />
                         </Border>

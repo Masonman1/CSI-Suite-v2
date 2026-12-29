@@ -64,13 +64,30 @@ internal sealed class DocumentOpenSave
 
     public async Task SaveAsync()
     {
-        if (_layout.FocusSession is not DocumentSession session || string.IsNullOrWhiteSpace(session.Path))
+        if (_layout.FocusSession is not DocumentSession session)
         {
             return;
         }
 
         try
         {
+            if (string.IsNullOrWhiteSpace(session.Path))
+            {
+                var dialog = new SaveFileDialog
+                {
+                    Title = "Save As",
+                    Filter = PdfFilter,
+                    AddExtension = true,
+                    DefaultExt = ".pdf"
+                };
+                if (dialog.ShowDialog(_window) != true)
+                {
+                    return;
+                }
+
+                session.AssignPath(dialog.FileName);
+            }
+
             await session.SaveAsync();
             _report(string.Empty);
         }
@@ -104,8 +121,26 @@ internal sealed class DocumentOpenSave
         }
     }
 
-    public async Task OpenDocumentAsync(string path)
+    public Task OpenDocumentAsync(string path)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return OpenSessionAsync(session => session.LoadAsync(path));
+    }
+
+    public Task OpenCropAsync(DocumentSession session, int page, IReadOnlyList<Point> crop)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(crop);
+        return OpenSessionAsync(opened =>
+        {
+            var rewritten = PdfCropRewrite.Rewrite(session.RequirePdf(), page, crop);
+            return opened.LoadBytesAsync(rewritten);
+        });
+    }
+
+    public async Task OpenSessionAsync(Func<DocumentSession, Task> load)
+    {
+        ArgumentNullException.ThrowIfNull(load);
         if (_tools.Active is null && !await _tools.SwitchAsync(_tools.Kind, _persisting()))
         {
             return;
@@ -116,7 +151,7 @@ internal sealed class DocumentOpenSave
         DocumentSession? opened = null;
         try
         {
-            await session.LoadAsync(path);
+            await load(session);
             if (session.PageCount < FirstPage)
             {
                 _report("The document has no pages.");
@@ -151,6 +186,10 @@ internal sealed class DocumentOpenSave
             _report(ex.Message);
         }
         catch (InvalidOperationException ex)
+        {
+            _report(ex.Message);
+        }
+        catch (ArgumentException ex)
         {
             _report(ex.Message);
         }

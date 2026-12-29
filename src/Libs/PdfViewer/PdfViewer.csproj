@@ -41,6 +41,7 @@
     <Resource Include="Assets\Markup\arrow.png" />
     <Resource Include="Assets\Markup\callout.png" />
     <Resource Include="Assets\Markup\cloud.png" />
+    <Resource Include="Assets\Markup\crop.png" />
     <Resource Include="Assets\Markup\highlight.png" />
     <Resource Include="Assets\Markup\line.png" />
     <Resource Include="Assets\Markup\rectangle.png" />

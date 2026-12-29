@@ -38,6 +38,20 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public string? Path => _path;
 
+    internal byte[] RequirePdf()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+    }
+
+    internal void AssignPath(string path)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        _path = path;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title)));
+    }
+
     public string Title
     {
         get
@@ -150,7 +164,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     public async Task<IReadOnlyList<PageFragment>> FragmentsAsync(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_path is null || page < 1 || page > _pageCount)
+        if (_pdf is null || page < 1 || page > _pageCount)
         {
             return [];
         }
@@ -278,6 +292,18 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        await LoadCoreAsync(File.ReadAllBytes(path), path).ConfigureAwait(true);
+    }
+
+    public async Task LoadBytesAsync(byte[] pdf)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(pdf);
+        await LoadCoreAsync(pdf, path: null).ConfigureAwait(true);
+    }
+
+    private async Task LoadCoreAsync(byte[] pdf, string? path)
+    {
         _thumbnails.Cancel();
         CancelRenders();
         _pages.Clear();
@@ -296,7 +322,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         var opened = await OnSta(() =>
         {
-            var pdf = File.ReadAllBytes(path);
             _vector.Open(pdf);
             var count = _vector.Document.PageCount;
             var bookmarks = PdfOutline.Read(_vector.Document);

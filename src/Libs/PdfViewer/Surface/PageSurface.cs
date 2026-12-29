@@ -276,7 +276,7 @@ internal sealed class PageSurface
             return false;
         }
 
-        if (_tool is CloudTool && Pending)
+        if ((_tool is CloudTool || _tool is CropTool) && Pending)
         {
             return false;
         }

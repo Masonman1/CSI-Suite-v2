@@ -130,6 +130,7 @@ public partial class SurfaceHostWindow : Window
             LineButton,
             ArrowButton,
             CloudButton,
+            CropButton,
             StampButton,
             PanButton,
             NavSelectButton,
@@ -147,7 +148,8 @@ public partial class SurfaceHostWindow : Window
             _tools,
             _layout,
             () => _stamp,
-            Report);
+            Report,
+            CompleteCrop);
         _tools.Subscribe();
         _attacher.Subscribe();
         _highlight.Subscribe();
@@ -580,6 +582,23 @@ public partial class SurfaceHostWindow : Window
     private void OnCloud(object sender, RoutedEventArgs e)
     {
         SwitchTool(SurfaceToolKind.Cloud);
+    }
+
+    private void OnCrop(object sender, RoutedEventArgs e)
+    {
+        SwitchTool(SurfaceToolKind.Crop);
+    }
+
+    internal void CompleteCrop(int page, PageSurface surface, IReadOnlyList<Point> crop)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+        ArgumentNullException.ThrowIfNull(crop);
+        if (_layout.SessionOf(surface) is not DocumentSession session)
+        {
+            return;
+        }
+
+        DiscardedTaskFault.Observe(_openSave.OpenCropAsync(session, page, crop), Dispatcher, Report);
     }
 
     private void OnTextBox(object sender, RoutedEventArgs e)

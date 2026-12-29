@@ -1,7 +1,7 @@
-Success: Add right-click ContextMenus for the commands that already have an owner.
-Files: src/Libs/PdfViewer.Tests/BookmarkContextMenuTests.cs, src/Libs/PdfViewer.Tests/GestureContextMenuTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/Surface/CloudTool.cs, src/Libs/PdfViewer/Surface/GestureContextMenu.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/NavigationContextMenu.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Add a crop gesture on the surface that supports an axis-aligned rectangle or a closed polyline.
+Files: src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer/Assets/Markup/crop.png, src/Libs/PdfViewer/PdfCropRewrite.cs, src/Libs/PdfViewer/PdfViewer.csproj, src/Libs/PdfViewer/Surface/CropTool.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolKind.cs, src/Libs/PdfViewer/Surface/ToolAttacher.cs, src/Libs/PdfViewer/Surface/ToolStripHighlight.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- PagesPanel owns thumbnail Go to page; SurfaceHostWindow.CreateBookmark owns Go to bookmark; SurfacePageView owns canvas Cancel/Finish.
-- NavigationContextMenu builds the guarded Go to item; GestureContextMenu builds Cancel/Finish; owners attach and open the menus.
-- CloudTool is the only ISurfaceTool that overrides Finish(); CanFinish is true only for freeform cloud vertices.
+- CropTool owns rectangle-or-polyline crop input on PageSurface; Enter or double-click finishes, Esc cancels.
+- PdfCropRewrite is the only rewrite owner: intersecting PDFium objects are translated onto a new page with one content stream.
+- SurfaceHostWindow opens the rewritten PDF in a new unsaved tab through DocumentOpenSave; Save prompts Save As.

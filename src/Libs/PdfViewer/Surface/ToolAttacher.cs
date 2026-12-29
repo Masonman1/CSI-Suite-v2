@@ -11,6 +11,7 @@ internal sealed class ToolAttacher
     private readonly DocumentPaneLayout _layout;
     private readonly Func<StampSource?> _stamp;
     private readonly Action<string> _report;
+    private readonly Action<int, PageSurface, IReadOnlyList<System.Windows.Point>> _cropped;
     private readonly List<DocumentPane> _panes = [];
 
     public ToolAttacher(
@@ -18,18 +19,21 @@ internal sealed class ToolAttacher
         ToolSwitch tools,
         DocumentPaneLayout layout,
         Func<StampSource?> stamp,
-        Action<string> report)
+        Action<string> report,
+        Action<int, PageSurface, IReadOnlyList<System.Windows.Point>> cropped)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(stamp);
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(cropped);
         _dispatcher = dispatcher;
         _tools = tools;
         _layout = layout;
         _stamp = stamp;
         _report = report;
+        _cropped = cropped;
     }
 
     internal void Subscribe()
@@ -131,7 +135,8 @@ internal sealed class ToolAttacher
         return !_tools.Idle && (_tools.Kind == SurfaceToolKind.Line
             || _tools.Kind == SurfaceToolKind.Arrow
             || _tools.Kind == SurfaceToolKind.Rectangle
-            || _tools.Kind == SurfaceToolKind.Cloud);
+            || _tools.Kind == SurfaceToolKind.Cloud
+            || _tools.Kind == SurfaceToolKind.Crop);
     }
 
     private void AttachShown(int page, PageSurface surface)
@@ -148,7 +153,7 @@ internal sealed class ToolAttacher
             return;
         }
 
-        surface.Attach(CreateTool(surface, defaults, []));
+        surface.Attach(CreateTool(page, surface, defaults, []));
     }
 
     private async Task AttachBandAsync(DocumentSession session, int page, PageSurface surface, SurfaceToolDefaults defaults)
@@ -161,12 +166,12 @@ internal sealed class ToolAttacher
                 return;
             }
 
-            surface.Attach(CreateTool(surface, defaults, fragments));
+            surface.Attach(CreateTool(page, surface, defaults, fragments));
             _layout.SetFragments(session, page, fragments);
         }).Task.ConfigureAwait(true);
     }
 
-    private ISurfaceTool CreateTool(PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
+    private ISurfaceTool CreateTool(int page, PageSurface surface, SurfaceToolDefaults defaults, IReadOnlyList<PageFragment> fragments)
     {
         var layer = surface.Layer;
         var overlay = surface.Overlay;
@@ -193,6 +198,11 @@ internal sealed class ToolAttacher
         if (defaults.Kind == SurfaceToolKind.Cloud)
         {
             return new CloudTool(layer, overlay, defaults);
+        }
+
+        if (defaults.Kind == SurfaceToolKind.Crop)
+        {
+            return new CropTool(overlay, vertices => _cropped(page, surface, vertices));
         }
 
         if (defaults.Kind == SurfaceToolKind.TextBox)
