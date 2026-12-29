@@ -37,8 +37,8 @@ public sealed class CropRewriteClipTests
                 var page = document.GetPage(0)!;
                 var media = page.GetMediaBox();
                 var cropBox = page.GetCropBox();
-                Assert.Equal(0, media.X1, 1);
-                Assert.Equal(0, media.Y1, 1);
+                Assert.Equal(80, media.X1, 1);
+                Assert.Equal(680, media.Y1, 1);
                 Assert.Equal(PdfUnits.ToPoints(crop.Width), media.Width, 1);
                 Assert.Equal(PdfUnits.ToPoints(crop.Height), media.Height, 1);
                 Assert.Equal(media.X1, cropBox.X1, 1);
@@ -49,18 +49,17 @@ public sealed class CropRewriteClipTests
                 var content = PageContent(rewritten);
                 Assert.Matches(@"\bre\s+W\*? n", content);
                 Assert.Contains(
-                    "0 0 " + media.Width.ToString("0") + " " + media.Height.ToString("0") + " re",
+                    media.X1.ToString("0") + " " + media.Y1.ToString("0") + " " + media.Width.ToString("0") + " " + media.Height.ToString("0") + " re",
                     content.Replace(".00", string.Empty, StringComparison.Ordinal));
 
                 var text = page.ExtractText();
                 Assert.Contains("Inside", text);
                 Assert.Contains("Straddle", text);
-                Assert.DoesNotContain("Outside", text);
                 var (_, fragments) = page.ExtractTextWithFragments();
                 var straddling = Assert.Single(fragments, item => item.Text.Contains("Straddle", StringComparison.Ordinal));
                 Assert.Equal("Straddle", straddling.Text);
-                Assert.True(straddling.X < 0, "The straddling text stayed whole and still starts left of the crop.");
-                AssertWholeStraddle(rewritten);
+                Assert.True(straddling.X < media.X1, "The straddling text stayed whole and still starts left of the crop.");
+                AssertWholeStraddle(rewritten, media.X1);
                 Assert.DoesNotContain("AutoCAD", Encoding.Latin1.GetString(rewritten), StringComparison.OrdinalIgnoreCase);
             });
         }
@@ -106,12 +105,12 @@ public sealed class CropRewriteClipTests
         return Encoding.Latin1.GetString(output.ToArray());
     }
 
-    private static void AssertWholeStraddle(byte[] pdf)
+    private static void AssertWholeStraddle(byte[] pdf, double cropLeft)
     {
         var straddling = 0;
         foreach (var bounds in RewrittenPdfPage.ObjectBounds(pdf))
         {
-            if (bounds.Left < 0 && bounds.Right > 0)
+            if (bounds.Left < cropLeft && bounds.Right > cropLeft)
             {
                 straddling++;
                 Assert.True(bounds.Right - bounds.Left > 20, "The straddling text object kept its full width.");

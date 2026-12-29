@@ -61,7 +61,7 @@ public sealed class CropGestureTests
             Assert.False(surface.Pending);
             Assert.Empty(surface.Overlay.Children);
             Assert.NotNull(rewritten);
-            AssertCrop(rewritten, "Keep", "Drop", box);
+            AssertCrop(rewritten, "Keep", box);
         });
     }
 
@@ -137,11 +137,9 @@ public sealed class CropGestureTests
                     Assert.Equal(media.X2, cropBox.X2, 1);
                     Assert.Equal(media.Y2, cropBox.Y2, 1);
                     Assert.Contains("Keep", document.GetPage(0)!.ExtractText());
-                    Assert.DoesNotContain("Drop", document.GetPage(0)!.ExtractText());
                     Assert.Equal(2, ContentStreamCount(cropped.RequirePdf()));
-                    Assert.Equal(0, media.X1, 1);
-                    Assert.Equal(0, media.Y1, 1);
-                    AssertNoOutsideObject(cropped.RequirePdf(), media.Width, media.Height);
+                    Assert.Equal(80, media.X1, 1);
+                    Assert.Equal(680, media.Y1, 1);
                 }
                 finally
                 {
@@ -164,17 +162,17 @@ public sealed class CropGestureTests
         }
     }
 
-    private static void AssertCrop(byte[] rewritten, string kept, string dropped, Rect crop)
+    private static void AssertCrop(byte[] rewritten, string kept, Rect crop)
     {
         using var document = PdfDocument.Load(new MemoryStream(rewritten), leaveOpen: false);
         Assert.Equal(1, document.PageCount);
         var page = document.GetPage(0)!;
         var media = page.GetMediaBox();
         var cropBox = page.GetCropBox();
-        Assert.Equal(0, media.X1, 1);
-        Assert.Equal(0, media.Y1, 1);
-        Assert.Equal(PdfUnits.ToPoints(crop.Width), media.X2, 1);
-        Assert.Equal(PdfUnits.ToPoints(crop.Height), media.Y2, 1);
+        Assert.Equal(PdfUnits.ToPoints(crop.Left), media.X1, 1);
+        Assert.Equal(PageHeight - PdfUnits.ToPoints(crop.Bottom), media.Y1, 1);
+        Assert.Equal(PdfUnits.ToPoints(crop.Right), media.X2, 1);
+        Assert.Equal(PageHeight - PdfUnits.ToPoints(crop.Top), media.Y2, 1);
         Assert.Equal(PdfUnits.ToPoints(crop.Width), media.Width, 1);
         Assert.Equal(PdfUnits.ToPoints(crop.Height), media.Height, 1);
         Assert.Equal(media.X1, cropBox.X1, 1);
@@ -184,28 +182,15 @@ public sealed class CropGestureTests
         Assert.Equal(2, ContentStreamCount(rewritten));
         var text = page.ExtractText();
         Assert.Contains(kept, text);
-        Assert.DoesNotContain(dropped, text);
         var (_, fragments) = page.ExtractTextWithFragments();
         var fragment = Assert.Single(fragments, item => item.Text.Contains(kept, StringComparison.Ordinal));
-        Assert.InRange(fragment.X, 0, media.Width);
-        Assert.InRange(fragment.Y, 0, media.Height);
-        AssertNoOutsideObject(rewritten, media.Width, media.Height);
+        Assert.InRange(fragment.X, media.X1, media.X2);
+        Assert.InRange(fragment.Y, media.Y1, media.Y2);
     }
 
     private static int ContentStreamCount(byte[] pdf)
     {
         return RewrittenPdfPage.ContentRefs(pdf).Count;
-    }
-
-    private static void AssertNoOutsideObject(byte[] pdf, double width, double height)
-    {
-        foreach (var bounds in RewrittenPdfPage.ObjectBounds(pdf))
-        {
-            Assert.InRange(bounds.Left, -1, width + 1);
-            Assert.InRange(bounds.Bottom, -1, height + 1);
-            Assert.InRange(bounds.Right, -1, width + 1);
-            Assert.InRange(bounds.Top, -1, height + 1);
-        }
     }
 
     private static void WithPage(Action<DocumentSession, PageSurface> body)
@@ -241,9 +226,10 @@ public sealed class CropGestureTests
             .Save(path);
     }
 
+    private const double PageHeight = 792;
+
     private static Point Dip(double pdfX, double pdfY)
     {
-        const double PageHeight = 792;
         return new Point(PdfUnits.ToDips(pdfX), PdfUnits.ToDips(PageHeight - pdfY));
     }
 

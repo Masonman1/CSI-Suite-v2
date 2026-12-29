@@ -1,7 +1,7 @@
-Success: Restore the non-blocking page show and zoom path.
-Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Zoom was already transform-only, so it was not changed; the real show defect was an unsized unrendered surface drawing nothing until Apply (introduced in 5de6668) and was fixed with a known-size placeholder fill; per the packet, no tests were added; the pre-existing ContinuousViewTests ShowOneFullPage failure is unrelated.
+Success: Restore crop rewrite to boxes plus one clip.
+Files: src/Libs/PdfViewer/PdfCropRewrite.cs, src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer.Tests/CropRewriteClipTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: AGENTS.md and ARCHITECTURE.md have no crop-rewrite paragraph, so the packet was treated as the design; the imported page is resized with MediaBox/CropBox instead of an FPDFPageNew page, because a blank new page would need the removed object move; the cropped page keeps the original user-space origin (for example 80,680) rather than 0,0; /Rotate is not handled, same as before; crop tests changed only where they asserted the walk.
 Notes for next session:
-- DocumentSession.RaceAsync remains the only vector/bitmap chooser; PageSurface.Apply remains the upgrade point after the race.
-- PageSurface.UseSize lets DrawPageContent paint the existing page fill before Apply when the session already knows the page size.
-- DocumentSession.EnsureSizeAsync measures one missing page on the existing STA scheduler; Present shows first, then redraws the fill if that measure was needed.
+- PdfCropRewrite remains the only rewrite owner: import the page, set MediaBox and CropBox to the crop rectangle, insert one clip, generate content once.
+- The crop rectangle stays in PDF user space; objects are not walked, removed, or translated.
+- CropGestureTests and CropRewriteClipTests no longer assert object removal or a 0,0 origin.

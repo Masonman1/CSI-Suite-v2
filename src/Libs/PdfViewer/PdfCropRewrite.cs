@@ -37,39 +37,23 @@ internal static class PdfCropRewrite
             }
 
             var imported = fpdfview.FPDF_LoadPage(destination, 0) ?? throw new InvalidOperationException("PDFium could not open the cropped page.");
-            FpdfPageT? rewritten = null;
             try
             {
-                KeepIntersecting(imported, bounds);
-                Translate(imported, -bounds.X, -bounds.Y);
-                rewritten = fpdf_edit.FPDFPageNew(destination, 1, bounds.Width, bounds.Height)
-                    ?? throw new InvalidOperationException("PDFium could not create the cropped page.");
-                MoveObjects(imported, rewritten);
-                fpdf_transformpage.FPDFPageSetMediaBox(rewritten, 0, 0, (float)bounds.Width, (float)bounds.Height);
-                fpdf_transformpage.FPDFPageSetCropBox(rewritten, 0, 0, (float)bounds.Width, (float)bounds.Height);
+                var left = (float)bounds.X;
+                var bottom = (float)bounds.Y;
+                var right = (float)(bounds.X + bounds.Width);
+                var top = (float)(bounds.Y + bounds.Height);
+                fpdf_transformpage.FPDFPageSetMediaBox(imported, left, bottom, right, top);
+                fpdf_transformpage.FPDFPageSetCropBox(imported, left, bottom, right, top);
+                Clip(imported, left, bottom, right, top);
+                if (fpdf_edit.FPDFPageGenerateContent(imported) == 0)
+                {
+                    throw new InvalidOperationException("PDFium could not write the cropped content.");
+                }
             }
             finally
             {
                 fpdfview.FPDF_ClosePage(imported);
-            }
-
-            fpdf_edit.FPDFPageDelete(destination, 0);
-            try
-            {
-                if (fpdf_edit.FPDFPageGenerateContent(rewritten) == 0)
-                {
-                    throw new InvalidOperationException("PDFium could not write the cropped content.");
-                }
-
-                Clip(rewritten, bounds);
-                if (fpdf_edit.FPDFPageGenerateContent(rewritten) == 0)
-                {
-                    throw new InvalidOperationException("PDFium could not write the cropped content.");
-                }
-            }
-            finally
-            {
-                fpdfview.FPDF_ClosePage(rewritten);
             }
 
             return PdfFileWriter.SaveCopy(destination, "PDFium could not save the cropped page.");
@@ -92,88 +76,9 @@ internal static class PdfCropRewrite
         return new Rect(new Point(left, bottom), new Point(right, top));
     }
 
-    private static void KeepIntersecting(FpdfPageT page, Rect bounds)
+    private static void Clip(FpdfPageT page, float left, float bottom, float right, float top)
     {
-        for (var index = fpdf_edit.FPDFPageCountObjects(page) - 1; index >= 0; index--)
-        {
-            var item = fpdf_edit.FPDFPageGetObject(page, index);
-            if (item is null)
-            {
-                continue;
-            }
-
-            if (Intersects(item, bounds))
-            {
-                continue;
-            }
-
-            if (fpdf_edit.FPDFPageRemoveObject(page, item) != 0)
-            {
-                fpdf_edit.FPDFPageObjDestroy(item);
-            }
-        }
-    }
-
-    private static void MoveObjects(FpdfPageT source, FpdfPageT destination)
-    {
-        var moving = new List<FpdfPageobjectT>();
-        var count = fpdf_edit.FPDFPageCountObjects(source);
-        for (var index = 0; index < count; index++)
-        {
-            var item = fpdf_edit.FPDFPageGetObject(source, index);
-            if (item is not null)
-            {
-                moving.Add(item);
-            }
-        }
-
-        foreach (var item in moving)
-        {
-            if (fpdf_edit.FPDFPageRemoveObject(source, item) == 0)
-            {
-                throw new InvalidOperationException("PDFium could not move cropped content.");
-            }
-
-            if (fpdf_edit.FPDFPageInsertObject(destination, item) == 0)
-            {
-                throw new InvalidOperationException("PDFium could not place cropped content.");
-            }
-        }
-    }
-
-    private static bool Intersects(FpdfPageobjectT item, Rect bounds)
-    {
-        float left = 0;
-        float bottom = 0;
-        float right = 0;
-        float top = 0;
-        if (fpdf_edit.FPDFPageObjGetBounds(item, ref left, ref bottom, ref right, ref top) == 0)
-        {
-            return true;
-        }
-
-        var box = new Rect(new Point(left, bottom), new Point(right, top));
-        return box.IntersectsWith(bounds);
-    }
-
-    private static void Translate(FpdfPageT page, double dx, double dy)
-    {
-        var count = fpdf_edit.FPDFPageCountObjects(page);
-        for (var index = 0; index < count; index++)
-        {
-            var item = fpdf_edit.FPDFPageGetObject(page, index);
-            if (item is null)
-            {
-                continue;
-            }
-
-            fpdf_edit.FPDFPageObjTransform(item, 1, 0, 0, 1, dx, dy);
-        }
-    }
-
-    private static void Clip(FpdfPageT page, Rect bounds)
-    {
-        var clip = fpdf_transformpage.FPDF_CreateClipPath(0, 0, (float)bounds.Width, (float)bounds.Height);
+        var clip = fpdf_transformpage.FPDF_CreateClipPath(left, bottom, right, top);
         try
         {
             fpdf_transformpage.FPDFPageInsertClipPath(page, clip);
