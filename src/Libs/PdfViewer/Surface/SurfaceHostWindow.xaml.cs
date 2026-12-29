@@ -91,6 +91,7 @@ public partial class SurfaceHostWindow : Window
         _tools = new ToolSwitch(_persistence, Report, _layout);
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
+        _layout.SplitChanged += OnLayoutSplitChanged;
         _layout.PaneOpened += WatchPane;
         _layout.PaneClosed += UnwatchPane;
         _properties = new SurfacePropertyBar(
@@ -110,12 +111,12 @@ public partial class SurfaceHostWindow : Window
             _tools,
             _layout);
         _state = new ChromeState(
-            OneFullPageButton,
+            SinglePageButton,
             ScrollingPagesButton,
             FitWidth,
             SplitVerticalButton,
             SplitHorizontalButton,
-            UnsplitButton,
+            OneFullPageButton,
             SelectTextButton,
             ZoomToolButton,
             FirstPageButton,
@@ -146,10 +147,11 @@ public partial class SurfaceHostWindow : Window
         _modes = new ModeButtonHighlight(
             this,
             _layout,
-            OneFullPageButton,
+            SinglePageButton,
             ScrollingPagesButton,
             SplitVerticalButton,
-            SplitHorizontalButton);
+            SplitHorizontalButton,
+            OneFullPageButton);
         _attacher = new ToolAttacher(
             Dispatcher,
             _tools,
@@ -346,18 +348,9 @@ public partial class SurfaceHostWindow : Window
         _layout.FitWidth();
     }
 
-    private void OnUnsplit(object sender, RoutedEventArgs e)
+    private void OnSinglePage(object sender, RoutedEventArgs e)
     {
-        var split = _layout.IsSplit;
-        _layout.CloseSplit();
-
-        if (split)
-        {
-            BindSession();
-            FillNavigation();
-            SyncFocusedChrome();
-        }
-
+        _layout.ShowSinglePage();
         _layout.FocusPage();
     }
 
@@ -378,7 +371,8 @@ public partial class SurfaceHostWindow : Window
 
     private void OnScrollingPages(object sender, RoutedEventArgs e)
     {
-        _layout.ToggleScrollingPages();
+        _layout.ShowContinuous();
+        _layout.FocusPage();
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)
@@ -534,6 +528,13 @@ public partial class SurfaceHostWindow : Window
             FillNavigation();
         }
 
+        SyncFocusedChrome();
+    }
+
+    private void OnLayoutSplitChanged(object? sender, EventArgs e)
+    {
+        BindSession();
+        FillNavigation();
         SyncFocusedChrome();
         if (_session is null)
         {
@@ -1068,6 +1069,7 @@ public partial class SurfaceHostWindow : Window
         _layout.PaneClosed -= UnwatchPane;
         _layout.SessionChanged -= OnPaneSessionChanged;
         _layout.TabClosed -= OnTabClosed;
+        _layout.SplitChanged -= OnLayoutSplitChanged;
         foreach (var pane in _panes.ToArray())
         {
             UnwatchPane(pane);
@@ -1094,8 +1096,8 @@ public partial class SurfaceHostWindow : Window
             Report(ex.Message);
         }
 
+        _layout.ApplyMode(ChromeViewMode.SinglePage);
         _layout.Dispose();
-        _layout.CloseSplit();
         _layout.FinishRemaining();
         _documents.Dispose();
         _stampSta.Dispose();
@@ -1145,13 +1147,11 @@ public partial class SurfaceHostWindow : Window
 
     private void OpenSplit(bool vertical)
     {
-        if (!_layout.Split(vertical))
+        if (!_layout.ApplyMode(vertical ? ChromeViewMode.SplitVertical : ChromeViewMode.SplitHorizontal))
         {
             return;
         }
 
-        BindSession();
-        SyncFocusedChrome();
         _layout.FocusPage();
     }
 

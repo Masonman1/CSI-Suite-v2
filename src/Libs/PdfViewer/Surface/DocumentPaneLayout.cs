@@ -22,7 +22,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private DocumentPane? _focus;
     private Task _secondSave = Task.CompletedTask;
     private double _splitRatio;
-    private bool _splitVertical = true;
+    private ChromeViewMode _mode = ChromeViewMode.SinglePage;
     private bool _closingEmptySplit;
     private bool _opening;
     private bool _closingTab;
@@ -93,19 +93,67 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal int FocusNumber => _focus?.Number ?? 0;
 
-    internal bool IsContinuous => _focus?.View.Mode == DocumentViewMode.Continuous;
+    internal ChromeViewMode Mode => _mode;
+
+    internal bool IsContinuous => _mode == ChromeViewMode.Continuous;
 
     internal bool IsEditing => _focus?.IsEditing == true;
 
-    internal bool IsSplit => _second is not null;
+    internal bool IsSplit => _mode is ChromeViewMode.SplitHorizontal or ChromeViewMode.SplitVertical;
 
-    internal bool IsSplitVertical => IsSplit && _splitVertical;
-
-    internal bool IsFitted => _focus?.IsFitted == true;
+    internal bool IsSplitVertical => _mode == ChromeViewMode.SplitVertical;
 
     internal void SetSplitRatio(double ratio)
     {
         _splitRatio = ratio;
+    }
+
+    internal bool ApplyMode(ChromeViewMode mode)
+    {
+        if (_primary is null)
+        {
+            return false;
+        }
+
+        if (mode is ChromeViewMode.SplitHorizontal or ChromeViewMode.SplitVertical)
+        {
+            if (_focus?.Session is not DocumentSession)
+            {
+                return false;
+            }
+        }
+        else if (mode is ChromeViewMode.Continuous
+            && _focus?.Session is not DocumentSession
+            && _primary.Session is not DocumentSession)
+        {
+            return false;
+        }
+
+        if (mode is ChromeViewMode.SplitHorizontal or ChromeViewMode.SplitVertical)
+        {
+            if (!Split(mode == ChromeViewMode.SplitVertical))
+            {
+                return false;
+            }
+
+            _mode = mode;
+            ApplyPaneMode(_primary, DocumentViewMode.SinglePage);
+            SplitChanged?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+
+        if (_second is not null)
+        {
+            CloseSplit();
+        }
+
+        _mode = mode;
+        ApplyPaneMode(
+            _primary,
+            mode == ChromeViewMode.Continuous ? DocumentViewMode.Continuous : DocumentViewMode.SinglePage);
+        SplitChanged?.Invoke(this, EventArgs.Empty);
+        FocusChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     internal bool Split(bool vertical)
@@ -130,12 +178,11 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         LayoutSplit(vertical);
-        SplitChanged?.Invoke(this, EventArgs.Empty);
         FocusChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
-    internal void CloseSplit()
+    private void CloseSplit()
     {
         if (_second is null || _primary is null)
         {
@@ -161,7 +208,6 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
 
         FinishUndisplayed();
-        SplitChanged?.Invoke(this, EventArgs.Empty);
         FocusChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -272,14 +318,14 @@ internal sealed class DocumentPaneLayout : IDisposable
         _focus.ShowOneFullPage();
     }
 
-    internal void ToggleScrollingPages()
+    internal void ShowSinglePage()
     {
-        if (_focus?.Session is not DocumentSession)
-        {
-            return;
-        }
+        ApplyMode(ChromeViewMode.SinglePage);
+    }
 
-        _focus.ToggleMode();
+    internal void ShowContinuous()
+    {
+        ApplyMode(ChromeViewMode.Continuous);
     }
 
     internal bool TryPreviousView(out Position state)
@@ -317,7 +363,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     internal void RefreshContinuous()
     {
-        if (_focus?.Session is DocumentSession ordered && _focus.View.Mode == DocumentViewMode.Continuous)
+        if (_mode == ChromeViewMode.Continuous && _focus?.Session is DocumentSession ordered)
         {
             _focus.SetMode(ordered, DocumentViewMode.Continuous);
         }
@@ -542,6 +588,7 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void Wire(DocumentPane pane)
     {
+        pane.ReadPresentation = () => PresentationOf(pane);
         pane.SessionChanged += OnSessionChanged;
         pane.TabClosed += OnTabClosed;
         pane.PageChanged += OnPageChanged;
@@ -551,11 +598,30 @@ internal sealed class DocumentPaneLayout : IDisposable
 
     private void Unwire(DocumentPane pane)
     {
+        pane.ReadPresentation = null;
         pane.SessionChanged -= OnSessionChanged;
         pane.TabClosed -= OnTabClosed;
         pane.PageChanged -= OnPageChanged;
         pane.ViewChanged -= OnViewChanged;
         pane.Activated -= Activate;
+    }
+
+    private DocumentViewMode PresentationOf(DocumentPane pane)
+    {
+        if (ReferenceEquals(pane, _second) || _mode != ChromeViewMode.Continuous)
+        {
+            return DocumentViewMode.SinglePage;
+        }
+
+        return DocumentViewMode.Continuous;
+    }
+
+    private static void ApplyPaneMode(DocumentPane? pane, DocumentViewMode mode)
+    {
+        if (pane?.Session is DocumentSession session && pane.View.Mode != mode)
+        {
+            pane.SetMode(session, mode);
+        }
     }
 
     private void OnPageChanged(object? sender, EventArgs e)
@@ -689,7 +755,7 @@ internal sealed class DocumentPaneLayout : IDisposable
             }
         }
 
-        CloseSplit();
+        ApplyMode(ChromeViewMode.SinglePage);
         return true;
     }
 
@@ -705,7 +771,6 @@ internal sealed class DocumentPaneLayout : IDisposable
             CaptureSplitRatio();
         }
 
-        _splitVertical = vertical;
         DocumentSplitLayout.Show(
             _grid,
             _primary.Root,
@@ -724,7 +789,7 @@ internal sealed class DocumentPaneLayout : IDisposable
     private void OnSplitSplitterDragCompleted(object sender, DragCompletedEventArgs e)
     {
         CaptureSplitRatio();
-        LayoutSplit(_splitVertical);
+        LayoutSplit(_mode == ChromeViewMode.SplitVertical);
     }
 
     private void CaptureSplitRatio()
@@ -734,7 +799,12 @@ internal sealed class DocumentPaneLayout : IDisposable
             return;
         }
 
-        _splitRatio = DocumentSplitLayout.ReadRatio(_grid, _primary.Root, _second.Root, _splitVertical, _splitRatio);
+        _splitRatio = DocumentSplitLayout.ReadRatio(
+            _grid,
+            _primary.Root,
+            _second.Root,
+            _mode == ChromeViewMode.SplitVertical,
+            _splitRatio);
     }
 
     private async Task SavePaneAsync(DocumentPane pane)

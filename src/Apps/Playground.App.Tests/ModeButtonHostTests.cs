@@ -6,7 +6,6 @@ using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
-using PdfViewer.Surface;
 using PdfViewer.Tests;
 using Xunit;
 
@@ -15,7 +14,7 @@ namespace Playground.App.Tests;
 public sealed class ModeButtonHostTests
 {
     [Fact]
-    public void Mode_buttons_show_lasting_view_states_independently()
+    public void Mode_buttons_show_one_lasting_view_mode()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -32,59 +31,48 @@ public sealed class ModeButtonHostTests
                     Open(window, path);
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0 && view.Zoom() > 0);
-                    Click(window, "OneFullPageButton");
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: false);
+                    AssertOneMode(window, "SinglePageButton");
                     AssertPlain(window, "NextPageButton");
-                    AssertPlain(window, "UnsplitButton");
                     AssertActive(window, "NavSelectButton");
 
                     Click(window, "ScrollingPagesButton");
                     ViewerTestHost.Until(() => view.Visibility == Visibility.Collapsed, 10000);
-                    AssertMode(window, continuous: true, fitted: false, vertical: false, horizontal: false);
+                    AssertOneMode(window, "ScrollingPagesButton");
 
-                    Click(window, "OneFullPageButton");
+                    Click(window, "SinglePageButton");
                     ViewerTestHost.Until(() => view.Visibility == Visibility.Visible, 10000);
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: false);
+                    AssertOneMode(window, "SinglePageButton");
 
                     Click(window, "SplitVerticalButton");
                     window.UpdateLayout();
                     var grid = Assert.IsType<Grid>(window.FindName("DocumentGrid"));
                     var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && second.Zoom() > 0);
-                    AssertBrush(window, "SplitVerticalButton", active: true);
-                    AssertBrush(window, "SplitHorizontalButton", active: false);
-                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
-                    AssertPlain(window, "UnsplitButton");
+                    AssertOneMode(window, "SplitVerticalButton");
                     AssertActive(window, "NavSelectButton");
 
                     Click(window, "SplitHorizontalButton");
                     window.UpdateLayout();
-                    AssertBrush(window, "SplitVerticalButton", active: false);
-                    AssertBrush(window, "SplitHorizontalButton", active: true);
+                    AssertOneMode(window, "SplitHorizontalButton");
 
                     Click(window, "ScrollingPagesButton");
-                    ViewerTestHost.Until(() => second.Visibility == Visibility.Collapsed, 10000);
-                    AssertMode(window, continuous: true, fitted: false, vertical: false, horizontal: true);
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Collapsed, 10000);
+                    AssertOneMode(window, "ScrollingPagesButton");
+                    Assert.Single(grid.Children);
 
-                    Click(window, "OneFullPageButton");
-                    ViewerTestHost.Until(() => second.Visibility == Visibility.Visible, 10000);
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: true);
+                    Click(window, "SinglePageButton");
+                    ViewerTestHost.Until(() => view.Visibility == Visibility.Visible, 10000);
+                    AssertOneMode(window, "SinglePageButton");
 
-                    Click(window, "UnsplitButton");
-                    window.UpdateLayout();
-                    ViewerTestHost.Until(() => view.Visibility == Visibility.Visible);
-                    AssertBrush(window, "SplitVerticalButton", active: false);
-                    AssertBrush(window, "SplitHorizontalButton", active: false);
-
-                    Click(window, "OneFullPageButton");
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: false);
                     view.ZoomIn();
-                    AssertBrush(window, "OneFullPageButton", active: false);
+                    AssertPlain(window, "OneFullPageButton");
+                    AssertOneMode(window, "SinglePageButton");
                     AssertPlain(window, "NextPageButton");
                     AssertActive(window, "NavSelectButton");
 
                     Click(window, "OneFullPageButton");
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: false);
+                    AssertPlain(window, "OneFullPageButton");
+                    AssertOneMode(window, "SinglePageButton");
 
                     var fitWidth = Assert.IsType<MenuItem>(window.FindName("FitWidth"));
                     fitWidth.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -93,10 +81,8 @@ public sealed class ModeButtonHostTests
                         var session = Assert.IsType<DocumentSession>(window.Session);
                         return Math.Abs(view.RenderSize.Width - (session.PageSize(1).Width * view.Zoom())) < 0.001;
                     });
-                    if (!SameFit(window, view, 1))
-                    {
-                        AssertBrush(window, "OneFullPageButton", active: false);
-                    }
+                    AssertPlain(window, "OneFullPageButton");
+                    AssertOneMode(window, "SinglePageButton");
                 }
                 finally
                 {
@@ -116,7 +102,7 @@ public sealed class ModeButtonHostTests
     }
 
     [Fact]
-    public void Activating_a_pane_updates_mode_buttons_from_that_pane_view()
+    public void Activating_a_pane_keeps_the_lasting_split_mode()
     {
         var settings = TempFiles.NewPath();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -133,13 +119,7 @@ public sealed class ModeButtonHostTests
                     Open(window, path);
                     var view = Assert.IsType<SurfacePageView>(window.FindName("PageView"));
                     ViewerTestHost.Until(() => view.RenderSize.Width > 0 && view.RenderSize.Height > 0 && view.Zoom() > 0);
-                    Click(window, "OneFullPageButton");
-                    AssertMode(window, continuous: false, fitted: true, vertical: false, horizontal: false);
-
-                    Click(window, "ScrollingPagesButton");
-                    ViewerTestHost.Until(() => view.Visibility == Visibility.Collapsed, 10000);
-                    AssertMode(window, continuous: true, fitted: false, vertical: false, horizontal: false);
-                    AssertActive(window, "NavSelectButton");
+                    AssertOneMode(window, "SinglePageButton");
 
                     Click(window, "SplitVerticalButton");
                     window.UpdateLayout();
@@ -148,46 +128,32 @@ public sealed class ModeButtonHostTests
                     var second = ViewerTestHost.PaneView(Assert.IsType<Grid>(grid.Children[1]));
                     ViewerTestHost.Until(() => second.RenderSize.Width > 0 && second.Zoom() > 0);
                     Assert.Equal(Visibility.Visible, second.Visibility);
-                    Assert.Equal(Visibility.Collapsed, view.Visibility);
-                    var primaryScroll = PaneScroll(primary);
-                    Assert.Equal(Visibility.Visible, primaryScroll.Visibility);
-                    AssertMode(window, continuous: false, fitted: true, vertical: true, horizontal: false);
-                    Assert.True(Assert.IsType<Button>(window.FindName("UnsplitButton")).IsEnabled);
+                    AssertOneMode(window, "SplitVerticalButton");
                     AssertActive(window, "NavSelectButton");
 
-                    Activate(primaryScroll);
+                    Activate(view);
                     window.UpdateLayout();
-                    Assert.Equal(Visibility.Collapsed, view.Visibility);
-                    Assert.Equal(Visibility.Visible, primaryScroll.Visibility);
-                    AssertMode(window, continuous: true, fitted: false, vertical: true, horizontal: false);
+                    AssertOneMode(window, "SplitVerticalButton");
                     AssertActive(window, "NavSelectButton");
 
                     Activate(second);
                     window.UpdateLayout();
                     Assert.Equal(Visibility.Visible, second.Visibility);
-                    AssertMode(window, continuous: false, fitted: true, vertical: true, horizontal: false);
+                    AssertOneMode(window, "SplitVerticalButton");
                     AssertActive(window, "NavSelectButton");
 
                     second.ZoomIn();
-                    AssertBrush(window, "OneFullPageButton", active: false);
-                    AssertMode(window, continuous: false, fitted: false, vertical: true, horizontal: false);
+                    AssertPlain(window, "OneFullPageButton");
+                    AssertOneMode(window, "SplitVerticalButton");
 
-                    Activate(primaryScroll);
+                    Activate(view);
                     window.UpdateLayout();
-                    AssertMode(window, continuous: true, fitted: false, vertical: true, horizontal: false);
+                    AssertOneMode(window, "SplitVerticalButton");
 
                     Activate(second);
                     window.UpdateLayout();
-                    AssertMode(window, continuous: false, fitted: false, vertical: true, horizontal: false);
-
-                    Click(window, "OneFullPageButton");
-                    AssertMode(window, continuous: false, fitted: true, vertical: true, horizontal: false);
-
-                    Activate(primaryScroll);
-                    window.UpdateLayout();
-                    Assert.Equal(Visibility.Visible, primaryScroll.Visibility);
-                    AssertMode(window, continuous: true, fitted: false, vertical: true, horizontal: false);
-                    AssertActive(window, "NavSelectButton");
+                    AssertOneMode(window, "SplitVerticalButton");
+                    Assert.Same(primary, view.Parent);
                 }
                 finally
                 {
@@ -206,12 +172,13 @@ public sealed class ModeButtonHostTests
         }
     }
 
-    private static void AssertMode(SurfaceHostWindow window, bool continuous, bool fitted, bool vertical, bool horizontal)
+    private static void AssertOneMode(SurfaceHostWindow window, string selected)
     {
-        AssertBrush(window, "ScrollingPagesButton", continuous);
-        AssertBrush(window, "OneFullPageButton", fitted);
-        AssertBrush(window, "SplitVerticalButton", vertical);
-        AssertBrush(window, "SplitHorizontalButton", horizontal);
+        AssertBrush(window, "SinglePageButton", selected == "SinglePageButton");
+        AssertBrush(window, "SplitHorizontalButton", selected == "SplitHorizontalButton");
+        AssertBrush(window, "SplitVerticalButton", selected == "SplitVerticalButton");
+        AssertBrush(window, "ScrollingPagesButton", selected == "ScrollingPagesButton");
+        AssertPlain(window, "OneFullPageButton");
     }
 
     private static void AssertBrush(SurfaceHostWindow window, string name, bool active)
@@ -244,36 +211,6 @@ public sealed class ModeButtonHostTests
             RoutedEvent = UIElement.PreviewMouseDownEvent
         };
         target.RaiseEvent(down);
-    }
-
-    private static ScrollViewer PaneScroll(Grid pane)
-    {
-        foreach (UIElement child in pane.Children)
-        {
-            if (child is ScrollViewer scroll)
-            {
-                return scroll;
-            }
-        }
-
-        throw new InvalidOperationException("The pane has no continuous scroll viewer.");
-    }
-
-    private static bool SameFit(SurfaceHostWindow window, SurfacePageView view, int page)
-    {
-        if (window.Session is not DocumentSession session)
-        {
-            return false;
-        }
-
-        var size = session.PageSize(page);
-        var zoom = view.Zoom();
-        var fittedWidth = zoom * size.Width;
-        var fittedHeight = zoom * size.Height;
-        return fittedWidth <= view.RenderSize.Width + 1
-            && fittedHeight <= view.RenderSize.Height + 1
-            && (Math.Abs(fittedWidth - view.RenderSize.Width) < 1.5
-                || Math.Abs(fittedHeight - view.RenderSize.Height) < 1.5);
     }
 
     private static void Open(SurfaceHostWindow window, string path)

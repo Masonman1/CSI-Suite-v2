@@ -539,23 +539,13 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center">
-                    <Button x:Name="UnsplitButton"
+                    <Button x:Name="SinglePageButton"
                             Style="{StaticResource IconButton}"
                             IsEnabled="False"
-                            Click="OnUnsplit">
+                            Click="OnSinglePage">
                         <Image Style="{StaticResource NavIcon}">
                             <Image.Source>
                                 <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/unsplit.png" />
-                            </Image.Source>
-                        </Image>
-                    </Button>
-                    <Button x:Name="SplitVerticalButton"
-                            Style="{StaticResource IconButton}"
-                            IsEnabled="False"
-                            Click="OnSplitVertical">
-                        <Image Style="{StaticResource NavIcon}">
-                            <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/split-vertical.png" />
                             </Image.Source>
                         </Image>
                     </Button>
@@ -569,13 +559,13 @@
                             </Image.Source>
                         </Image>
                     </Button>
-                    <Button x:Name="OneFullPageButton"
+                    <Button x:Name="SplitVerticalButton"
                             Style="{StaticResource IconButton}"
                             IsEnabled="False"
-                            Click="OnOneFullPage">
+                            Click="OnSplitVertical">
                         <Image Style="{StaticResource NavIcon}">
                             <Image.Source>
-                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/one-full-page.png" />
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/split-vertical.png" />
                             </Image.Source>
                         </Image>
                     </Button>
@@ -586,6 +576,16 @@
                         <Image Style="{StaticResource NavIcon}">
                             <Image.Source>
                                 <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/scrolling-pages.png" />
+                            </Image.Source>
+                        </Image>
+                    </Button>
+                    <Button x:Name="OneFullPageButton"
+                            Style="{StaticResource IconButton}"
+                            IsEnabled="False"
+                            Click="OnOneFullPage">
+                        <Image Style="{StaticResource NavIcon}">
+                            <Image.Source>
+                                <BitmapImage UriSource="/PdfViewer;component/Assets/Navigation/one-full-page.png" />
                             </Image.Source>
                         </Image>
                     </Button>

@@ -25,6 +25,7 @@ internal sealed class DocumentPane
     private bool _holdingPageChanged;
     private bool _continuousResizeQueued;
     private int _ready;
+    internal Func<DocumentViewMode>? ReadPresentation { get; set; }
 
     public DocumentPane(Grid root, SurfacePageView page, DocumentViewPersistence persistence)
     {
@@ -73,30 +74,6 @@ internal sealed class DocumentPane
     public Task Ready { get; private set; } = Task.CompletedTask;
 
     public bool IsEditing => Page.IsEditing;
-
-    public bool IsFitted
-    {
-        get
-        {
-            if (_session is not DocumentSession session
-                || _view.Mode != DocumentViewMode.SinglePage
-                || _view.Page < 1
-                || !session.TryPageSize(_view.Page, out var size))
-            {
-                return false;
-            }
-
-            if (Single.ShowFitted(_view.Page, size) is not Position fitted)
-            {
-                return false;
-            }
-
-            var current = Read();
-            return current.Zoom == fitted.Zoom
-                && current.Center.X == fitted.Center.X
-                && current.Center.Y == fitted.Center.Y;
-        }
-    }
 
     public void CommitOpenEditor()
     {
@@ -319,7 +296,7 @@ internal sealed class DocumentPane
 
         Bind(session);
         _ready++;
-        if (_view.Mode == DocumentViewMode.Continuous)
+        if (Presentation() == DocumentViewMode.Continuous)
         {
             Ready = ShowContinuousAsync(session, page, record);
             Strip.Activate(session);
@@ -433,7 +410,14 @@ internal sealed class DocumentPane
         _holdingPageChanged = true;
         if (_view.Mode == DocumentViewMode.Continuous)
         {
-            SetMode(session, DocumentViewMode.SinglePage);
+            if (!FitContinuousWidth(session))
+            {
+                _holdingPageChanged = false;
+                return;
+            }
+
+            Ready = FinishViewChangeAsync(Ready, FocusPage);
+            return;
         }
 
         Ready = FinishViewChangeAsync(Ready, () =>
@@ -587,7 +571,7 @@ internal sealed class DocumentPane
         }
 
         var saved = StateFor(session);
-        if (saved.Mode == DocumentViewMode.Continuous && saved.Page >= 1 && saved.Page <= session.PageCount)
+        if (Presentation() == DocumentViewMode.Continuous && saved.Page >= 1 && saved.Page <= session.PageCount)
         {
             await EnterContinuousAsync(session).ConfigureAwait(true);
             await Root.Dispatcher.InvokeAsync(() =>
@@ -630,7 +614,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (_view.Mode == DocumentViewMode.Continuous)
+        if (Presentation() == DocumentViewMode.Continuous)
         {
             await ShowContinuousAsync(session, page, record).ConfigureAwait(true);
             return;
@@ -1137,14 +1121,16 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (state.Mode == DocumentViewMode.Continuous)
+        var presentation = ReadPresentation?.Invoke() ?? state.Mode;
+        if (presentation == DocumentViewMode.Continuous)
         {
             if (_view.Mode != DocumentViewMode.Continuous || Continuous.Scroll.Visibility != Visibility.Visible)
             {
                 await EnterContinuousAsync(session).ConfigureAwait(true);
             }
 
-            await Root.Dispatcher.InvokeAsync(() => SetPosition(state)).Task.ConfigureAwait(true);
+            var continuous = ConvertPosition(state, DocumentViewMode.Continuous);
+            await Root.Dispatcher.InvokeAsync(() => SetPosition(continuous)).Task.ConfigureAwait(true);
             await RenderVisibleClipsAsync(session).ConfigureAwait(true);
             return;
         }
@@ -1162,7 +1148,30 @@ internal sealed class DocumentPane
             }
         }
 
-        await Present(session, state.Page, record: false, state).ConfigureAwait(true);
+        var single = ConvertPosition(state, DocumentViewMode.SinglePage);
+        await Present(session, single.Page, record: false, single).ConfigureAwait(true);
+    }
+
+    private Position ConvertPosition(Position state, DocumentViewMode mode)
+    {
+        if (state.Mode == mode)
+        {
+            return state;
+        }
+
+        var page = state.Page >= 1 ? state.Page : 1;
+        var zoom = state.Zoom > 0 && double.IsFinite(state.Zoom) ? state.Zoom : 1;
+        if (mode == DocumentViewMode.Continuous)
+        {
+            return Position.Continuous(page, zoom, 0, state.HorizontalOffset);
+        }
+
+        return Single.FromCenter(page, zoom, state.Center, PageWidth(page));
+    }
+
+    private DocumentViewMode Presentation()
+    {
+        return ReadPresentation?.Invoke() ?? _view.Mode;
     }
 
     private void OnViewChanged(object? sender, EventArgs e)
@@ -1360,6 +1369,10 @@ internal sealed class DocumentPane
         }
 
         await _persistence.LoadAsync(session.Path, state).ConfigureAwait(true);
+        if (ReadPresentation?.Invoke() is DocumentViewMode presentation && state.Mode != presentation)
+        {
+            state.SetPosition(ConvertPosition(state.Position, presentation));
+        }
     }
 
     private async Task SavePendingAsync(List<(DocumentSession Session, DocumentViewState View)> pending)

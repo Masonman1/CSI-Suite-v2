@@ -6,12 +6,12 @@ internal sealed class ChromeState
 {
     private const int FirstPage = 1;
 
-    private readonly Button _oneFullPage;
+    private readonly Button _singlePage;
     private readonly Button _scrollingPages;
     private readonly MenuItem _fitWidth;
     private readonly Button _splitVertical;
     private readonly Button _splitHorizontal;
-    private readonly Button _unsplit;
+    private readonly Button _autoFit;
     private readonly Button _selectText;
     private readonly Button _zoomTool;
     private readonly Button _firstPage;
@@ -24,12 +24,12 @@ internal sealed class ChromeState
     private bool _subscribed;
 
     public ChromeState(
-        Button oneFullPage,
+        Button singlePage,
         Button scrollingPages,
         MenuItem fitWidth,
         Button splitVertical,
         Button splitHorizontal,
-        Button unsplit,
+        Button autoFit,
         Button selectText,
         Button zoomTool,
         Button firstPage,
@@ -40,12 +40,12 @@ internal sealed class ChromeState
         Button nextView,
         DocumentPaneLayout layout)
     {
-        ArgumentNullException.ThrowIfNull(oneFullPage);
+        ArgumentNullException.ThrowIfNull(singlePage);
         ArgumentNullException.ThrowIfNull(scrollingPages);
         ArgumentNullException.ThrowIfNull(fitWidth);
         ArgumentNullException.ThrowIfNull(splitVertical);
         ArgumentNullException.ThrowIfNull(splitHorizontal);
-        ArgumentNullException.ThrowIfNull(unsplit);
+        ArgumentNullException.ThrowIfNull(autoFit);
         ArgumentNullException.ThrowIfNull(selectText);
         ArgumentNullException.ThrowIfNull(zoomTool);
         ArgumentNullException.ThrowIfNull(firstPage);
@@ -55,12 +55,12 @@ internal sealed class ChromeState
         ArgumentNullException.ThrowIfNull(previousView);
         ArgumentNullException.ThrowIfNull(nextView);
         ArgumentNullException.ThrowIfNull(layout);
-        _oneFullPage = oneFullPage;
+        _singlePage = singlePage;
         _scrollingPages = scrollingPages;
         _fitWidth = fitWidth;
         _splitVertical = splitVertical;
         _splitHorizontal = splitHorizontal;
-        _unsplit = unsplit;
+        _autoFit = autoFit;
         _selectText = selectText;
         _zoomTool = zoomTool;
         _firstPage = firstPage;
@@ -70,7 +70,7 @@ internal sealed class ChromeState
         _previousView = previousView;
         _nextView = nextView;
         _layout = layout;
-        Apply(false, false);
+        Apply(false);
     }
 
     internal void Subscribe()
@@ -99,14 +99,14 @@ internal sealed class ChromeState
         _layout.PageChanged -= OnChromeChanged;
     }
 
-    internal void Apply(bool hasSession, bool isSplit)
+    internal void Apply(bool hasSession)
     {
-        _oneFullPage.IsEnabled = hasSession;
+        _singlePage.IsEnabled = hasSession;
         _scrollingPages.IsEnabled = hasSession;
         _fitWidth.IsEnabled = hasSession;
         _splitVertical.IsEnabled = hasSession;
         _splitHorizontal.IsEnabled = hasSession;
-        _unsplit.IsEnabled = hasSession && isSplit;
+        _autoFit.IsEnabled = hasSession;
         _selectText.IsEnabled = hasSession;
         _zoomTool.IsEnabled = hasSession;
         _previousView.IsEnabled = hasSession;
@@ -131,6 +131,6 @@ internal sealed class ChromeState
 
     private void OnChromeChanged(object? sender, EventArgs e)
     {
-        Apply(_layout.FocusSession is not null, _layout.IsSplit);
+        Apply(_layout.FocusSession is not null);
     }
 }
