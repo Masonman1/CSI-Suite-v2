@@ -19,6 +19,8 @@ internal sealed class HandleDrag
 
     public bool Active => _item is not null;
 
+    internal IMarkup? Item => _item;
+
     public bool Begin(IMarkup item, Point point)
     {
         ArgumentNullException.ThrowIfNull(item);

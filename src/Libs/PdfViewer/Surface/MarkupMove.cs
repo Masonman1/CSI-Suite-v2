@@ -20,6 +20,8 @@ internal sealed class MarkupMove
 
     public bool Active => _item is not null;
 
+    internal IMarkup? Item => _item;
+
     public void Begin(IMarkup item, Point point)
     {
         ArgumentNullException.ThrowIfNull(item);

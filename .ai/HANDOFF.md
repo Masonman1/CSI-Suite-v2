@@ -1,7 +1,7 @@
-Success: Remove the closed-polyline crop and keep only the axis-aligned rectangle gesture.
-Files: src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer/PdfCropRewrite.cs, src/Libs/PdfViewer/Surface/BandTool.cs, src/Libs/PdfViewer/Surface/CropTool.cs, src/Libs/PdfViewer/Surface/DocumentOpenSave.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceTool.cs, src/Libs/PdfViewer/Surface/ToolAttacher.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: Change the crop gesture so the rectangle is drawn and remains adjustable (move and resize handles) until the user presses Enter.
+Files: src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer/Surface/CropTool.cs, src/Libs/PdfViewer/Surface/HandleDrag.cs, src/Libs/PdfViewer/Surface/ISurfaceTool.cs, src/Libs/PdfViewer/Surface/MarkupMove.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- CropTool owns axis-aligned rectangle crop on PageSurface; Esc cancels; Complete calls Cancel then the rewrite callback.
-- PdfCropRewrite is the only rewrite owner and takes the rectangle; intersecting objects are translated onto a new page.
-- SurfaceTool.ClearDrag clears drag origin and preview for CropTool and BandTool; DocumentOpenSave opens the rewritten PDF in a new unsaved tab.
+- CropTool keeps the rectangle adjustable until Enter; Esc cancels; rewrite and the new tab happen only on Finish.
+- PageSurface starts adjust from ISurfaceTool.Adjustable and refreshes through Adjusted; HandleDrag and MarkupMove remain the handle and move owners.
+- PdfCropRewrite is still the only rewrite owner and sets MediaBox, CropBox, and clip on the new single-page PDF.

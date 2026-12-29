@@ -23,6 +23,12 @@ internal interface ISurfaceTool
 
     bool CanFinish => false;
 
+    IMarkup? Adjustable => null;
+
+    void Adjusted()
+    {
+    }
+
     void Cancel()
     {
     }

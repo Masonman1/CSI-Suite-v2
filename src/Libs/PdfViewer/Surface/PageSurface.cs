@@ -616,6 +616,11 @@ internal sealed class PageSurface
 
         if (Pending)
         {
+            if (TryBeginAdjust(point))
+            {
+                return;
+            }
+
             _tool?.PointerDown(point);
             return;
         }
@@ -682,6 +687,7 @@ internal sealed class PageSurface
         {
             _handleDrag.Move(point);
             ShowHandles();
+            ApplyAdjusted();
             return;
         }
 
@@ -689,6 +695,7 @@ internal sealed class PageSurface
         {
             _move.Move(point);
             _selection.Show(Adorners);
+            ApplyAdjusted();
             return;
         }
 
@@ -707,22 +714,59 @@ internal sealed class PageSurface
         if (_handleDrag.Active)
         {
             _handleDrag.Move(point);
+            NotifyDrag(_handleDrag.Item);
             _handleDrag.End();
-            _layer.Notify();
             ShowHandles();
+            ApplyAdjusted();
             return;
         }
 
         if (_move.Active)
         {
             _move.Move(point);
+            NotifyDrag(_move.Item);
             _move.End();
-            _layer.Notify();
             _selection.Show(Adorners);
+            ApplyAdjusted();
             return;
         }
 
         _tool?.PointerUp(point);
+    }
+
+    private bool TryBeginAdjust(Point point)
+    {
+        if (_tool?.Adjustable is not IMarkup box || !box.HitTest(point))
+        {
+            return false;
+        }
+
+        if (_handleDrag.Begin(box, point))
+        {
+            return true;
+        }
+
+        if (!box.HitsHandle(point))
+        {
+            _move.Begin(box, point);
+        }
+
+        return true;
+    }
+
+    private void ApplyAdjusted()
+    {
+        _tool?.Adjusted();
+    }
+
+    private void NotifyDrag(IMarkup? dragged)
+    {
+        if (dragged is not null && ReferenceEquals(dragged, _tool?.Adjustable))
+        {
+            return;
+        }
+
+        _layer.Notify();
     }
 
     private void BeginEdit(ITextEdit markup)

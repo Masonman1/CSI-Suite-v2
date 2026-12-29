@@ -10,6 +10,7 @@ internal sealed class CropTool : ISurfaceTool
     private readonly Action<Rect> _completed;
     private Point? _origin;
     private Point _press;
+    private RectangleMarkup? _box;
 
     public CropTool(DrawingGroup preview, Action<Rect> completed)
     {
@@ -23,25 +24,40 @@ internal sealed class CropTool : ISurfaceTool
 
     public Cursor Cursor => Cursors.Cross;
 
-    public bool Pending => _origin is not null;
+    public bool Pending => _origin is not null || _box is not null;
+
+    public bool CanFinish => _box is not null;
+
+    public IMarkup? Adjustable => _box;
 
     public void PointerDown(Point point)
     {
+        if (_box is not null)
+        {
+            return;
+        }
+
         _origin = point;
         _press = point;
     }
 
     public void PointerMove(Point point)
     {
+        if (_box is not null)
+        {
+            Adjusted();
+            return;
+        }
+
         if (_origin is Point origin && SurfaceTool.Dragged(_press, point))
         {
-            ShowRectangle(origin, point);
+            Show(new Rect(origin, point), handles: false);
         }
     }
 
     public void PointerUp(Point point)
     {
-        if (_origin is not Point origin)
+        if (_box is not null || _origin is not Point origin)
         {
             return;
         }
@@ -52,11 +68,33 @@ internal sealed class CropTool : ISurfaceTool
             return;
         }
 
-        Complete(new Rect(origin, point));
+        _origin = null;
+        _box = new RectangleMarkup(origin, point, Stroke());
+        Adjusted();
+    }
+
+    public void Adjusted()
+    {
+        if (_box is RectangleMarkup box)
+        {
+            Show(box.Bounds, handles: true);
+        }
+    }
+
+    public bool Finish()
+    {
+        if (_box is not RectangleMarkup box)
+        {
+            return false;
+        }
+
+        Complete(box.Bounds);
+        return true;
     }
 
     public void Cancel()
     {
+        _box = null;
         SurfaceTool.ClearDrag(ref _origin, _preview);
     }
 
@@ -66,10 +104,22 @@ internal sealed class CropTool : ISurfaceTool
         _completed(crop);
     }
 
-    private void ShowRectangle(Point origin, Point cursor)
+    private void Show(Rect box, bool handles)
     {
         using var context = _preview.Open();
-        context.DrawRectangle(null, Pen(), new Rect(origin, cursor));
+        var pen = Pen();
+        context.DrawRectangle(null, pen, box);
+        if (handles)
+        {
+            SurfaceHandle.DrawCorners(context, pen, box);
+        }
+    }
+
+    private static SurfaceStroke Stroke()
+    {
+        return new SurfaceStroke(
+            OverlayResources.Get<SolidColorBrush>(OverlayResources.CropBrushKey).Color,
+            OverlayResources.Get<double>(OverlayResources.PenWidthKey));
     }
 
     private static Pen Pen()
