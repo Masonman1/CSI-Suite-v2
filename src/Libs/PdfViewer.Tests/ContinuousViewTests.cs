@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Common.Core;
 using PdfLibrary.Builder;
 using PdfLibrary.Builder.Page;
 using PdfViewer;
@@ -27,7 +26,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -79,7 +78,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 var changes = 0;
@@ -133,7 +132,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomOut();
@@ -187,7 +186,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 var wideWidth = session.PageSize(1).Width;
@@ -260,7 +259,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomIn();
@@ -325,7 +324,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomIn();
@@ -373,7 +372,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomIn();
@@ -441,7 +440,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomIn();
@@ -509,7 +508,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -559,7 +558,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -622,7 +621,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -681,7 +680,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -724,7 +723,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -774,7 +773,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.Page.ZoomIn();
@@ -832,7 +831,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -918,7 +917,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -976,7 +975,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1153,7 +1152,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1260,7 +1259,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.AddTab(session);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -1274,7 +1273,7 @@ public sealed class ContinuousViewTests
                 Assert.True(ContinuousPaneView.HasView(pane));
                 Assert.Equal(Visibility.Visible, ContinuousPaneView.Visibility(pane));
 
-                CloseTab(pane, session);
+                DocumentPaneTabs.CloseTab(pane, session);
 
                 Assert.Null(pane.Session);
                 Assert.Equal(0, pane.TabCount());
@@ -1313,7 +1312,7 @@ public sealed class ContinuousViewTests
                 using var second = new DocumentSession();
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.AddTab(first);
                 pane.AddTab(second);
                 pane.Show(first, 1, record: false);
@@ -1329,7 +1328,7 @@ public sealed class ContinuousViewTests
                 Assert.NotNull(visual.Surface);
                 Assert.Same(second, pane.Session);
 
-                CloseTab(pane, second);
+                DocumentPaneTabs.CloseTab(pane, second);
 
                 Assert.Same(first, pane.Session);
                 Assert.Equal(1, pane.TabCount());
@@ -1370,7 +1369,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.AddTab(session);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -1416,7 +1415,7 @@ public sealed class ContinuousViewTests
             {
                 using var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ToggleMode();
@@ -1466,7 +1465,7 @@ public sealed class ContinuousViewTests
                 using var second = new DocumentSession();
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.AddTab(first);
                 pane.AddTab(second);
                 pane.Show(first, 1, record: false);
@@ -1509,7 +1508,7 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
-    public void Switching_tabs_abandons_the_outgoing_single_page_surface()
+    public void Switching_tabs_keeps_the_outgoing_single_page_drawing()
     {
         var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -1527,7 +1526,7 @@ public sealed class ContinuousViewTests
                 using var second = new DocumentSession();
                 ViewerTestHost.Open(first, firstPath);
                 ViewerTestHost.Open(second, secondPath);
-                var pane = LaidOutPane();
+                var pane = DocumentPaneTabs.LaidOutPane();
                 pane.AddTab(first);
                 pane.AddTab(second);
                 pane.Show(first, 1, record: false);
@@ -1540,10 +1539,10 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
 
                 Assert.Same(second, pane.Session);
-                Assert.False(held.IsRendered);
-                Assert.Empty(held.Content.Children);
-                Assert.False(held.IsBitmap);
-                Assert.False(first.Pages.ContainsKey(1));
+                Assert.True(held.IsRendered);
+                Assert.NotEmpty(held.Content.Children);
+                Assert.True(first.Pages.ContainsKey(1));
+                Assert.Same(held, first.Pages[1]);
                 Assert.True(second.Pages.ContainsKey(1));
                 Assert.True(second.Pages[1].IsRendered);
             });
@@ -1609,76 +1608,6 @@ public sealed class ContinuousViewTests
         var image = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null, new byte[16], 8);
         image.Freeze();
         return image;
-    }
-
-    private static void CloseTab(DocumentPane pane, DocumentSession session)
-    {
-        pane.Root.UpdateLayout();
-        var strip = TabStrip(pane);
-        strip.UpdateLayout();
-        for (var index = 0; index < pane.TabCount(); index++)
-        {
-            if (!ReferenceEquals(pane.SessionAt(index), session))
-            {
-                continue;
-            }
-
-            var item = Assert.IsType<TabItem>(strip.Items[index]);
-            item.ApplyTemplate();
-            item.UpdateLayout();
-            Assert.IsType<Button>(FindCloseButton(item)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            return;
-        }
-
-        throw new InvalidOperationException("The pane has no tab for that session.");
-    }
-
-    private static TabControl TabStrip(DocumentPane pane)
-    {
-        foreach (UIElement child in pane.Root.Children)
-        {
-            if (child is TabControl tabs)
-            {
-                return tabs;
-            }
-        }
-
-        throw new InvalidOperationException("The pane has no tab strip.");
-    }
-
-    private static Button? FindCloseButton(DependencyObject root)
-    {
-        if (root is Button button)
-        {
-            return button;
-        }
-
-        var children = VisualTreeHelper.GetChildrenCount(root);
-        for (var childIndex = 0; childIndex < children; childIndex++)
-        {
-            if (FindCloseButton(VisualTreeHelper.GetChild(root, childIndex)) is Button found)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static DocumentPane LaidOutPane()
-    {
-        var page = new SurfacePageView();
-        var root = new Grid();
-        root.Children.Add(page);
-        root.Measure(new Size(400, 500));
-        root.Arrange(new Rect(0, 0, 400, 500));
-        page.Measure(new Size(400, 500));
-        page.Arrange(new Rect(0, 0, 400, 500));
-        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        var pane = new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
-        root.Measure(new Size(400, 500));
-        root.Arrange(new Rect(0, 0, 400, 500));
-        return pane;
     }
 
     private static void AssertVisibleCenter(DocumentPane pane, int page, Point expectedCenter)

@@ -294,7 +294,7 @@ internal sealed class DocumentPane
         Remember();
         if (outgoing is not null && !ReferenceEquals(outgoing, session))
         {
-            ShowSinglePageSurface();
+            LeaveSession();
         }
 
         Bind(session);
@@ -314,7 +314,7 @@ internal sealed class DocumentPane
 
         if (_session is not null && !ReferenceEquals(_session, session))
         {
-            ShowSinglePageSurface();
+            LeaveSession();
         }
 
         Bind(session);
@@ -794,6 +794,24 @@ internal sealed class DocumentPane
         }
     }
 
+    private void LeaveSession()
+    {
+        if (ShowsContinuous())
+        {
+            ShowSinglePageSurface();
+            return;
+        }
+
+        DropHolds();
+    }
+
+    private bool ShowsContinuous()
+    {
+        return _view.Mode == DocumentViewMode.Continuous
+            || Continuous.Scroll.Visibility == Visibility.Visible
+            || Root.Children.Contains(Continuous.Scroll);
+    }
+
     private void ShowSinglePageSurface()
     {
         Strip.BeginQuiet();
@@ -1127,9 +1145,7 @@ internal sealed class DocumentPane
             return;
         }
 
-        if (_view.Mode == DocumentViewMode.Continuous
-            || Continuous.Scroll.Visibility == Visibility.Visible
-            || Root.Children.Contains(Continuous.Scroll))
+        if (ShowsContinuous())
         {
             Strip.BeginQuiet();
             try
@@ -1454,19 +1470,35 @@ internal sealed class DocumentPane
         CancellationTokenDispose.After(work, cancel);
     }
 
+    private int[] DropHolds()
+    {
+        if (_session is null)
+        {
+            return [];
+        }
+
+        var pages = _held.ToArray();
+        foreach (var page in pages)
+        {
+            _session.Drop(page);
+        }
+
+        _held.Clear();
+        return pages;
+    }
+
     private void DropHeld()
     {
+        var pages = DropHolds();
         if (_session is null)
         {
             return;
         }
 
-        foreach (var page in _held.ToArray())
+        foreach (var page in pages)
         {
-            DropHeld(page);
+            _session.Abandon(page);
         }
-
-        _held.Clear();
     }
 
     private void DropHeld(int page)

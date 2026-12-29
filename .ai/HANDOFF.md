@@ -1,7 +1,7 @@
-Success: Fix the crop rewrite so the clip is actually written.
-Files: src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer.Tests/CropRewriteClipTests.cs, src/Libs/PdfViewer.Tests/RewrittenPdfPage.cs, src/Libs/PdfViewer/PdfCropRewrite.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Success: When the showing tab closes and another tab remains, keep the remaining page drawing if it is still valid so close returns without a full re-render.
+Files: src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer.Tests/TabCloseDrawingTests.cs, src/Libs/PdfViewer.Tests/DocumentPaneTabs.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
 Deviation: none
 Notes for next session:
-- PdfCropRewrite generates page content, inserts the rectangular clip, then generates again so the saved stream contains the clip operator.
-- MediaBox and CropBox stay the crop rectangle; intersecting objects remain whole; the rewritten PDF still opens in a new tab.
-- RewrittenPdfPage owns content-stream ref resolution and page-object bounds for the crop tests.
+- DocumentPane.LeaveSession drops single-page holds without Abandon; DropHeld still abandons on page switch, continuous leave, close, and dispose. ShowsContinuous is the one continuous-visible predicate.
+- DocumentPaneTabs owns LaidOutPane, CloseTab, TabStrip, and FindCloseButton for ContinuousViewTests and TabCloseDrawingTests.
+- Pre-existing copies left unchanged: LaidOutPane in ContinuousResizeClipTests and DocumentViewTests; CloseTab in DocumentTabHostTests and PaneFocusChromeHostTests.
