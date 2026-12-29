@@ -115,6 +115,26 @@ internal static class BookmarkDestinations
         return mapped;
     }
 
+    public static string? TitleAt(IReadOnlyList<PdfBookmark> bookmarks, int visualPage)
+    {
+        ArgumentNullException.ThrowIfNull(bookmarks);
+        if (visualPage < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(visualPage));
+        }
+
+        foreach (var bookmark in bookmarks)
+        {
+            var title = TitleAt(bookmark, visualPage);
+            if (title is not null)
+            {
+                return title;
+            }
+        }
+
+        return null;
+    }
+
     private static PdfBookmark Remap(PdfBookmark bookmark, int[] previousIdentities, PageOrder order)
     {
         int? page = bookmark.Page;
@@ -265,5 +285,24 @@ internal static class BookmarkDestinations
         }
 
         return new PdfBookmark(bookmark.Title, page, PdfPages(bookmark.Children, order));
+    }
+
+    private static string? TitleAt(PdfBookmark bookmark, int visualPage)
+    {
+        if (bookmark.Page == visualPage && !string.IsNullOrWhiteSpace(bookmark.Title))
+        {
+            return bookmark.Title;
+        }
+
+        foreach (var child in bookmark.Children)
+        {
+            var title = TitleAt(child, visualPage);
+            if (title is not null)
+            {
+                return title;
+            }
+        }
+
+        return null;
     }
 }

@@ -15,6 +15,8 @@ internal sealed class PagesPanel
 
     internal const string ExtractPagesHeader = "Extract pages";
 
+    internal const string SplitDocumentHeader = "Split document";
+
     private readonly UIElement _surface;
     private readonly Func<ListBox> _list;
     private readonly Window _window;
@@ -72,6 +74,8 @@ internal sealed class PagesPanel
     internal event Action<int>? GoToPage;
 
     internal event Action<IReadOnlyList<int>>? ExtractPages;
+
+    internal event Action? SplitDocument;
 
     internal bool Dragging => _dragging || _external;
 
@@ -245,6 +249,7 @@ internal sealed class PagesPanel
         var page = identity;
         var enabled = canGo;
         var extractPages = PrefillPages(source, enabled);
+        var canSplit = _session() is DocumentSession open && open.HasPath;
         var menu = NavigationContextMenu.Create(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page));
         var extract = new MenuItem { Header = ExtractPagesHeader, IsEnabled = enabled && extractPages.Length > 0 };
         extract.Click += (_, _) =>
@@ -255,6 +260,15 @@ internal sealed class PagesPanel
             }
         };
         menu.Items.Add(extract);
+        var split = new MenuItem { Header = SplitDocumentHeader, IsEnabled = canSplit };
+        split.Click += (_, _) =>
+        {
+            if (split.IsEnabled)
+            {
+                SplitDocument?.Invoke();
+            }
+        };
+        menu.Items.Add(split);
         menu.PlacementTarget = List;
         menu.Placement = PlacementMode.MousePoint;
         List.ContextMenu = menu;

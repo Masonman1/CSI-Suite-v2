@@ -223,6 +223,9 @@
                     <MenuItem x:Name="ExtractPagesItem"
                               Header="Extract pages"
                               IsEnabled="False" />
+                    <MenuItem x:Name="SplitDocumentItem"
+                              Header="Split document"
+                              IsEnabled="False" />
                 </MenuItem>
                 <MenuItem Header="Tools">
                     <MenuItem Header="Select" Click="OnSelect" />

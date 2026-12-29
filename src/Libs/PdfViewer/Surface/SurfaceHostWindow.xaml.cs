@@ -115,6 +115,7 @@ public partial class SurfaceHostWindow : Window
             ScrollingPagesButton,
             FitWidth,
             ExtractPagesItem,
+            SplitDocumentItem,
             SplitVerticalButton,
             SplitHorizontalButton,
             OneFullPageButton,
@@ -180,6 +181,7 @@ public partial class SurfaceHostWindow : Window
             () => _persisting,
             Report);
         _ = new ExtractPagesLaunch(this, ExtractPagesItem, _pages!, _layout, _openSave, Dispatcher, Report);
+        _ = new SplitDocumentLaunch(this, SplitDocumentItem, _pages!, _layout, Report);
         _state.Subscribe();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;

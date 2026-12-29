@@ -1,7 +1,7 @@
-Success: Make ExtractPagesDialog match the approved sample layout.
-Files: src/Libs/Common.UI.Tests/ThemeManagerTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/ExtractPagesTests.cs, src/Libs/PdfViewer/Surface/ExtractPagesDialog.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: The range box is collapsed and disabled unless Page range is selected; no approved-sample asset exists in the repo, so the layout follows the listed requirements; App.SectionMargin was added to Theme.xaml.
+Success: Add Split document. One PDF per page. No options in this version.
+Files: src/Libs/PdfViewer.Tests/SplitDocumentTests.cs, src/Libs/PdfViewer.Tests/ThumbnailContextMenuTests.cs, src/Libs/PdfViewer/BookmarkDestinations.cs, src/Libs/PdfViewer/PageLabels.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/SplitDocumentLaunch.cs, src/Libs/PdfViewer/Surface/SplitDocumentName.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Invalid characters become _; duplicate names get (n) suffixes; an existing Split folder is reused and same-named files are overwritten; Split is disabled when the document has no path; the first bookmark in preorder wins; the completion dialog is an owned MessageBox; Split runs synchronously on the UI thread, so large documents may block the UI; tests were scoped to SplitDocumentTests, ExtractPagesTests and ThumbnailContextMenuTests.
 Notes for next session:
-- ApplyRangeBox is the only place that shows, hides, enables, and disables the range box; it is visible and enabled only when Page range is checked.
-- ExtractPagesDialog.HideIcon is private to that dialog and runs from OnSourceInitialized; no shared icon-hiding helper existed.
-- Dialog padding uses App.Padding, field width uses App.FieldWidth, section gaps use App.SectionMargin, and Cancel spacing uses App.CloseButtonMargin.
+- PageLabels is the only PDFium page-label reader; BookmarkDestinations.TitleAt is the only bookmark-title lookup used for split names.
+- DocumentSession.HasPath is the single enable predicate for Split on the Document menu and the thumbnail menu.
+- SplitDocumentLaunch writes one session.Extract([visual]) file per page into Split beside the source and reports faults through DiscardedTaskFault.Observe.

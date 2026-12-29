@@ -39,6 +39,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public string? Path => _path;
 
+    internal bool HasPath => !string.IsNullOrWhiteSpace(_path);
+
     internal byte[] RequirePdf()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

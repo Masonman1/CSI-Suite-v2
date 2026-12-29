@@ -99,12 +99,14 @@ public sealed class ThumbnailContextMenuTests
                     panel.RightDown(center);
                     var menu = Assert.IsType<ContextMenu>(list.ContextMenu);
                     var items = menu.Items.OfType<MenuItem>().ToArray();
-                    Assert.Equal(2, items.Length);
+                    Assert.Equal(3, items.Length);
                     var item = items[0];
                     Assert.Equal(PagesPanel.GoToPageHeader, item.Header);
                     Assert.True(item.IsEnabled);
                     Assert.Equal(PagesPanel.ExtractPagesHeader, items[1].Header);
                     Assert.True(items[1].IsEnabled);
+                    Assert.Equal(PagesPanel.SplitDocumentHeader, items[2].Header);
+                    Assert.True(items[2].IsEnabled);
                     item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     Assert.Equal(session.IdentityAt(0), chosen);
                 }
@@ -149,12 +151,14 @@ public sealed class ThumbnailContextMenuTests
                 panel.RightDown(new Point(8, 8));
                 var menu = Assert.IsType<ContextMenu>(list.ContextMenu);
                 var items = menu.Items.OfType<MenuItem>().ToArray();
-                Assert.Equal(2, items.Length);
+                Assert.Equal(3, items.Length);
                 var item = items[0];
                 Assert.Equal(PagesPanel.GoToPageHeader, item.Header);
                 Assert.False(item.IsEnabled);
                 Assert.Equal(PagesPanel.ExtractPagesHeader, items[1].Header);
                 Assert.False(items[1].IsEnabled);
+                Assert.Equal(PagesPanel.SplitDocumentHeader, items[2].Header);
+                Assert.False(items[2].IsEnabled);
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 Assert.Equal(0, chosen);
             }
