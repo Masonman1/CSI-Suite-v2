@@ -394,12 +394,12 @@ internal sealed class DocumentPaneLayout : IDisposable
         ArgumentNullException.ThrowIfNull(fragments);
         if (_primary is DocumentPane primary && ReferenceEquals(primary.Session, session) && primary.Number == page)
         {
-            primary.Page.SetFragments(fragments);
+            primary.SetFragments(fragments);
         }
 
         if (_second is DocumentPane second && ReferenceEquals(second.Session, session) && second.Number == page)
         {
-            second.Page.SetFragments(fragments);
+            second.SetFragments(fragments);
         }
     }
 
@@ -519,12 +519,14 @@ internal sealed class DocumentPaneLayout : IDisposable
         {
             PaneClosed?.Invoke(_primary);
             Unwire(_primary);
+            _primary.Reset();
         }
 
         if (_second is not null)
         {
             PaneClosed?.Invoke(_second);
             Unwire(_second);
+            _second.Reset();
         }
     }
 

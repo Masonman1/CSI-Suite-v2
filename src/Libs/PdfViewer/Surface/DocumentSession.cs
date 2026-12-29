@@ -26,7 +26,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly ThumbnailQueue _thumbnails = new(Dispatcher.CurrentDispatcher);
     private readonly PageOrder _order = new();
-    private readonly HashSet<MarkupLayer> _watched = [];
+    private readonly Dictionary<MarkupLayer, EventHandler> _watched = [];
     private string? _path;
     private byte[]? _pdf;
     private int _pageCount;
@@ -71,6 +71,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     public bool IsDirty => _dirty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal event Action<int>? MarkupChanged;
 
     public int IdentityAt(int index)
     {
@@ -279,7 +281,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         if (!_pages.TryGetValue(page, out var surface))
         {
             surface = page == 1 ? new PageSurface(_markup) : new PageSurface();
-            Watch(surface.Layer);
+            Watch(surface.Layer, page);
             _pages.Add(page, surface);
             ApplyPending(page, surface);
         }
@@ -527,9 +529,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         _path = null;
         _pdf = null;
         _pageCount = 0;
-        foreach (var layer in _watched)
+        foreach (var pair in _watched)
         {
-            layer.Changed -= OnMarkupChanged;
+            pair.Key.Changed -= pair.Value;
         }
 
         _watched.Clear();
@@ -861,17 +863,19 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
     }
 
-    private void Watch(MarkupLayer layer)
+    private void Watch(MarkupLayer layer, int page)
     {
-        if (!_watched.Add(layer))
+        if (_watched.ContainsKey(layer))
         {
             return;
         }
 
-        layer.Changed += OnMarkupChanged;
+        EventHandler handler = (_, _) => OnMarkupChanged(page);
+        _watched.Add(layer, handler);
+        layer.Changed += handler;
     }
 
-    private void OnMarkupChanged(object? sender, EventArgs e)
+    private void OnMarkupChanged(int page)
     {
         if (_placed)
         {
@@ -879,6 +883,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         MarkDirty();
+        MarkupChanged?.Invoke(page);
     }
 
     private void ClearDirty()

@@ -500,6 +500,18 @@ internal sealed class DocumentPane
         Attach?.Invoke(_view.Page, _session.Page(_view.Page));
     }
 
+    internal void SetFragments(IReadOnlyList<PageFragment> fragments)
+    {
+        ArgumentNullException.ThrowIfNull(fragments);
+        Page.SetFragments(fragments);
+        if (_session is null || _view.Mode != DocumentViewMode.Continuous || _view.Page < 1)
+        {
+            return;
+        }
+
+        Continuous.SetFragments(_view.Page, fragments);
+    }
+
     public string SelectedText()
     {
         return Page.SelectedText;
@@ -934,16 +946,9 @@ internal sealed class DocumentPane
                 {
                     highlighted = HasHighlight(session.Page(clip.Page));
                 }).Task.ConfigureAwait(true);
-                IReadOnlyList<PageFragment>? fragments = null;
                 if (highlighted)
                 {
-                    await session.EnsureRenderedAsync(clip.Page, render.Token).ConfigureAwait(true);
-                    if (render.Token.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    fragments = await session.FragmentsAsync(clip.Page).ConfigureAwait(true);
+                    await SupplyContinuousTextAsync(session, clip.Page, render.Token).ConfigureAwait(true);
                     if (render.Token.IsCancellationRequested)
                     {
                         return;
@@ -952,10 +957,9 @@ internal sealed class DocumentPane
 
                 await Root.Dispatcher.InvokeAsync(() =>
                 {
-                    Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
-                    if (fragments is not null)
+                    if (!highlighted)
                     {
-                        Continuous.SetFragments(clip.Page, fragments);
+                        Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
                     }
 
                     Continuous.ApplyClip(image);
@@ -1277,8 +1281,34 @@ internal sealed class DocumentPane
 
     private void Bind(DocumentSession? session)
     {
+        if (!ReferenceEquals(_session, session))
+        {
+            if (_session is not null)
+            {
+                _session.MarkupChanged -= OnMarkupChanged;
+            }
+
+            if (session is not null)
+            {
+                session.MarkupChanged += OnMarkupChanged;
+            }
+        }
+
         _session = session;
         _view = session is null ? new DocumentViewState() : StateFor(session);
+    }
+
+    private void OnMarkupChanged(int page)
+    {
+        if (_session is not DocumentSession session
+            || _view.Mode != DocumentViewMode.Continuous
+            || !_held.Contains(page)
+            || !HasHighlight(session.Page(page)))
+        {
+            return;
+        }
+
+        DiscardedTaskFault.Observe(SupplyContinuousTextAsync(session, page, CancellationToken.None), Root.Dispatcher, Report);
     }
 
     private (CancellationToken Token, TaskCompletionSource Signal) BeginRender()
@@ -1511,6 +1541,35 @@ internal sealed class DocumentPane
         _session.Drop(page);
         _session.Abandon(page);
         _held.Remove(page);
+    }
+
+    private async Task SupplyContinuousTextAsync(DocumentSession session, int page, CancellationToken cancellationToken)
+    {
+        await session.EnsureRenderedAsync(page, cancellationToken).ConfigureAwait(true);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var fragments = await session.FragmentsAsync(page).ConfigureAwait(true);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        await Root.Dispatcher.InvokeAsync(() =>
+        {
+            if (_session is null
+                || !ReferenceEquals(_session, session)
+                || _view.Mode != DocumentViewMode.Continuous
+                || !_held.Contains(page))
+            {
+                return;
+            }
+
+            Continuous.ApplySurface(page, session.Page(page));
+            Continuous.SetFragments(page, fragments);
+        }).Task.ConfigureAwait(true);
     }
 
     private void RaisePageChanged()
