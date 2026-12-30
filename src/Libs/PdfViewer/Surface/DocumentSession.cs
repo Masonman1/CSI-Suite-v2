@@ -12,6 +12,9 @@ namespace PdfViewer;
 internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 {
     private const int KeepSurfaces = 8;
+    private const double LetterWidth = 816;
+    private const double LetterHeight = 1056;
+    private const double LetterSizeTolerance = 1;
 
     private readonly Dictionary<int, PageSurface> _pages = [];
     private readonly Dictionary<int, List<IMarkup>> _pending = [];
@@ -36,6 +39,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private bool _placed;
     private bool _disposed;
     private bool _dirty;
+    private bool _vectorMode;
 
     public string? Path => _path;
 
@@ -349,6 +353,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         _title = null;
         _pdf = null;
         _pageCount = 0;
+        _vectorMode = false;
         ClearDirty();
 
         var opened = await OnSta(() =>
@@ -382,6 +387,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             if (opened.count > 0)
             {
                 _sizes[1] = opened.first;
+                _vectorMode = IsLetter(opened.first);
             }
 
             Place(opened.markups);
@@ -557,6 +563,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         _title = null;
         _pdf = null;
         _pageCount = 0;
+        _vectorMode = false;
         foreach (var pair in _watched)
         {
             pair.Key.Changed -= pair.Value;
@@ -577,40 +584,28 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     {
         try
         {
-            await RaceAsync(page, surface, cancel).ConfigureAwait(true);
+            if (_vectorMode)
+            {
+                await RenderVectorAsync(page, surface, cancel.Token).ConfigureAwait(true);
+            }
+            else
+            {
+                await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
+            }
         }
         finally
         {
             _rendering.Remove(page);
             _cancel.Remove(page);
             Interlocked.Decrement(ref _renderingPages);
+            cancel.Dispose();
         }
     }
 
-    private async Task RaceAsync(int page, PageSurface surface, CancellationTokenSource cancel)
+    private static bool IsLetter(Size size)
     {
-        var vectorCancel = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
-        var vector = RenderVectorAsync(page, surface, vectorCancel.Token);
-        var budget = Task.Delay(PdfViewer.BitmapDpi.VectorBudgetMs, cancel.Token);
-        var winner = await Task.WhenAny(vector, budget).ConfigureAwait(true);
-        if (cancel.IsCancellationRequested || _disposed)
-        {
-            vectorCancel.Cancel();
-            CancellationTokenDispose.After(vector, vectorCancel, cancel);
-            return;
-        }
-
-        if (winner == vector)
-        {
-            await vector.ConfigureAwait(true);
-            vectorCancel.Dispose();
-            cancel.Dispose();
-            return;
-        }
-
-        vectorCancel.Cancel();
-        await RenderBitmapAsync(page, surface, cancel.Token).ConfigureAwait(true);
-        CancellationTokenDispose.After(vector, vectorCancel, cancel);
+        return Math.Abs(size.Width - LetterWidth) <= LetterSizeTolerance
+            && Math.Abs(size.Height - LetterHeight) <= LetterSizeTolerance;
     }
 
     private async Task RenderVectorAsync(int page, PageSurface surface, CancellationToken cancellationToken)

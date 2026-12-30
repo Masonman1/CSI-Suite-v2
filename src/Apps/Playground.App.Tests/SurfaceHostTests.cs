@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using Syncfusion.Windows.Tools.Controls;
 using Common.Core;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using PdfViewer.Surface;
 using PdfViewer.Tests;
@@ -4067,7 +4068,9 @@ public sealed class SurfaceHostTests
             PdfDocumentBuilder.Create()
                 .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
                 .Save(letter);
-            SaveHeavy(heavy, 700000);
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Hello", 36, 520, "Helvetica", 12))
+                .Save(heavy);
             ViewerTestHost.Run(() =>
             {
                 var window = new SurfaceHostWindow(new UIPersistence(settings), new WindowPlacement(), HostStampLibrary.Open(settings));
@@ -6102,23 +6105,6 @@ public sealed class SurfaceHostTests
             RoutedEvent = UIElement.PreviewMouseDownEvent
         };
         view.RaiseEvent(down);
-    }
-
-    private static void SaveHeavy(string path, int lines)
-    {
-        PdfDocumentBuilder.Create()
-            .AddPage(page =>
-            {
-                var pathBuilder = page.AddPath();
-                pathBuilder.MoveTo(36, 36);
-                for (var index = 0; index < lines; index++)
-                {
-                    pathBuilder.LineTo(36 + (index % 540), 36 + ((index * 3) % 720));
-                }
-
-                pathBuilder.Stroke(global::PdfLibrary.Builder.Page.PdfColor.Black, 0.4);
-            })
-            .Save(path);
     }
 
     private static void AssertIcons(

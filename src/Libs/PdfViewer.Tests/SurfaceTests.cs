@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Common.Core;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using Xunit;
 
@@ -1507,18 +1508,18 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Slow_vector_page_falls_back_to_a_bitmap()
+    public void Non_letter_page_renders_as_a_bitmap()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
-            SaveHeavy(path, 700000);
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Hello", 36, 520, "Helvetica", 12))
+                .Save(path);
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                var started = Environment.TickCount64;
                 ViewerTestHost.Open(session, path);
-                var elapsed = Environment.TickCount64 - started;
                 var surface = session.Pages[1];
                 var size = session.PageSize(1);
                 Assert.True(surface.IsRendered);
@@ -1528,7 +1529,6 @@ public sealed class SurfaceTests
                 Assert.DoesNotContain(surface.Content.Children, child => child is DrawingGroup);
                 var bitmap = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(image.ImageSource);
                 Assert.Equal((int)Math.Ceiling(size.Width / PdfUnits.DipPerInch * BitmapDpi.Default), bitmap.PixelWidth);
-                Assert.True(elapsed < BitmapDpi.VectorBudgetMs + 8000);
                 var shown = surface.Content.Children[0];
                 surface.SetZoom(1.5);
                 surface.Pan(8, 16);
@@ -1548,12 +1548,45 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Turning_the_page_starts_the_race_for_the_new_page()
+    public void Landscape_letter_page_renders_as_a_bitmap()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
-            SaveHeavyPages(path, 700000, letterTail: true);
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(792, 612), page => page.AddText("Hello", 72, 400, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var surface = session.Pages[1];
+                Assert.True(surface.IsRendered);
+                Assert.True(surface.IsBitmap);
+                Assert.Equal(BitmapDpi.Default, surface.Dpi);
+                Assert.IsType<ImageDrawing>(surface.Content.Children[0]);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Turning_the_page_uses_the_document_mode()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Again", 72, 520, "Helvetica", 12))
+                .Save(path);
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
@@ -1566,10 +1599,9 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(pane.Ready);
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
-                Assert.True(session.Pages[2].IsBitmap);
-                Assert.Equal(BitmapDpi.Default, session.Pages[2].Dpi);
-                Assert.IsType<ImageDrawing>(session.Pages[2].Content.Children[0]);
-                Assert.DoesNotContain(session.Pages[2].Content.Children, child => child is DrawingGroup);
+                Assert.True(session.Pages[2].IsRendered);
+                Assert.False(session.Pages[2].IsBitmap);
+                Assert.IsType<DrawingGroup>(session.Pages[2].Content.Children[0]);
 
                 pane.Show(session, 3, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -1589,20 +1621,22 @@ public sealed class SurfaceTests
     }
 
     [Fact]
-    public void Opening_a_new_document_starts_the_race_for_the_new_page()
+    public void Opening_a_new_document_uses_the_new_page_size()
     {
-        var heavy = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var other = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var letter = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
-            SaveHeavy(heavy, 700000);
+            PdfDocumentBuilder.Create()
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Hello", 36, 520, "Helvetica", 12))
+                .Save(other);
             PdfDocumentBuilder.Create()
                 .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
                 .Save(letter);
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                ViewerTestHost.Open(session, heavy);
+                ViewerTestHost.Open(session, other);
                 Assert.True(session.Pages[1].IsBitmap);
                 Assert.IsType<ImageDrawing>(session.Pages[1].Content.Children[0]);
 
@@ -1615,9 +1649,9 @@ public sealed class SurfaceTests
         }
         finally
         {
-            if (File.Exists(heavy))
+            if (File.Exists(other))
             {
-                File.Delete(heavy);
+                File.Delete(other);
             }
 
             if (File.Exists(letter))
@@ -5310,38 +5344,6 @@ public sealed class SurfaceTests
             .AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12))
             .Save(path);
         return path;
-    }
-
-    private static void SaveHeavy(string path, int lines)
-    {
-        SaveHeavyPages(path, lines, letterTail: false);
-    }
-
-    private static void SaveHeavyPages(string path, int lines, bool letterTail)
-    {
-        var builder = PdfDocumentBuilder.Create();
-        if (letterTail)
-        {
-            builder.AddPage(page => page.AddText("Hello", 72, 520, "Helvetica", 12));
-        }
-
-        builder.AddPage(page =>
-        {
-            var pathBuilder = page.AddPath();
-            pathBuilder.MoveTo(36, 36);
-            for (var index = 0; index < lines; index++)
-            {
-                pathBuilder.LineTo(36 + (index % 540), 36 + ((index * 3) % 720));
-            }
-
-            pathBuilder.Stroke(global::PdfLibrary.Builder.Page.PdfColor.Black, 0.4);
-        });
-        if (letterTail)
-        {
-            builder.AddPage(page => page.AddText("World", 72, 520, "Helvetica", 12));
-        }
-
-        builder.Save(path);
     }
 
     private static string NewStorePath()
