@@ -277,23 +277,16 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     private async Task MeasureSizesAsync(IReadOnlyList<int> pages, CancellationToken cancellationToken)
     {
-        var measured = await OnSta(() =>
+        byte[]? pdf = null;
+        await OnUi(() => pdf = _pdf).ConfigureAwait(true);
+        if (pdf is null)
         {
-            var sizes = new Dictionary<int, Size>();
-            foreach (var page in pages)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return sizes;
-                }
+            throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        }
 
-                var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-                sizes[page] = new Size(geometry.PixelWidth, geometry.PixelHeight);
-            }
-
-            return sizes;
-        }, cancellationToken).ConfigureAwait(true);
+        var measured = await Task.Run(
+            () => PageBitmap.Measure(pdf, pages, cancellationToken),
+            cancellationToken).ConfigureAwait(true);
 
         await OnUi(() =>
         {

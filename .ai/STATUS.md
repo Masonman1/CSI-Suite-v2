@@ -1,4 +1,4 @@
-Last completed: Restore crop rewrite to boxes plus one clip.
+Last completed: Measure page sizes off the STA render thread.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer/PdfCropRewrite.cs, src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer.Tests/CropRewriteClipTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: AGENTS.md and ARCHITECTURE.md have no crop-rewrite paragraph, so the packet was treated as the design; the imported page is resized with MediaBox/CropBox instead of an FPDFPageNew page, because a blank new page would need the removed object move; the cropped page keeps the original user-space origin (for example 80,680) rather than 0,0; /Rotate is not handled, same as before; crop tests changed only where they asserted the walk.
+Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The early white fill from 69b5cf3 was kept, while before 69b5cf3 an unvisited page had no fill until rendered; measured sizes are now PDFium DIPs for both single-page and continuous sizing, and a size read can still wait on PageBitmap.Gate during a bitmap render; no regression test was added because the STA thread can't be held deterministically; tests were scoped to DocumentViewTests, SurfaceTests and ContinuousViewTests, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.

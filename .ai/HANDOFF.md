@@ -1,7 +1,7 @@
-Success: Restore crop rewrite to boxes plus one clip.
-Files: src/Libs/PdfViewer/PdfCropRewrite.cs, src/Libs/PdfViewer.Tests/CropGestureTests.cs, src/Libs/PdfViewer.Tests/CropRewriteClipTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: AGENTS.md and ARCHITECTURE.md have no crop-rewrite paragraph, so the packet was treated as the design; the imported page is resized with MediaBox/CropBox instead of an FPDFPageNew page, because a blank new page would need the removed object move; the cropped page keeps the original user-space origin (for example 80,680) rather than 0,0; /Rotate is not handled, same as before; crop tests changed only where they asserted the walk.
+Success: Measure page sizes off the STA render thread.
+Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The early white fill from 69b5cf3 was kept, while before 69b5cf3 an unvisited page had no fill until rendered; measured sizes are now PDFium DIPs for both single-page and continuous sizing, and a size read can still wait on PageBitmap.Gate during a bitmap render; no regression test was added because the STA thread can't be held deterministically; tests were scoped to DocumentViewTests, SurfaceTests and ContinuousViewTests, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.
 Notes for next session:
-- PdfCropRewrite remains the only rewrite owner: import the page, set MediaBox and CropBox to the crop rectangle, insert one clip, generate content once.
-- The crop rectangle stays in PDF user space; objects are not walked, removed, or translated.
-- CropGestureTests and CropRewriteClipTests no longer assert object removal or a 0,0 origin.
+- DocumentSession._sizes remains the only size cache; MeasureSizesAsync opens the PDF once per batch and reads FPDF_GetPageSizeByIndexF off the STA thread.
+- Present still paints the 69b5cf3 white fill as soon as the size is known, then starts the existing 1-second bitmap race.
+- Size reads share PageBitmap.Gate with bitmap renders, so a discarded vector render no longer blocks first paint.
