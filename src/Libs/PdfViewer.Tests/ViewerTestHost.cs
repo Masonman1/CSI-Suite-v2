@@ -202,6 +202,10 @@ internal static class ViewerTestHost
     {
         ArgumentNullException.ThrowIfNull(session);
         Await(session.LoadAsync(path));
+        if (session.PageCount > 0)
+        {
+            Await(session.EnsureRenderedAsync(1));
+        }
     }
 
     internal static SurfacePageView PaneView(Grid pane)

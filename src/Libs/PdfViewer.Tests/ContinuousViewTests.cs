@@ -933,6 +933,8 @@ public sealed class ContinuousViewTests
                 Assert.NotNull(PageVisual(pane, 1).Surface);
                 AssertNoClip(pane, 20);
                 AssertNoClip(pane, 40);
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(20));
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(40));
 
                 pane.Show(session, 40, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -945,6 +947,8 @@ public sealed class ContinuousViewTests
                 Assert.DoesNotContain(lastClips, clip => clip.Page <= 10);
                 Assert.NotNull(PageVisual(pane, 40).ClipImage);
                 Assert.NotNull(PageVisual(pane, 40).Surface);
+                Assert.True(session.PageSize(40).Width > 0);
+                Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(20));
                 AssertNoClip(pane, 1);
                 AssertNoClip(pane, 20);
             });

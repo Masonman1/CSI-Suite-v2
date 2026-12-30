@@ -80,6 +80,40 @@ internal sealed class ContinuousPresentation
         Realize();
     }
 
+    public bool ApplySizes(DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (_items.Count == 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        var sizes = new Size[_items.Count];
+        for (var index = 0; index < _items.Count; index++)
+        {
+            var item = _items[index];
+            var size = LayoutSize(session, item.Page);
+            if (item.Size != size)
+            {
+                item.Size = size;
+                changed = true;
+            }
+
+            sizes[index] = item.Size;
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        _sizes = sizes;
+        ApplyZoom();
+        Realize();
+        return true;
+    }
+
     public void Hide()
     {
         var generator = Pages.ItemContainerGenerator;
@@ -368,10 +402,20 @@ internal sealed class ContinuousPresentation
         for (var index = 0; index < session.PageCount; index++)
         {
             var page = session.IdentityAt(index);
-            items.Add(new ContinuousPageItem(page, session.PageSize(page)));
+            items.Add(new ContinuousPageItem(page, LayoutSize(session, page)));
         }
 
         return items;
+    }
+
+    private static Size LayoutSize(DocumentSession session, int page)
+    {
+        if (session.TryPageSize(page, out var size))
+        {
+            return size;
+        }
+
+        return session.TryPageSize(1, out var first) ? first : default;
     }
 
     private static Dictionary<int, ContinuousPageItem> ItemsByPage(IReadOnlyList<ContinuousPageItem> items)

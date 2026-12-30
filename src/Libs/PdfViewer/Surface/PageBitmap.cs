@@ -10,39 +10,6 @@ internal static class PageBitmap
 {
     private static readonly object Gate = new();
 
-    public static Dictionary<int, Size> Measure(byte[] pdf, IReadOnlyList<int> pages, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(pdf);
-        ArgumentNullException.ThrowIfNull(pages);
-        var sizes = new Dictionary<int, Size>();
-        lock (Gate)
-        {
-            using var document = PdfMemDocument.Open(pdf);
-            using var size = new FS_SIZEF_();
-            foreach (var page in pages)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return sizes;
-                }
-
-                if (page < 1)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(pages));
-                }
-
-                if (fpdfview.FPDF_GetPageSizeByIndexF(document.Handle, page - 1, size) == 0)
-                {
-                    throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                }
-
-                sizes[page] = ToDips(size.Width, size.Height);
-            }
-        }
-
-        return sizes;
-    }
-
     public static (BitmapSource Image, Size Size) Render(byte[] pdf, int page, double dpi)
     {
         ArgumentNullException.ThrowIfNull(pdf);
@@ -96,7 +63,9 @@ internal static class PageBitmap
 
             try
             {
-                var size = ReadSize(loaded);
+                var widthPoints = fpdfview.FPDF_GetPageWidthF(loaded);
+                var heightPoints = fpdfview.FPDF_GetPageHeightF(loaded);
+                var size = new Size(PdfUnits.ToDips(widthPoints), PdfUnits.ToDips(heightPoints));
                 var area = clip ?? new Rect(size);
                 var scale = dpi / PdfUnits.DipPerInch;
                 var fullWidth = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
@@ -152,15 +121,5 @@ internal static class PageBitmap
                 fpdfview.FPDF_ClosePage(loaded);
             }
         }
-    }
-
-    private static Size ReadSize(FpdfPageT loaded)
-    {
-        return ToDips(fpdfview.FPDF_GetPageWidthF(loaded), fpdfview.FPDF_GetPageHeightF(loaded));
-    }
-
-    private static Size ToDips(float widthPoints, float heightPoints)
-    {
-        return new Size(PdfUnits.ToDips(widthPoints), PdfUnits.ToDips(heightPoints));
     }
 }

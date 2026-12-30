@@ -1,7 +1,7 @@
-Success: Keep finished page renders on leave.
-Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/TabCloseDrawingTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Finished pages are kept within the existing KeepSurfaces = 8 trim, including pages left in continuous view; tests were scoped to SurfaceTests, DocumentViewTests, TabCloseDrawingTests and ContinuousViewTests; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Remove the three remaining page-show waits
+Files: src/Libs/PdfViewer/VectorPage.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/ContinuousPageItem.cs, src/Libs/PdfViewer.Tests/ViewerTestHost.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/DocumentViewTests.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentSessionDisposeTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: PDFium is not thread-safe, so the size read moved from PageBitmap.Measure to VectorPage.MeasureSize on an independent Lxman document; continuous layout uses page 1's size as a stand-in for unmeasured pages; ViewerTestHost.Open still pre-renders page 1 for existing tests; tests were scoped and SurfaceHostTests was skipped; the ContinuousViewTests ShowOneFullPage failure and 22 Playground.App.Tests host failures are pre-existing on db8ad89.
 Notes for next session:
-- DocumentSession.Abandon still cancels an unfinished render and releases that surface; a finished page stays in _pages with its drawing.
-- EnsureRenderedAsync still skips RaceAsync when the surface IsRendered.
-- Trim still evicts least-recently-used unheld rendered pages when more than KeepSurfaces = 8 are stored.
+- DocumentSession._sizes remains the only size cache; EnsureSizeAsync is the only size-fetch path and calls VectorPage.MeasureSize.
+- ContinuousPresentation.LayoutSize uses page 1's measured size as a stand-in and does not write estimates into _sizes.
+- LoadAsync no longer renders page 1; DocumentViewTests.Show_after_load_paints_page_one_without_a_pre_render covers the show path.

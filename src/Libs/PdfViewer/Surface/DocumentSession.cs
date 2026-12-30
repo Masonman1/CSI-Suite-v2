@@ -230,33 +230,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         return _sizes.TryGetValue(page, out size);
     }
 
-    public async Task EnsureSizesAsync()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_pageCount < 1)
-        {
-            return;
-        }
-
-        var missing = new List<int>();
-        await OnUi(() =>
-        {
-            for (var page = 1; page <= _pageCount; page++)
-            {
-                if (!_sizes.ContainsKey(page))
-                {
-                    missing.Add(page);
-                }
-            }
-        }).ConfigureAwait(true);
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        await MeasureSizesAsync(missing, CancellationToken.None).ConfigureAwait(true);
-    }
-
     public async Task EnsureSizeAsync(int page, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -272,10 +245,10 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             return;
         }
 
-        await MeasureSizesAsync([page], cancellationToken).ConfigureAwait(true);
+        await MeasureSizeAsync(page, cancellationToken).ConfigureAwait(true);
     }
 
-    private async Task MeasureSizesAsync(IReadOnlyList<int> pages, CancellationToken cancellationToken)
+    private async Task MeasureSizeAsync(int page, CancellationToken cancellationToken)
     {
         byte[]? pdf = null;
         await OnUi(() => pdf = _pdf).ConfigureAwait(true);
@@ -285,7 +258,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         var measured = await Task.Run(
-            () => PageBitmap.Measure(pdf, pages, cancellationToken),
+            () => VectorPage.MeasureSize(pdf, page, cancellationToken),
             cancellationToken).ConfigureAwait(true);
 
         await OnUi(() =>
@@ -295,10 +268,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 return;
             }
 
-            foreach (var pair in measured)
-            {
-                _sizes[pair.Key] = pair.Value;
-            }
+            _sizes[page] = measured;
         }).ConfigureAwait(true);
     }
 
@@ -311,7 +281,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         var pdf = _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-        await EnsureSizesAsync().ConfigureAwait(true);
+        await EnsureSizeAsync(page, cancellationToken).ConfigureAwait(true);
         var rendered = await Task.Run(
             () =>
             {
@@ -391,8 +361,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             if (count > 0)
             {
                 var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                var geometry = pdfPage.GetGeometry(VectorPage.DipScale);
-                first = new Size(geometry.PixelWidth, geometry.PixelHeight);
+                first = VectorPage.SizeOf(pdfPage);
             }
 
             return (pdf, count, bookmarks, markups, first);
@@ -419,7 +388,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }).ConfigureAwait(true);
         if (opened.count > 0)
         {
-            await EnsureRenderedAsync(1).ConfigureAwait(true);
             _thumbnails.Start(opened.pdf, opened.count, PageRenderBusy);
         }
     }
@@ -657,8 +625,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 }
 
                 var pdfPage = _vector.Document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
-                var geometry = pdfPage.GetGeometry(scale);
-                return (PageSurface.RenderDrawing(pdfPage, scale), new Size(geometry.PixelWidth, geometry.PixelHeight), scale);
+                return (PageSurface.RenderDrawing(pdfPage, scale), VectorPage.SizeOf(pdfPage), scale);
             }).ConfigureAwait(true);
 
         if (rendered.Item1 is null)

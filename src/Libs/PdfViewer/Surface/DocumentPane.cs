@@ -716,7 +716,8 @@ internal sealed class DocumentPane
     {
         var ready = _ready;
         await HydrateAsync(session).ConfigureAwait(true);
-        await session.EnsureSizesAsync().ConfigureAwait(true);
+        var showing = _view.Page >= 1 ? _view.Page : 1;
+        await session.EnsureSizeAsync(showing).ConfigureAwait(true);
         if (ready != _ready)
         {
             return;
@@ -916,13 +917,16 @@ internal sealed class DocumentPane
         var render = BeginRender();
         try
         {
+            await MeasureVisibleSizesAsync(session, render.Token).ConfigureAwait(true);
+            if (render.Token.IsCancellationRequested)
+            {
+                return;
+            }
+
             IReadOnlyList<PageClip> clips = [];
             await Root.Dispatcher.InvokeAsync(() =>
             {
-                if (render.Token.IsCancellationRequested
-                    || _session is null
-                    || _view.Mode != DocumentViewMode.Continuous
-                    || Continuous.Scroll.Visibility != Visibility.Visible)
+                if (!ContinuousRenderReady(render.Token))
                 {
                     return;
                 }
@@ -973,6 +977,74 @@ internal sealed class DocumentPane
         {
             EndRender(render.Signal);
         }
+    }
+
+    private async Task MeasureVisibleSizesAsync(DocumentSession session, CancellationToken cancellationToken)
+    {
+        for (var pass = 0; pass < session.PageCount; pass++)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await ApplyContinuousSizesAsync(session, cancellationToken).ConfigureAwait(true);
+            var missing = new List<int>();
+            await Root.Dispatcher.InvokeAsync(() =>
+            {
+                if (!ContinuousRenderReady(cancellationToken) || !ReferenceEquals(_session, session))
+                {
+                    return;
+                }
+
+                foreach (var clip in Continuous.VisibleClips())
+                {
+                    if (!session.TryPageSize(clip.Page, out _))
+                    {
+                        missing.Add(clip.Page);
+                    }
+                }
+            }).Task.ConfigureAwait(true);
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var page in missing)
+            {
+                await session.EnsureSizeAsync(page, cancellationToken).ConfigureAwait(true);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+        }
+
+        await ApplyContinuousSizesAsync(session, cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task ApplyContinuousSizesAsync(DocumentSession session, CancellationToken cancellationToken)
+    {
+        await Root.Dispatcher.InvokeAsync(() =>
+        {
+            if (!ContinuousRenderReady(cancellationToken) || !ReferenceEquals(_session, session) || session.PageCount < 1)
+            {
+                return;
+            }
+
+            if (Continuous.ApplySizes(session) && _view.Position.AnchorPage >= 1)
+            {
+                SetPosition(_view.Position);
+            }
+        }).Task.ConfigureAwait(true);
+    }
+
+    private bool ContinuousRenderReady(CancellationToken cancellationToken)
+    {
+        return !cancellationToken.IsCancellationRequested
+            && _session is not null
+            && _view.Mode == DocumentViewMode.Continuous
+            && Continuous.Scroll.Visibility == Visibility.Visible;
     }
 
     private void HoldVisible(IReadOnlyList<PageClip> clips)
@@ -1149,6 +1221,13 @@ internal sealed class DocumentPane
             }
 
             var continuous = ConvertPosition(state, DocumentViewMode.Continuous);
+            var restorePage = continuous.AnchorPage >= 1 ? continuous.AnchorPage : 1;
+            await session.EnsureSizeAsync(restorePage).ConfigureAwait(true);
+            if (ready != _ready)
+            {
+                return;
+            }
+
             await Root.Dispatcher.InvokeAsync(() => SetPosition(continuous)).Task.ConfigureAwait(true);
             await RenderVisibleClipsAsync(session).ConfigureAwait(true);
             return;

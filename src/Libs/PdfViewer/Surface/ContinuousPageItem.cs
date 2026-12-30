@@ -12,5 +12,5 @@ internal sealed class ContinuousPageItem
 
     public int Page { get; }
 
-    public Size Size { get; }
+    public Size Size { get; set; }
 }

@@ -170,7 +170,7 @@ public sealed class DocumentSessionDisposeTests
     }
 
     [Fact]
-    public void Dispose_during_EnsureSizesAsync_leaves_session_fields_cleared()
+    public void Dispose_during_EnsureSizeAsync_leaves_session_fields_cleared()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -186,7 +186,7 @@ public sealed class DocumentSessionDisposeTests
             {
                 var session = new DocumentSession();
                 ViewerTestHost.Open(session, path);
-                var sizing = session.EnsureSizesAsync();
+                var sizing = session.EnsureSizeAsync(2);
                 Assert.False(sizing.IsCompleted);
                 session.Dispose();
                 ViewerTestHost.Until(() => sizing.IsCompleted, 10000);

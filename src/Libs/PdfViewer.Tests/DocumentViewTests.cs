@@ -13,6 +13,38 @@ namespace PdfViewer.Tests;
 public sealed class DocumentViewTests
 {
     [Fact]
+    public void Show_after_load_paints_page_one_without_a_pre_render()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Await(session.LoadAsync(path));
+                Assert.Empty(session.Pages);
+                var pane = LaidOutPane();
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages[1].IsRendered);
+                Assert.NotEmpty(session.Pages[1].Content.Children);
+                Assert.Equal(1, pane.View.Page);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
     public void Pane_owns_document_view_state()
     {
         ViewerTestHost.RunSta(() =>

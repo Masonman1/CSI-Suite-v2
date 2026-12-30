@@ -29,7 +29,33 @@ internal sealed class VectorPage : IDisposable
     {
         ArgumentNullException.ThrowIfNull(pdf);
         Close();
-        _document = PdfDocument.Load(new MemoryStream(pdf), leaveOpen: false);
+        _document = OpenBytes(pdf);
+    }
+
+    internal static Size MeasureSize(byte[] pdf, int page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = OpenBytes(pdf);
+        var pdfPage = document.GetPage(page - 1) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        return SizeOf(pdfPage);
+    }
+
+    internal static Size SizeOf(PdfPage pdfPage)
+    {
+        ArgumentNullException.ThrowIfNull(pdfPage);
+        var geometry = pdfPage.GetGeometry(DipScale);
+        return new Size(geometry.PixelWidth, geometry.PixelHeight);
+    }
+
+    private static PdfDocument OpenBytes(byte[] pdf)
+    {
+        return PdfDocument.Load(new MemoryStream(pdf), leaveOpen: false);
     }
 
     public bool TryPage(int page, out DrawingImage image, out Size size)

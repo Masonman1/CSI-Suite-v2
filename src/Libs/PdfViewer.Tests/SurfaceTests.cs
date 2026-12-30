@@ -1246,12 +1246,11 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                ViewerTestHost.Open(session, path);
+                ViewerTestHost.Await(session.LoadAsync(path));
                 Assert.Equal(300, session.PageCount);
-                Assert.Single(session.Pages);
-                Assert.True(session.Pages.ContainsKey(1));
-                Assert.True(session.Pages[1].IsRendered);
-                Assert.NotEmpty(session.Pages[1].Content.Children);
+                Assert.Empty(session.Pages);
+                Assert.True(session.PageSize(1).Width > 0);
+                Assert.False(session.Pages.ContainsKey(1));
                 Assert.False(session.Pages.ContainsKey(2));
                 Assert.False(session.Pages.ContainsKey(300));
             });
@@ -1279,13 +1278,13 @@ public sealed class SurfaceTests
             ViewerTestHost.RunSta(() =>
             {
                 using var session = new DocumentSession();
-                ViewerTestHost.Open(session, path);
+                ViewerTestHost.Await(session.LoadAsync(path));
                 var first = session.PageSize(1);
                 Assert.True(first.Width > 0);
                 Assert.True(first.Height > 0);
                 Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(2));
                 Assert.Throws<ArgumentOutOfRangeException>(() => session.PageSize(3));
-                Assert.Single(session.Pages);
+                Assert.Empty(session.Pages);
                 Assert.False(session.Pages.ContainsKey(2));
                 ViewerTestHost.Await(session.EnsureRenderedAsync(2));
                 var second = session.PageSize(2);
