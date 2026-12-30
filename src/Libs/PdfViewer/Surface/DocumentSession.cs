@@ -482,7 +482,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             cancel.Cancel();
         }
 
-        if (_pages.TryGetValue(page, out var surface))
+        if (_pages.TryGetValue(page, out var surface) && !surface.IsRendered)
         {
             surface.Abandon();
             Release(page);

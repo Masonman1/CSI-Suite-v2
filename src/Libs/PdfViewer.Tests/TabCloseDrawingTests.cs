@@ -47,7 +47,11 @@ public sealed class TabCloseDrawingTests
             pane.Select(second);
             ViewerTestHost.Await(pane.Ready);
             first.Abandon(1);
-            Assert.False(held.IsRendered);
+            for (var page = 2; page <= 12; page++)
+            {
+                ViewerTestHost.Await(first.EnsureRenderedAsync(page));
+            }
+
             Assert.False(first.Pages.ContainsKey(1));
 
             DocumentPaneTabs.CloseTab(pane, second);
@@ -69,9 +73,14 @@ public sealed class TabCloseDrawingTests
         var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
         {
-            PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("Keep", 72, 520, "Helvetica", 12))
-                .Save(firstPath);
+            var firstBuilder = PdfDocumentBuilder.Create();
+            firstBuilder.AddPage(page => page.AddText("Keep", 72, 520, "Helvetica", 12));
+            for (var page = 2; page <= 12; page++)
+            {
+                firstBuilder.AddPage(content => content.AddText("Keep", 72, 520, "Helvetica", 12));
+            }
+
+            firstBuilder.Save(firstPath);
             PdfDocumentBuilder.Create()
                 .AddPage(page => page.AddText("Close", 72, 520, "Helvetica", 12))
                 .Save(secondPath);

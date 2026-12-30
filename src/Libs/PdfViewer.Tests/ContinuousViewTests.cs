@@ -1136,7 +1136,7 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
-    public void Scrolling_a_continuous_page_off_screen_releases_its_clip_and_surface_so_trim_can_reclaim_them()
+    public void Scrolling_a_continuous_page_off_screen_releases_its_clip_and_surface_and_keeps_the_finished_page()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -1175,7 +1175,8 @@ public sealed class ContinuousViewTests
                 var released = PageVisual(pane, 1);
                 Assert.Null(released.ClipImage);
                 Assert.Null(released.Surface);
-                Assert.False(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages[1].IsRendered);
                 var last = PageVisual(pane, 12);
                 Assert.NotNull(last.ClipImage);
                 Assert.NotNull(last.Surface);
@@ -1402,7 +1403,7 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
-    public void Leaving_continuous_mode_abandons_held_surfaces_and_releases_their_drawings()
+    public void Leaving_continuous_mode_keeps_the_finished_held_surface()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -1428,12 +1429,11 @@ public sealed class ContinuousViewTests
                 pane.ToggleMode();
                 ViewerTestHost.Await(pane.Ready);
 
-                Assert.False(held.IsRendered);
-                Assert.Empty(held.Content.Children);
-                Assert.False(held.IsBitmap);
+                Assert.True(held.IsRendered);
+                Assert.NotEmpty(held.Content.Children);
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.True(session.Pages[1].IsRendered);
-                Assert.NotSame(held, session.Pages[1]);
+                Assert.Same(held, session.Pages[1]);
             });
         }
         finally
@@ -1446,7 +1446,7 @@ public sealed class ContinuousViewTests
     }
 
     [Fact]
-    public void Switching_tabs_releases_the_outgoing_continuous_holds_before_the_new_tab_is_shown()
+    public void Switching_tabs_releases_the_outgoing_continuous_holds_and_keeps_the_finished_drawing()
     {
         var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -1483,10 +1483,10 @@ public sealed class ContinuousViewTests
                 ViewerTestHost.Await(pane.Ready);
 
                 Assert.Same(second, pane.Session);
-                Assert.False(held.IsRendered);
-                Assert.Empty(held.Content.Children);
-                Assert.False(held.IsBitmap);
-                Assert.False(first.Pages.ContainsKey(1));
+                Assert.True(held.IsRendered);
+                Assert.NotEmpty(held.Content.Children);
+                Assert.True(first.Pages.ContainsKey(1));
+                Assert.Same(held, first.Pages[1]);
                 Assert.Null(visual.ClipImage);
                 Assert.Null(visual.Surface);
                 Assert.True(second.Pages.ContainsKey(1));

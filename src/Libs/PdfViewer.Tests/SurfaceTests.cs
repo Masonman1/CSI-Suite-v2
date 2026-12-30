@@ -1381,6 +1381,8 @@ public sealed class SurfaceTests
                 Assert.Same(first, session.Page(1));
                 Assert.Same(drawing, session.Pages[1].Content.Children[0]);
                 Assert.Single(session.Pages);
+                var renders = 0;
+                first.Rendered += (_, _) => renders++;
 
                 var pane = Pane();
                 pane.Show(session, 1, record: false);
@@ -1392,7 +1394,8 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(pane.Ready);
                 Assert.True(session.Pages.ContainsKey(2));
                 Assert.True(session.Pages[2].IsRendered);
-                Assert.False(session.Pages.ContainsKey(1));
+                Assert.True(session.Pages.ContainsKey(1));
+                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
                 var second = session.Pages[2].Content.Children[0];
                 pane.Show(session, 2, record: false);
                 ViewerTestHost.Await(pane.Ready);
@@ -1402,7 +1405,10 @@ public sealed class SurfaceTests
                 Assert.True(session.Pages.ContainsKey(1));
                 Assert.True(session.Pages[1].IsRendered);
                 Assert.NotEmpty(session.Pages[1].Content.Children);
-                Assert.False(session.Pages.ContainsKey(2));
+                Assert.Same(drawing, session.Pages[1].Content.Children[0]);
+                Assert.True(session.Pages.ContainsKey(2));
+                Assert.Same(second, session.Pages[2].Content.Children[0]);
+                Assert.Equal(0, renders);
                 Assert.Equal(0, session.FragmentReads);
             });
         }

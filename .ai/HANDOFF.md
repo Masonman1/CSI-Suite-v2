@@ -1,7 +1,7 @@
-Success: Measure page sizes off the STA render thread.
-Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: The early white fill from 69b5cf3 was kept, while before 69b5cf3 an unvisited page had no fill until rendered; measured sizes are now PDFium DIPs for both single-page and continuous sizing, and a size read can still wait on PageBitmap.Gate during a bitmap render; no regression test was added because the STA thread can't be held deterministically; tests were scoped to DocumentViewTests, SurfaceTests and ContinuousViewTests, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Keep finished page renders on leave.
+Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/TabCloseDrawingTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Finished pages are kept within the existing KeepSurfaces = 8 trim, including pages left in continuous view; tests were scoped to SurfaceTests, DocumentViewTests, TabCloseDrawingTests and ContinuousViewTests; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
 Notes for next session:
-- DocumentSession._sizes remains the only size cache; MeasureSizesAsync opens the PDF once per batch and reads FPDF_GetPageSizeByIndexF off the STA thread.
-- Present still paints the 69b5cf3 white fill as soon as the size is known, then starts the existing 1-second bitmap race.
-- Size reads share PageBitmap.Gate with bitmap renders, so a discarded vector render no longer blocks first paint.
+- DocumentSession.Abandon still cancels an unfinished render and releases that surface; a finished page stays in _pages with its drawing.
+- EnsureRenderedAsync still skips RaceAsync when the surface IsRendered.
+- Trim still evicts least-recently-used unheld rendered pages when more than KeepSurfaces = 8 are stored.
