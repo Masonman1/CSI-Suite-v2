@@ -281,6 +281,36 @@ internal sealed class DocumentPane
         Ready = SelectAsync(session, outgoing);
     }
 
+    internal void RefreshPages()
+    {
+        if (_session is not DocumentSession session || _view.Page < 1)
+        {
+            return;
+        }
+
+        Ready = RefreshAfterAsync(Ready, session);
+    }
+
+    private async Task RefreshAfterAsync(Task pending, DocumentSession session)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+        ArgumentNullException.ThrowIfNull(session);
+        await pending.ConfigureAwait(true);
+        if (!ReferenceEquals(_session, session) || _view.Page < 1)
+        {
+            return;
+        }
+
+        if (_view.Mode == DocumentViewMode.Continuous)
+        {
+            Continuous.ClearShown();
+            await RenderVisibleClipsAsync(session).ConfigureAwait(true);
+            return;
+        }
+
+        await Present(session, _view.Page, record: false).ConfigureAwait(true);
+    }
+
     public void Show(DocumentSession session, int page, bool record)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -942,7 +972,7 @@ internal sealed class DocumentPane
                     return;
                 }
 
-                var image = await session.EnsureClipAsync(clip.Page, clip.Bounds, dpi, render.Token).ConfigureAwait(true);
+                var image = await session.EnsureContinuousPageAsync(clip.Page, clip.Bounds, dpi, render.Token).ConfigureAwait(true);
                 if (render.Token.IsCancellationRequested)
                 {
                     return;
@@ -964,12 +994,15 @@ internal sealed class DocumentPane
 
                 await Root.Dispatcher.InvokeAsync(() =>
                 {
-                    if (!highlighted)
+                    if (!highlighted || image is null)
                     {
                         Continuous.ApplySurface(clip.Page, session.Page(clip.Page));
                     }
 
-                    Continuous.ApplyClip(image);
+                    if (image is PageClipImage rendered)
+                    {
+                        Continuous.ApplyClip(rendered);
+                    }
                 }).Task.ConfigureAwait(true);
             }
         }

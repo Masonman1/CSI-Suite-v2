@@ -191,6 +191,14 @@ internal sealed class ContinuousPresentation
         Realize();
     }
 
+    public void ClearShown()
+    {
+        foreach (var visual in _shown.Values)
+        {
+            visual.ClearClip();
+        }
+    }
+
     public void ApplyClip(PageClipImage clip)
     {
         if (_shown.TryGetValue(clip.Page, out var visual))

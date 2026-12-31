@@ -713,6 +713,14 @@
                         </Image>
                     </Button>
                 </StackPanel>
+                <Button x:Name="RenderModeButton"
+                        Grid.Column="2"
+                        Style="{StaticResource NavButton}"
+                        Height="{StaticResource App.NavControlHeight}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        IsEnabled="False"
+                        Click="OnRenderMode" />
             </Grid>
         </Border>
         <Grid>

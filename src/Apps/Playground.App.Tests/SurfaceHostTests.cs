@@ -4079,7 +4079,7 @@ public sealed class SurfaceHostTests
                     window.Show();
                     WaitForSelect(window);
                     Assert.Null(window.FindName("RenderModeBar"));
-                    Assert.Null(window.FindName("RenderModeButton"));
+                    Assert.IsType<Button>(window.FindName("RenderModeButton"));
                     Assert.Null(window.FindName("BitmapDpiSpinner"));
                     Assert.Null(window.FindName("BitmapDpiBox"));
                     Assert.Null(window.FindName("CadScaleSpinner"));

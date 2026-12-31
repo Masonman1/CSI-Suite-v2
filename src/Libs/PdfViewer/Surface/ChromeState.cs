@@ -22,6 +22,7 @@ internal sealed class ChromeState
     private readonly Button _lastPage;
     private readonly Button _previousView;
     private readonly Button _nextView;
+    private readonly Button _renderMode;
     private readonly DocumentPaneLayout _layout;
     private bool _subscribed;
 
@@ -42,6 +43,7 @@ internal sealed class ChromeState
         Button lastPage,
         Button previousView,
         Button nextView,
+        Button renderMode,
         DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(singlePage);
@@ -60,6 +62,7 @@ internal sealed class ChromeState
         ArgumentNullException.ThrowIfNull(lastPage);
         ArgumentNullException.ThrowIfNull(previousView);
         ArgumentNullException.ThrowIfNull(nextView);
+        ArgumentNullException.ThrowIfNull(renderMode);
         ArgumentNullException.ThrowIfNull(layout);
         _singlePage = singlePage;
         _scrollingPages = scrollingPages;
@@ -77,6 +80,7 @@ internal sealed class ChromeState
         _lastPage = lastPage;
         _previousView = previousView;
         _nextView = nextView;
+        _renderMode = renderMode;
         _layout = layout;
         Apply(false);
     }
@@ -123,6 +127,7 @@ internal sealed class ChromeState
         _zoomTool.IsEnabled = hasSession;
         _previousView.IsEnabled = hasSession;
         _nextView.IsEnabled = hasSession;
+        _renderMode.IsEnabled = hasSession;
         if (!hasSession || _layout.FocusSession is not DocumentSession session || _layout.FocusNumber < FirstPage)
         {
             _firstPage.IsEnabled = false;

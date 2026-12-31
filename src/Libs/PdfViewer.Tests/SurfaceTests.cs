@@ -3642,9 +3642,10 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(pane.Ready);
                 var visual = ContinuousPaneView.Visual(pane, 1);
                 Assert.NotNull(visual);
-                Assert.NotNull(visual.ClipImage);
+                Assert.Null(visual.ClipImage);
                 Assert.NotNull(visual.Surface);
                 Assert.True(visual.Surface.IsRendered);
+                Assert.False(visual.Surface.IsBitmap);
                 var zoom = pane.View.Zoom > 0 ? pane.View.Zoom : 1;
                 var size = session.PageSize(1);
                 var width = Math.Max(1, (int)Math.Ceiling(size.Width * zoom));

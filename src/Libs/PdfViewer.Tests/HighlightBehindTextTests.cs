@@ -39,7 +39,7 @@ public sealed class HighlightBehindTextTests
             Assert.IsType<Button>(window.FindName("ScrollingPagesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             ViewerTestHost.Until(() => view.Visibility == Visibility.Collapsed, 10000);
             var pane = Assert.IsType<Grid>(window.FindName("PrimaryPane"));
-            ViewerTestHost.Until(() => ContinuousPaneView.FindVisual(pane, 1) is ContinuousPageVisual shown && shown.ClipImage is not null, 10000);
+            ViewerTestHost.Until(() => ContinuousPaneView.FindVisual(pane, 1) is ContinuousPageVisual shown && shown.Surface is { IsRendered: true }, 10000);
 
             Assert.IsType<Button>(window.FindName("HighlightButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             ViewerTestHost.Until(() => session.Pages[1].Tool is HighlightTool, 10000);

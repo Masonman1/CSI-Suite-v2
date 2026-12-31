@@ -104,6 +104,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public int PageCount => _pageCount;
 
+    internal bool VectorMode => _vectorMode;
+
     public bool IsDirty => _dirty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -297,6 +299,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         return new PageClipImage(page, rendered.Image, rendered.Clip);
     }
 
+    internal async Task<PageClipImage?> EnsureContinuousPageAsync(int page, Rect clip, double dpi, CancellationToken cancellationToken = default)
+    {
+        if (_vectorMode)
+        {
+            await EnsureRenderedAsync(page, cancellationToken).ConfigureAwait(true);
+            return null;
+        }
+
+        return await EnsureClipAsync(page, clip, dpi, cancellationToken).ConfigureAwait(true);
+    }
+
     public PageSurface Page(int page)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -395,6 +408,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         if (opened.count > 0)
         {
             _thumbnails.Start(opened.pdf, opened.count, PageRenderBusy);
+        }
+    }
+
+    internal void ToggleVectorMode()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _vectorMode = !_vectorMode;
+        CancelRenders();
+        foreach (var surface in _pages.Values)
+        {
+            surface.Abandon();
         }
     }
 
@@ -595,8 +619,12 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
         finally
         {
-            _rendering.Remove(page);
-            _cancel.Remove(page);
+            if (_cancel.TryGetValue(page, out var current) && ReferenceEquals(current, cancel))
+            {
+                _rendering.Remove(page);
+                _cancel.Remove(page);
+            }
+
             Interlocked.Decrement(ref _renderingPages);
             cancel.Dispose();
         }

@@ -6,11 +6,14 @@ namespace PdfViewer;
 internal sealed class ChromeNavigationSync
 {
     private const int FirstPage = 1;
+    private const string VectorLabel = "Vector";
+    private const string BitmapLabel = "Bitmap";
 
     private readonly TextBox _pageField;
     private readonly TextBlock _pageLabel;
     private readonly Func<ListBox> _pageList;
     private readonly MenuItem _save;
+    private readonly Button _renderMode;
     private readonly DocumentPaneLayout _layout;
     private int _pageNumber;
 
@@ -19,17 +22,20 @@ internal sealed class ChromeNavigationSync
         TextBlock pageLabel,
         Func<ListBox> pageList,
         MenuItem save,
+        Button renderMode,
         DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(pageField);
         ArgumentNullException.ThrowIfNull(pageLabel);
         ArgumentNullException.ThrowIfNull(pageList);
         ArgumentNullException.ThrowIfNull(save);
+        ArgumentNullException.ThrowIfNull(renderMode);
         ArgumentNullException.ThrowIfNull(layout);
         _pageField = pageField;
         _pageLabel = pageLabel;
         _pageList = pageList;
         _save = save;
+        _renderMode = renderMode;
         _layout = layout;
     }
 
@@ -49,6 +55,7 @@ internal sealed class ChromeNavigationSync
 
     internal void SyncChrome()
     {
+        SyncRenderMode();
         var page = _layout.FocusNumber;
         if (_layout.FocusSession is not DocumentSession session || page < FirstPage)
         {
@@ -78,6 +85,18 @@ internal sealed class ChromeNavigationSync
         _pageLabel.Text = string.Empty;
         _pageField.IsEnabled = false;
         _save.IsEnabled = false;
+        SyncRenderMode();
+    }
+
+    internal void SyncRenderMode()
+    {
+        if (_layout.FocusSession is not DocumentSession session)
+        {
+            _renderMode.Content = string.Empty;
+            return;
+        }
+
+        _renderMode.Content = session.VectorMode ? VectorLabel : BitmapLabel;
     }
 
     internal bool TrySelectedBookmark(object? selected, out int identity)

@@ -1,7 +1,7 @@
-Success: Packet 1 — Document mode replaces the race
-Files: src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/BitmapDpi.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Letter tolerance is 1 DIP and landscape letter uses bitmap mode; continuous code is unchanged, but SupplyContinuousTextAsync now follows the document mode, so non-letter documents no longer redraw text over highlights there; there is no bitmap fallback if a vector render fails; tests were scoped, Playground.App.Tests was built but not run, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Packet 2 — Toggle and continuous
+Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer.Tests/ContinuousResizeClipTests.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentModeToggleTests.cs, src/Libs/PdfViewer.Tests/HighlightBehindTextTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The toggle is a text button labeled Vector or Bitmap and the mode is not persisted; in vector mode continuous view draws the full-page vector surface instead of a clip; tests were scoped, Playground.App.Tests was built but not run, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.
 Notes for next session:
-- DocumentSession._vectorMode is set once per load from page 1 size; RenderAsync is the only vector/bitmap choice and PageSurface still owns Apply.
-- Letter is portrait 816 × 1056 DIPs within 1 DIP; landscape letter and every other size use the 150 DPI bitmap.
-- Continuous clip rendering is unchanged; SupplyContinuousTextAsync still calls EnsureRenderedAsync, so highlight text now follows the document mode.
+- DocumentSession remains the only owner of vector/bitmap mode; EnsureContinuousPageAsync is the continuous render choice and returns a clip only in bitmap mode.
+- ToggleVectorMode cancels in-flight renders and abandons every retained surface; PageSurface.Apply remains the single apply point.
+- DocumentPaneLayout.ToggleRenderMode flips the focused session and refreshes every pane showing it; the toolbar label is synced by ChromeNavigationSync.SyncRenderMode.

@@ -909,7 +909,7 @@ public sealed class ContinuousViewTests
             var builder = PdfDocumentBuilder.Create();
             for (var page = 1; page <= 40; page++)
             {
-                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+                builder.AddPage(new PdfSize(306, 792), content => content.AddText(page.ToString(), 36, 520, "Helvetica", 12));
             }
 
             builder.Save(path);
@@ -971,7 +971,7 @@ public sealed class ContinuousViewTests
             var builder = PdfDocumentBuilder.Create();
             for (var page = 1; page <= 40; page++)
             {
-                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+                builder.AddPage(new PdfSize(306, 792), content => content.AddText(page.ToString(), 36, 520, "Helvetica", 12));
             }
 
             builder.Save(path);
@@ -1148,7 +1148,7 @@ public sealed class ContinuousViewTests
             var builder = PdfDocumentBuilder.Create();
             for (var page = 1; page <= 12; page++)
             {
-                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+                builder.AddPage(new PdfSize(306, 792), content => content.AddText(page.ToString(), 36, 520, "Helvetica", 12));
             }
 
             builder.Save(path);
@@ -1257,8 +1257,8 @@ public sealed class ContinuousViewTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(path);
             ViewerTestHost.RunSta(() =>
             {
@@ -1306,10 +1306,10 @@ public sealed class ContinuousViewTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
                 .Save(firstPath);
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(secondPath);
             ViewerTestHost.RunSta(() =>
             {
@@ -1367,8 +1367,8 @@ public sealed class ContinuousViewTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(path);
             ViewerTestHost.RunSta(() =>
             {
@@ -1457,11 +1457,11 @@ public sealed class ContinuousViewTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(firstPath);
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("Other", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Other", 36, 520, "Helvetica", 12))
                 .Save(secondPath);
             ViewerTestHost.RunSta(() =>
             {

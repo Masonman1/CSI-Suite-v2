@@ -127,6 +127,7 @@ public partial class SurfaceHostWindow : Window
             LastPageButton,
             PreviousViewButton,
             NextViewButton,
+            RenderModeButton,
             _layout);
         _highlight = new ToolStripHighlight(
             this,
@@ -172,6 +173,7 @@ public partial class SurfaceHostWindow : Window
             PageLabel,
             () => _navigation.CurrentList,
             SaveButton,
+            RenderModeButton,
             _layout);
         _openSave = new DocumentOpenSave(
             this,
@@ -377,6 +379,16 @@ public partial class SurfaceHostWindow : Window
     {
         _layout.ShowContinuous();
         _layout.FocusPage();
+    }
+
+    private void OnRenderMode(object sender, RoutedEventArgs e)
+    {
+        if (!_layout.ToggleRenderMode())
+        {
+            return;
+        }
+
+        _chrome.SyncRenderMode();
     }
 
     private void OnSelectText(object sender, RoutedEventArgs e)

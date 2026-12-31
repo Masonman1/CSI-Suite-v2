@@ -369,6 +369,31 @@ internal sealed class DocumentPaneLayout : IDisposable
         }
     }
 
+    internal bool ToggleRenderMode()
+    {
+        if (_focus?.Session is not DocumentSession session)
+        {
+            return false;
+        }
+
+        session.ToggleVectorMode();
+        RefreshSession(session);
+        return true;
+    }
+
+    private void RefreshSession(DocumentSession session)
+    {
+        if (_primary is DocumentPane primary && ReferenceEquals(primary.Session, session))
+        {
+            primary.RefreshPages();
+        }
+
+        if (_second is DocumentPane second && ReferenceEquals(second.Session, session))
+        {
+            second.RefreshPages();
+        }
+    }
+
     internal bool Show(DocumentSession session, int page)
     {
         ArgumentNullException.ThrowIfNull(session);

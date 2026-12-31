@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using Xunit;
 
@@ -19,8 +20,8 @@ public sealed class ContinuousResizeClipTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(path);
             ViewerTestHost.RunSta(() =>
             {
@@ -81,8 +82,8 @@ public sealed class ContinuousResizeClipTests
         try
         {
             PdfDocumentBuilder.Create()
-                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
-                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("One", 36, 520, "Helvetica", 12))
+                .AddPage(new PdfSize(306, 792), page => page.AddText("Two", 36, 520, "Helvetica", 12))
                 .Save(path);
             ViewerTestHost.RunSta(() =>
             {
