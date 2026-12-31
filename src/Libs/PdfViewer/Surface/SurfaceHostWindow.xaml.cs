@@ -18,6 +18,7 @@ public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
+    private const string SetToCurrentPageHeader = "Set to Current Page";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -436,8 +437,17 @@ public partial class SurfaceHostWindow : Window
 
     private void OnBookmarkSetDestination(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session
-            || SelectedBookmarkPath() is not int[] path)
+        if (SelectedBookmarkPath() is not int[] path)
+        {
+            return;
+        }
+
+        SetBookmarkDestination(path);
+    }
+
+    private void SetBookmarkDestination(int[] path)
+    {
+        if (_session is not DocumentSession session)
         {
             return;
         }
@@ -448,7 +458,22 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        CommitBookmarks(session, PdfBookmark.SetDestination(session.Bookmarks, path, page), path);
+        CommitBookmarks(session, PdfBookmark.SetDestination(session.Bookmarks, path, page), SelectedBookmarkPath());
+    }
+
+    private bool CanSetBookmarkDestination()
+    {
+        return _chrome.VisualPage >= FirstPage;
+    }
+
+    private void SetBookmarkDestinationFromItem(TreeViewItem item)
+    {
+        if (PathOf(item) is not int[] path)
+        {
+            return;
+        }
+
+        SetBookmarkDestination(path);
     }
 
     private void ApplyTypedPage()
@@ -1081,6 +1106,10 @@ public partial class SurfaceHostWindow : Window
             Tag = bookmark.Page,
             IsExpanded = true
         };
+        item.ContextMenu = NavigationContextMenu.Create(
+            SetToCurrentPageHeader,
+            CanSetBookmarkDestination,
+            () => SetBookmarkDestinationFromItem(item));
         foreach (var child in bookmark.Children)
         {
             item.Items.Add(CreateBookmark(child));

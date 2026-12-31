@@ -39,7 +39,7 @@ public sealed class BookmarkEditTests
             Assert.True(Enabled(window, "BookmarkMoveUpButton"));
             Assert.True(Enabled(window, "BookmarkMoveDownButton"));
             Assert.True(Enabled(window, "BookmarkIndentButton"));
-            AssertNoContextMenu(window.CurrentBookmarkTree);
+            AssertNoGoToBookmark(window.CurrentBookmarkTree);
             Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
         });
 
@@ -238,7 +238,7 @@ public sealed class BookmarkEditTests
             AssertSelected(window, "Bookmark");
             Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
             Assert.Equal(2, Memory(window)[2].Page);
-            Assert.Null(Find(window.CurrentBookmarkTree, "Bookmark").ContextMenu);
+            AssertSetToCurrentPageMenu(Find(window.CurrentBookmarkTree, "Bookmark"));
             Assert.Equal(before, Hash(path));
             Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
             Assert.True(Session(window).IsDirty);
@@ -825,14 +825,22 @@ public sealed class BookmarkEditTests
         Assert.Equal(SystemColors.HighlightColor, brush.Color);
     }
 
-    private static void AssertNoContextMenu(ItemsControl parent)
+    private static void AssertNoGoToBookmark(ItemsControl parent)
     {
         foreach (var entry in parent.Items)
         {
             var item = Assert.IsType<TreeViewItem>(entry);
-            Assert.Null(item.ContextMenu);
-            AssertNoContextMenu(item);
+            AssertSetToCurrentPageMenu(item);
+            AssertNoGoToBookmark(item);
         }
+    }
+
+    private static void AssertSetToCurrentPageMenu(TreeViewItem item)
+    {
+        var menu = Assert.IsType<ContextMenu>(item.ContextMenu);
+        var menuItem = Assert.Single(menu.Items.OfType<MenuItem>());
+        Assert.Equal("Set to Current Page", menuItem.Header);
+        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), entry => Equals(entry.Header, "Go to bookmark"));
     }
 
     private static PdfBookmark FindBookmark(IReadOnlyList<PdfBookmark> bookmarks, string title)

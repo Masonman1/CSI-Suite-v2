@@ -1,7 +1,7 @@
-Success: Keep bookmark edits in memory; only explicit Save writes the PDF
-Files: src/Libs/PdfViewer.Tests/BookmarkEditTests.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: the outline-write lock and the async bookmark save path from 21b14c0 were removed; close has no unsaved-changes prompt (pre-existing), so unsaved bookmark edits are lost on close just like other unsaved edits.
+Success: Add bookmark right-click Set to Current Page
+Files: src/Libs/PdfViewer.Tests/BookmarkContextMenuTests.cs, src/Libs/PdfViewer.Tests/BookmarkEditTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: the disabled-state test uses a standalone NavigationContextMenu with canGo=false, because a real bookmark item always has a valid page while a document is open.
 Notes for next session:
-- Bookmark buttons call DocumentSession.SetBookmarks and MarkDirty; they do not write the PDF.
-- Explicit Save is the only writer: SaveAsync maps session.Bookmarks through BookmarkDestinations.PdfPages and PdfOutlineWriter.Write.
+- CreateBookmark attaches NavigationContextMenu; the menu targets PathOf of the right-clicked item, not SelectedItem.
+- Toolbar and menu share SetBookmarkDestination; CommitBookmarks reselects SelectedBookmarkPath so the prior selection stays.
 - Nested first-click still skips FocusPage while the bookmark tree has keyboard focus.
