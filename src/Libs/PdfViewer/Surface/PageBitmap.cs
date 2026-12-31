@@ -74,12 +74,18 @@ internal static class PageBitmap
 #if DEBUG
             if (clock is not null)
             {
-                clock.Stop();
-                sink!("PdfMemDocument.Open", clock.Elapsed.TotalMilliseconds);
                 clock.Restart();
             }
 #endif
             var loaded = fpdfview.FPDF_LoadPage(document.Handle, page - 1);
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("FPDF_LoadPage", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             if (loaded is null)
             {
                 throw new InvalidOperationException(PdfPageRenderer.NoDocument);
@@ -94,7 +100,7 @@ internal static class PageBitmap
                 if (clock is not null)
                 {
                     clock.Stop();
-                    sink!("FPDF_LoadPage + size read", clock.Elapsed.TotalMilliseconds);
+                    sink!("page size read", clock.Elapsed.TotalMilliseconds);
                     clock.Restart();
                 }
 #endif
@@ -119,6 +125,8 @@ internal static class PageBitmap
 #if DEBUG
                 if (clock is not null)
                 {
+                    clock.Stop();
+                    sink!("bitmap pixel size", clock.Elapsed.TotalMilliseconds);
                     clock.Restart();
                 }
 #endif
@@ -175,6 +183,7 @@ internal static class PageBitmap
                     {
                         clock.Stop();
                         sink!("BitmapSource.Create + Freeze", clock.Elapsed.TotalMilliseconds);
+                        clock.Restart();
                     }
 #endif
                     var drawn = new Rect(startX / scale, startY / scale, pixelWidth / scale, pixelHeight / scale);
@@ -183,11 +192,27 @@ internal static class PageBitmap
                 finally
                 {
                     fpdfview.FPDFBitmapDestroy(bitmap);
+#if DEBUG
+                    if (clock is not null)
+                    {
+                        clock.Stop();
+                        sink!("FPDFBitmapDestroy", clock.Elapsed.TotalMilliseconds);
+                        clock.Restart();
+                    }
+#endif
                 }
             }
             finally
             {
                 fpdfview.FPDF_ClosePage(loaded);
+#if DEBUG
+                if (clock is not null)
+                {
+                    clock.Stop();
+                    sink!("FPDF_ClosePage", clock.Elapsed.TotalMilliseconds);
+                    clock.Restart();
+                }
+#endif
             }
         }
     }

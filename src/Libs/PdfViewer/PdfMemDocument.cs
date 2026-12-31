@@ -1,3 +1,6 @@
+#if DEBUG
+using System.Diagnostics;
+#endif
 using System.IO;
 using System.Runtime.InteropServices;
 using PDFiumCore;
@@ -20,12 +23,40 @@ internal sealed class PdfMemDocument : IDisposable
     public static PdfMemDocument Open(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
+#if DEBUG
+        var sink = PageBitmap.StepSink;
+        var clock = sink is null ? null : Stopwatch.StartNew();
+#endif
         PdfLibrary.EnsureInitialized();
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            sink!("PdfLibrary.EnsureInitialized", clock.Elapsed.TotalMilliseconds);
+            clock.Restart();
+        }
+#endif
         var pin = GCHandle.Alloc(pdf, GCHandleType.Pinned);
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            sink!("GCHandle.Alloc", clock.Elapsed.TotalMilliseconds);
+            clock.Restart();
+        }
+#endif
         var transferred = false;
         try
         {
             var document = fpdfview.FPDF_LoadMemDocument(pin.AddrOfPinnedObject(), pdf.Length, null);
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("FPDF_LoadMemDocument", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             if (document is null)
             {
                 throw new InvalidDataException(
@@ -34,6 +65,13 @@ internal sealed class PdfMemDocument : IDisposable
 
             var opened = new PdfMemDocument(document, pin);
             transferred = true;
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("PdfMemDocument construct", clock.Elapsed.TotalMilliseconds);
+            }
+#endif
             return opened;
         }
         finally
@@ -65,12 +103,24 @@ internal sealed class PdfMemDocument : IDisposable
     {
         var document = _document;
         _document = null;
+#if DEBUG
+        var sink = PageBitmap.StepSink;
+        var clock = sink is null ? null : Stopwatch.StartNew();
+#endif
         try
         {
             if (document is not null)
             {
                 fpdfview.FPDF_CloseDocument(document);
             }
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("FPDF_CloseDocument", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
         }
         finally
         {
@@ -78,6 +128,13 @@ internal sealed class PdfMemDocument : IDisposable
             {
                 _pin.Free();
             }
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("PdfMemDocument pin free", clock.Elapsed.TotalMilliseconds);
+            }
+#endif
         }
     }
 }

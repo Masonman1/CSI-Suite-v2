@@ -429,7 +429,13 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }).ConfigureAwait(true);
         if (opened.count > 0)
         {
+#if DEBUG
+            var thumbClock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
             _thumbnails.Start(opened.pdf, opened.count);
+#if DEBUG
+            ReportStep(thumbClock, "ThumbnailQueue.Start");
+#endif
         }
     }
 
@@ -446,6 +452,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public async Task EnsureRenderedAsync(int page, CancellationToken cancellationToken = default)
     {
+#if DEBUG
+        var clock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (page < 1 || page > _pageCount)
         {
@@ -462,6 +471,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 _rendering.TryGetValue(page, out inflight);
             }
         }).ConfigureAwait(true);
+#if DEBUG
+        ReportStep(clock, "EnsureRenderedAsync page lookup");
+#endif
 
         if (IsCurrent(surface!))
         {
@@ -479,6 +491,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         Task? render = null;
+#if DEBUG
+        clock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
         await OnUi(() =>
         {
             var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -486,6 +501,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             render = RenderAsync(page, surface!, cancel);
             _rendering[page] = render;
         }).ConfigureAwait(true);
+#if DEBUG
+        ReportStep(clock, "EnsureRenderedAsync start render");
+#endif
         await render!.ConfigureAwait(true);
     }
 
@@ -704,18 +722,43 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         var dpi = PdfViewer.BitmapDpi.Default;
+#if DEBUG
+        var sink = StepSink;
+        var queued = sink is null ? null : Stopwatch.StartNew();
+#endif
         var rendered = await Task.Run(
             () =>
             {
+#if DEBUG
+                if (queued is not null)
+                {
+                    queued.Stop();
+                    sink!("Task.Run queue", queued.Elapsed.TotalMilliseconds);
+                    queued.Restart();
+                }
+#endif
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return ((BitmapSource?)null, default(Size), dpi);
                 }
 
                 var bitmap = PageBitmap.Render(pdf, page, dpi);
+#if DEBUG
+                if (queued is not null)
+                {
+                    queued.Restart();
+                }
+#endif
                 return (bitmap.Image, bitmap.Size, dpi);
             }).ConfigureAwait(true);
 
+#if DEBUG
+        if (queued is not null)
+        {
+            queued.Stop();
+            sink!("Task.Run complete", queued.Elapsed.TotalMilliseconds);
+        }
+#endif
         if (rendered.Item1 is null || cancellationToken.IsCancellationRequested || _disposed)
         {
             return;
@@ -726,6 +769,14 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 #endif
         await OnUi(() =>
         {
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                StepSink?.Invoke("UI dispatcher wait", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface))
             {
                 return;
@@ -738,13 +789,33 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             }
 
             _sizes[page] = rendered.Item2;
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                StepSink?.Invoke("ImageDrawing + size cache", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             surface.Apply(image, VectorPage.DipScale, rendered.Item2, rendered.Item3);
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                StepSink?.Invoke("PageSurface.Apply", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             Touch(page);
             Trim();
-        }).ConfigureAwait(true);
 #if DEBUG
-        ReportStep(clock, "UI thread + PageSurface.Apply");
+            if (clock is not null)
+            {
+                clock.Stop();
+                StepSink?.Invoke("Touch + Trim", clock.Elapsed.TotalMilliseconds);
+            }
 #endif
+        }).ConfigureAwait(true);
     }
 
 #if DEBUG

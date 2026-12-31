@@ -70,16 +70,16 @@ public sealed class PageLoadTimingTests
         ViewerTestHost.RunSta(() =>
         {
             using var session = new DocumentSession();
-            ViewerTestHost.Await(session.LoadAsync(path));
-            Assert.False(session.VectorMode);
-            var pane = DocumentPaneTabs.LaidOutPane();
-            var surface = session.Page(1);
             var steps = new Dictionary<string, double>(StringComparer.Ordinal);
+            var stamps = new List<(string Step, double Milliseconds, double LoadMs, double ShowMs)>();
             var stepsGate = new object();
+            var loadClock = Stopwatch.StartNew();
+            var showClock = new Stopwatch();
             void Record(string step, double milliseconds)
             {
                 lock (stepsGate)
                 {
+                    stamps.Add((step, milliseconds, loadClock.Elapsed.TotalMilliseconds, showClock.IsRunning || showClock.Elapsed.TotalMilliseconds > 0 ? showClock.Elapsed.TotalMilliseconds : -1d));
                     if (!steps.ContainsKey(step))
                     {
                         steps[step] = milliseconds;
@@ -89,8 +89,55 @@ public sealed class PageLoadTimingTests
 
             session.StepSink = Record;
             PageBitmap.StepSink = Record;
-            var clock = new Stopwatch();
+            var spawnMs = -1d;
+            var spawnGate = new object();
+            var polling = new[] { 1 };
+            var poll = new Thread(() =>
+            {
+                while (Volatile.Read(ref polling[0]) == 1)
+                {
+                    var children = Process.GetProcessesByName("PdfViewer.ThumbnailRenderer");
+                    try
+                    {
+                        if (children.Length > 0)
+                        {
+                            lock (spawnGate)
+                            {
+                                if (spawnMs < 0)
+                                {
+                                    spawnMs = loadClock.Elapsed.TotalMilliseconds;
+                                }
+                            }
+
+                            return;
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var child in children)
+                        {
+                            child.Dispose();
+                        }
+                    }
+
+                    Thread.Sleep(1);
+                }
+            })
+            {
+                IsBackground = true
+            };
+            poll.Start();
+            ViewerTestHost.Await(session.LoadAsync(path));
+            Assert.False(session.VectorMode);
+            var pane = DocumentPaneTabs.LaidOutPane();
+            var surface = session.Page(1);
             var elapsed = -1d;
+            var showChildren = Process.GetProcessesByName("PdfViewer.ThumbnailRenderer");
+            var childAtShow = showChildren.Length > 0;
+            foreach (var child in showChildren)
+            {
+                child.Dispose();
+            }
             EventHandler onRendered = (_, _) =>
             {
                 if (elapsed >= 0)
@@ -98,13 +145,13 @@ public sealed class PageLoadTimingTests
                     return;
                 }
 
-                clock.Stop();
-                elapsed = clock.Elapsed.TotalMilliseconds;
+                showClock.Stop();
+                elapsed = showClock.Elapsed.TotalMilliseconds;
             };
             surface.Rendered += onRendered;
             try
             {
-                clock.Start();
+                showClock.Start();
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
             }
@@ -115,59 +162,63 @@ public sealed class PageLoadTimingTests
                 PageBitmap.StepSink = null;
             }
 
+            var applyChildren = Process.GetProcessesByName("PdfViewer.ThumbnailRenderer");
+            var childAtApply = applyChildren.Length > 0;
+            foreach (var child in applyChildren)
+            {
+                child.Dispose();
+            }
+
             Assert.True(elapsed >= 0, "PageSurface.Rendered did not fire for page 1.");
             Assert.True(surface.IsRendered);
             Assert.True(surface.IsBitmap);
+            Volatile.Write(ref polling[0], 0);
+            poll.Join();
 
+            string[] loadOrder =
+            [
+                "ThumbnailQueue.Start"
+            ];
             string[] order =
             [
-                "EnsureSizeAsync",
+                "DocumentPane.Show assign",
+                "HydrateAsync",
+                "Strip.Activate",
+                "Present bind",
                 "size lookup",
+                "Present SetPosition",
+                "Present surface setup",
+                "EnsureSizeAsync",
+                "EnsureRenderedAsync page lookup",
+                "EnsureRenderedAsync start render",
+                "Task.Run queue",
                 "PageBitmap.Gate wait",
-                "PdfMemDocument.Open",
-                "FPDF_LoadPage + size read",
+                "PdfLibrary.EnsureInitialized",
+                "GCHandle.Alloc",
+                "FPDF_LoadMemDocument",
+                "PdfMemDocument construct",
+                "FPDF_LoadPage",
+                "page size read",
+                "bitmap pixel size",
                 "FPDFBitmapCreate + FillRect",
                 "FPDF_RenderPageBitmap",
                 "Marshal.Copy",
                 "BitmapSource.Create + Freeze",
-                "UI thread + PageSurface.Apply"
+                "FPDFBitmapDestroy",
+                "FPDF_ClosePage",
+                "FPDF_CloseDocument",
+                "PdfMemDocument pin free",
+                "Task.Run complete",
+                "UI dispatcher wait",
+                "ImageDrawing + size cache",
+                "PageSurface.Apply",
+                "Touch + Trim"
             ];
-            var sum = 0d;
-            var sizeLogged = false;
-            foreach (var step in order)
+            foreach (var step in loadOrder)
             {
-                if (step == "EnsureSizeAsync" || step == "size lookup")
+                if (steps.TryGetValue(step, out var loadMs))
                 {
-                    if (sizeLogged)
-                    {
-                        continue;
-                    }
-
-                    if (steps.TryGetValue("EnsureSizeAsync", out var ensureMs))
-                    {
-                        _output.WriteLine("EnsureSizeAsync " + ensureMs.ToString("0.###") + " ms");
-                        sum += ensureMs;
-                        sizeLogged = true;
-                        continue;
-                    }
-
-                    if (steps.TryGetValue("size lookup", out var lookupMs))
-                    {
-                        _output.WriteLine("EnsureSizeAsync (size lookup) " + lookupMs.ToString("0.###") + " ms");
-                        sum += lookupMs;
-                        sizeLogged = true;
-                        continue;
-                    }
-
-                    _output.WriteLine("EnsureSizeAsync (size lookup) missing");
-                    sizeLogged = true;
-                    continue;
-                }
-
-                if (steps.TryGetValue(step, out var milliseconds))
-                {
-                    _output.WriteLine(step + " " + milliseconds.ToString("0.###") + " ms");
-                    sum += milliseconds;
+                    _output.WriteLine(step + " " + loadMs.ToString("0.###") + " ms");
                 }
                 else
                 {
@@ -175,6 +226,58 @@ public sealed class PageLoadTimingTests
                 }
             }
 
+            var sum = 0d;
+            foreach (var step in order)
+            {
+                if (steps.TryGetValue(step, out var milliseconds))
+                {
+                    _output.WriteLine(step + " " + milliseconds.ToString("0.###") + " ms");
+                    if (step != "Strip.Activate" && step != "size lookup" && step != "Touch + Trim")
+                    {
+                        sum += milliseconds;
+                    }
+                }
+                else if (step == "EnsureSizeAsync" || step == "size lookup")
+                {
+                    if (step == "size lookup" && steps.ContainsKey("EnsureSizeAsync"))
+                    {
+                        continue;
+                    }
+
+                    if (step == "EnsureSizeAsync" && steps.ContainsKey("size lookup"))
+                    {
+                        continue;
+                    }
+
+                    _output.WriteLine(step + " missing");
+                }
+                else
+                {
+                    _output.WriteLine(step + " missing");
+                }
+            }
+
+            lock (stepsGate)
+            {
+                foreach (var stamp in stamps)
+                {
+                    _output.WriteLine(
+                        "stamp " + stamp.Step
+                        + " duration " + stamp.Milliseconds.ToString("0.###")
+                        + " ms load+" + stamp.LoadMs.ToString("0.###")
+                        + " ms show+" + stamp.ShowMs.ToString("0.###") + " ms");
+                }
+            }
+
+            double spawn;
+            lock (spawnGate)
+            {
+                spawn = spawnMs;
+            }
+
+            _output.WriteLine("thumbnail child first spawn load+" + spawn.ToString("0.###") + " ms");
+            _output.WriteLine("thumbnail child alive at Show " + childAtShow);
+            _output.WriteLine("thumbnail child alive at Apply " + childAtApply);
             _output.WriteLine("sum of steps " + sum.ToString("0.###") + " ms");
             _output.WriteLine("total show to PageSurface.Apply " + elapsed.ToString("0.###") + " ms");
             _output.WriteLine("untimed gap " + (elapsed - sum).ToString("0.###") + " ms");

@@ -1,3 +1,6 @@
+#if DEBUG
+using System.Diagnostics;
+#endif
 using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
@@ -313,6 +316,9 @@ internal sealed class DocumentPane
 
     public void Show(DocumentSession session, int page, bool record)
     {
+#if DEBUG
+        var clock = session?.StepSink is null ? null : Stopwatch.StartNew();
+#endif
         ArgumentNullException.ThrowIfNull(session);
         if (page < 1 || page > session.PageCount)
         {
@@ -326,6 +332,14 @@ internal sealed class DocumentPane
 
         Bind(session);
         _ready++;
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("DocumentPane.Show assign", clock.Elapsed.TotalMilliseconds);
+            clock.Restart();
+        }
+#endif
         if (Presentation() == DocumentViewMode.Continuous)
         {
             Ready = ShowContinuousAsync(session, page, record);
@@ -342,7 +356,20 @@ internal sealed class DocumentPane
             Ready = ShowAsync(session, page, record);
         }
 
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Restart();
+        }
+#endif
         Strip.Activate(session);
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("Strip.Activate", clock.Elapsed.TotalMilliseconds);
+        }
+#endif
     }
 
     public void Restore(DocumentSession session, Position state)
@@ -638,7 +665,17 @@ internal sealed class DocumentPane
     private async Task ShowAsync(DocumentSession session, int page, bool record)
     {
         var ready = _ready;
+#if DEBUG
+        var clock = session.StepSink is null ? null : Stopwatch.StartNew();
+#endif
         await HydrateAsync(session).ConfigureAwait(true);
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("HydrateAsync", clock.Elapsed.TotalMilliseconds);
+        }
+#endif
         if (ready != _ready)
         {
             return;
@@ -661,6 +698,9 @@ internal sealed class DocumentPane
             return;
         }
 
+#if DEBUG
+        var clock = session.StepSink is null ? null : Stopwatch.StartNew();
+#endif
         var outgoingSession = _session;
         var outgoingPage = _view.Page;
         var switching = !ReferenceEquals(outgoingSession, session) || outgoingPage != page || !_held.Contains(page);
@@ -670,7 +710,23 @@ internal sealed class DocumentPane
         }
 
         Bind(session);
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("Present bind", clock.Elapsed.TotalMilliseconds);
+            clock.Restart();
+        }
+#endif
         SetPosition(historical ?? Single.FromCenter(page, _view.Zoom, _view.Center, PageWidth(page)));
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("Present SetPosition", clock.Elapsed.TotalMilliseconds);
+            clock.Restart();
+        }
+#endif
         if (switching)
         {
             Hold(page);
@@ -681,6 +737,13 @@ internal sealed class DocumentPane
         _record = record;
         RaisePageChanged();
         var render = BeginRender();
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            session.StepSink?.Invoke("Present surface setup", clock.Elapsed.TotalMilliseconds);
+        }
+#endif
         try
         {
             if (!surface.IsRendered && !session.TryPageSize(page, out _))
