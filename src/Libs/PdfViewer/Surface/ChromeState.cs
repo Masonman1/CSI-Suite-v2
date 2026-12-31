@@ -201,9 +201,8 @@ internal sealed class ChromeState
             nested = parent is TreeViewItem;
         }
 
-        var pending = _layout.FocusSession is DocumentSession session && session.IsWritingBookmarks;
-        var hasSelection = selected is not null && index >= 0 && !pending;
-        _bookmarkNew.IsEnabled = hasSession && !pending;
+        var hasSelection = selected is not null && index >= 0;
+        _bookmarkNew.IsEnabled = hasSession;
         _bookmarkRename.IsEnabled = hasSelection;
         _bookmarkDelete.IsEnabled = hasSelection;
         _bookmarkMoveUp.IsEnabled = hasSelection && index > 0;

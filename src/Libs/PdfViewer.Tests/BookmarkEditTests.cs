@@ -1,7 +1,9 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using PdfLibrary.Builder;
 using PdfLibrary.Builder.Page;
 using PdfViewer;
@@ -71,34 +73,108 @@ public sealed class BookmarkEditTests
     }
 
     [Fact]
-    public void Second_edit_waits_until_the_first_outline_write_finishes()
+    public void Each_bookmark_operation_updates_memory_and_leaves_the_file_unchanged()
     {
         WithHost(WriteFlat, (window, path) =>
         {
             ShowBookmarks(window);
             Select(window, "Beta");
-            Click(window, "BookmarkNewButton");
-            Assert.False(Enabled(window, "BookmarkNewButton"));
-            Assert.False(Enabled(window, "BookmarkRenameButton"));
-            Assert.False(Enabled(window, "BookmarkDeleteButton"));
-            Assert.False(Enabled(window, "BookmarkMoveUpButton"));
-            Assert.False(Enabled(window, "BookmarkMoveDownButton"));
-            Assert.False(Enabled(window, "BookmarkIndentButton"));
-            Assert.False(Enabled(window, "BookmarkOutdentButton"));
-            Assert.False(Enabled(window, "BookmarkSetDestinationButton"));
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkNewButton");
+                AssertSelected(window, "Bookmark");
+                Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+                Assert.Equal(2, Memory(window)[2].Page);
+            });
 
-            Click(window, "BookmarkDeleteButton");
-            WaitSelected(window, "Bookmark");
-            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], DiskTitles(path));
+            Select(window, "Bookmark");
+            AssertUnchanged(window, path, () =>
+            {
+                Rename(window, "Chapter");
+                AssertSelected(window, "Chapter");
+                Assert.Equal(["Alpha", "Beta", "Chapter", "Gamma"], MemoryTitles(window));
+            });
 
-            Click(window, "BookmarkDeleteButton");
-            WaitSelected(window, "Gamma");
-            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Select(window, "Chapter");
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkMoveDownButton");
+                AssertSelected(window, "Chapter");
+                Assert.Equal(["Alpha", "Beta", "Gamma", "Chapter"], MemoryTitles(window));
+            });
+
+            Select(window, "Chapter");
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkMoveUpButton");
+                AssertSelected(window, "Chapter");
+                Assert.Equal(["Alpha", "Beta", "Chapter", "Gamma"], MemoryTitles(window));
+            });
+
+            Select(window, "Chapter");
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkIndentButton");
+                AssertSelected(window, "Chapter");
+                Assert.Equal(["Alpha", "Beta", "Gamma"], MemoryTitles(window));
+                Assert.Equal(["Chapter"], Titles(Memory(window)[1].Children));
+            });
+
+            Select(window, "Chapter");
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkOutdentButton");
+                AssertSelected(window, "Chapter");
+                Assert.Equal(["Alpha", "Beta", "Chapter", "Gamma"], MemoryTitles(window));
+                Assert.Empty(Memory(window)[1].Children);
+            });
+
+            Select(window, "Alpha");
+            Click(window, "LastPageButton");
+            Assert.Equal("4", PageText(window));
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkSetDestinationButton");
+                AssertSelected(window, "Alpha");
+                Assert.Equal(4, Memory(window)[0].Page);
+                Assert.Equal(2, Memory(window)[1].Page);
+            });
+
+            Select(window, "Chapter");
+            AssertUnchanged(window, path, () =>
+            {
+                Click(window, "BookmarkDeleteButton");
+                AssertSelected(window, "Gamma");
+                Assert.Equal(["Alpha", "Beta", "Gamma"], MemoryTitles(window));
+            });
         });
     }
 
     [Fact]
-    public void Unrelated_persist_leaves_bookmark_edits_enabled_and_written()
+    public void Second_edit_applies_immediately_without_writing_the_file()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Select(window, "Beta");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            Assert.True(Enabled(window, "BookmarkNewButton"));
+            Assert.True(Enabled(window, "BookmarkDeleteButton"));
+            AssertSelected(window, "Bookmark");
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+
+            Click(window, "BookmarkDeleteButton");
+            AssertSelected(window, "Gamma");
+            Assert.Equal(["Alpha", "Beta", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+    }
+
+    [Fact]
+    public void Unrelated_persist_leaves_bookmark_edits_enabled_and_unwritten()
     {
         WithHost(WriteFlat, (window, path) =>
         {
@@ -123,8 +199,6 @@ public sealed class BookmarkEditTests
             opacity.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             window.UpdateLayout();
 
-            var session = Assert.IsType<DocumentSession>(window.Session);
-            Assert.False(session.IsWritingBookmarks);
             Assert.True(Enabled(window, "BookmarkNewButton"));
             Assert.True(Enabled(window, "BookmarkRenameButton"));
             Assert.True(Enabled(window, "BookmarkDeleteButton"));
@@ -134,18 +208,20 @@ public sealed class BookmarkEditTests
             Assert.False(Enabled(window, "BookmarkOutdentButton"));
             Assert.True(Enabled(window, "BookmarkSetDestinationButton"));
 
+            var before = Hash(path);
             edit.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             window.UpdateLayout();
-            WaitSelected(window, "Chapter");
-            Assert.Equal(["Alpha", "Chapter", "Gamma"], DiskTitles(path));
+            AssertSelected(window, "Chapter");
+            Assert.Equal(["Alpha", "Chapter", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
 
             Click(window, "BookmarkMoveDownButton");
-            WaitSelected(window, "Chapter");
-            ViewerTestHost.Until(() =>
-            {
-                var titles = DiskTitles(path);
-                return titles.Length == 3 && titles[0] == "Alpha" && titles[1] == "Gamma" && titles[2] == "Chapter";
-            }, 10000);
+            AssertSelected(window, "Chapter");
+            Assert.Equal(["Alpha", "Gamma", "Chapter"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Alpha", "Gamma", "Chapter"], DiskTitles(path));
         });
     }
@@ -157,19 +233,34 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "Beta");
+            var before = Hash(path);
             Click(window, "BookmarkNewButton");
-            WaitSelected(window, "Bookmark");
+            AssertSelected(window, "Bookmark");
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.Equal(2, Memory(window)[2].Page);
+            Assert.Null(Find(window.CurrentBookmarkTree, "Bookmark").ContextMenu);
+            Assert.Equal(before, Hash(path));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], DiskTitles(path));
             Assert.Equal(2, Disk(path)[2].Page);
-            Assert.Null(Find(window.CurrentBookmarkTree, "Bookmark").ContextMenu);
         });
 
         WithHost(WriteEmpty, (window, path) =>
         {
             ShowBookmarks(window);
             Click(window, "NextPageButton");
+            var before = Hash(path);
             Click(window, "BookmarkNewButton");
-            WaitSelected(window, "Bookmark");
+            AssertSelected(window, "Bookmark");
+            Assert.Equal(["Bookmark"], MemoryTitles(window));
+            Assert.Equal(2, Memory(window)[0].Page);
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Bookmark"], DiskTitles(path));
             Assert.Equal(2, Disk(path)[0].Page);
         });
@@ -178,12 +269,20 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "E2.01");
+            var before = Hash(path);
             Click(window, "BookmarkNewButton");
-            WaitSelected(window, "Bookmark");
-            var sheets = Disk(path)[2];
+            AssertSelected(window, "Bookmark");
+            var sheets = Memory(window)[2];
             Assert.Equal(["E2.01", "Bookmark", "E3.01", "E4.01"], Titles(sheets.Children));
             Assert.Equal(8, sheets.Children[1].Page);
             Assert.Equal("Bookmark", Header(Find(window.CurrentBookmarkTree, "Sheets").Items[1]));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
+            sheets = Disk(path)[2];
+            Assert.Equal(["E2.01", "Bookmark", "E3.01", "E4.01"], Titles(sheets.Children));
+            Assert.Equal(8, sheets.Children[1].Page);
         });
     }
 
@@ -194,8 +293,15 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "Beta");
+            var before = Hash(path);
             Rename(window, "Chapter");
-            WaitSelected(window, "Chapter");
+            AssertSelected(window, "Chapter");
+            Assert.Equal(["Alpha", "Chapter", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Alpha", "Chapter", "Gamma"], DiskTitles(path));
         });
 
@@ -204,10 +310,16 @@ public sealed class BookmarkEditTests
             ShowBookmarks(window);
             ClickBookmark(window, "E3.01");
             AssertSelected(window, "E3.01");
+            var before = Hash(path);
             Rename(window, "Sheet three");
-            WaitSelected(window, "Sheet three");
-            Assert.Equal(["E2.01", "Sheet three", "E4.01"], Titles(Disk(path)[2].Children));
+            AssertSelected(window, "Sheet three");
+            Assert.Equal(["E2.01", "Sheet three", "E4.01"], Titles(Memory(window)[2].Children));
             AssertHighlighted(window, "Sheet three");
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
+            Assert.Equal(["E2.01", "Sheet three", "E4.01"], Titles(Disk(path)[2].Children));
         });
     }
 
@@ -218,8 +330,14 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "Beta");
+            var before = Hash(path);
             Click(window, "BookmarkDeleteButton");
-            WaitSelected(window, "Gamma");
+            AssertSelected(window, "Gamma");
+            Assert.Equal(["Alpha", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Alpha", "Gamma"], DiskTitles(path));
         });
 
@@ -227,8 +345,15 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "Sheets");
+            var before = Hash(path);
             Click(window, "BookmarkDeleteButton");
-            WaitSelected(window, "Index");
+            AssertSelected(window, "Index");
+            Assert.Equal(["Cover", "Index"], MemoryTitles(window));
+            Assert.Empty(Memory(window)[1].Children);
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(["Cover", "Index"], DiskTitles(path));
             Assert.Empty(Disk(path)[1].Children);
         });
@@ -237,10 +362,16 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             ClickBookmark(window, "E3.01");
+            var before = Hash(path);
             Click(window, "BookmarkDeleteButton");
-            WaitSelected(window, "E4.01");
-            Assert.Equal(["E2.01", "E4.01"], Titles(Disk(path)[2].Children));
+            AssertSelected(window, "E4.01");
+            Assert.Equal(["E2.01", "E4.01"], Titles(Memory(window)[2].Children));
             AssertHighlighted(window, "E4.01");
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
+            Assert.Equal(["E2.01", "E4.01"], Titles(Disk(path)[2].Children));
         });
     }
 
@@ -253,14 +384,21 @@ public sealed class BookmarkEditTests
             Select(window, "Beta");
             Assert.True(Enabled(window, "BookmarkMoveUpButton"));
             AssertSelected(window, "Beta");
+            var before = Hash(path);
             Click(window, "BookmarkMoveUpButton");
-            WaitSelected(window, "Beta");
-            ViewerTestHost.Until(() => Header(window.CurrentBookmarkTree.Items[0]) == "Beta", 10000);
-            Assert.Equal(["Beta", "Alpha", "Gamma"], DiskTitles(path));
+            AssertSelected(window, "Beta");
+            Assert.Equal("Beta", Header(window.CurrentBookmarkTree.Items[0]));
+            Assert.Equal(["Beta", "Alpha", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
 
             Click(window, "BookmarkMoveDownButton");
-            WaitSelected(window, "Beta");
-            ViewerTestHost.Until(() => Header(window.CurrentBookmarkTree.Items[0]) == "Alpha", 10000);
+            AssertSelected(window, "Beta");
+            Assert.Equal("Alpha", Header(window.CurrentBookmarkTree.Items[0]));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+
+            Save(window);
             Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
         });
 
@@ -268,15 +406,22 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             ClickBookmark(window, "E3.01");
+            var before = Hash(path);
             Click(window, "BookmarkMoveUpButton");
-            WaitSelected(window, "E3.01");
-            ViewerTestHost.Until(() => Header(Find(window.CurrentBookmarkTree, "Sheets").Items[0]) == "E3.01", 10000);
-            Assert.Equal(["E3.01", "E2.01", "E4.01"], Titles(Disk(path)[2].Children));
+            AssertSelected(window, "E3.01");
+            Assert.Equal("E3.01", Header(Find(window.CurrentBookmarkTree, "Sheets").Items[0]));
+            Assert.Equal(["E3.01", "E2.01", "E4.01"], Titles(Memory(window)[2].Children));
             AssertHighlighted(window, "E3.01");
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
 
             Click(window, "BookmarkMoveDownButton");
-            WaitSelected(window, "E3.01");
-            ViewerTestHost.Until(() => Header(Find(window.CurrentBookmarkTree, "Sheets").Items[0]) == "E2.01", 10000);
+            AssertSelected(window, "E3.01");
+            Assert.Equal("E2.01", Header(Find(window.CurrentBookmarkTree, "Sheets").Items[0]));
+            Assert.Equal(["E2.01", "E3.01", "E4.01"], Titles(Memory(window)[2].Children));
+            Assert.Equal(before, Hash(path));
+
+            Save(window);
             Assert.Equal(["E2.01", "E3.01", "E4.01"], Titles(Disk(path)[2].Children));
         });
     }
@@ -288,17 +433,25 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             Select(window, "Beta");
+            var before = Hash(path);
             Click(window, "BookmarkIndentButton");
-            ViewerTestHost.Until(() => window.CurrentBookmarkTree.Items.Count == 2 && Find(window.CurrentBookmarkTree, "Alpha").Items.Count == 1, 10000);
-            WaitSelected(window, "Beta");
-            Assert.Equal(["Alpha", "Gamma"], DiskTitles(path));
-            Assert.Equal(["Beta"], Titles(Disk(path)[0].Children));
-            ViewerTestHost.Until(() => Enabled(window, "BookmarkOutdentButton"));
+            Assert.Equal(2, window.CurrentBookmarkTree.Items.Count);
+            Assert.Single(Find(window.CurrentBookmarkTree, "Alpha").Items);
+            AssertSelected(window, "Beta");
+            Assert.Equal(["Alpha", "Gamma"], MemoryTitles(window));
+            Assert.Equal(["Beta"], Titles(Memory(window)[0].Children));
             Assert.True(Enabled(window, "BookmarkOutdentButton"));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
 
             Click(window, "BookmarkOutdentButton");
-            ViewerTestHost.Until(() => window.CurrentBookmarkTree.Items.Count == 3, 10000);
-            WaitSelected(window, "Beta");
+            Assert.Equal(3, window.CurrentBookmarkTree.Items.Count);
+            AssertSelected(window, "Beta");
+            Assert.Equal(["Alpha", "Beta", "Gamma"], MemoryTitles(window));
+            Assert.Empty(Memory(window)[0].Children);
+            Assert.Equal(before, Hash(path));
+
+            Save(window);
             Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
             Assert.Empty(Disk(path)[0].Children);
         });
@@ -307,20 +460,27 @@ public sealed class BookmarkEditTests
         {
             ShowBookmarks(window);
             ClickBookmark(window, "E3.01");
+            var before = Hash(path);
             Click(window, "BookmarkIndentButton");
-            WaitSelected(window, "E3.01");
-            ViewerTestHost.Until(() => Find(window.CurrentBookmarkTree, "E2.01").Items.Count == 1, 10000);
-            var sheets = Disk(path)[2];
+            AssertSelected(window, "E3.01");
+            Assert.Single(Find(window.CurrentBookmarkTree, "E2.01").Items);
+            var sheets = Memory(window)[2];
             Assert.Equal(["E2.01", "E4.01"], Titles(sheets.Children));
             Assert.Equal(["E3.01"], Titles(sheets.Children[0].Children));
             AssertHighlighted(window, "E3.01");
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
 
             Click(window, "BookmarkOutdentButton");
-            WaitSelected(window, "E3.01");
-            ViewerTestHost.Until(() => Find(window.CurrentBookmarkTree, "Sheets").Items.Count == 3, 10000);
+            AssertSelected(window, "E3.01");
+            Assert.Equal(3, Find(window.CurrentBookmarkTree, "Sheets").Items.Count);
+            Assert.Equal(["E2.01", "E3.01", "E4.01"], Titles(Memory(window)[2].Children));
+            Assert.Empty(Memory(window)[2].Children[0].Children);
+            Assert.Equal(before, Hash(path));
+
+            Save(window);
             Assert.Equal(["E2.01", "E3.01", "E4.01"], Titles(Disk(path)[2].Children));
             Assert.Empty(Disk(path)[2].Children[0].Children);
-            WaitSelected(window, "E3.01");
         });
     }
 
@@ -334,9 +494,16 @@ public sealed class BookmarkEditTests
             Click(window, "LastPageButton");
             Assert.Equal("4", PageText(window));
             AssertSelected(window, "Alpha");
+            var before = Hash(path);
             Click(window, "BookmarkSetDestinationButton");
-            WaitSelected(window, "Alpha");
-            ViewerTestHost.Until(() => Find(window.CurrentBookmarkTree, "Alpha").Tag is 4, 10000);
+            AssertSelected(window, "Alpha");
+            Assert.Equal(4, Find(window.CurrentBookmarkTree, "Alpha").Tag);
+            Assert.Equal(2, Memory(window)[1].Page);
+            Assert.Equal(4, Memory(window)[0].Page);
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(2, Disk(path)[1].Page);
             Assert.Equal(4, Disk(path)[0].Page);
         });
@@ -349,12 +516,19 @@ public sealed class BookmarkEditTests
             Click(window, "NextPageButton");
             Assert.Equal("9", PageText(window));
             AssertSelected(window, "E2.01");
+            var before = Hash(path);
             Click(window, "BookmarkSetDestinationButton");
-            WaitSelected(window, "E2.01");
-            ViewerTestHost.Until(() => Find(window.CurrentBookmarkTree, "E2.01").Tag is 9, 10000);
+            AssertSelected(window, "E2.01");
+            Assert.Equal(9, Find(window.CurrentBookmarkTree, "E2.01").Tag);
+            Assert.Equal(9, Memory(window)[2].Children[0].Page);
+            Assert.Equal(14, Memory(window)[2].Children[1].Page);
+            AssertHighlighted(window, "E2.01");
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+
+            Save(window);
             Assert.Equal(9, Disk(path)[2].Children[0].Page);
             Assert.Equal(14, Disk(path)[2].Children[1].Page);
-            AssertHighlighted(window, "E2.01");
         });
     }
 
@@ -372,14 +546,109 @@ public sealed class BookmarkEditTests
             AssertSelected(window, "E3.01");
             Assert.False(Find(window.CurrentBookmarkTree, "Sheets").IsSelected);
             AssertHighlighted(window, "E3.01");
+            var before = Hash(path);
             Rename(window, "Third");
-            WaitSelected(window, "Third");
-            Assert.Equal("Third", Disk(path)[2].Children[1].Title);
+            AssertSelected(window, "Third");
+            Assert.Equal("Third", Memory(window)[2].Children[1].Title);
+            Assert.Equal(before, Hash(path));
             ClickBookmark(window, "E4.01");
             Assert.Equal("18", PageText(window));
             AssertSelected(window, "E4.01");
             Assert.False(Find(window.CurrentBookmarkTree, "Sheets").IsSelected);
             AssertHighlighted(window, "E4.01");
+
+            Save(window);
+            Assert.Equal("Third", Disk(path)[2].Children[1].Title);
+        });
+    }
+
+    [Fact]
+    public void Pending_markup_and_an_outline_edit_stay_off_disk_until_explicit_save()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            var session = Session(window);
+            session.Page(1).Layer.Add(new HighlightMarkup([new Rect(36, 36, 48, 12)], Colors.Yellow, SurfaceHighlightDefaults.FallbackOpacity));
+            Assert.True(session.IsDirty);
+            Select(window, "Beta");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            AssertSelected(window, "Bookmark");
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Assert.Empty(SurfaceMarkupFile.Read(File.ReadAllBytes(path)));
+            Assert.True(session.IsDirty);
+            Assert.IsType<HighlightMarkup>(Assert.Single(session.Page(1).Layer.Items));
+
+            Save(window);
+            Assert.False(session.IsDirty);
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], DiskTitles(path));
+            Assert.Contains(SurfaceMarkupFile.Read(File.ReadAllBytes(path)), item => item.Page == 1 && item.Markup is HighlightMarkup);
+        });
+    }
+
+    [Fact]
+    public void Bookmark_edit_keeps_an_already_dirty_document_dirty_and_unwritten()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            var session = Session(window);
+            session.Page(1).Layer.Add(new HighlightMarkup([new Rect(36, 36, 48, 12)], Colors.Yellow, SurfaceHighlightDefaults.FallbackOpacity));
+            Assert.True(session.IsDirty);
+            var before = Hash(path);
+            Select(window, "Beta");
+            Click(window, "BookmarkNewButton");
+            AssertSelected(window, "Bookmark");
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.True(session.IsDirty);
+            Assert.Equal(before, Hash(path));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Assert.Empty(SurfaceMarkupFile.Read(File.ReadAllBytes(path)));
+        });
+    }
+
+    [Fact]
+    public void New_and_set_destination_survive_a_page_reorder_followed_by_save()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Click(window, "NextPageButton");
+            Assert.Equal("2", PageText(window));
+            Click(window, "BookmarkNewButton");
+            AssertSelected(window, "Bookmark");
+            var created = FindBookmark(Memory(window), "Bookmark");
+            Assert.Equal(2, created.Page);
+
+            Select(window, "Alpha");
+            Click(window, "LastPageButton");
+            Assert.Equal("4", PageText(window));
+            Click(window, "BookmarkSetDestinationButton");
+            Assert.Equal(4, FindBookmark(Memory(window), "Alpha").Page);
+
+            var session = Session(window);
+            Assert.True(session.MovePage(1, 0));
+            Assert.Equal(2, session.IdentityAt(0));
+            Assert.Equal(1, session.IdentityAt(1));
+            created = FindBookmark(session.Bookmarks, "Bookmark");
+            Assert.Equal(2, session.IdentityAt(created.Page!.Value - 1));
+            Assert.Equal(4, session.IdentityAt(FindBookmark(session.Bookmarks, "Alpha").Page!.Value - 1));
+
+            Assert.True(session.MovePage(0, 3));
+            created = FindBookmark(session.Bookmarks, "Bookmark");
+            Assert.Equal(2, session.IdentityAt(created.Page!.Value - 1));
+            Assert.Equal(4, session.IdentityAt(FindBookmark(session.Bookmarks, "Alpha").Page!.Value - 1));
+
+            Save(window);
+            using var loaded = new DocumentSession();
+            ViewerTestHost.Open(loaded, path);
+            Assert.Equal(4, FindBookmark(Disk(path), "Alpha").Page);
+            Assert.Equal(2, FindBookmark(Disk(path), "Bookmark").Page);
+            Assert.Equal(4, FindBookmark(loaded.Bookmarks, "Alpha").Page);
+            Assert.Equal(2, FindBookmark(loaded.Bookmarks, "Bookmark").Page);
         });
     }
 
@@ -469,26 +738,42 @@ public sealed class BookmarkEditTests
         window.UpdateLayout();
     }
 
+    private static void Save(SurfaceHostWindow window)
+    {
+        var session = Session(window);
+        Assert.True(session.IsDirty);
+        Assert.IsType<MenuItem>(window.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        window.UpdateLayout();
+        ViewerTestHost.Until(() => !session.IsDirty);
+        Assert.False(session.IsDirty);
+    }
+
     private static bool Enabled(SurfaceHostWindow window, string name)
     {
         return Assert.IsType<Button>(window.FindName(name)).IsEnabled;
     }
 
-    private static void WaitSelected(SurfaceHostWindow window, string title)
+    private static void AssertUnchanged(SurfaceHostWindow window, string path, Action edit)
     {
-        ViewerTestHost.Until(() =>
-        {
-            try
-            {
-                var item = Find(window.CurrentBookmarkTree, title);
-                return item.IsSelected && ReferenceEquals(item, window.CurrentBookmarkTree.SelectedItem);
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
-        }, 10000);
-        AssertSelected(window, title);
+        var before = Hash(path);
+        edit();
+        Assert.Equal(before, Hash(path));
+        Assert.True(Session(window).IsDirty);
+    }
+
+    private static DocumentSession Session(SurfaceHostWindow window)
+    {
+        return Assert.IsType<DocumentSession>(window.Session);
+    }
+
+    private static IReadOnlyList<PdfBookmark> Memory(SurfaceHostWindow window)
+    {
+        return Session(window).Bookmarks;
+    }
+
+    private static string[] MemoryTitles(SurfaceHostWindow window)
+    {
+        return Titles(Memory(window));
     }
 
     private static IReadOnlyList<PdfBookmark> Disk(string path)
@@ -502,6 +787,12 @@ public sealed class BookmarkEditTests
     private static string[] DiskTitles(string path)
     {
         return Titles(Disk(path));
+    }
+
+    private static string Hash(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private static string[] Titles(IReadOnlyList<PdfBookmark> bookmarks)
@@ -542,6 +833,34 @@ public sealed class BookmarkEditTests
             Assert.Null(item.ContextMenu);
             AssertNoContextMenu(item);
         }
+    }
+
+    private static PdfBookmark FindBookmark(IReadOnlyList<PdfBookmark> bookmarks, string title)
+    {
+        if (TryFindBookmark(bookmarks, title) is PdfBookmark found)
+        {
+            return found;
+        }
+
+        throw new InvalidOperationException("Bookmark '" + title + "' is not in the tree.");
+    }
+
+    private static PdfBookmark? TryFindBookmark(IReadOnlyList<PdfBookmark> bookmarks, string title)
+    {
+        foreach (var bookmark in bookmarks)
+        {
+            if (bookmark.Title == title)
+            {
+                return bookmark;
+            }
+
+            if (TryFindBookmark(bookmark.Children, title) is PdfBookmark nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static TreeViewItem Find(ItemsControl parent, string title)

@@ -333,7 +333,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnBookmarkNew(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session || session.IsWritingBookmarks || session.PageCount < FirstPage)
+        if (_session is not DocumentSession session || session.PageCount < FirstPage)
         {
             return;
         }
@@ -363,8 +363,7 @@ public partial class SurfaceHostWindow : Window
 
     private void OnBookmarkRename(object sender, RoutedEventArgs e)
     {
-        if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
+        if (_session is not DocumentSession
             || CurrentBookmarkTree.SelectedItem is not TreeViewItem item)
         {
             return;
@@ -376,7 +375,6 @@ public partial class SurfaceHostWindow : Window
     private void OnBookmarkDelete(object sender, RoutedEventArgs e)
     {
         if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
             || SelectedBookmarkPath() is not int[] path)
         {
             return;
@@ -398,7 +396,6 @@ public partial class SurfaceHostWindow : Window
     private void OnBookmarkIndent(object sender, RoutedEventArgs e)
     {
         if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
             || SelectedBookmarkPath() is not int[] path
             || path[^1] < 1)
         {
@@ -421,7 +418,6 @@ public partial class SurfaceHostWindow : Window
     private void OnBookmarkOutdent(object sender, RoutedEventArgs e)
     {
         if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
             || SelectedBookmarkPath() is not int[] path
             || path.Length < 2)
         {
@@ -441,7 +437,6 @@ public partial class SurfaceHostWindow : Window
     private void OnBookmarkSetDestination(object sender, RoutedEventArgs e)
     {
         if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
             || SelectedBookmarkPath() is not int[] path)
         {
             return;
@@ -1352,7 +1347,6 @@ public partial class SurfaceHostWindow : Window
     private void MoveSelectedBookmark(int delta)
     {
         if (_session is not DocumentSession session
-            || session.IsWritingBookmarks
             || SelectedBookmarkPath() is not int[] path)
         {
             return;
@@ -1366,32 +1360,7 @@ public partial class SurfaceHostWindow : Window
 
     private void CommitBookmarks(DocumentSession session, IReadOnlyList<PdfBookmark> bookmarks, int[]? reselect)
     {
-        if (session.IsWritingBookmarks)
-        {
-            return;
-        }
-
-        var run = PersistAsync(() => WriteAndRefreshAsync(session, bookmarks, reselect));
-        session.WritingBookmarks = run;
-        _state.ApplyBookmarks();
-        DiscardedTaskFault.Observe(FinishBookmarkPersistAsync(run), Dispatcher, Report);
-    }
-
-    private async Task FinishBookmarkPersistAsync(Task run)
-    {
-        try
-        {
-            await run;
-        }
-        finally
-        {
-            _state.ApplyBookmarks();
-        }
-    }
-
-    private async Task WriteAndRefreshAsync(DocumentSession session, IReadOnlyList<PdfBookmark> bookmarks, int[]? reselect)
-    {
-        await session.WriteBookmarksAsync(bookmarks);
+        session.SetBookmarks(bookmarks);
         if (!ReferenceEquals(_session, session))
         {
             return;
@@ -1410,11 +1379,6 @@ public partial class SurfaceHostWindow : Window
 
     private void BeginRename(TreeViewItem item)
     {
-        if (_session is DocumentSession session && session.IsWritingBookmarks)
-        {
-            return;
-        }
-
         CancelRename();
         _renaming = item;
         _renameTitle = item.Header?.ToString() ?? string.Empty;
