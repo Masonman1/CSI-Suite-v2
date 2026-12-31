@@ -501,7 +501,10 @@ public partial class SurfaceHostWindow : Window
             return;
         }
 
-        _layout.FocusPage();
+        if (!CurrentBookmarkTree.IsKeyboardFocusWithin)
+        {
+            _layout.FocusPage();
+        }
     }
 
     private void SyncFocusedChrome()

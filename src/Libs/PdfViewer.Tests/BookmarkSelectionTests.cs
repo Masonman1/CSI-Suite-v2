@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Common.Core;
 using PdfLibrary.Builder;
+using PdfLibrary.Builder.Page;
 using PdfViewer;
 using Xunit;
 
@@ -38,6 +39,71 @@ public sealed class BookmarkSelectionTests
             AssertSelected(tree, "Alpha");
             AssertHighlighted(tree, "Alpha");
         });
+    }
+
+    [Fact]
+    public void Clicking_a_nested_bookmark_loads_the_page_and_selects_the_child_on_the_first_click()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = StorePath();
+        try
+        {
+            WriteNested(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = DocumentPaneTabs.OpenHost(storePath);
+                try
+                {
+                    Open(window, path);
+                    ShowBookmarks(window);
+                    var tree = window.CurrentBookmarkTree;
+                    ClickBookmark(tree, "Index");
+                    Assert.Equal("4", PageText(window));
+                    AssertSelected(tree, "Index");
+
+                    ClickBookmark(tree, "E2.01");
+                    Assert.Equal("8", PageText(window));
+                    AssertSelected(tree, "E2.01");
+                    Assert.False(Find(tree, "Sheets").IsSelected);
+                    AssertHighlighted(tree, "E2.01");
+
+                    ClickBookmark(tree, "E3.01");
+                    Assert.Equal("14", PageText(window));
+                    AssertSelected(tree, "E3.01");
+                    Assert.False(Find(tree, "Sheets").IsSelected);
+                    AssertHighlighted(tree, "E3.01");
+
+                    Click(window, "NextPageButton");
+                    Assert.Equal("15", PageText(window));
+                    AssertSelected(tree, "E3.01");
+
+                    Click(window, "PreviousPageButton");
+                    Assert.Equal("14", PageText(window));
+                    AssertSelected(tree, "E3.01");
+
+                    window.CurrentPageList.SelectedIndex = 17;
+                    Assert.Equal("18", PageText(window));
+                    AssertSelected(tree, "E4.01");
+
+                    var field = Assert.IsType<TextBox>(window.FindName("PageField"));
+                    field.Text = "20";
+                    field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+                    Assert.Equal("20", PageText(window));
+                    AssertSelected(tree, "E5.01");
+                    AssertHighlighted(tree, "E5.01");
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            Delete(path);
+            DeleteStore(storePath);
+        }
     }
 
     [Fact]
@@ -249,6 +315,23 @@ public sealed class BookmarkSelectionTests
         Find(tree, title).IsSelected = true;
     }
 
+    private static void ClickBookmark(TreeView tree, string title)
+    {
+        var item = Find(tree, title);
+        item.ApplyTemplate();
+        item.UpdateLayout();
+        Keyboard.Focus(item);
+        item.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent
+        });
+        item.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.MouseLeftButtonDownEvent
+        });
+        tree.UpdateLayout();
+    }
+
     private static void AssertSelected(TreeView tree, string title)
     {
         var item = Find(tree, title);
@@ -382,6 +465,26 @@ public sealed class BookmarkSelectionTests
             builder.AddBookmark(titles[index], pageIndexes[index]);
         }
 
+        builder.Save(path);
+    }
+
+    private static void WriteNested(string path)
+    {
+        var builder = PdfDocumentBuilder.Create();
+        for (var page = 1; page <= 20; page++)
+        {
+            var number = page;
+            builder.AddPage(new PdfSize(1224, 792), item => item.AddText("Page " + number, 72, 520, "Helvetica", 12));
+        }
+
+        builder.AddBookmark("Cover", bookmark => bookmark.ToPage(0).FitPage());
+        builder.AddBookmark("Index", bookmark => bookmark.ToPage(3).FitPage());
+        builder.AddBookmark("Sheets", bookmark => bookmark
+            .ToPage(7)
+            .AddChild("E2.01", child => child.ToPage(7).FitPage())
+            .AddChild("E3.01", child => child.ToPage(13).FitPage())
+            .AddChild("E4.01", child => child.ToPage(17).FitPage())
+            .AddChild("E5.01", child => child.ToPage(19).FitPage()));
         builder.Save(path);
     }
 

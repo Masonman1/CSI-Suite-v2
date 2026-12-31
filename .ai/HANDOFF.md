@@ -1,7 +1,7 @@
-Success: Restore bookmark highlight on click and follow page changes
-Files: src/Libs/PdfViewer.Tests/BookmarkSelectionTests.cs, src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: root cause was inactive selection brush after page focus (present since before df0a980), plus page-follow bookmark selection lost in 572c7e0; highlight now uses active colors when unfocused; page-follow picks first bookmark tagged with the visual page and keeps the previous selection when none matches; verification is by BookmarkSelectionTests (host screenshots are supplementary, not evidence).
+Success: Keep nested bookmark selection on first click (skip FocusPage while bookmark tree has focus)
+Files: src/Libs/PdfViewer.Tests/BookmarkSelectionTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: the nested test uses in-process WPF input, which does not reproduce the WPF focus race; it passes both before and after the fix, so the fix was verified by real mouse clicks on a Debug Playground.App; keyboard focus now stays on the bookmark tree after a bookmark click.
 Notes for next session:
-- SessionBookmarkTree maps inactive selection brushes to the active highlight colors so a selected bookmark stays visible after FocusPage.
-- ChromeNavigationSync.SyncChrome selects the first TreeViewItem whose Tag equals the visual page, and leaves the previous selection when none matches.
-- BookmarkSelectionTests covers click, next/prev/thumbnail/page field, tabs, and split-pane focus.
+- ShowSelectedPage skips FocusPage while CurrentBookmarkTree has keyboard focus, so a nested bookmark click keeps the child selected.
+- Next/prev, thumbnail, and page-field navigation still call FocusPage because the bookmark tree is not focused then.
+- BookmarkSelectionTests nested coverage uses Keyboard.Focus plus PreviewMouseLeftButtonDown and MouseLeftButtonDown on the TreeViewItem.
