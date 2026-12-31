@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
-using Common.Core;
 using PdfLibrary.Builder;
 using PdfLibrary.Builder.Page;
 using PdfViewer;
@@ -169,8 +168,7 @@ public sealed class ContinuousResizeClipTests
         root.Arrange(new Rect(0, 0, 400, 500));
         page.Measure(new Size(400, 500));
         page.Arrange(new Rect(0, 0, 400, 500));
-        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        var pane = new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+        var pane = new DocumentPane(root, page);
         root.Measure(new Size(400, 500));
         root.Arrange(new Rect(0, 0, 400, 500));
         return pane;

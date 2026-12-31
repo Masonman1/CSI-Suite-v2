@@ -14,7 +14,8 @@ internal sealed class DocumentOpenSave
     private readonly DocumentSessions _documents;
     private readonly ToolSwitch _tools;
     private readonly DocumentPaneLayout _layout;
-    private readonly Func<Task> _persisting;
+    private readonly Func<Func<Task>, Task> _persist;
+    private readonly UIPersistence _store;
     private readonly Action<string> _report;
 
     public DocumentOpenSave(
@@ -22,20 +23,23 @@ internal sealed class DocumentOpenSave
         DocumentSessions documents,
         ToolSwitch tools,
         DocumentPaneLayout layout,
-        Func<Task> persisting,
+        Func<Func<Task>, Task> persist,
+        UIPersistence store,
         Action<string> report)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(persisting);
+        ArgumentNullException.ThrowIfNull(persist);
+        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(report);
         _window = window;
         _documents = documents;
         _tools = tools;
         _layout = layout;
-        _persisting = persisting;
+        _persist = persist;
+        _store = store;
         _report = report;
     }
 
@@ -174,7 +178,13 @@ internal sealed class DocumentOpenSave
             session = null;
             _documents.Add(opened);
             await _layout.OpenDocumentAsync(opened);
+            var openedPath = opened.Path;
             opened = null;
+            if (!string.IsNullOrWhiteSpace(openedPath))
+            {
+                await _persist(() => RecentFiles.RecordAsync(_store, openedPath));
+            }
+
             _report(string.Empty);
         }
         catch (IOException ex)

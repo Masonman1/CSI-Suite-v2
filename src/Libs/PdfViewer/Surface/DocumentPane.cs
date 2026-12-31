@@ -12,12 +12,10 @@ internal sealed class DocumentPane
 {
     private readonly Dictionary<DocumentSession, DocumentViewState> _views = [];
     private readonly HashSet<DocumentSession> _hydrated = [];
-    private readonly DocumentViewPersistence _persistence;
     private DocumentViewState _view = new();
     private DocumentSession? _session;
     private CancellationTokenSource? _render;
     private Task _renderWork = Task.CompletedTask;
-    private Task _persist = Task.CompletedTask;
     private readonly HashSet<int> _held = [];
     private bool _hand;
     private bool _select;
@@ -30,15 +28,13 @@ internal sealed class DocumentPane
     private int _ready;
     internal Func<DocumentViewMode>? ReadPresentation { get; set; }
 
-    public DocumentPane(Grid root, SurfacePageView page, DocumentViewPersistence persistence)
+    public DocumentPane(Grid root, SurfacePageView page)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(page);
-        ArgumentNullException.ThrowIfNull(persistence);
         Root = root;
         Continuous = new ContinuousPresentation();
         Single = new SinglePagePresentation(page, root);
-        _persistence = persistence;
         Strip = new DocumentTabStrip();
         Place(root, page, Strip.Control);
         Strip.Selected += OnStripSelected;
@@ -130,18 +126,6 @@ internal sealed class DocumentPane
         {
             Strip.EndQuiet();
         }
-    }
-
-    public Task SaveAsync()
-    {
-        Remember();
-        var pending = new List<(DocumentSession Session, DocumentViewState View)>();
-        foreach (var pair in _views)
-        {
-            pending.Add((pair.Key, Copy(pair.Value)));
-        }
-
-        return SavePendingAsync(pending);
     }
 
     public Position Read()
@@ -281,7 +265,7 @@ internal sealed class DocumentPane
         Strip.Activate(session);
         SessionChanged?.Invoke(this, EventArgs.Empty);
         _ready++;
-        Ready = SelectAsync(session, outgoing);
+        Ready = SelectAsync(session);
     }
 
     internal void RefreshPages()
@@ -594,11 +578,6 @@ internal sealed class DocumentPane
             Remember();
         }
 
-        if (_views.TryGetValue(session, out var dropping))
-        {
-            QueuePersist(session, Copy(dropping));
-        }
-
         _views.Remove(session);
         _hydrated.Remove(session);
         Strip.Drop(session);
@@ -613,15 +592,10 @@ internal sealed class DocumentPane
         }
     }
 
-    private async Task SelectAsync(DocumentSession session, DocumentSession? outgoing)
+    private async Task SelectAsync(DocumentSession session)
     {
         var ready = _ready;
-        if (outgoing is not null && _views.TryGetValue(outgoing, out var previous))
-        {
-            await _persistence.SaveAsync(outgoing.Path, previous).ConfigureAwait(true);
-        }
-
-        await HydrateAsync(session).ConfigureAwait(true);
+        Hydrate(session);
         if (ready != _ready)
         {
             return;
@@ -668,7 +642,7 @@ internal sealed class DocumentPane
 #if DEBUG
         var clock = session.StepSink is null ? null : Stopwatch.StartNew();
 #endif
-        await HydrateAsync(session).ConfigureAwait(true);
+        Hydrate(session);
 #if DEBUG
         if (clock is not null)
         {
@@ -808,7 +782,7 @@ internal sealed class DocumentPane
     private async Task EnterContinuousAsync(DocumentSession session)
     {
         var ready = _ready;
-        await HydrateAsync(session).ConfigureAwait(true);
+        Hydrate(session);
         var showing = _view.Page >= 1 ? _view.Page : 1;
         await session.EnsureSizeAsync(showing).ConfigureAwait(true);
         if (ready != _ready)
@@ -847,7 +821,7 @@ internal sealed class DocumentPane
     private async Task ShowContinuousAsync(DocumentSession session, int page, bool record)
     {
         var ready = _ready;
-        await HydrateAsync(session).ConfigureAwait(true);
+        Hydrate(session);
         if (ready != _ready)
         {
             return;
@@ -1302,7 +1276,7 @@ internal sealed class DocumentPane
     private async Task RestoreAsync(DocumentSession session, Position state)
     {
         var ready = _ready;
-        await HydrateAsync(session).ConfigureAwait(true);
+        Hydrate(session);
         if (ready != _ready)
         {
             return;
@@ -1554,7 +1528,7 @@ internal sealed class DocumentPane
         return state;
     }
 
-    private async Task HydrateAsync(DocumentSession session)
+    private void Hydrate(DocumentSession session)
     {
         var state = StateFor(session);
         if (!_hydrated.Add(session))
@@ -1562,38 +1536,10 @@ internal sealed class DocumentPane
             return;
         }
 
-        await _persistence.LoadAsync(session.Path, state).ConfigureAwait(true);
         if (ReadPresentation?.Invoke() is DocumentViewMode presentation && state.Mode != presentation)
         {
             state.SetPosition(ConvertPosition(state.Position, presentation));
         }
-    }
-
-    private async Task SavePendingAsync(List<(DocumentSession Session, DocumentViewState View)> pending)
-    {
-        await _persist.ConfigureAwait(true);
-        foreach (var item in pending)
-        {
-            await _persistence.SaveAsync(item.Session.Path, item.View).ConfigureAwait(true);
-        }
-    }
-
-    private static DocumentViewState Copy(DocumentViewState view)
-    {
-        var copy = new DocumentViewState();
-        copy.Load(view.Position, view.Snapshot());
-        return copy;
-    }
-
-    private void QueuePersist(DocumentSession session, DocumentViewState view)
-    {
-        _persist = PersistAfterAsync(_persist, session, view);
-    }
-
-    private async Task PersistAfterAsync(Task previous, DocumentSession session, DocumentViewState view)
-    {
-        await previous.ConfigureAwait(true);
-        await _persistence.SaveAsync(session.Path, view).ConfigureAwait(true);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -1633,11 +1579,6 @@ internal sealed class DocumentPane
         if (showing)
         {
             Remember();
-        }
-
-        if (_views.TryGetValue(session, out var dropping))
-        {
-            QueuePersist(session, Copy(dropping));
         }
 
         _views.Remove(session);

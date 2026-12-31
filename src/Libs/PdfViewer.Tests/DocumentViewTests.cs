@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Common.Core;
 using PdfLibrary.Builder;
 using PdfViewer;
 using Xunit;
@@ -735,7 +734,6 @@ public sealed class DocumentViewTests
     [Fact]
     public void Open_without_a_split_raises_session_and_focus_after_the_pane_is_ready()
     {
-        var settings = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
         var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         var second = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -766,12 +764,10 @@ public sealed class DocumentViewTests
                     grid,
                     root,
                     page,
-                    new UIPersistence(settings),
                     documents,
                     0.5,
                     4,
-                    Brushes.Black,
-                    _ => { });
+                    Brushes.Black);
                 var sessionChanges = 0;
                 var focusChanges = 0;
                 var pageWhenSession = 0;
@@ -819,11 +815,6 @@ public sealed class DocumentViewTests
         }
         finally
         {
-            if (File.Exists(settings))
-            {
-                File.Delete(settings);
-            }
-
             if (File.Exists(first))
             {
                 File.Delete(first);
@@ -915,8 +906,7 @@ public sealed class DocumentViewTests
         root.Arrange(new Rect(0, 0, 400, 500));
         page.Measure(new Size(400, 500));
         page.Arrange(new Rect(0, 0, 400, 500));
-        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        return new DocumentPane(root, page, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+        return new DocumentPane(root, page);
     }
 
     private static void AssertFitted(DocumentPane pane, DocumentSession session, int page)

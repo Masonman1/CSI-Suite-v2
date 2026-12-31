@@ -618,7 +618,7 @@ public sealed class DocumentTabHostTests
     }
 
     [Fact]
-    public void Failed_open_after_the_session_is_tabbed_finishes_that_session()
+    public void Failed_open_leaves_the_showing_session()
     {
         var settings = TempFiles.NewPath();
         var first = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
@@ -626,14 +626,13 @@ public sealed class DocumentTabHostTests
         try
         {
             Write(first, "One", 1);
-            Write(second, "Two", 1);
+            File.WriteAllText(second, "not a pdf");
             ViewerTestHost.Run(() =>
             {
                 var window = OpenHost(settings, first);
                 try
                 {
                     var firstSession = Assert.IsType<DocumentSession>(window.Session);
-                    ViewerTestHost.Await(new UIPersistence(settings).SaveAsync("View.Primary." + second, "{"));
                     Open(window, second);
                     Assert.NotEqual(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     Assert.Same(firstSession, window.Session);

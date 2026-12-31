@@ -144,6 +144,7 @@ public sealed class CropGestureTests
                 finally
                 {
                     window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
                 }
             });
         }

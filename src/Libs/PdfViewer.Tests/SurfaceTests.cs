@@ -1477,8 +1477,7 @@ public sealed class SurfaceTests
                 root.Arrange(new Rect(0, 0, 400, 500));
                 pageView.Measure(new Size(400, 500));
                 pageView.Arrange(new Rect(0, 0, 400, 500));
-                var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-                var pane = new DocumentPane(root, pageView, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+                var pane = new DocumentPane(root, pageView);
                 pane.Show(session, 1, record: false);
                 ViewerTestHost.Await(pane.Ready);
                 pane.ShowFitted(session);
@@ -3626,8 +3625,7 @@ public sealed class SurfaceTests
                 root.Arrange(new Rect(0, 0, 400, 500));
                 pageView.Measure(new Size(400, 500));
                 pageView.Arrange(new Rect(0, 0, 400, 500));
-                var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-                var pane = new DocumentPane(root, pageView, new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+                var pane = new DocumentPane(root, pageView);
                 root.Measure(new Size(400, 500));
                 root.Arrange(new Rect(0, 0, 400, 500));
                 pane.Show(session, 1, record: false);
@@ -5334,8 +5332,7 @@ public sealed class SurfaceTests
 
     private static DocumentPane Pane()
     {
-        var store = new UIPersistence(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json"));
-        return new DocumentPane(new Grid(), new SurfacePageView(), new DocumentViewPersistence(store, DocumentViewPersistence.Primary));
+        return new DocumentPane(new Grid(), new SurfacePageView());
     }
 
     private static string CreatePdf()

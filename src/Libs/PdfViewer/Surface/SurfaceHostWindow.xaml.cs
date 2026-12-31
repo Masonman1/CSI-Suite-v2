@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -46,6 +47,7 @@ public partial class SurfaceHostWindow : Window
     private double _paneWidth;
     private bool _splittersLoaded;
     private bool _closed;
+    private bool _closeReady;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -77,17 +79,15 @@ public partial class SurfaceHostWindow : Window
         PaneExpander.Expanded += OnPaneExpanded;
         PaneExpander.Collapsed += OnPaneCollapsed;
         PaneSplitter.DragCompleted += OnPaneSplitterDragCompleted;
-        WindowBounds.Apply(this, placement);
+        WindowBounds.ApplyBounds(this, placement);
         _layout = new DocumentPaneLayout(
             DocumentGrid,
             PrimaryPane,
             PageView,
-            _persistence,
             _documents,
             _splitters.SplitRatio,
             ThemeSize("App.SplitterWidth"),
-            (Brush)FindResource("App.Border"),
-            Report);
+            (Brush)FindResource("App.Border"));
         _tools = new ToolSwitch(_persistence, Report, _layout);
         _layout.SessionChanged += OnPaneSessionChanged;
         _layout.TabClosed += OnTabClosed;
@@ -180,7 +180,8 @@ public partial class SurfaceHostWindow : Window
             _documents,
             _tools,
             _layout,
-            () => _persisting,
+            PersistAsync,
+            _persistence,
             Report);
         _ = new ExtractPagesLaunch(this, ExtractPagesItem, _pages!, _layout, _openSave, Dispatcher, Report);
         _ = new SplitDocumentLaunch(this, SplitDocumentItem, _pages!, _layout, Report);
@@ -188,7 +189,7 @@ public partial class SurfaceHostWindow : Window
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
-        Closed += OnClosed;
+        Closing += OnClosing;
     }
 
     internal void Report(string message)
@@ -213,9 +214,15 @@ public partial class SurfaceHostWindow : Window
         return _openSave.OpenDocumentAsync(path);
     }
 
+    public Task<IReadOnlyList<string>> RecentFilesAsync()
+    {
+        return RecentFiles.LoadAsync(_persistence);
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        WindowBounds.ApplyState(this, _placement);
         try
         {
             await _splitters.LoadAsync(_persistence);
@@ -1058,16 +1065,46 @@ public partial class SurfaceHostWindow : Window
         e.Handled = true;
     }
 
-    private async void OnClosed(object? sender, EventArgs e)
+    private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        Closed -= OnClosed;
-        _closed = true;
+        if (_closeReady)
+        {
+            Closing -= OnClosing;
+            return;
+        }
 
+        e.Cancel = true;
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
         var bounds = WindowBounds.Read(this);
         var paneWidth = CurrentPaneWidth();
         var splitRatio = _layout.CurrentSplitRatio();
         _placementSaved = CloseWindowAsync(bounds, paneWidth, splitRatio);
-        await _placementSaved;
+        try
+        {
+            await _placementSaved;
+        }
+        catch (ArgumentException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Report(ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            Report(ex.Message);
+        }
+        finally
+        {
+            _closeReady = true;
+            _ = Dispatcher.BeginInvoke(new Action(Close));
+        }
     }
 
     private async Task CloseWindowAsync(
@@ -1104,8 +1141,7 @@ public partial class SurfaceHostWindow : Window
 
         try
         {
-            await _layout.SecondSave;
-            await _layout.SaveViewsAsync();
+            await _persisting;
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {

@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using Common.Core;
 using PdfViewer.Surface;
 
 namespace PdfViewer;
@@ -12,15 +11,12 @@ internal sealed class DocumentPaneLayout : IDisposable
     private const int FirstPage = 1;
 
     private readonly Grid _grid;
-    private readonly UIPersistence _persistence;
     private readonly DocumentSessions _documents;
     private readonly double _splitterSize;
     private readonly Brush _splitterBrush;
-    private readonly Action<string> _report;
     private DocumentPane? _primary;
     private DocumentPane? _second;
     private DocumentPane? _focus;
-    private Task _secondSave = Task.CompletedTask;
     private double _splitRatio;
     private ChromeViewMode _mode = ChromeViewMode.SinglePage;
     private bool _closingEmptySplit;
@@ -32,28 +28,22 @@ internal sealed class DocumentPaneLayout : IDisposable
         Grid grid,
         Grid primaryRoot,
         SurfacePageView primaryPage,
-        UIPersistence persistence,
         DocumentSessions documents,
         double splitRatio,
         double splitterSize,
-        Brush splitterBrush,
-        Action<string> report)
+        Brush splitterBrush)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(primaryRoot);
         ArgumentNullException.ThrowIfNull(primaryPage);
-        ArgumentNullException.ThrowIfNull(persistence);
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(splitterBrush);
-        ArgumentNullException.ThrowIfNull(report);
         _grid = grid;
-        _persistence = persistence;
         _documents = documents;
         _splitRatio = splitRatio;
         _splitterSize = splitterSize;
         _splitterBrush = splitterBrush;
-        _report = report;
-        _primary = new DocumentPane(primaryRoot, primaryPage, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Primary));
+        _primary = new DocumentPane(primaryRoot, primaryPage);
         Wire(_primary);
         _focus = _primary;
     }
@@ -86,8 +76,6 @@ internal sealed class DocumentPaneLayout : IDisposable
             PaneOpened?.Invoke(second);
         }
     }
-
-    internal Task SecondSave => _secondSave;
 
     internal DocumentSession? FocusSession => _focus?.Session;
 
@@ -197,7 +185,6 @@ internal sealed class DocumentPaneLayout : IDisposable
             splitter.DragCompleted -= OnSplitSplitterDragCompleted;
         }
 
-        _secondSave = SavePaneAsync(_second);
         _second.Reset();
         _grid.Children.Remove(_second.Root);
         DocumentSplitLayout.Hide(_grid, _primary.Root);
@@ -517,19 +504,6 @@ internal sealed class DocumentPaneLayout : IDisposable
         _second?.SetSpace(down);
     }
 
-    internal async Task SaveViewsAsync()
-    {
-        if (_primary is not null)
-        {
-            await _primary.SaveAsync();
-        }
-
-        if (_second is not null)
-        {
-            await _second.SaveAsync();
-        }
-    }
-
     private void AddTab(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -606,7 +580,7 @@ internal sealed class DocumentPaneLayout : IDisposable
         var page = new SurfacePageView();
         var root = new Grid();
         root.Children.Add(page);
-        var pane = new DocumentPane(root, page, new DocumentViewPersistence(_persistence, DocumentViewPersistence.Second));
+        var pane = new DocumentPane(root, page);
         Wire(pane);
         return pane;
     }
@@ -830,18 +804,6 @@ internal sealed class DocumentPaneLayout : IDisposable
             _second.Root,
             _mode == ChromeViewMode.SplitVertical,
             _splitRatio);
-    }
-
-    private async Task SavePaneAsync(DocumentPane pane)
-    {
-        try
-        {
-            await pane.SaveAsync();
-        }
-        catch (Exception ex) when (PersistenceFault.Is(ex))
-        {
-            _report(ex.Message);
-        }
     }
 
     private static bool Owns(DocumentSession session, PageSurface surface)

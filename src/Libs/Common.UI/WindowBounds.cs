@@ -41,7 +41,7 @@ public static class WindowBounds
         return (left, top, width, height);
     }
 
-    public static void Apply(Window window, WindowPlacement placement)
+    public static void ApplyBounds(Window window, WindowPlacement placement)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(placement);
@@ -66,6 +66,13 @@ public static class WindowBounds
             window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
+        window.WindowState = WindowState.Normal;
+    }
+
+    public static void ApplyState(Window window, WindowPlacement placement)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(placement);
         if (Enum.TryParse(placement.State, out WindowState state))
         {
             window.WindowState = state;

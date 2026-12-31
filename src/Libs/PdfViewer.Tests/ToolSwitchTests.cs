@@ -484,12 +484,10 @@ public sealed class ToolSwitchTests
             new Grid(),
             new Grid(),
             new SurfacePageView(),
-            new UIPersistence(path),
             new DocumentSessions(),
             0.5,
             4,
-            Brushes.Black,
-            _ => { });
+            Brushes.Black);
     }
 
     private static string NewPath() =>
