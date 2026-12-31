@@ -287,6 +287,147 @@ public sealed class BookmarkEditTests
     }
 
     [Fact]
+    public void New_enters_edit_mode_with_the_default_title_selected()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Select(window, "Beta");
+            var page = PageText(window);
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            AssertEditing(window, "Bookmark");
+            AssertSelected(window, "Bookmark");
+            AssertHighlighted(window, "Bookmark");
+            Assert.Equal(page, PageText(window));
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+        });
+
+        WithHost(WriteNested, (window, path) =>
+        {
+            ShowBookmarks(window);
+            ClickBookmark(window, "E2.01");
+            Assert.Equal("8", PageText(window));
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            AssertEditing(window, "Bookmark");
+            AssertSelected(window, "Bookmark");
+            Assert.False(Find(window.CurrentBookmarkTree, "Sheets").IsSelected);
+            Assert.False(Find(window.CurrentBookmarkTree, "E2.01").IsSelected);
+            AssertHighlighted(window, "Bookmark");
+            Assert.Equal("8", PageText(window));
+            Assert.Equal(["E2.01", "Bookmark", "E3.01", "E4.01"], Titles(Memory(window)[2].Children));
+            Assert.Equal(8, Memory(window)[2].Children[1].Page);
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+    }
+
+    [Fact]
+    public void New_commits_the_typed_title_on_enter_without_writing_the_file()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Select(window, "Beta");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            var edit = AssertEditing(window, "Bookmark");
+            edit.SelectedText = "Chapter";
+            Press(edit, Key.Enter);
+            window.UpdateLayout();
+            AssertSelected(window, "Chapter");
+            AssertHighlighted(window, "Chapter");
+            Assert.Equal(["Alpha", "Beta", "Chapter", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.Equal(["Alpha", "Beta", "Gamma"], DiskTitles(path));
+            Assert.True(Session(window).IsDirty);
+        });
+
+        WithHost(WriteNested, (window, path) =>
+        {
+            ShowBookmarks(window);
+            ClickBookmark(window, "E2.01");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            var edit = AssertEditing(window, "Bookmark");
+            edit.SelectedText = "Sheet two-b";
+            Press(edit, Key.Enter);
+            window.UpdateLayout();
+            AssertSelected(window, "Sheet two-b");
+            AssertHighlighted(window, "Sheet two-b");
+            Assert.False(Find(window.CurrentBookmarkTree, "Sheets").IsSelected);
+            Assert.Equal(["E2.01", "Sheet two-b", "E3.01", "E4.01"], Titles(Memory(window)[2].Children));
+            Assert.Equal("8", PageText(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+    }
+
+    [Fact]
+    public void New_commits_the_typed_title_when_the_editor_loses_focus()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Select(window, "Beta");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            var edit = AssertEditing(window, "Bookmark");
+            edit.SelectedText = "Appendix";
+            edit.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+            window.UpdateLayout();
+            AssertSelected(window, "Appendix");
+            AssertHighlighted(window, "Appendix");
+            Assert.Equal(["Alpha", "Beta", "Appendix", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+    }
+
+    [Fact]
+    public void New_escape_keeps_the_bookmark_titled_bookmark()
+    {
+        WithHost(WriteFlat, (window, path) =>
+        {
+            ShowBookmarks(window);
+            Select(window, "Beta");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            var edit = AssertEditing(window, "Bookmark");
+            edit.SelectedText = "Draft";
+            Press(edit, Key.Escape);
+            window.UpdateLayout();
+            AssertSelected(window, "Bookmark");
+            AssertHighlighted(window, "Bookmark");
+            Assert.IsNotType<TextBox>(Find(window.CurrentBookmarkTree, "Bookmark").Header);
+            Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+
+        WithHost(WriteNested, (window, path) =>
+        {
+            ShowBookmarks(window);
+            ClickBookmark(window, "E2.01");
+            var before = Hash(path);
+            Click(window, "BookmarkNewButton");
+            var edit = AssertEditing(window, "Bookmark");
+            Press(edit, Key.Escape);
+            window.UpdateLayout();
+            AssertSelected(window, "Bookmark");
+            AssertHighlighted(window, "Bookmark");
+            Assert.Equal(["E2.01", "Bookmark", "E3.01", "E4.01"], Titles(Memory(window)[2].Children));
+            Assert.Equal("8", PageText(window));
+            Assert.Equal(before, Hash(path));
+            Assert.True(Session(window).IsDirty);
+        });
+    }
+
+    [Fact]
     public void Rename_writes_the_selected_title_including_nested_items()
     {
         WithHost(WriteFlat, (window, path) =>
@@ -732,6 +873,28 @@ public sealed class BookmarkEditTests
         window.UpdateLayout();
     }
 
+    private static TextBox AssertEditing(SurfaceHostWindow window, string title)
+    {
+        var item = Assert.IsType<TreeViewItem>(window.CurrentBookmarkTree.SelectedItem);
+        var edit = Assert.IsType<TextBox>(item.Header);
+        Assert.Equal(title, edit.Text);
+        Assert.True(edit.IsKeyboardFocused);
+        Assert.Same(edit, Keyboard.FocusedElement);
+        Assert.Equal(0, edit.SelectionStart);
+        Assert.Equal(title.Length, edit.SelectionLength);
+        return edit;
+    }
+
+    private static void Press(TextBox edit, Key key)
+    {
+        var source = PresentationSource.FromVisual(edit);
+        Assert.NotNull(source);
+        edit.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
+        {
+            RoutedEvent = Keyboard.KeyDownEvent
+        });
+    }
+
     private static void Click(SurfaceHostWindow window, string name)
     {
         Assert.IsType<Button>(window.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -911,7 +1074,8 @@ public sealed class BookmarkEditTests
 
     private static string Header(object entry)
     {
-        return Assert.IsType<TreeViewItem>(entry).Header?.ToString() ?? string.Empty;
+        var header = Assert.IsType<TreeViewItem>(entry).Header;
+        return header is TextBox edit ? edit.Text : header?.ToString() ?? string.Empty;
     }
 
     private static Border? HeaderBorder(DependencyObject root)

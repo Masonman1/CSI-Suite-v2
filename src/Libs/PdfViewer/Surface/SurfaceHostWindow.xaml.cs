@@ -360,6 +360,11 @@ public partial class SurfaceHostWindow : Window
         }
 
         CommitBookmarks(session, next, reselect);
+        CurrentBookmarkTree.UpdateLayout();
+        if (CurrentBookmarkTree.SelectedItem is TreeViewItem item)
+        {
+            BeginRename(item);
+        }
     }
 
     private void OnBookmarkRename(object sender, RoutedEventArgs e)
@@ -1418,7 +1423,9 @@ public partial class SurfaceHostWindow : Window
         edit.LostFocus += OnRenameLostFocus;
         edit.KeyDown += OnRenameKeyDown;
         item.Header = edit;
-        edit.Focus();
+        item.ApplyTemplate();
+        item.UpdateLayout();
+        Keyboard.Focus(edit);
         edit.SelectAll();
     }
 
