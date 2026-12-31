@@ -18,7 +18,6 @@ public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
-    internal const string GoToBookmarkHeader = "Go to bookmark";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -48,6 +47,8 @@ public partial class SurfaceHostWindow : Window
     private bool _splittersLoaded;
     private bool _closed;
     private bool _closeReady;
+    private TreeViewItem? _renaming;
+    private string? _renameTitle;
 
     internal Task PlacementSaved => _placementSaved;
 
@@ -128,6 +129,15 @@ public partial class SurfaceHostWindow : Window
             PreviousViewButton,
             NextViewButton,
             RenderModeButton,
+            BookmarkNewButton,
+            BookmarkRenameButton,
+            BookmarkDeleteButton,
+            BookmarkMoveUpButton,
+            BookmarkMoveDownButton,
+            BookmarkIndentButton,
+            BookmarkOutdentButton,
+            BookmarkSetDestinationButton,
+            () => _navigation.CurrentTree,
             _layout);
         _highlight = new ToolStripHighlight(
             this,
@@ -318,6 +328,132 @@ public partial class SurfaceHostWindow : Window
     private void OnBookmarkSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         GoToBookmark(e.NewValue);
+        _state.ApplyBookmarks();
+    }
+
+    private void OnBookmarkNew(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session || session.IsWritingBookmarks || session.PageCount < FirstPage)
+        {
+            return;
+        }
+
+        var page = _chrome.VisualPage;
+        if (page < FirstPage)
+        {
+            return;
+        }
+
+        var path = SelectedBookmarkPath();
+        var created = new PdfBookmark(PdfBookmark.DefaultTitle, page, []);
+        var next = PdfBookmark.InsertAfter(session.Bookmarks, path, created);
+        int[] reselect;
+        if (path is null)
+        {
+            reselect = [session.Bookmarks.Count];
+        }
+        else
+        {
+            reselect = [.. path];
+            reselect[^1]++;
+        }
+
+        CommitBookmarks(session, next, reselect);
+    }
+
+    private void OnBookmarkRename(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || CurrentBookmarkTree.SelectedItem is not TreeViewItem item)
+        {
+            return;
+        }
+
+        BeginRename(item);
+    }
+
+    private void OnBookmarkDelete(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || SelectedBookmarkPath() is not int[] path)
+        {
+            return;
+        }
+
+        CommitBookmarks(session, PdfBookmark.Delete(session.Bookmarks, path), PathAfterDelete(session.Bookmarks, path));
+    }
+
+    private void OnBookmarkMoveUp(object sender, RoutedEventArgs e)
+    {
+        MoveSelectedBookmark(-1);
+    }
+
+    private void OnBookmarkMoveDown(object sender, RoutedEventArgs e)
+    {
+        MoveSelectedBookmark(1);
+    }
+
+    private void OnBookmarkIndent(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || SelectedBookmarkPath() is not int[] path
+            || path[^1] < 1)
+        {
+            return;
+        }
+
+        var parentPath = path[..^1];
+        var previous = PdfBookmark.At(session.Bookmarks, [.. parentPath, path[^1] - 1]);
+        var reselect = new int[path.Length + 1];
+        for (var index = 0; index < parentPath.Length; index++)
+        {
+            reselect[index] = parentPath[index];
+        }
+
+        reselect[^2] = path[^1] - 1;
+        reselect[^1] = previous.Children.Count;
+        CommitBookmarks(session, PdfBookmark.Indent(session.Bookmarks, path), reselect);
+    }
+
+    private void OnBookmarkOutdent(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || SelectedBookmarkPath() is not int[] path
+            || path.Length < 2)
+        {
+            return;
+        }
+
+        var reselect = new int[path.Length - 1];
+        for (var index = 0; index < reselect.Length - 1; index++)
+        {
+            reselect[index] = path[index];
+        }
+
+        reselect[^1] = path[^2] + 1;
+        CommitBookmarks(session, PdfBookmark.Outdent(session.Bookmarks, path), reselect);
+    }
+
+    private void OnBookmarkSetDestination(object sender, RoutedEventArgs e)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || SelectedBookmarkPath() is not int[] path)
+        {
+            return;
+        }
+
+        var page = _chrome.VisualPage;
+        if (page < FirstPage)
+        {
+            return;
+        }
+
+        CommitBookmarks(session, PdfBookmark.SetDestination(session.Bookmarks, path, page), path);
     }
 
     private void ApplyTypedPage()
@@ -510,6 +646,7 @@ public partial class SurfaceHostWindow : Window
     private void SyncFocusedChrome()
     {
         _chrome.SyncChrome();
+        _state.ApplyBookmarks();
     }
 
     private void WatchPane(DocumentPane pane)
@@ -949,10 +1086,6 @@ public partial class SurfaceHostWindow : Window
             Tag = bookmark.Page,
             IsExpanded = true
         };
-        item.ContextMenu = NavigationContextMenu.Create(
-            GoToBookmarkHeader,
-            () => _chrome.TrySelectedBookmark(item, out _),
-            () => GoToBookmark(item));
         foreach (var child in bookmark.Children)
         {
             item.Items.Add(CreateBookmark(child));
@@ -1214,6 +1347,200 @@ public partial class SurfaceHostWindow : Window
     private void BindSession()
     {
         _session = _layout.FocusSession;
+    }
+
+    private void MoveSelectedBookmark(int delta)
+    {
+        if (_session is not DocumentSession session
+            || session.IsWritingBookmarks
+            || SelectedBookmarkPath() is not int[] path)
+        {
+            return;
+        }
+
+        var next = delta < 0 ? PdfBookmark.MoveUp(session.Bookmarks, path) : PdfBookmark.MoveDown(session.Bookmarks, path);
+        var reselect = (int[])path.Clone();
+        reselect[^1] += delta;
+        CommitBookmarks(session, next, reselect);
+    }
+
+    private void CommitBookmarks(DocumentSession session, IReadOnlyList<PdfBookmark> bookmarks, int[]? reselect)
+    {
+        if (session.IsWritingBookmarks)
+        {
+            return;
+        }
+
+        var run = PersistAsync(() => WriteAndRefreshAsync(session, bookmarks, reselect));
+        session.WritingBookmarks = run;
+        _state.ApplyBookmarks();
+        DiscardedTaskFault.Observe(FinishBookmarkPersistAsync(run), Dispatcher, Report);
+    }
+
+    private async Task FinishBookmarkPersistAsync(Task run)
+    {
+        try
+        {
+            await run;
+        }
+        finally
+        {
+            _state.ApplyBookmarks();
+        }
+    }
+
+    private async Task WriteAndRefreshAsync(DocumentSession session, IReadOnlyList<PdfBookmark> bookmarks, int[]? reselect)
+    {
+        await session.WriteBookmarksAsync(bookmarks);
+        if (!ReferenceEquals(_session, session))
+        {
+            return;
+        }
+
+        _chrome.BeginRefresh();
+        FillBookmarks();
+        if (reselect is not null && BookmarkAt(reselect) is TreeViewItem item)
+        {
+            item.IsSelected = true;
+        }
+
+        _chrome.EndRefresh();
+        _state.ApplyBookmarks();
+    }
+
+    private void BeginRename(TreeViewItem item)
+    {
+        if (_session is DocumentSession session && session.IsWritingBookmarks)
+        {
+            return;
+        }
+
+        CancelRename();
+        _renaming = item;
+        _renameTitle = item.Header?.ToString() ?? string.Empty;
+        var edit = new TextBox
+        {
+            Text = _renameTitle
+        };
+        edit.LostFocus += OnRenameLostFocus;
+        edit.KeyDown += OnRenameKeyDown;
+        item.Header = edit;
+        edit.Focus();
+        edit.SelectAll();
+    }
+
+    private void OnRenameLostFocus(object sender, RoutedEventArgs e)
+    {
+        FinishRename(commit: true);
+    }
+
+    private void OnRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            FinishRename(commit: true);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            CancelRename();
+            e.Handled = true;
+        }
+    }
+
+    private void FinishRename(bool commit)
+    {
+        if (_renaming is not TreeViewItem item || item.Header is not TextBox edit)
+        {
+            return;
+        }
+
+        var title = edit.Text;
+        var original = _renameTitle ?? string.Empty;
+        edit.LostFocus -= OnRenameLostFocus;
+        edit.KeyDown -= OnRenameKeyDown;
+        item.Header = original;
+        _renaming = null;
+        _renameTitle = null;
+        if (!commit || title == original || _session is not DocumentSession session || PathOf(item) is not int[] path)
+        {
+            return;
+        }
+
+        CommitBookmarks(session, PdfBookmark.Rename(session.Bookmarks, path, title), path);
+    }
+
+    private void CancelRename()
+    {
+        FinishRename(commit: false);
+    }
+
+    private int[]? SelectedBookmarkPath()
+    {
+        return CurrentBookmarkTree.SelectedItem is TreeViewItem item ? PathOf(item) : null;
+    }
+
+    private static int[]? PathOf(TreeViewItem item)
+    {
+        var path = new List<int>();
+        TreeViewItem? current = item;
+        while (current is not null)
+        {
+            if (ItemsControl.ItemsControlFromItemContainer(current) is not ItemsControl parent)
+            {
+                return null;
+            }
+
+            var index = parent.Items.IndexOf(current);
+            if (index < 0)
+            {
+                return null;
+            }
+
+            path.Add(index);
+            current = parent as TreeViewItem;
+        }
+
+        path.Reverse();
+        return [.. path];
+    }
+
+    private TreeViewItem? BookmarkAt(int[] path)
+    {
+        ItemsControl current = CurrentBookmarkTree;
+        TreeViewItem? item = null;
+        foreach (var index in path)
+        {
+            if (index < 0 || index >= current.Items.Count || current.Items[index] is not TreeViewItem next)
+            {
+                return null;
+            }
+
+            item = next;
+            current = next;
+        }
+
+        return item;
+    }
+
+    private static int[]? PathAfterDelete(IReadOnlyList<PdfBookmark> roots, int[] path)
+    {
+        var siblings = path.Length == 1 ? roots : PdfBookmark.At(roots, path[..^1]).Children;
+        if (path[^1] + 1 < siblings.Count)
+        {
+            return path;
+        }
+
+        if (path[^1] > 0)
+        {
+            var previous = (int[])path.Clone();
+            previous[^1]--;
+            return previous;
+        }
+
+        return path.Length == 1 ? null : path[..^1];
     }
 
 }

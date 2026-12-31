@@ -45,6 +45,20 @@ internal sealed class ChromeNavigationSync
 
     internal int PageNumber => _pageNumber;
 
+    internal int VisualPage
+    {
+        get
+        {
+            if (_layout.FocusSession is not DocumentSession session || _pageNumber < FirstPage)
+            {
+                return 0;
+            }
+
+            var selected = session.IndexOf(_pageNumber);
+            return selected < 0 ? 0 : selected + FirstPage;
+        }
+    }
+
     internal bool Refreshing { get; private set; }
 
     internal void BeginRefresh()

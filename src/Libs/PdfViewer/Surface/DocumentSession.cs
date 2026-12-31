@@ -211,6 +211,10 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = [];
 
+    internal Task WritingBookmarks { get; set; } = Task.CompletedTask;
+
+    internal bool IsWritingBookmarks => !WritingBookmarks.IsCompleted;
+
     public MarkupLayer Markup => _markup;
 
     public ThumbnailQueue Thumbnails => _thumbnails;
@@ -622,6 +626,47 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             _pdf = written;
             ClearDirty();
         }).ConfigureAwait(true);
+    }
+
+    internal async Task WriteBookmarksAsync(IReadOnlyList<PdfBookmark> bookmarks)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(bookmarks);
+        Bookmarks = bookmarks;
+        MarkDirty();
+        if (string.IsNullOrWhiteSpace(_path))
+        {
+            return;
+        }
+
+        await SaveAsync().ConfigureAwait(true);
+        if (_disposed || string.IsNullOrWhiteSpace(_path))
+        {
+            return;
+        }
+
+        var path = _path;
+        var written = await OnSta(() => PdfPageImport.Bookmarks(File.ReadAllBytes(path))).ConfigureAwait(true);
+        await OnUi(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            Bookmarks = VisualBookmarks(written);
+        }).ConfigureAwait(true);
+    }
+
+    private IReadOnlyList<PdfBookmark> VisualBookmarks(IReadOnlyList<PdfBookmark> bookmarks)
+    {
+        var identities = new int[_pageCount];
+        for (var index = 0; index < _pageCount; index++)
+        {
+            identities[index] = index + 1;
+        }
+
+        return BookmarkDestinations.Remap(bookmarks, identities, _order);
     }
 
     private void MarkDirty()

@@ -1,4 +1,4 @@
-Last completed: Keep nested bookmark selection on first click (skip FocusPage while bookmark tree has focus).
+Last completed: Wire bookmark outline edit buttons to PdfBookmark and PdfOutlineWriter.
 Next allowed: stay on main for the next packet.
-Files: src/Libs/PdfViewer.Tests/BookmarkSelectionTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: the nested test uses in-process WPF input, which does not reproduce the WPF focus race; it passes both before and after the fix, so the fix was verified by real mouse clicks on a Debug Playground.App; keyboard focus now stays on the bookmark tree after a bookmark click.
+Files: src/Libs/PdfViewer.Tests/BookmarkContextMenuTests.cs, src/Libs/PdfViewer.Tests/BookmarkEditTests.cs, src/Libs/PdfViewer/PdfBookmark.cs, src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: each outline edit saves the whole document through SaveAsync, which includes live markup and inserted pages; the outline-write lock is per session (DocumentSession.WritingBookmarks); the Go to bookmark context menu and its tests were removed.

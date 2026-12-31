@@ -758,6 +758,7 @@
                                         <Button x:Name="BookmarkNewButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkNew"
                                                 ToolTip="New">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -768,6 +769,7 @@
                                         <Button x:Name="BookmarkRenameButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkRename"
                                                 ToolTip="Rename">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -778,6 +780,7 @@
                                         <Button x:Name="BookmarkDeleteButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkDelete"
                                                 ToolTip="Delete">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -788,6 +791,7 @@
                                         <Button x:Name="BookmarkMoveUpButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkMoveUp"
                                                 ToolTip="Move Up">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -798,6 +802,7 @@
                                         <Button x:Name="BookmarkMoveDownButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkMoveDown"
                                                 ToolTip="Move Down">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -808,6 +813,7 @@
                                         <Button x:Name="BookmarkIndentButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkIndent"
                                                 ToolTip="Indent">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -818,6 +824,7 @@
                                         <Button x:Name="BookmarkOutdentButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkOutdent"
                                                 ToolTip="Outdent">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>
@@ -828,6 +835,7 @@
                                         <Button x:Name="BookmarkSetDestinationButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
+                                                Click="OnBookmarkSetDestination"
                                                 ToolTip="Set Destination">
                                             <Image Style="{StaticResource NavIcon}">
                                                 <Image.Source>

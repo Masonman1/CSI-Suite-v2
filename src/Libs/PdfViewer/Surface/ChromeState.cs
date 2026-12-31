@@ -23,6 +23,15 @@ internal sealed class ChromeState
     private readonly Button _previousView;
     private readonly Button _nextView;
     private readonly Button _renderMode;
+    private readonly Button _bookmarkNew;
+    private readonly Button _bookmarkRename;
+    private readonly Button _bookmarkDelete;
+    private readonly Button _bookmarkMoveUp;
+    private readonly Button _bookmarkMoveDown;
+    private readonly Button _bookmarkIndent;
+    private readonly Button _bookmarkOutdent;
+    private readonly Button _bookmarkSetDestination;
+    private readonly Func<TreeView> _bookmarkTree;
     private readonly DocumentPaneLayout _layout;
     private bool _subscribed;
 
@@ -44,6 +53,15 @@ internal sealed class ChromeState
         Button previousView,
         Button nextView,
         Button renderMode,
+        Button bookmarkNew,
+        Button bookmarkRename,
+        Button bookmarkDelete,
+        Button bookmarkMoveUp,
+        Button bookmarkMoveDown,
+        Button bookmarkIndent,
+        Button bookmarkOutdent,
+        Button bookmarkSetDestination,
+        Func<TreeView> bookmarkTree,
         DocumentPaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(singlePage);
@@ -63,6 +81,15 @@ internal sealed class ChromeState
         ArgumentNullException.ThrowIfNull(previousView);
         ArgumentNullException.ThrowIfNull(nextView);
         ArgumentNullException.ThrowIfNull(renderMode);
+        ArgumentNullException.ThrowIfNull(bookmarkNew);
+        ArgumentNullException.ThrowIfNull(bookmarkRename);
+        ArgumentNullException.ThrowIfNull(bookmarkDelete);
+        ArgumentNullException.ThrowIfNull(bookmarkMoveUp);
+        ArgumentNullException.ThrowIfNull(bookmarkMoveDown);
+        ArgumentNullException.ThrowIfNull(bookmarkIndent);
+        ArgumentNullException.ThrowIfNull(bookmarkOutdent);
+        ArgumentNullException.ThrowIfNull(bookmarkSetDestination);
+        ArgumentNullException.ThrowIfNull(bookmarkTree);
         ArgumentNullException.ThrowIfNull(layout);
         _singlePage = singlePage;
         _scrollingPages = scrollingPages;
@@ -81,6 +108,15 @@ internal sealed class ChromeState
         _previousView = previousView;
         _nextView = nextView;
         _renderMode = renderMode;
+        _bookmarkNew = bookmarkNew;
+        _bookmarkRename = bookmarkRename;
+        _bookmarkDelete = bookmarkDelete;
+        _bookmarkMoveUp = bookmarkMoveUp;
+        _bookmarkMoveDown = bookmarkMoveDown;
+        _bookmarkIndent = bookmarkIndent;
+        _bookmarkOutdent = bookmarkOutdent;
+        _bookmarkSetDestination = bookmarkSetDestination;
+        _bookmarkTree = bookmarkTree;
         _layout = layout;
         Apply(false);
     }
@@ -128,6 +164,7 @@ internal sealed class ChromeState
         _previousView.IsEnabled = hasSession;
         _nextView.IsEnabled = hasSession;
         _renderMode.IsEnabled = hasSession;
+        ApplyBookmarks(hasSession);
         if (!hasSession || _layout.FocusSession is not DocumentSession session || _layout.FocusNumber < FirstPage)
         {
             _firstPage.IsEnabled = false;
@@ -144,6 +181,36 @@ internal sealed class ChromeState
         _previousPage.IsEnabled = hasPrevious;
         _nextPage.IsEnabled = hasNext;
         _lastPage.IsEnabled = hasNext;
+    }
+
+    internal void ApplyBookmarks()
+    {
+        ApplyBookmarks(_layout.FocusSession is not null);
+    }
+
+    private void ApplyBookmarks(bool hasSession)
+    {
+        var selected = _bookmarkTree().SelectedItem as TreeViewItem;
+        var index = -1;
+        var count = 0;
+        var nested = false;
+        if (selected is not null && ItemsControl.ItemsControlFromItemContainer(selected) is ItemsControl parent)
+        {
+            index = parent.Items.IndexOf(selected);
+            count = parent.Items.Count;
+            nested = parent is TreeViewItem;
+        }
+
+        var pending = _layout.FocusSession is DocumentSession session && session.IsWritingBookmarks;
+        var hasSelection = selected is not null && index >= 0 && !pending;
+        _bookmarkNew.IsEnabled = hasSession && !pending;
+        _bookmarkRename.IsEnabled = hasSelection;
+        _bookmarkDelete.IsEnabled = hasSelection;
+        _bookmarkMoveUp.IsEnabled = hasSelection && index > 0;
+        _bookmarkMoveDown.IsEnabled = hasSelection && index >= 0 && index < count - 1;
+        _bookmarkIndent.IsEnabled = hasSelection && index > 0;
+        _bookmarkOutdent.IsEnabled = hasSelection && nested;
+        _bookmarkSetDestination.IsEnabled = hasSelection && hasSession;
     }
 
     private void OnChromeChanged(object? sender, EventArgs e)
