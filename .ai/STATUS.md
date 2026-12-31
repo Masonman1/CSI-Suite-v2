@@ -1,4 +1,4 @@
-Last completed: Add page-load timing diagnostic test.
+Last completed: Add bitmap step timing diagnostic.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer.Tests/PdfViewer.Tests.csproj, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: No production changes; test_page.pdf is linked into the test output like sample.pdf; measured page 1 show-to-Rendered bitmap about 5.5-6.0 s and vector about 18.5-20.3 s on the 4032 x 2880 DIP page that auto-selects bitmap; the test logs times only, has no time threshold, and takes about 25 s per run.
+Files: src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: DEBUG-only timing sinks: instance DocumentSession.StepSink and static PageBitmap.StepSink (static because PageBitmap is a static class; off by default, cleared by the test, default-DPI renders only); no behavior change; page 1 bitmap breakdown: Gate wait about 2.4-2.8 s (waits behind ThumbnailQueue renders on the same Gate), FPDF_LoadPage about 0.73-0.76 s, FPDF_RenderPageBitmap about 1.9-2.5 s, everything else under 50 ms each; the timing tests are diagnostics and log only; run them alone because the static sink would collect from other default-DPI renders in the same process.

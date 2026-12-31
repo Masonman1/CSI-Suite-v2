@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -40,6 +41,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private bool _disposed;
     private bool _dirty;
     private bool _vectorMode;
+#if DEBUG
+    internal Action<string, double>? StepSink;
+#endif
 
     public string? Path => _path;
 
@@ -227,17 +231,30 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public bool TryPageSize(int page, out Size size)
     {
+#if DEBUG
+        var clock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
         if (_disposed)
         {
             size = default;
+#if DEBUG
+            ReportStep(clock, "size lookup");
+#endif
             return false;
         }
 
-        return _sizes.TryGetValue(page, out size);
+        var found = _sizes.TryGetValue(page, out size);
+#if DEBUG
+        ReportStep(clock, "size lookup");
+#endif
+        return found;
     }
 
     public async Task EnsureSizeAsync(int page, CancellationToken cancellationToken = default)
     {
+#if DEBUG
+        var clock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (page < 1 || page > _pageCount)
         {
@@ -248,10 +265,16 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         await OnUi(() => missing = !_sizes.ContainsKey(page)).ConfigureAwait(true);
         if (!missing || cancellationToken.IsCancellationRequested)
         {
+#if DEBUG
+            ReportStep(clock, "EnsureSizeAsync");
+#endif
             return;
         }
 
         await MeasureSizeAsync(page, cancellationToken).ConfigureAwait(true);
+#if DEBUG
+        ReportStep(clock, "EnsureSizeAsync");
+#endif
     }
 
     private async Task MeasureSizeAsync(int page, CancellationToken cancellationToken)
@@ -701,6 +724,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             return;
         }
 
+#if DEBUG
+        var clock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
         await OnUi(() =>
         {
             if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface))
@@ -719,7 +745,23 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             Touch(page);
             Trim();
         }).ConfigureAwait(true);
+#if DEBUG
+        ReportStep(clock, "UI thread + PageSurface.Apply");
+#endif
     }
+
+#if DEBUG
+    private void ReportStep(Stopwatch? clock, string step)
+    {
+        if (clock is null)
+        {
+            return;
+        }
+
+        clock.Stop();
+        StepSink?.Invoke(step, clock.Elapsed.TotalMilliseconds);
+    }
+#endif
 
     private Task<T> OnSta<T>(Func<T> work, CancellationToken cancellationToken = default)
     {

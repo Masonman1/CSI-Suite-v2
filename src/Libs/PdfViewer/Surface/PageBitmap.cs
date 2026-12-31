@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
@@ -9,6 +10,9 @@ namespace PdfViewer;
 internal static class PageBitmap
 {
     private static readonly object Gate = new();
+#if DEBUG
+    internal static Action<string, double>? StepSink;
+#endif
 
     public static (BitmapSource Image, Size Size) Render(byte[] pdf, int page, double dpi)
     {
@@ -52,9 +56,29 @@ internal static class PageBitmap
 
     private static (BitmapSource Image, Size Size, Rect Clip) RenderCore(byte[] pdf, int page, double dpi, Rect? clip)
     {
+#if DEBUG
+        var sink = dpi == BitmapDpi.Default ? StepSink : null;
+        var clock = sink is null ? null : Stopwatch.StartNew();
+#endif
         lock (Gate)
         {
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("PageBitmap.Gate wait", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             using var document = PdfMemDocument.Open(pdf);
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("PdfMemDocument.Open", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             var loaded = fpdfview.FPDF_LoadPage(document.Handle, page - 1);
             if (loaded is null)
             {
@@ -66,6 +90,14 @@ internal static class PageBitmap
                 var widthPoints = fpdfview.FPDF_GetPageWidthF(loaded);
                 var heightPoints = fpdfview.FPDF_GetPageHeightF(loaded);
                 var size = new Size(PdfUnits.ToDips(widthPoints), PdfUnits.ToDips(heightPoints));
+#if DEBUG
+                if (clock is not null)
+                {
+                    clock.Stop();
+                    sink!("FPDF_LoadPage + size read", clock.Elapsed.TotalMilliseconds);
+                    clock.Restart();
+                }
+#endif
                 var area = clip ?? new Rect(size);
                 var scale = dpi / PdfUnits.DipPerInch;
                 var fullWidth = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
@@ -84,6 +116,12 @@ internal static class PageBitmap
                     pixelHeight = Math.Max(1, fullHeight - startY);
                 }
 
+#if DEBUG
+                if (clock is not null)
+                {
+                    clock.Restart();
+                }
+#endif
                 var bitmap = fpdfview.FPDFBitmapCreate(pixelWidth, pixelHeight, 1);
                 if (bitmap is null)
                 {
@@ -93,11 +131,35 @@ internal static class PageBitmap
                 try
                 {
                     fpdfview.FPDFBitmapFillRect(bitmap, 0, 0, pixelWidth, pixelHeight, 0xFFFFFFFF);
+#if DEBUG
+                    if (clock is not null)
+                    {
+                        clock.Stop();
+                        sink!("FPDFBitmapCreate + FillRect", clock.Elapsed.TotalMilliseconds);
+                        clock.Restart();
+                    }
+#endif
                     fpdfview.FPDF_RenderPageBitmap(bitmap, loaded, -startX, -startY, fullWidth, fullHeight, 0, 0);
+#if DEBUG
+                    if (clock is not null)
+                    {
+                        clock.Stop();
+                        sink!("FPDF_RenderPageBitmap", clock.Elapsed.TotalMilliseconds);
+                        clock.Restart();
+                    }
+#endif
                     var stride = fpdfview.FPDFBitmapGetStride(bitmap);
                     var buffer = fpdfview.FPDFBitmapGetBuffer(bitmap);
                     var pixels = new byte[stride * pixelHeight];
                     Marshal.Copy(buffer, pixels, 0, pixels.Length);
+#if DEBUG
+                    if (clock is not null)
+                    {
+                        clock.Stop();
+                        sink!("Marshal.Copy", clock.Elapsed.TotalMilliseconds);
+                        clock.Restart();
+                    }
+#endif
                     var image = BitmapSource.Create(
                         pixelWidth,
                         pixelHeight,
@@ -108,6 +170,13 @@ internal static class PageBitmap
                         pixels,
                         stride);
                     image.Freeze();
+#if DEBUG
+                    if (clock is not null)
+                    {
+                        clock.Stop();
+                        sink!("BitmapSource.Create + Freeze", clock.Elapsed.TotalMilliseconds);
+                    }
+#endif
                     var drawn = new Rect(startX / scale, startY / scale, pixelWidth / scale, pixelHeight / scale);
                     return (image, size, drawn);
                 }
