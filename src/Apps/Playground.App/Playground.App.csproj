@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\Libs\Common.UI\Common.UI.csproj" />
     <ProjectReference Include="..\..\Libs\Common.Core\Common.Core.csproj" />
     <ProjectReference Include="..\..\Libs\PdfViewer\PdfViewer.csproj" />
+    <ProjectReference Include="..\PdfViewer.ThumbnailRenderer\PdfViewer.ThumbnailRenderer.csproj" />
   </ItemGroup>
 
   <ItemGroup>
