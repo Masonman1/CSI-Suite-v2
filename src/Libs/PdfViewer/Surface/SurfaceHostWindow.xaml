@@ -746,7 +746,92 @@
                                 <Grid x:Name="PageHost" />
                             </TabItem>
                             <TabItem Header="Bookmarks">
-                                <Grid x:Name="BookmarkHost" />
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top"
+                                                Orientation="Horizontal">
+                                        <Button x:Name="BookmarkNewButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="New">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/new.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkRenameButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Rename">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/rename.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkDeleteButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Delete">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/delete.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkMoveUpButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Move Up">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/move-up.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkMoveDownButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Move Down">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/move-down.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkIndentButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Indent">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/indent.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkOutdentButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Outdent">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/outdent.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                        <Button x:Name="BookmarkSetDestinationButton"
+                                                Style="{StaticResource IconButton}"
+                                                IsEnabled="False"
+                                                ToolTip="Set Destination">
+                                            <Image Style="{StaticResource NavIcon}">
+                                                <Image.Source>
+                                                    <BitmapImage UriSource="/PdfViewer;component/Assets/Bookmarks/set-destination.png" />
+                                                </Image.Source>
+                                            </Image>
+                                        </Button>
+                                    </StackPanel>
+                                    <Grid x:Name="BookmarkHost" />
+                                </DockPanel>
                             </TabItem>
                         </TabControl>
                     </Border>
