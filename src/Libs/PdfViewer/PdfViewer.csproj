@@ -59,6 +59,15 @@
     <Resource Include="Assets\Property\icon-italic.png" />
     <Resource Include="Assets\Property\icon-underline.png" />
     <None Remove="Assets\Property\*.png" />
+    <Resource Include="Assets\Bookmarks\new.png" />
+    <Resource Include="Assets\Bookmarks\rename.png" />
+    <Resource Include="Assets\Bookmarks\delete.png" />
+    <Resource Include="Assets\Bookmarks\move-up.png" />
+    <Resource Include="Assets\Bookmarks\move-down.png" />
+    <Resource Include="Assets\Bookmarks\indent.png" />
+    <Resource Include="Assets\Bookmarks\outdent.png" />
+    <Resource Include="Assets\Bookmarks\set-destination.png" />
+    <None Remove="Assets\Bookmarks\*.png" />
   </ItemGroup>
 
   <ItemGroup>
