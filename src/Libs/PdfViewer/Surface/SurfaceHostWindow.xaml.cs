@@ -172,6 +172,7 @@ public partial class SurfaceHostWindow : Window
             PageField,
             PageLabel,
             () => _navigation.CurrentList,
+            () => _navigation.CurrentTree,
             SaveButton,
             RenderModeButton,
             _layout);

@@ -12,6 +12,7 @@ internal sealed class ChromeNavigationSync
     private readonly TextBox _pageField;
     private readonly TextBlock _pageLabel;
     private readonly Func<ListBox> _pageList;
+    private readonly Func<TreeView> _bookmarkTree;
     private readonly MenuItem _save;
     private readonly Button _renderMode;
     private readonly DocumentPaneLayout _layout;
@@ -21,6 +22,7 @@ internal sealed class ChromeNavigationSync
         TextBox pageField,
         TextBlock pageLabel,
         Func<ListBox> pageList,
+        Func<TreeView> bookmarkTree,
         MenuItem save,
         Button renderMode,
         DocumentPaneLayout layout)
@@ -28,12 +30,14 @@ internal sealed class ChromeNavigationSync
         ArgumentNullException.ThrowIfNull(pageField);
         ArgumentNullException.ThrowIfNull(pageLabel);
         ArgumentNullException.ThrowIfNull(pageList);
+        ArgumentNullException.ThrowIfNull(bookmarkTree);
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(renderMode);
         ArgumentNullException.ThrowIfNull(layout);
         _pageField = pageField;
         _pageLabel = pageLabel;
         _pageList = pageList;
+        _bookmarkTree = bookmarkTree;
         _save = save;
         _renderMode = renderMode;
         _layout = layout;
@@ -73,6 +77,7 @@ internal sealed class ChromeNavigationSync
             pageList.SelectedIndex = selected;
         }
 
+        SyncBookmark(selected + FirstPage);
         _pageField.IsEnabled = true;
         _save.IsEnabled = true;
         EndRefresh();
@@ -97,6 +102,43 @@ internal sealed class ChromeNavigationSync
         }
 
         _renderMode.Content = session.VectorMode ? VectorLabel : BitmapLabel;
+    }
+
+    private void SyncBookmark(int visualPage)
+    {
+        var tree = _bookmarkTree();
+        if (tree.SelectedItem is TreeViewItem current && current.Tag is int page && page == visualPage)
+        {
+            return;
+        }
+
+        if (FindPage(tree, visualPage) is TreeViewItem item)
+        {
+            item.IsSelected = true;
+        }
+    }
+
+    private static TreeViewItem? FindPage(ItemsControl parent, int visualPage)
+    {
+        foreach (var entry in parent.Items)
+        {
+            if (entry is not TreeViewItem item)
+            {
+                continue;
+            }
+
+            if (item.Tag is int page && page == visualPage)
+            {
+                return item;
+            }
+
+            if (FindPage(item, visualPage) is TreeViewItem nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     internal bool TrySelectedBookmark(object? selected, out int identity)

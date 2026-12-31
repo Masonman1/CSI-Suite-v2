@@ -78,6 +78,12 @@
             <EventSetter Event="SelectionChanged" Handler="OnPageSelected" />
         </Style>
         <Style x:Key="SessionBookmarkTree" TargetType="TreeView">
+            <Style.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"
+                                 Color="{x:Static SystemColors.HighlightColor}" />
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}"
+                                 Color="{x:Static SystemColors.HighlightTextColor}" />
+            </Style.Resources>
             <Setter Property="Background" Value="{StaticResource App.PaneBackground}" />
             <Setter Property="BorderThickness" Value="0" />
             <EventSetter Event="SelectedItemChanged" Handler="OnBookmarkSelected" />
