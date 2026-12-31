@@ -1,7 +1,7 @@
-Success: Make the thumbnail child process lifetime correct for the rest of the app
-Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: No production change: close (DocumentPaneLayout.Finish), window exit (SurfaceHostWindow.CloseWindowAsync) and per-session ThumbnailQueue already dispose and kill children; tests only. One child per request per document kept. The new tests count PdfViewer.ThumbnailRenderer processes machine-wide, so they can be affected by other test classes that start children in parallel. Playground.App.Tests built only; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Packet 4 of 4 — remove the thumbnail-hold / pause logic
+Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/BitmapDpi.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: removed test Load_holds_thumbnails_until_first_paint_and_resumes_after_supersede (it covered only the removed hold); page 1 timing total show-to-Apply 3412.94 ms with a 938.5 ms untimed gap outside the timed steps.
 Notes for next session:
-- Tab close goes through DocumentPaneLayout.Finish; window exit goes through SurfaceHostWindow.CloseWindowAsync FinishRemaining and DocumentSessions.Dispose; both dispose DocumentSession and ThumbnailQueue, which cancels and kills the child.
-- Each DocumentSession keeps its own ThumbnailQueue and ThumbnailRendererClient; one child per request per document.
-- Packet 4 of 4 is the next allowed work on main.
+- Thumbnails start as soon as a document loads; HoldThumbnails, PageRenderBusy, and the queue pause are gone.
+- Full-page and clip renders stay on in-process PDFium; thumbnails stay on the child process.
+- Packet 4 of 4 is complete on main.

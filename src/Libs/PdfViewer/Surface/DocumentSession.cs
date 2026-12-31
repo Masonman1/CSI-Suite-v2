@@ -36,8 +36,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private byte[]? _pdf;
     private int _pageCount;
     private long _clock;
-    private int _renderingPages;
-    private int _thumbnailHold;
     private bool _placed;
     private bool _disposed;
     private bool _dirty;
@@ -190,7 +188,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             _order.Insert(insertionIndex, imported.count);
             _pageCount += imported.count;
             Bookmarks = BookmarkDestinations.Insert(Bookmarks, imported.bookmarks, insertionIndex, imported.count);
-            _thumbnails.Continue(imported.merged, _pageCount, PageRenderBusy);
+            _thumbnails.Continue(imported.merged, _pageCount);
             MarkDirty();
         }).ConfigureAwait(true);
         return true;
@@ -312,24 +310,15 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         var pdf = _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         await EnsureSizeAsync(page, cancellationToken).ConfigureAwait(true);
-        Interlocked.Increment(ref _renderingPages);
-        try
-        {
-            var rendered = await Task.Run(
-                () =>
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return PageBitmap.RenderClip(pdf, page, dpi, clip);
-                },
-                cancellationToken).ConfigureAwait(true);
-            await OnUi(() => { }).ConfigureAwait(true);
-            return new PageClipImage(page, rendered.Image, rendered.Clip);
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _renderingPages);
-            ReleaseThumbnailHold();
-        }
+        var rendered = await Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return PageBitmap.RenderClip(pdf, page, dpi, clip);
+            },
+            cancellationToken).ConfigureAwait(true);
+        await OnUi(() => { }).ConfigureAwait(true);
+        return new PageClipImage(page, rendered.Image, rendered.Clip);
     }
 
     internal async Task<PageClipImage?> EnsureContinuousPageAsync(int page, Rect clip, double dpi, CancellationToken cancellationToken = default)
@@ -385,7 +374,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private async Task LoadCoreAsync(byte[] pdf, string? path)
     {
         _thumbnails.Cancel();
-        ReleaseThumbnailHold();
         CancelRenders();
         _pages.Clear();
         _pending.Clear();
@@ -441,8 +429,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }).ConfigureAwait(true);
         if (opened.count > 0)
         {
-            HoldThumbnails();
-            _thumbnails.Start(opened.pdf, opened.count, PageRenderBusy);
+            _thumbnails.Start(opened.pdf, opened.count);
         }
     }
 
@@ -498,7 +485,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             _cancel[page] = cancel;
             render = RenderAsync(page, surface!, cancel);
             _rendering[page] = render;
-            Interlocked.Increment(ref _renderingPages);
         }).ConfigureAwait(true);
         await render!.ConfigureAwait(true);
     }
@@ -660,8 +646,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 _cancel.Remove(page);
             }
 
-            Interlocked.Decrement(ref _renderingPages);
-            ReleaseThumbnailHold();
             cancel.Dispose();
         }
     }
@@ -817,27 +801,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         return identities;
-    }
-
-    private void HoldThumbnails()
-    {
-        if (Interlocked.CompareExchange(ref _thumbnailHold, 1, 0) == 0)
-        {
-            Interlocked.Increment(ref _renderingPages);
-        }
-    }
-
-    private void ReleaseThumbnailHold()
-    {
-        if (Interlocked.Exchange(ref _thumbnailHold, 0) == 1)
-        {
-            Interlocked.Decrement(ref _renderingPages);
-        }
-    }
-
-    private bool PageRenderBusy()
-    {
-        return Volatile.Read(ref _renderingPages) > 0;
     }
 
     private bool IsCurrent(PageSurface surface)

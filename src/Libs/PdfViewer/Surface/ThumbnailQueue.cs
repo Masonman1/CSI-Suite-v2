@@ -11,7 +11,6 @@ internal sealed class ThumbnailQueue : IDisposable
     private readonly ThumbnailRendererClient _renderer = new();
     private readonly Dictionary<int, BitmapSource> _images = [];
     private CancellationTokenSource? _cancel;
-    private Func<bool>? _pause;
     private bool _disposed;
 
     public ThumbnailQueue(Dispatcher dispatcher)
@@ -32,7 +31,7 @@ internal sealed class ThumbnailQueue : IDisposable
         }
     }
 
-    public void Start(byte[] pdf, int pageCount, Func<bool>? pause = null)
+    public void Start(byte[] pdf, int pageCount)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(pdf);
@@ -47,10 +46,10 @@ internal sealed class ThumbnailQueue : IDisposable
             _images.Clear();
         }
 
-        Begin(pdf, pageCount, pause);
+        Begin(pdf, pageCount);
     }
 
-    public void Continue(byte[] pdf, int pageCount, Func<bool>? pause = null)
+    public void Continue(byte[] pdf, int pageCount)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(pdf);
@@ -60,10 +59,10 @@ internal sealed class ThumbnailQueue : IDisposable
         }
 
         Cancel();
-        Begin(pdf, pageCount, pause);
+        Begin(pdf, pageCount);
     }
 
-    private void Begin(byte[] pdf, int pageCount, Func<bool>? pause)
+    private void Begin(byte[] pdf, int pageCount)
     {
         if (pageCount == 0)
         {
@@ -73,7 +72,6 @@ internal sealed class ThumbnailQueue : IDisposable
         var cancel = new CancellationTokenSource();
         var token = cancel.Token;
         _cancel = cancel;
-        _pause = pause;
         var job = new Task(() => Run(pdf, pageCount, token));
         var thread = new Thread(job.RunSynchronously)
         {
@@ -147,7 +145,7 @@ internal sealed class ThumbnailQueue : IDisposable
         {
             for (var page = 1; page <= pageCount; page++)
             {
-                if (!WaitTurn(cancellationToken))
+                if (cancellationToken.IsCancellationRequested || _disposed)
                 {
                     return;
                 }
@@ -229,22 +227,6 @@ internal sealed class ThumbnailQueue : IDisposable
     private void ReportFault(string message)
     {
         Dispatch(() => Report?.Invoke(message));
-    }
-
-    private bool WaitTurn(CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested && !_disposed)
-        {
-            var pause = _pause;
-            if (pause is null || !pause())
-            {
-                return true;
-            }
-
-            Thread.Sleep(BitmapDpi.ThumbnailPauseMs);
-        }
-
-        return false;
     }
 
     private void Publish(int page, BitmapSource image, CancellationToken cancellationToken)

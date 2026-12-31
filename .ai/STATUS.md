@@ -1,4 +1,4 @@
-Last completed: Cover thumbnail child lifetime on close, exit, and tabs.
-Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: No production change: close (DocumentPaneLayout.Finish), window exit (SurfaceHostWindow.CloseWindowAsync) and per-session ThumbnailQueue already dispose and kill children; tests only. One child per request per document kept. The new tests count PdfViewer.ThumbnailRenderer processes machine-wide, so they can be affected by other test classes that start children in parallel. Playground.App.Tests built only; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Last completed: Remove thumbnail hold and render-busy pause.
+Next allowed: none; packet 4 of 4 is complete; stay on main.
+Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/BitmapDpi.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: removed test Load_holds_thumbnails_until_first_paint_and_resumes_after_supersede (it covered only the removed hold); page 1 timing total show-to-Apply 3412.94 ms with a 938.5 ms untimed gap outside the timed steps.
