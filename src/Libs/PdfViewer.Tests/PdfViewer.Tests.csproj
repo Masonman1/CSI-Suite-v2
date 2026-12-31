@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <Content Include="sample.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\test_page.pdf" Link="test_page.pdf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,7 +1,7 @@
-Success: Packet 2 — Toggle and continuous
-Files: src/Libs/PdfViewer/Surface/ChromeNavigationSync.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer.Tests/ContinuousResizeClipTests.cs, src/Libs/PdfViewer.Tests/ContinuousViewTests.cs, src/Libs/PdfViewer.Tests/DocumentModeToggleTests.cs, src/Libs/PdfViewer.Tests/HighlightBehindTextTests.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Apps/Playground.App.Tests/SurfaceHostTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: The toggle is a text button labeled Vector or Bitmap and the mode is not persisted; in vector mode continuous view draws the full-page vector surface instead of a clip; tests were scoped, Playground.App.Tests was built but not run, and the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Add page-load timing diagnostic test
+Files: src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer.Tests/PdfViewer.Tests.csproj, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: No production changes; test_page.pdf is linked into the test output like sample.pdf; measured page 1 show-to-Rendered bitmap about 5.5-6.0 s and vector about 18.5-20.3 s on the 4032 x 2880 DIP page that auto-selects bitmap; the test logs times only, has no time threshold, and takes about 25 s per run.
 Notes for next session:
-- DocumentSession remains the only owner of vector/bitmap mode; EnsureContinuousPageAsync is the continuous render choice and returns a clip only in bitmap mode.
-- ToggleVectorMode cancels in-flight renders and abandons every retained surface; PageSurface.Apply remains the single apply point.
-- DocumentPaneLayout.ToggleRenderMode flips the focused session and refreshes every pane showing it; the toolbar label is synced by ChromeNavigationSync.SyncRenderMode.
+- ViewerTestHost.Open pre-renders page 1; the diagnostic loads with LoadAsync and times DocumentPane.Show until PageSurface.Rendered.
+- test_page.pdf is linked from the repo root into PdfViewer.Tests output; the test reads Path.Combine(AppContext.BaseDirectory, "test_page.pdf").
+- Page 1 is 4032 x 2880 DIPs, so load auto-selects bitmap; vector is selected only through DocumentSession.ToggleVectorMode before show.
