@@ -54,6 +54,105 @@ public sealed class ThumbnailQueueTests
     }
 
     [Fact]
+    public void Load_holds_thumbnails_until_first_paint_and_resumes_after_supersede()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 8; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                var readyBeforePaint = 0;
+                var painted = false;
+                session.Thumbnails.Ready += (_, _) =>
+                {
+                    if (!painted)
+                    {
+                        readyBeforePaint++;
+                    }
+                };
+                ViewerTestHost.Await(session.LoadAsync(path));
+                if (session.VectorMode)
+                {
+                    session.ToggleVectorMode();
+                }
+
+                Assert.False(session.VectorMode);
+                Assert.False(session.Thumbnails.TryGet(1, out _));
+                var pane = DocumentPaneTabs.LaidOutPane();
+                var first = session.Page(1);
+                var readyAtPaint = -1;
+                var thumbAtPaint = false;
+                EventHandler onFirst = (_, _) =>
+                {
+                    painted = true;
+                    readyAtPaint = readyBeforePaint;
+                    thumbAtPaint = session.Thumbnails.TryGet(1, out _);
+                };
+                first.Rendered += onFirst;
+                pane.Show(session, 1, record: false);
+                ViewerTestHost.Await(pane.Ready);
+                first.Rendered -= onFirst;
+                Assert.Equal(0, readyAtPaint);
+                Assert.False(thumbAtPaint);
+                Assert.True(first.IsRendered);
+                Assert.True(painted);
+                ViewerTestHost.Until(() => ThumbnailsReady(session), 10000);
+
+                using var superseded = new DocumentSession();
+                var supersededPainted = false;
+                ViewerTestHost.Await(superseded.LoadAsync(path));
+                if (superseded.VectorMode)
+                {
+                    superseded.ToggleVectorMode();
+                }
+
+                Assert.False(superseded.VectorMode);
+                Assert.False(superseded.Thumbnails.TryGet(1, out _));
+                var secondPane = DocumentPaneTabs.LaidOutPane();
+                var second = superseded.Page(2);
+                EventHandler onSecond = (_, _) => supersededPainted = true;
+                second.Rendered += onSecond;
+                secondPane.Show(superseded, 1, record: false);
+                secondPane.Show(superseded, 2, record: false);
+                ViewerTestHost.Await(secondPane.Ready);
+                second.Rendered -= onSecond;
+                Assert.True(second.IsRendered);
+                Assert.True(supersededPainted);
+                Assert.Equal(2, secondPane.Number);
+                ViewerTestHost.Until(() => ThumbnailsReady(superseded), 10000);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    private static bool ThumbnailsReady(DocumentSession session)
+    {
+        for (var page = 1; page <= session.PageCount; page++)
+        {
+            if (!session.Thumbnails.TryGet(page, out _))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [Fact]
     public void Snapshots_use_the_existing_page_renderer_at_thumbnail_dpi()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");

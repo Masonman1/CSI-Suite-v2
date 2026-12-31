@@ -37,6 +37,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private int _pageCount;
     private long _clock;
     private int _renderingPages;
+    private int _thumbnailHold;
     private bool _placed;
     private bool _disposed;
     private bool _dirty;
@@ -311,15 +312,24 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         var pdf = _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         await EnsureSizeAsync(page, cancellationToken).ConfigureAwait(true);
-        var rendered = await Task.Run(
-            () =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                return PageBitmap.RenderClip(pdf, page, dpi, clip);
-            },
-            cancellationToken).ConfigureAwait(true);
-        await OnUi(() => { }).ConfigureAwait(true);
-        return new PageClipImage(page, rendered.Image, rendered.Clip);
+        Interlocked.Increment(ref _renderingPages);
+        try
+        {
+            var rendered = await Task.Run(
+                () =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return PageBitmap.RenderClip(pdf, page, dpi, clip);
+                },
+                cancellationToken).ConfigureAwait(true);
+            await OnUi(() => { }).ConfigureAwait(true);
+            return new PageClipImage(page, rendered.Image, rendered.Clip);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _renderingPages);
+            ReleaseThumbnailHold();
+        }
     }
 
     internal async Task<PageClipImage?> EnsureContinuousPageAsync(int page, Rect clip, double dpi, CancellationToken cancellationToken = default)
@@ -375,6 +385,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private async Task LoadCoreAsync(byte[] pdf, string? path)
     {
         _thumbnails.Cancel();
+        ReleaseThumbnailHold();
         CancelRenders();
         _pages.Clear();
         _pending.Clear();
@@ -430,6 +441,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }).ConfigureAwait(true);
         if (opened.count > 0)
         {
+            HoldThumbnails();
             _thumbnails.Start(opened.pdf, opened.count, PageRenderBusy);
         }
     }
@@ -649,6 +661,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             }
 
             Interlocked.Decrement(ref _renderingPages);
+            ReleaseThumbnailHold();
             cancel.Dispose();
         }
     }
@@ -804,6 +817,22 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         return identities;
+    }
+
+    private void HoldThumbnails()
+    {
+        if (Interlocked.CompareExchange(ref _thumbnailHold, 1, 0) == 0)
+        {
+            Interlocked.Increment(ref _renderingPages);
+        }
+    }
+
+    private void ReleaseThumbnailHold()
+    {
+        if (Interlocked.Exchange(ref _thumbnailHold, 0) == 1)
+        {
+            Interlocked.Decrement(ref _renderingPages);
+        }
     }
 
     private bool PageRenderBusy()

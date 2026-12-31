@@ -1,4 +1,4 @@
-Last completed: Add bitmap step timing diagnostic.
+Last completed: Hold thumbnails until the first page paint.
 Next allowed: stay on main for the next packet; do not merge.
-Files: src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: DEBUG-only timing sinks: instance DocumentSession.StepSink and static PageBitmap.StepSink (static because PageBitmap is a static class; off by default, cleared by the test, default-DPI renders only); no behavior change; page 1 bitmap breakdown: Gate wait about 2.4-2.8 s (waits behind ThumbnailQueue renders on the same Gate), FPDF_LoadPage about 0.73-0.76 s, FPDF_RenderPageBitmap about 1.9-2.5 s, everything else under 50 ms each; the timing tests are diagnostics and log only; run them alone because the static sink would collect from other default-DPI renders in the same process.
+Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Added instance field DocumentSession._thumbnailHold so the load-time hold on _renderingPages is released exactly once; continuous bitmap clip renders now also count in _renderingPages; a session that is loaded but never rendered keeps thumbnails paused until its first page or clip render; page 1 of test_page.pdf Gate wait 2368 ms to 0.001 ms and show-to-Apply 5436 ms to 2675 ms; Playground.App.Tests built only; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
