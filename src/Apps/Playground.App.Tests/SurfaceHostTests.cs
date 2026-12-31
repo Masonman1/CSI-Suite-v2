@@ -3261,7 +3261,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("/ 3", label.Text);
                     var tree = window.CurrentBookmarkTree;
                     var bookmark = Assert.IsType<TreeViewItem>(Assert.Single(tree.Items));
-                    Assert.Equal("Notes", bookmark.Header);
+                    Assert.Equal("Notes", bookmark.Header?.ToString());
                     bookmark.IsSelected = true;
                     Assert.Equal("2", field.Text);
                     var last = Assert.IsType<Button>(window.FindName("LastPageButton"));

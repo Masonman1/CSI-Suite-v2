@@ -190,7 +190,7 @@ public sealed class BookmarkEditTests
 
             Click(window, "BookmarkRenameButton");
             var item = Assert.IsType<TreeViewItem>(window.CurrentBookmarkTree.SelectedItem);
-            var edit = Assert.IsType<TextBox>(item.Header);
+            var edit = EditBox(item);
             edit.Text = "Chapter";
 
             var bar = Assert.IsType<HighlightPropertyBar>(window.FindName("HighlightPropertyBar"));
@@ -403,7 +403,7 @@ public sealed class BookmarkEditTests
             window.UpdateLayout();
             AssertSelected(window, "Bookmark");
             AssertHighlighted(window, "Bookmark");
-            Assert.IsNotType<TextBox>(Find(window.CurrentBookmarkTree, "Bookmark").Header);
+            Assert.Null(Assert.IsType<BookmarkHeader>(Find(window.CurrentBookmarkTree, "Bookmark").Header).Editor);
             Assert.Equal(["Alpha", "Beta", "Bookmark", "Gamma"], MemoryTitles(window));
             Assert.Equal(before, Hash(path));
             Assert.True(Session(window).IsDirty);
@@ -867,16 +867,22 @@ public sealed class BookmarkEditTests
     {
         Click(window, "BookmarkRenameButton");
         var item = Assert.IsType<TreeViewItem>(window.CurrentBookmarkTree.SelectedItem);
-        var edit = Assert.IsType<TextBox>(item.Header);
+        var edit = EditBox(item);
         edit.Text = title;
         edit.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
         window.UpdateLayout();
     }
 
+    private static TextBox EditBox(TreeViewItem item)
+    {
+        var header = Assert.IsType<BookmarkHeader>(item.Header);
+        return Assert.IsType<TextBox>(header.Editor);
+    }
+
     private static TextBox AssertEditing(SurfaceHostWindow window, string title)
     {
         var item = Assert.IsType<TreeViewItem>(window.CurrentBookmarkTree.SelectedItem);
-        var edit = Assert.IsType<TextBox>(item.Header);
+        var edit = EditBox(item);
         Assert.Equal(title, edit.Text);
         Assert.True(edit.IsKeyboardFocused);
         Assert.Same(edit, Keyboard.FocusedElement);

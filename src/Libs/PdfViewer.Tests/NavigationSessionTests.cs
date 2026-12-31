@@ -31,7 +31,7 @@ public sealed class NavigationSessionTests
                     var firstThumb = Assert.IsType<PageThumbnail>(firstList.Items[0]);
                     var firstContainer = Assert.IsType<ListBoxItem>(firstList.ItemContainerGenerator.ContainerFromIndex(0));
                     var firstBookmark = Assert.IsType<TreeViewItem>(Assert.Single(window.CurrentBookmarkTree.Items));
-                    Assert.Equal("Alpha mark", firstBookmark.Header);
+                    Assert.Equal("Alpha mark", firstBookmark.Header?.ToString());
                     ViewerTestHost.Until(() => firstThumb.HasImage, 10000);
                     var firstImage = firstThumb.Image;
                     Assert.NotNull(firstImage);

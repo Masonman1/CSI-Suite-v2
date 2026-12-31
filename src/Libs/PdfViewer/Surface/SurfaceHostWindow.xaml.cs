@@ -61,6 +61,18 @@ public partial class SurfaceHostWindow : Window
 
     internal TreeView CurrentBookmarkTree => _navigation.CurrentTree;
 
+    internal static readonly DependencyProperty ShowBookmarkPagesProperty = DependencyProperty.Register(
+        nameof(ShowBookmarkPages),
+        typeof(bool),
+        typeof(SurfaceHostWindow),
+        new PropertyMetadata(false));
+
+    public bool ShowBookmarkPages
+    {
+        get => (bool)GetValue(ShowBookmarkPagesProperty);
+        set => SetValue(ShowBookmarkPagesProperty, value);
+    }
+
     internal bool HasNavigation(DocumentSession session) => _navigation.Has(session);
 
     public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)
@@ -246,11 +258,15 @@ public partial class SurfaceHostWindow : Window
             _layout.SetSplitRatio(_splitters.SplitRatio);
             ApplyPaneSplitter(PaneExpander.IsExpanded);
             _splittersLoaded = true;
+            ShowBookmarkPages = await BookmarkShowPage.LoadAsync(_persistence);
         }
         catch (Exception ex) when (PersistenceFault.Is(ex))
         {
             Report(ex.Message);
         }
+
+        DependencyPropertyDescriptor.FromProperty(ShowBookmarkPagesProperty, typeof(SurfaceHostWindow))
+            .AddValueChanged(this, OnShowBookmarkPagesChanged);
 
         await _tools.SwitchAsync(SurfaceToolKind.Select, _persisting);
         try
@@ -448,6 +464,14 @@ public partial class SurfaceHostWindow : Window
         }
 
         SetBookmarkDestination(path);
+    }
+
+    private void OnShowBookmarkPagesChanged(object? sender, EventArgs e)
+    {
+        DiscardedTaskFault.Observe(
+            PersistAsync(() => BookmarkShowPage.SaveAsync(_persistence, ShowBookmarkPages)),
+            Dispatcher,
+            Report);
     }
 
     private void SetBookmarkDestination(int[] path)
@@ -1103,11 +1127,11 @@ public partial class SurfaceHostWindow : Window
         _navigation.BindBookmarks(session);
     }
 
-    private TreeViewItem CreateBookmark(PdfBookmark bookmark)
+    private TreeViewItem CreateBookmark(PdfBookmark bookmark, IReadOnlySet<PdfBookmark> outOfOrder)
     {
         var item = new TreeViewItem
         {
-            Header = bookmark.Title,
+            Header = BookmarkHeader.Create(bookmark, outOfOrder.Contains(bookmark)),
             Tag = bookmark.Page,
             IsExpanded = true
         };
@@ -1117,7 +1141,7 @@ public partial class SurfaceHostWindow : Window
             () => SetBookmarkDestinationFromItem(item));
         foreach (var child in bookmark.Children)
         {
-            item.Items.Add(CreateBookmark(child));
+            item.Items.Add(CreateBookmark(child, outOfOrder));
         }
 
         return item;
@@ -1414,15 +1438,16 @@ public partial class SurfaceHostWindow : Window
     private void BeginRename(TreeViewItem item)
     {
         CancelRename();
-        _renaming = item;
-        _renameTitle = item.Header?.ToString() ?? string.Empty;
-        var edit = new TextBox
+        if (item.Header is not BookmarkHeader header)
         {
-            Text = _renameTitle
-        };
+            return;
+        }
+
+        _renaming = item;
+        _renameTitle = header.Title;
+        var edit = header.BeginEdit();
         edit.LostFocus += OnRenameLostFocus;
         edit.KeyDown += OnRenameKeyDown;
-        item.Header = edit;
         item.ApplyTemplate();
         item.UpdateLayout();
         Keyboard.Focus(edit);
@@ -1452,7 +1477,9 @@ public partial class SurfaceHostWindow : Window
 
     private void FinishRename(bool commit)
     {
-        if (_renaming is not TreeViewItem item || item.Header is not TextBox edit)
+        if (_renaming is not TreeViewItem item
+            || item.Header is not BookmarkHeader header
+            || header.Editor is not TextBox edit)
         {
             return;
         }
@@ -1461,7 +1488,7 @@ public partial class SurfaceHostWindow : Window
         var original = _renameTitle ?? string.Empty;
         edit.LostFocus -= OnRenameLostFocus;
         edit.KeyDown -= OnRenameKeyDown;
-        item.Header = original;
+        header.EndEdit();
         _renaming = null;
         _renameTitle = null;
         if (!commit || title == original || _session is not DocumentSession session || PathOf(item) is not int[] path)

@@ -753,8 +753,15 @@
                             </TabItem>
                             <TabItem Header="Bookmarks">
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Top"
-                                                Orientation="Horizontal">
+                                    <DockPanel DockPanel.Dock="Top">
+                                        <CheckBox x:Name="BookmarkShowPageToggle"
+                                                  DockPanel.Dock="Right"
+                                                  Content="Show page"
+                                                  VerticalAlignment="Center"
+                                                  Margin="{StaticResource App.BookmarkShowPageMargin}"
+                                                  FontSize="{StaticResource App.ChromeFontSize}"
+                                                  IsChecked="{Binding ShowBookmarkPages, RelativeSource={RelativeSource AncestorType={x:Type local:SurfaceHostWindow}}, Mode=TwoWay}" />
+                                        <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BookmarkNewButton"
                                                 Style="{StaticResource IconButton}"
                                                 IsEnabled="False"
@@ -843,7 +850,8 @@
                                                 </Image.Source>
                                             </Image>
                                         </Button>
-                                    </StackPanel>
+                                        </StackPanel>
+                                    </DockPanel>
                                     <Grid x:Name="BookmarkHost" />
                                 </DockPanel>
                             </TabItem>

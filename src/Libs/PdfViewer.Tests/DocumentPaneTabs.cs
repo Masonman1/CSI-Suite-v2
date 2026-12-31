@@ -65,7 +65,7 @@ internal static class DocumentPaneTabs
         navigation.Attach(
             Assert.IsType<Grid>(window.FindName("PageHost")),
             Assert.IsType<Grid>(window.FindName("BookmarkHost")),
-            bookmark => new TreeViewItem { Header = bookmark.Title });
+            (bookmark, _) => new TreeViewItem { Header = bookmark.Title });
         return navigation;
     }
 

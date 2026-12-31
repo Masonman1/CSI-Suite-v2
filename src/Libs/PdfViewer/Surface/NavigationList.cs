@@ -11,7 +11,7 @@ internal sealed class NavigationList
     private readonly Dictionary<DocumentSession, Entry> _sessions = [];
     private Grid? _pageHost;
     private Grid? _bookmarkHost;
-    private Func<PdfBookmark, TreeViewItem>? _createBookmark;
+    private Func<PdfBookmark, IReadOnlySet<PdfBookmark>, TreeViewItem>? _createBookmark;
     private Entry? _empty;
     private DocumentSession? _shown;
 
@@ -34,7 +34,7 @@ internal sealed class NavigationList
     public void Attach(
         Grid pageHost,
         Grid bookmarkHost,
-        Func<PdfBookmark, TreeViewItem> createBookmark)
+        Func<PdfBookmark, IReadOnlySet<PdfBookmark>, TreeViewItem> createBookmark)
     {
         ArgumentNullException.ThrowIfNull(pageHost);
         ArgumentNullException.ThrowIfNull(bookmarkHost);
@@ -273,11 +273,12 @@ internal sealed class NavigationList
         }
 
         var create = _createBookmark ?? throw new InvalidOperationException("The navigation list is not attached.");
+        var outOfOrder = BookmarkPageOrder.OutOfOrder(session.Bookmarks);
         entry.Tree.Items.Clear();
         var items = new TreeViewItem[session.Bookmarks.Count];
         for (var index = 0; index < session.Bookmarks.Count; index++)
         {
-            items[index] = create(session.Bookmarks[index]);
+            items[index] = create(session.Bookmarks[index], outOfOrder);
             entry.Tree.Items.Add(items[index]);
         }
 

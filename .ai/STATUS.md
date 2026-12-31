@@ -1,4 +1,4 @@
-Last completed: New bookmark enters the existing rename editor with the title selected.
+Last completed: Add bookmark Show page column with out-of-order highlighting.
 Next allowed: stay on main for the next packet.
-Files: src/Libs/PdfViewer.Tests/BookmarkEditTests.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Escape on a new bookmark keeps it titled "Bookmark" under the existing rename rule.
+Files: src/Apps/Playground.App.Tests/SurfaceHostTests.cs, src/Libs/Common.UI/Themes/Theme.xaml, src/Libs/PdfViewer.Tests/BookmarkEditTests.cs, src/Libs/PdfViewer.Tests/BookmarkPageDisplayTests.cs, src/Libs/PdfViewer.Tests/BookmarkPageOrderTests.cs, src/Libs/PdfViewer.Tests/DocumentPaneTabs.cs, src/Libs/PdfViewer.Tests/NavigationSessionTests.cs, src/Libs/PdfViewer/BookmarkPageOrder.cs, src/Libs/PdfViewer/Surface/BookmarkHeader.cs, src/Libs/PdfViewer/Surface/BookmarkShowPage.cs, src/Libs/PdfViewer/Surface/NavigationList.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: ShowBookmarkPages became a public DP so the CheckBox can bind to it, and toolbar buttons after the bar's existing clip point still clip at the default pane width (pre-existing since df0a980) while the Show page toggle is docked right and stays reachable.

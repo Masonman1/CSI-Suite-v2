@@ -34,12 +34,15 @@
     <Thickness x:Key="App.PaneTabBorder">0,0,0,1</Thickness>
     <Thickness x:Key="App.TopRule">0,1,0,0</Thickness>
     <Thickness x:Key="App.RightRule">0,0,1,0</Thickness>
+    <Thickness x:Key="App.BookmarkPageGap">6,0,0,0</Thickness>
+    <Thickness x:Key="App.BookmarkShowPageMargin">8,0,4,0</Thickness>
     <Thickness x:Key="App.ThumbCaptionMargin">0,4,0,8</Thickness>
     <Thickness x:Key="App.ThumbItemMargin">0,0,16,16</Thickness>
     <Thickness x:Key="App.ThumbWrapMargin">0,0,-16,-16</Thickness>
     <sys:Double x:Key="App.SeparatorWidth">1</sys:Double>
     <sys:Double x:Key="App.ChromeFontSize">13</sys:Double>
     <sys:Double x:Key="App.MarkupLabelFontSize">10</sys:Double>
+    <sys:Double x:Key="App.BookmarkPageWidth">28</sys:Double>
     <sys:Double x:Key="App.PaneWidth">168</sys:Double>
     <sys:Double x:Key="App.PaneStripWidth">16</sys:Double>
     <sys:Double x:Key="App.PaneChevronSize">10</sys:Double>
@@ -62,7 +65,10 @@
     <SolidColorBrush x:Key="App.ToolBackground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.ThumbPlaceholder" Color="#B4B4B4" />
     <SolidColorBrush x:Key="App.ThumbInsert" Color="#C2410C" />
+    <SolidColorBrush x:Key="App.BookmarkOutOfOrder" Color="#C62828" />
+    <SolidColorBrush x:Key="App.BookmarkNoPage" Color="#6B6560" />
     <SolidColorBrush x:Key="App.CloseButtonForeground" Color="#1A1A1A" />
+    <FontFamily x:Key="App.BookmarkPageFontFamily">Consolas</FontFamily>
     <SolidColorBrush x:Key="App.CloseButtonBackground" Color="#E8E8E8" />
     <Geometry x:Key="App.CloseButtonGlyph">M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5</Geometry>
     <Geometry x:Key="App.PaneChevronLeft">M7,1 L3,5 L7,9</Geometry>
