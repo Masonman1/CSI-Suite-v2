@@ -177,6 +177,7 @@ public sealed class PageLoadTimingTests
 
             string[] loadOrder =
             [
+                "Load PdfMemDocument.Open + FPDF_LoadPage",
                 "ThumbnailQueue.Start"
             ];
             string[] order =
@@ -191,7 +192,7 @@ public sealed class PageLoadTimingTests
                 "EnsureSizeAsync",
                 "EnsureRenderedAsync page lookup",
                 "EnsureRenderedAsync start render",
-                "Task.Run queue",
+                "StaScheduler queue",
                 "PageBitmap.Gate wait",
                 "PdfLibrary.EnsureInitialized",
                 "GCHandle.Alloc",
@@ -208,7 +209,7 @@ public sealed class PageLoadTimingTests
                 "FPDF_ClosePage",
                 "FPDF_CloseDocument",
                 "PdfMemDocument pin free",
-                "Task.Run complete",
+                "StaScheduler complete",
                 "UI dispatcher wait",
                 "ImageDrawing + size cache",
                 "PageSurface.Apply",
@@ -226,10 +227,24 @@ public sealed class PageLoadTimingTests
                 }
             }
 
+            var showSteps = new Dictionary<string, double>(StringComparer.Ordinal);
+            lock (stepsGate)
+            {
+                foreach (var stamp in stamps)
+                {
+                    if (stamp.ShowMs < 0 || showSteps.ContainsKey(stamp.Step))
+                    {
+                        continue;
+                    }
+
+                    showSteps[stamp.Step] = stamp.Milliseconds;
+                }
+            }
+
             var sum = 0d;
             foreach (var step in order)
             {
-                if (steps.TryGetValue(step, out var milliseconds))
+                if (showSteps.TryGetValue(step, out var milliseconds))
                 {
                     _output.WriteLine(step + " " + milliseconds.ToString("0.###") + " ms");
                     if (step != "Strip.Activate" && step != "size lookup" && step != "Touch + Trim")
@@ -239,12 +254,12 @@ public sealed class PageLoadTimingTests
                 }
                 else if (step == "EnsureSizeAsync" || step == "size lookup")
                 {
-                    if (step == "size lookup" && steps.ContainsKey("EnsureSizeAsync"))
+                    if (step == "size lookup" && showSteps.ContainsKey("EnsureSizeAsync"))
                     {
                         continue;
                     }
 
-                    if (step == "EnsureSizeAsync" && steps.ContainsKey("size lookup"))
+                    if (step == "EnsureSizeAsync" && showSteps.ContainsKey("size lookup"))
                     {
                         continue;
                     }

@@ -9,6 +9,7 @@ namespace PdfViewer;
 
 internal sealed class PdfMemDocument : IDisposable
 {
+    private readonly Dictionary<int, FpdfPageT> _pages = [];
     private GCHandle _pin;
     private FpdfDocumentT? _document;
 
@@ -19,6 +20,51 @@ internal sealed class PdfMemDocument : IDisposable
     }
 
     public FpdfDocumentT Handle => _document ?? throw new ObjectDisposedException(nameof(PdfMemDocument));
+
+    public FpdfPageT Page(int index)
+    {
+        var document = Handle;
+        if (_pages.TryGetValue(index, out var cached))
+        {
+#if DEBUG
+            PageBitmap.StepSink?.Invoke("FPDF_LoadPage", 0);
+#endif
+            return cached;
+        }
+
+#if DEBUG
+        var sink = PageBitmap.StepSink;
+        var clock = sink is null ? null : Stopwatch.StartNew();
+#endif
+        var loaded = fpdfview.FPDF_LoadPage(document, index);
+#if DEBUG
+        if (clock is not null)
+        {
+            clock.Stop();
+            sink!("FPDF_LoadPage", clock.Elapsed.TotalMilliseconds);
+        }
+#endif
+        if (loaded is null)
+        {
+            throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+        }
+
+        _pages[index] = loaded;
+        return loaded;
+    }
+
+    public void ClosePage(int index)
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
+        if (_pages.Remove(index, out var loaded))
+        {
+            fpdfview.FPDF_ClosePage(loaded);
+        }
+    }
 
     public static PdfMemDocument Open(byte[] pdf)
     {
@@ -109,6 +155,20 @@ internal sealed class PdfMemDocument : IDisposable
 #endif
         try
         {
+            foreach (var page in _pages.Values)
+            {
+                fpdfview.FPDF_ClosePage(page);
+            }
+
+            _pages.Clear();
+#if DEBUG
+            if (clock is not null)
+            {
+                clock.Stop();
+                sink!("FPDF_ClosePage", clock.Elapsed.TotalMilliseconds);
+                clock.Restart();
+            }
+#endif
             if (document is not null)
             {
                 fpdfview.FPDF_CloseDocument(document);

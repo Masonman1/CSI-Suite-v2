@@ -31,6 +31,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private readonly ThumbnailQueue _thumbnails = new(Dispatcher.CurrentDispatcher);
     private readonly PageOrder _order = new();
     private readonly Dictionary<MarkupLayer, EventHandler> _watched = [];
+    private PdfMemDocument? _bitmap;
     private string? _path;
     private string? _title;
     private byte[]? _pdf;
@@ -191,6 +192,18 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             _thumbnails.Continue(imported.merged, _pageCount);
             MarkDirty();
         }).ConfigureAwait(true);
+        var merged = imported.merged;
+        await OnSta(() =>
+        {
+            if (_disposed)
+            {
+                return 0;
+            }
+
+            PageBitmap.CloseOwned(_bitmap);
+            _bitmap = PageBitmap.OpenOwned(merged, _vectorMode ? 0 : 1);
+            return 0;
+        }).ConfigureAwait(true);
         return true;
     }
 
@@ -310,11 +323,12 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         var pdf = _pdf ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
         await EnsureSizeAsync(page, cancellationToken).ConfigureAwait(true);
-        var rendered = await Task.Run(
+        var rendered = await OnSta(
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return PageBitmap.RenderClip(pdf, page, dpi, clip);
+                var document = _bitmap ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                return PageBitmap.RenderClip(document, page, dpi, clip);
             },
             cancellationToken).ConfigureAwait(true);
         await OnUi(() => { }).ConfigureAwait(true);
@@ -393,6 +407,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         var opened = await OnSta(() =>
         {
+            PageBitmap.CloseOwned(_bitmap);
+            _bitmap = null;
             _vector.Open(pdf);
             var count = _vector.Document.PageCount;
             var bookmarks = PdfOutline.Read(_vector.Document);
@@ -402,6 +418,19 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             {
                 var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                 first = VectorPage.SizeOf(pdfPage);
+#if DEBUG
+                var bitmapClock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
+                _bitmap = PageBitmap.OpenOwned(pdf, IsLetter(first) ? 0 : 1);
+#if DEBUG
+                ReportStep(bitmapClock, "Load PdfMemDocument.Open + FPDF_LoadPage");
+#endif
+            }
+
+            if (_disposed)
+            {
+                PageBitmap.CloseOwned(_bitmap);
+                _bitmap = null;
             }
 
             return (pdf, count, bookmarks, markups, first);
@@ -579,6 +608,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             var saved = WriteOutlineAndMarkup(pdf, bookmarks, captured);
             File.WriteAllBytes(path, saved);
             _vector.Open(saved);
+            PageBitmap.CloseOwned(_bitmap);
+            _bitmap = PageBitmap.OpenOwned(saved, _vectorMode ? 0 : 1);
             return saved;
         }).ConfigureAwait(true);
         await OnUi(() =>
@@ -636,6 +667,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         ClearDirty();
         var closed = _sta.Run(() =>
         {
+            PageBitmap.CloseOwned(_bitmap);
+            _bitmap = null;
             _vector.Dispose();
             return 0;
         }, CancellationToken.None);
@@ -726,14 +759,14 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         var sink = StepSink;
         var queued = sink is null ? null : Stopwatch.StartNew();
 #endif
-        var rendered = await Task.Run(
+        var rendered = await OnSta(
             () =>
             {
 #if DEBUG
                 if (queued is not null)
                 {
                     queued.Stop();
-                    sink!("Task.Run queue", queued.Elapsed.TotalMilliseconds);
+                    sink!("StaScheduler queue", queued.Elapsed.TotalMilliseconds);
                     queued.Restart();
                 }
 #endif
@@ -742,7 +775,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                     return ((BitmapSource?)null, default(Size), dpi);
                 }
 
-                var bitmap = PageBitmap.Render(pdf, page, dpi);
+                var document = _bitmap ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                var bitmap = PageBitmap.Render(document, page, dpi);
 #if DEBUG
                 if (queued is not null)
                 {
@@ -750,13 +784,14 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 }
 #endif
                 return (bitmap.Image, bitmap.Size, dpi);
-            }).ConfigureAwait(true);
+            },
+            cancellationToken).ConfigureAwait(true);
 
 #if DEBUG
         if (queued is not null)
         {
             queued.Stop();
-            sink!("Task.Run complete", queued.Elapsed.TotalMilliseconds);
+            sink!("StaScheduler complete", queued.Elapsed.TotalMilliseconds);
         }
 #endif
         if (rendered.Item1 is null || cancellationToken.IsCancellationRequested || _disposed)
@@ -929,6 +964,18 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
         _pages.Remove(page);
         _used.Remove(page);
+        var document = _bitmap;
+        if (document is null)
+        {
+            return;
+        }
+
+        var closed = _sta.Run(() =>
+        {
+            PageBitmap.CloseCachedPage(document, page);
+            return 0;
+        }, CancellationToken.None);
+        DiscardedTaskFault.Observe(closed, _dispatcher, null);
     }
 
     private void Stash(int page, PageSurface surface)
