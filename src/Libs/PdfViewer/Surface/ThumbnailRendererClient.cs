@@ -5,19 +5,19 @@ namespace PdfViewer;
 
 internal sealed class ThumbnailRendererClient
 {
-    public byte[] Render(string pdfPath, int page, CancellationToken cancellationToken)
+    public byte[] Render(byte[] pdf, int page, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(pdfPath);
+        ArgumentNullException.ThrowIfNull(pdf);
         cancellationToken.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo
         {
             FileName = ExecutablePath(),
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        start.ArgumentList.Add(pdfPath);
         start.ArgumentList.Add(page.ToString());
         using var process = Process.Start(start);
         if (process is null)
@@ -26,43 +26,92 @@ internal sealed class ThumbnailRendererClient
         }
 
         using var png = new MemoryStream();
+        var stdin = Feed(process, pdf, cancellationToken);
         var stdout = process.StandardOutput.BaseStream.CopyToAsync(png, cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
         try
         {
-            Task.WaitAll([stdout, stderr, process.WaitForExitAsync(cancellationToken)], cancellationToken);
+            Task.WaitAll([stdin, stdout, stderr, process.WaitForExitAsync(cancellationToken)], cancellationToken);
         }
-        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException aggregate && aggregate.InnerExceptions.All(inner => inner is OperationCanceledException))
+        catch (Exception ex) when (Cancelled(ex, cancellationToken))
         {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    process.WaitForExit();
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                if (!process.HasExited)
-                {
-                    throw;
-                }
-            }
-
+            Stop(process);
             throw new OperationCanceledException(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            Stop(process);
+            throw Failure(process, stderr, ex);
         }
 
         if (process.ExitCode != 0)
         {
-            var error = stderr.Result.Trim();
-            throw new InvalidOperationException(
-                error.Length == 0
-                    ? "The thumbnail renderer failed with exit code " + process.ExitCode + "."
-                    : error);
+            Stop(process);
+            throw Failure(process, stderr, null);
         }
 
         return png.ToArray();
+    }
+
+    private static bool Cancelled(Exception ex, CancellationToken cancellationToken)
+    {
+        if (ex is OperationCanceledException)
+        {
+            return true;
+        }
+
+        if (ex is AggregateException aggregate && aggregate.InnerExceptions.All(inner => inner is OperationCanceledException))
+        {
+            return true;
+        }
+
+        return ex is IOException && cancellationToken.IsCancellationRequested;
+    }
+
+    private static InvalidOperationException Failure(Process process, Task<string> stderr, Exception? cause)
+    {
+        var error = stderr.IsCompletedSuccessfully ? stderr.Result.Trim() : "";
+        if (error.Length > 0)
+        {
+            return new InvalidOperationException(error);
+        }
+
+        if (process.HasExited && process.ExitCode != 0)
+        {
+            return new InvalidOperationException("The thumbnail renderer failed with exit code " + process.ExitCode + ".");
+        }
+
+        var message = cause?.GetBaseException().Message;
+        return new InvalidOperationException(
+            string.IsNullOrWhiteSpace(message)
+                ? "The thumbnail renderer failed."
+                : message);
+    }
+
+    private static void Stop(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit();
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            if (!process.HasExited)
+            {
+                throw;
+            }
+        }
+    }
+
+    private static async Task Feed(Process process, byte[] pdf, CancellationToken cancellationToken)
+    {
+        await process.StandardInput.BaseStream.WriteAsync(pdf, cancellationToken).ConfigureAwait(false);
+        await process.StandardInput.BaseStream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        process.StandardInput.Close();
     }
 
     private static string ExecutablePath()

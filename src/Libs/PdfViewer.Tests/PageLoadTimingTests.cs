@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using PdfLibrary.Builder;
 using PdfViewer;
 using Xunit;
 using Xunit.Abstractions;
@@ -178,5 +179,48 @@ public sealed class PageLoadTimingTests
             _output.WriteLine("total show to PageSurface.Apply " + elapsed.ToString("0.###") + " ms");
             _output.WriteLine("untimed gap " + (elapsed - sum).ToString("0.###") + " ms");
         });
+    }
+
+    [Fact]
+    public void Diagnostic_eight_page_thumbnail_arrival()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 8; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Open(session, path);
+                var clock = Stopwatch.StartNew();
+                ViewerTestHost.Until(() =>
+                {
+                    for (var page = 1; page <= 8; page++)
+                    {
+                        if (!session.Thumbnails.TryGet(page, out _))
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }, 30000);
+                clock.Stop();
+                _output.WriteLine("eight-page thumbnails arrived in " + clock.Elapsed.TotalMilliseconds.ToString("0.###") + " ms");
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 }

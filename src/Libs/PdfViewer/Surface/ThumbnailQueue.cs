@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Common.UI;
@@ -7,6 +8,7 @@ namespace PdfViewer;
 internal sealed class ThumbnailQueue : IDisposable
 {
     private readonly Dispatcher _dispatcher;
+    private readonly ThumbnailRendererClient _renderer = new();
     private readonly Dictionary<int, BitmapSource> _images = [];
     private CancellationTokenSource? _cancel;
     private Func<bool>? _pause;
@@ -143,7 +145,40 @@ internal sealed class ThumbnailQueue : IDisposable
     {
         try
         {
-            RenderPages(pdf, pageCount, cancellationToken);
+            for (var page = 1; page <= pageCount; page++)
+            {
+                if (!WaitTurn(cancellationToken))
+                {
+                    return;
+                }
+
+                if (TryGet(page, out _))
+                {
+                    continue;
+                }
+
+                BitmapSource image;
+                try
+                {
+                    image = Decode(_renderer.Render(pdf, page, cancellationToken));
+                }
+                catch (SystemException ex) when (ex is InvalidOperationException || ex is FileFormatException)
+                {
+                    if (!KeepGoing(ex.Message, cancellationToken))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                if (cancellationToken.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                Publish(page, image, cancellationToken);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -155,33 +190,45 @@ internal sealed class ThumbnailQueue : IDisposable
         }
     }
 
+    private bool KeepGoing(string message, CancellationToken cancellationToken)
+    {
+        if (Stopped() || cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        ReportFault(message);
+        return true;
+    }
+
     private bool Stopped()
     {
         return _disposed || _dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished;
     }
 
-    private void RenderPages(byte[] pdf, int pageCount, CancellationToken cancellationToken)
+    private static BitmapSource Decode(byte[] png)
     {
-        for (var page = 1; page <= pageCount; page++)
+        ArgumentNullException.ThrowIfNull(png);
+        if (png.Length == 0)
         {
-            if (!WaitTurn(cancellationToken))
-            {
-                return;
-            }
-
-            if (TryGet(page, out _))
-            {
-                continue;
-            }
-
-            var image = PageBitmap.Render(pdf, page, BitmapDpi.Thumbnail).Image;
-            if (cancellationToken.IsCancellationRequested || _disposed)
-            {
-                return;
-            }
-
-            Publish(page, image, cancellationToken);
+            throw new InvalidOperationException("The thumbnail renderer returned no image.");
         }
+
+        using var stream = new MemoryStream(png, writable: false);
+        var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+        {
+            throw new InvalidOperationException("The thumbnail renderer returned no image.");
+        }
+
+        var image = decoder.Frames[0];
+        image.Freeze();
+        return image;
+    }
+
+    private void ReportFault(string message)
+    {
+        Dispatch(() => Report?.Invoke(message));
     }
 
     private bool WaitTurn(CancellationToken cancellationToken)
@@ -202,6 +249,11 @@ internal sealed class ThumbnailQueue : IDisposable
 
     private void Publish(int page, BitmapSource image, CancellationToken cancellationToken)
     {
+        Dispatch(() => Store(page, image, cancellationToken));
+    }
+
+    private void Dispatch(Action action)
+    {
         if (_dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
         {
             return;
@@ -209,11 +261,11 @@ internal sealed class ThumbnailQueue : IDisposable
 
         if (_dispatcher.CheckAccess())
         {
-            Store(page, image, cancellationToken);
+            action();
             return;
         }
 
-        _dispatcher.BeginInvoke(() => Store(page, image, cancellationToken));
+        _dispatcher.BeginInvoke(action);
     }
 
     private void Store(int page, BitmapSource image, CancellationToken cancellationToken)

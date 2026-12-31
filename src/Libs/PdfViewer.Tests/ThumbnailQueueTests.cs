@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -315,7 +316,7 @@ public sealed class ThumbnailQueueTests
     }
 
     [Fact]
-    public void Run_surfaces_a_render_fault()
+    public void Run_reports_a_render_fault_and_keeps_going()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
         try
@@ -327,8 +328,12 @@ public sealed class ThumbnailQueueTests
             ViewerTestHost.RunSta(() =>
             {
                 using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
-                var fault = Assert.Throws<InvalidOperationException>(() => queue.Run(pdf, 2, CancellationToken.None));
-                Assert.Equal(PdfPageRenderer.NoDocument, fault.Message);
+                string? fault = null;
+                queue.Report = message => fault = message;
+                queue.Run(pdf, 2, CancellationToken.None);
+                Assert.Equal(PdfPageRenderer.NoDocument, fault);
+                Assert.True(queue.TryGet(1, out _));
+                Assert.False(queue.TryGet(2, out _));
             });
         }
         finally
@@ -465,6 +470,106 @@ public sealed class ThumbnailQueueTests
                 ViewerTestHost.Until(() => Environment.TickCount64 >= deadline, 1000);
                 Assert.Equal(after, ready);
                 Assert.False(session.Thumbnails.TryGet(1, out _));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Bytes_without_a_file_path_still_produce_thumbnails()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(path);
+            var pdf = File.ReadAllBytes(path);
+            File.Delete(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var session = new DocumentSession();
+                ViewerTestHost.Await(session.LoadBytesAsync(pdf));
+                Assert.False(session.HasPath);
+                ViewerTestHost.Await(session.EnsureRenderedAsync(1));
+                ViewerTestHost.Until(() => session.Thumbnails.TryGet(1, out _) && session.Thumbnails.TryGet(2, out _), 10000);
+                Assert.True(session.Thumbnails.TryGet(1, out var first));
+                Assert.True(session.Thumbnails.TryGet(2, out var second));
+                Assert.True(first.IsFrozen);
+                Assert.True(second.PixelWidth > 0);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Cancel_during_a_thumbnail_kills_the_child()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                using var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                queue.Start(pdf, 40);
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length > 0, 10000);
+                queue.Cancel();
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length == 0, 10000);
+                Assert.Empty(Process.GetProcessesByName("PdfViewer.ThumbnailRenderer"));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public void Dispose_during_a_thumbnail_kills_the_child()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            var pdf = File.ReadAllBytes(path);
+            ViewerTestHost.RunSta(() =>
+            {
+                var queue = new ThumbnailQueue(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+                queue.Start(pdf, 40);
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length > 0, 10000);
+                queue.Dispose();
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length == 0, 10000);
+                Assert.Empty(Process.GetProcessesByName("PdfViewer.ThumbnailRenderer"));
             });
         }
         finally

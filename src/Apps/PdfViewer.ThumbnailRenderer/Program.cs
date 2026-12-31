@@ -9,17 +9,25 @@ internal static class Program
     {
         try
         {
-            if (args.Length != 2)
+            if (args.Length != 1)
             {
-                throw new ArgumentException("Expected a PDF path and a page number.");
+                throw new ArgumentException("Expected a page number.");
             }
 
-            if (!int.TryParse(args[1], out var page))
+            if (!int.TryParse(args[0], out var page))
             {
                 throw new ArgumentException("Page number must be an integer.");
             }
 
-            var pdf = File.ReadAllBytes(args[0]);
+            using var stdin = Console.OpenStandardInput();
+            using var buffer = new MemoryStream();
+            stdin.CopyTo(buffer);
+            var pdf = buffer.ToArray();
+            if (pdf.Length == 0)
+            {
+                throw new ArgumentException("Expected PDF bytes on standard input.");
+            }
+
             var rendered = PageBitmap.Render(pdf, page, BitmapDpi.Thumbnail);
             var png = ThumbnailPng.Encode(rendered.Image);
             using var stdout = Console.OpenStandardOutput();
