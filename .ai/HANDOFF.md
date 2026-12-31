@@ -1,7 +1,7 @@
-Success: Packet 2 of 4 — wire ThumbnailQueue to the child process
-Files: src/Apps/PdfViewer.ThumbnailRenderer/Program.cs, src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, src/Libs/PdfViewer.Tests/ThumbnailRendererClientTests.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs, src/Libs/PdfViewer/Surface/ThumbnailRendererClient.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Protocol changed to PDF bytes on stdin with the page number as the only argument because crop/extract tabs and inserted-page sessions have no matching file; one child process per page, 8-page thumbnails 274 ms before and 1217 ms after, page 1 Gate wait stays about 0 ms (show-to-Apply 2697 ms); a failed page reports through Report and stays blank while the queue continues; thumbnail hold unchanged; Playground.App.Tests built only; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
+Success: Make the thumbnail child process lifetime correct for the rest of the app
+Files: src/Libs/PdfViewer.Tests/ThumbnailQueueTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: No production change: close (DocumentPaneLayout.Finish), window exit (SurfaceHostWindow.CloseWindowAsync) and per-session ThumbnailQueue already dispose and kill children; tests only. One child per request per document kept. The new tests count PdfViewer.ThumbnailRenderer processes machine-wide, so they can be affected by other test classes that start children in parallel. Playground.App.Tests built only; the ContinuousViewTests ShowOneFullPage failure is pre-existing.
 Notes for next session:
-- ThumbnailQueue calls ThumbnailRendererClient with session PDF bytes; the child reads those bytes from stdin and takes only the page number as an argument.
-- Cancel, Dispose, reload, and session dispose cancel the queue token so the client kills the child; a failed page reports through Report and stays blank while later pages continue.
-- HoldThumbnails and PageRenderBusy are unchanged; packet 3 of 4 is the next allowed work on main.
+- Tab close goes through DocumentPaneLayout.Finish; window exit goes through SurfaceHostWindow.CloseWindowAsync FinishRemaining and DocumentSessions.Dispose; both dispose DocumentSession and ThumbnailQueue, which cancels and kills the child.
+- Each DocumentSession keeps its own ThumbnailQueue and ThumbnailRendererClient; one child per request per document.
+- Packet 4 of 4 is the next allowed work on main.

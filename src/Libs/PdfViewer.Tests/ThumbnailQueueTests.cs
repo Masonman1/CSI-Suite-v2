@@ -580,4 +580,180 @@ public sealed class ThumbnailQueueTests
             }
         }
     }
+
+    [Fact]
+    public void Two_open_tabs_each_produce_their_own_thumbnails()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = Path.Combine(Path.GetTempPath(), "csi-thumbs-" + Guid.NewGuid().ToString("N"), "ui.json");
+        try
+        {
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("One", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Two", 72, 520, "Helvetica", 12))
+                .Save(firstPath);
+            PdfDocumentBuilder.Create()
+                .AddPage(page => page.AddText("Three", 72, 520, "Helvetica", 12))
+                .AddPage(page => page.AddText("Four", 72, 520, "Helvetica", 12))
+                .Save(secondPath);
+            ViewerTestHost.Run(() =>
+            {
+                var window = DocumentPaneTabs.OpenHost(storePath);
+                try
+                {
+                    ViewerTestHost.Await(window.OpenDocumentAsync(firstPath));
+                    var first = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => first.Pages.ContainsKey(1) && first.Pages[1].IsRendered, 10000);
+                    ViewerTestHost.Await(window.OpenDocumentAsync(secondPath));
+                    var second = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.NotSame(first, second);
+                    ViewerTestHost.Until(() => second.Pages.ContainsKey(1) && second.Pages[1].IsRendered, 10000);
+                    ViewerTestHost.Until(() => ThumbnailsReady(first) && ThumbnailsReady(second), 10000);
+                    Assert.True(first.Thumbnails.TryGet(1, out _));
+                    Assert.True(first.Thumbnails.TryGet(2, out _));
+                    Assert.True(second.Thumbnails.TryGet(1, out _));
+                    Assert.True(second.Thumbnails.TryGet(2, out _));
+                    Assert.Equal(2, DocumentPaneTabs.HostStrip(window).Items.Count);
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            if (File.Exists(firstPath))
+            {
+                File.Delete(firstPath);
+            }
+
+            if (File.Exists(secondPath))
+            {
+                File.Delete(secondPath);
+            }
+
+            var directory = Path.GetDirectoryName(storePath);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Closing_a_tab_while_its_child_is_running_kills_that_child_and_leaves_the_other_tab_working()
+    {
+        var firstPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var secondPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = Path.Combine(Path.GetTempPath(), "csi-thumbs-" + Guid.NewGuid().ToString("N"), "ui.json");
+        try
+        {
+            var firstBuilder = PdfDocumentBuilder.Create();
+            var secondBuilder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                firstBuilder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+                secondBuilder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            firstBuilder.Save(firstPath);
+            secondBuilder.Save(secondPath);
+            ViewerTestHost.Run(() =>
+            {
+                var window = DocumentPaneTabs.OpenHost(storePath);
+                try
+                {
+                    ViewerTestHost.Await(window.OpenDocumentAsync(firstPath));
+                    var first = Assert.IsType<DocumentSession>(window.Session);
+                    ViewerTestHost.Until(() => first.Pages.ContainsKey(1) && first.Pages[1].IsRendered, 10000);
+                    ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length > 0, 10000);
+                    ViewerTestHost.Await(window.OpenDocumentAsync(secondPath));
+                    var second = Assert.IsType<DocumentSession>(window.Session);
+                    Assert.NotSame(first, second);
+                    ViewerTestHost.Until(() => second.Pages.ContainsKey(1) && second.Pages[1].IsRendered, 10000);
+                    ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length > 0, 10000);
+                    DocumentPaneTabs.CloseTab(DocumentPaneTabs.HostStrip(window), 0);
+                    ViewerTestHost.Until(() => first.Path is null && first.PageCount == 0, 10000);
+                    Assert.Null(first.Path);
+                    Assert.Equal(0, first.PageCount);
+                    Assert.Same(second, window.Session);
+                    ViewerTestHost.Until(() => ThumbnailsReady(second), 10000);
+                    Assert.True(second.Thumbnails.TryGet(1, out _));
+                    Assert.True(second.Thumbnails.TryGet(40, out _));
+                    ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length == 0, 10000);
+                    Assert.Empty(Process.GetProcessesByName("PdfViewer.ThumbnailRenderer"));
+                }
+                finally
+                {
+                    window.Close();
+                    ViewerTestHost.Await(window.PlacementSaved);
+                }
+            });
+        }
+        finally
+        {
+            if (File.Exists(firstPath))
+            {
+                File.Delete(firstPath);
+            }
+
+            if (File.Exists(secondPath))
+            {
+                File.Delete(secondPath);
+            }
+
+            var directory = Path.GetDirectoryName(storePath);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Closing_the_host_window_kills_remaining_thumbnail_children()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
+        var storePath = Path.Combine(Path.GetTempPath(), "csi-thumbs-" + Guid.NewGuid().ToString("N"), "ui.json");
+        try
+        {
+            var builder = PdfDocumentBuilder.Create();
+            for (var page = 1; page <= 40; page++)
+            {
+                builder.AddPage(content => content.AddText(page.ToString(), 72, 520, "Helvetica", 12));
+            }
+
+            builder.Save(path);
+            ViewerTestHost.Run(() =>
+            {
+                var window = DocumentPaneTabs.OpenHost(storePath);
+                ViewerTestHost.Await(window.OpenDocumentAsync(path));
+                var session = Assert.IsType<DocumentSession>(window.Session);
+                ViewerTestHost.Until(() => session.Pages.ContainsKey(1) && session.Pages[1].IsRendered, 10000);
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length > 0, 10000);
+                window.Close();
+                ViewerTestHost.Await(window.PlacementSaved);
+                Assert.Null(session.Path);
+                Assert.Equal(0, session.PageCount);
+                ViewerTestHost.Until(() => Process.GetProcessesByName("PdfViewer.ThumbnailRenderer").Length == 0, 10000);
+                Assert.Empty(Process.GetProcessesByName("PdfViewer.ThumbnailRenderer"));
+            });
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            var directory = Path.GetDirectoryName(storePath);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
 }
