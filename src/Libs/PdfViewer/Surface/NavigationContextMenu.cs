@@ -2,8 +2,6 @@ using System.Windows.Controls;
 
 namespace PdfViewer;
 
-internal readonly record struct NavigationMenuCommand(string Header, Func<bool> CanRun, Action Run);
-
 internal static class NavigationContextMenu
 {
     internal static ContextMenu Create(params NavigationMenuCommand[] commands)

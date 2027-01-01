@@ -884,7 +884,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
     }
 
-    private bool IsCurrent(PageSurface surface)
+    private static bool IsCurrent(PageSurface surface)
     {
         return surface.IsRendered;
     }

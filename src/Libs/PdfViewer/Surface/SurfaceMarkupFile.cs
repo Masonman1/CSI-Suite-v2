@@ -7,8 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
-internal readonly record struct PlacedSurfaceMarkup(int Page, IMarkup Markup);
-
 [SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern markup file owner.")]
 internal static class SurfaceMarkupFile
 {

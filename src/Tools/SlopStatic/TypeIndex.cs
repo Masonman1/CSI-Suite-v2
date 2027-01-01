@@ -214,5 +214,3 @@ internal sealed class TypeIndex
         }
     }
 }
-
-internal readonly record struct EventDecl(string TypeName, string EventName);

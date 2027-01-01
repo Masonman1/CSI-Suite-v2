@@ -1,7 +1,5 @@
 namespace ArchScanner;
 
-internal readonly record struct SourceSpan(string Path, int StartLine, int EndLine);
-
 internal sealed class Finding
 {
     internal Finding(string rule, string message, IReadOnlyList<SourceSpan> spans)

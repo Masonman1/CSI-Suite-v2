@@ -5,13 +5,6 @@ using PdfLibrary.Document;
 
 namespace PdfViewer;
 
-internal readonly record struct PageFragment(
-    string Text,
-    Rect Bounds,
-    Rect LineBox,
-    string FontName,
-    double FontSize);
-
 internal static class PageFragments
 {
     private const double DipScale = PdfUnits.DipPerInch / PdfUnits.PointsPerInch;

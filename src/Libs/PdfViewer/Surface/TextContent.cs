@@ -4,18 +4,6 @@ using System.Windows.Media;
 
 namespace PdfViewer;
 
-internal readonly record struct TextPlacement(
-    string Text,
-    string FontFamily,
-    double FontSize,
-    Color Color,
-    bool Bold,
-    bool Italic,
-    bool Underline,
-    HorizontalAlignment HorizontalAlignment,
-    VerticalAlignment VerticalAlignment,
-    Rect Bounds);
-
 internal sealed class TextContent
 {
     public const double Padding = 6;
@@ -213,7 +201,7 @@ internal sealed class TextContent
         _previous = null;
     }
 
-    private Rect Inset(Rect frame)
+    private static Rect Inset(Rect frame)
     {
         if (frame.IsEmpty)
         {
