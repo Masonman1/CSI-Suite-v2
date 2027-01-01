@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -82,6 +83,7 @@ internal sealed class PdfDict : PdfValue
     }
 }
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern PDF token reader owner.")]
 internal sealed class PdfTokenReader
 {
     private readonly byte[] _data;

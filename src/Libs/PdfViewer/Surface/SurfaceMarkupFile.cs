@@ -3,11 +3,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
 internal readonly record struct PlacedSurfaceMarkup(int Page, IMarkup Markup);
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern markup file owner.")]
 internal static class SurfaceMarkupFile
 {
     private const string EntryName = "CSISurface";

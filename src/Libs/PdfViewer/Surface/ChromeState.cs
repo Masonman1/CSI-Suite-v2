@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -35,6 +36,7 @@ internal sealed class ChromeState
     private readonly DocumentPaneLayout _layout;
     private bool _subscribed;
 
+    [SuppressMessage("NDepend", "ND1004:AvoidMethodsWithTooManyParameters", Justification = "distinct injected chrome controls and layout.")]
     public ChromeState(
         Button singlePage,
         Button scrollingPages,

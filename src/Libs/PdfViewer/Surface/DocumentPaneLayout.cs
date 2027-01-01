@@ -2,9 +2,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern pane layout owner.")]
 internal sealed class DocumentPaneLayout : IDisposable
 {
     private const int FirstPage = 1;

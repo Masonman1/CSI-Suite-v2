@@ -104,3 +104,62 @@ These types are single-concern owners. The list was derived from source-line cou
 ### ND3121 — Transitive SCA
 
 - Transitive SCA (`ND3121`): false positive. Per Jim, the machine runs Windows Desktop runtime 10.0.16, which is past the 10.0.13 fix.
+
+## Suppressions
+
+No `.ndproj`, `.ndrules`, or `.ndsettings` file is committed. Per-issue suppressions use `[SuppressMessage("NDepend", "ND####:ExplicitId", Justification = "...")]` on the flagged type, method, or field. `SuppressMessageAttribute` is `[Conditional("CODE_ANALYSIS")]`, so `Directory.Build.props` defines `CODE_ANALYSIS` for every project. That keeps the attributes in compiled IL. It adds metadata only and does not change runtime behavior.
+
+NDepend reads those attributes only when `CODE_ANALYSIS` is defined and the matching assemblies are analyzed.
+
+### Whole-rule disables (local NDepend project)
+
+Whole-rule disabling is done in Jim's local NDepend project, because no settings file is committed:
+
+1. Open the NDepend project attached to `CSI.Suite.sln` in Visual NDepend, or in Visual Studio choose NDepend > Queries and Rules Explorer.
+2. Uncheck each of these rules:
+   - ND1807 Avoid public methods not publicly visible
+   - ND1803 Types that could be declared as private, nested in a parent type
+   - ND1006 Avoid methods potentially poorly commented
+   - ND2003 Abstract base class should be suffixed with 'Base'
+   - ND2017 Properties and fields that represent a collection of items should be named Items.
+3. Save the `.ndproj`. Do not commit the license key.
+
+The same disable can be done by modifying or removing the concerned XML element within the local `.ndproj` or `.ndrules` file.
+
+### Per-issue suppressions
+
+Each justification below is the same one-line text used on the attribute.
+
+- ND1903 `SurfaceText` (`src/Libs/PdfViewer/Surface/SurfaceText.cs`): False positive: readonly struct with init-only members.
+- ND1108 `SurfaceText` (`src/Libs/PdfViewer/Surface/SurfaceText.cs`): False positive: readonly struct did not become mutable.
+- ND1903 `SurfaceStroke` (`src/Libs/PdfViewer/Surface/SurfaceStroke.cs`): False positive: readonly struct with init-only members.
+- ND1108 `SurfaceStroke` (`src/Libs/PdfViewer/Surface/SurfaceStroke.cs`): False positive: readonly struct did not become mutable.
+- ND2014 `Playground.App.App` (`src/Apps/Playground.App/App.xaml.cs`): WPF Application class named App in namespace Playground.App.
+- ND2014 `PdfViewer.App.App` (`src/Apps/PdfViewer.App/App.xaml.cs`): WPF Application class named App in namespace PdfViewer.App.
+- ND1301 `SurfaceHostWindow` (`src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs`): Host window owns disposable chrome whose lifetime matches the window.
+- ND2209 `ThemeManager.ThemePackUri` (`src/Libs/Common.UI/ThemeManager.cs`): Pack URI strings are WPF resource paths, not System.Uri values.
+- ND2209 `ThemeManager.PropertyBarPackUri` (`src/Libs/Common.UI/ThemeManager.cs`): Pack URI strings are WPF resource paths, not System.Uri values.
+- ND1207 `PersistenceFault` (`src/Libs/Common.Core/PersistenceFault.cs`): Callers use the static Is helper; the type is not constructed.
+- ND2500 `StaScheduler` constructor (`src/Libs/PdfViewer/Surface/StaScheduler.cs`): single STA thread owner for PDFium/WPF bitmap work, with IsBackground=true.
+- ND2500 `ThumbnailQueue.Begin` (`src/Libs/PdfViewer/Surface/ThumbnailQueue.cs`): long blocking per-page loop on a dedicated background thread at BelowNormal priority, cancelled on dispose; Task.Run would pin a pool thread per document and drop the priority.
+- ND1004 `ChromeState` constructor (`src/Libs/PdfViewer/Surface/ChromeState.cs`): distinct injected chrome controls and layout.
+- ND1004 `ToolStripHighlight` constructor (`src/Libs/PdfViewer/Surface/ToolStripHighlight.cs`): distinct injected tool-strip buttons.
+- ND1004 `SurfacePropertyBar` constructor (`src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs`): distinct injected property bars, commit, view, and callbacks.
+- ND1004 `CalloutPropertyBar.Attach` (`src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs`): distinct injected property-change callbacks.
+- ND1004 `TextBoxPropertyBar.Attach` (`src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs`): distinct injected property-change callbacks.
+- ND1003 `SurfacePropertyBar.Show` (`src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs`): single-concern method that shows the active tool's property bar.
+- ND1003 `Command.Execute` (`src/Tools/ArchScanner/Command.cs`): single-concern ArchScanner command entry.
+- ND1003 `DiffMap.Parse` (`src/Tools/ArchScanner/DiffMap.cs`): single-concern unified-diff parser.
+- ND1003 `DeadCodeRule.Walk` (`src/Tools/ArchScanner/DeadCodeRule.cs`): single-concern unreachable-statement walker.
+- ND1000 `SurfaceHostWindow` (`src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs`): single-concern host window owner.
+- ND1000 `DocumentPane` (`src/Libs/PdfViewer/Surface/DocumentPane.cs`): single-concern document pane owner.
+- ND1000 `SurfacePageView` (`src/Libs/PdfViewer/Surface/SurfacePageView.cs`): single-concern page view owner.
+- ND1000 `PageSurface` (`src/Libs/PdfViewer/Surface/PageSurface.cs`): single-concern page surface owner.
+- ND1000 `DocumentPaneLayout` (`src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs`): single-concern pane layout owner.
+- ND1000 `DocumentSession` (`src/Libs/PdfViewer/Surface/DocumentSession.cs`): single-concern document session owner.
+- ND1000 `PagesPanel` (`src/Libs/PdfViewer/Surface/PagesPanel.cs`): single-concern pages panel owner.
+- ND1000 `SurfacePropertyBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs`): single-concern property bar owner.
+- ND1000 `PdfTokenReader` (`src/Libs/PdfViewer/PdfTokenReader.cs`): single-concern PDF token reader owner.
+- ND1000 `SurfacePropertyView` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): single-concern property view owner.
+- ND1000 `SurfaceMarkupFile` (`src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs`): single-concern markup file owner.
+- ND1000 `ContinuousPresentation` (`src/Libs/PdfViewer/Surface/ContinuousPresentation.cs`): single-concern continuous presentation owner.

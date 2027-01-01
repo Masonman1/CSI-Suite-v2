@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace ArchScanner;
 
 internal static class Command
@@ -16,6 +18,7 @@ internal static class Command
 
         """;
 
+    [SuppressMessage("NDepend", "ND1003:AvoidMethodsTooBigTooComplex", Justification = "single-concern ArchScanner command entry.")]
     internal static int Execute(string[] args, TextWriter output, TextReader input)
     {
         string? mode = null;

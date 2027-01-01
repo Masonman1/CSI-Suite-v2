@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Common.UI;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -62,6 +63,7 @@ internal sealed class ThumbnailQueue : IDisposable
         Begin(pdf, pageCount);
     }
 
+    [SuppressMessage("NDepend", "ND2500:DontCreateThreadsExplicitly", Justification = "long blocking per-page loop on a dedicated background thread at BelowNormal priority, cancelled on dispose; Task.Run would pin a pool thread per document and drop the priority.")]
     private void Begin(byte[] pdf, int pageCount)
     {
         if (pageCount == 0)

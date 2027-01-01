@@ -2,9 +2,11 @@ using System.Windows;
 using System.Windows.Media;
 using PdfLibrary.Document;
 using PdfLibrary.Rendering.Wpf;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern page surface owner.")]
 internal sealed class PageSurface
 {
     private readonly ContainerVisual _visual = new();

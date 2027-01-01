@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -8,6 +9,7 @@ internal sealed class StaScheduler : TaskScheduler, IDisposable
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _disposed;
 
+    [SuppressMessage("NDepend", "ND2500:DontCreateThreadsExplicitly", Justification = "single STA thread owner for PDFium/WPF bitmap work, with IsBackground=true.")]
     public StaScheduler()
     {
         var thread = new Thread(Loop)

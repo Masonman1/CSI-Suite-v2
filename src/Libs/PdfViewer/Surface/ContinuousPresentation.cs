@@ -1,9 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern continuous presentation owner.")]
 internal sealed class ContinuousPresentation
 {
     private readonly Dictionary<int, ContinuousPageVisual> _shown = [];

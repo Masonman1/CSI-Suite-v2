@@ -3,9 +3,11 @@ using Common.Core;
 using Common.UI;
 using PdfViewer;
 using PdfViewer.Surface;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Playground.App;
 
+[SuppressMessage("NDepend", "ND2014:AvoidNamingTypesAndNamespacesWithTheSameIdentifier", Justification = "WPF Application class named App in namespace Playground.App.")]
 public partial class App : Application
 {
     public App()

@@ -6,9 +6,11 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer.Surface;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern pages panel owner.")]
 internal sealed class PagesPanel
 {
     internal const string GoToPageHeader = "Go to page";

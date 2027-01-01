@@ -3,9 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Common.Core;
 using Common.UI;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer.Surface;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern property bar owner.")]
 internal sealed class SurfacePropertyBar
 {
     private readonly SurfacePropertyCommit _commit;
@@ -31,6 +33,7 @@ internal sealed class SurfacePropertyBar
     private bool _shown;
     private bool _refreshing;
 
+    [SuppressMessage("NDepend", "ND1004:AvoidMethodsWithTooManyParameters", Justification = "distinct injected property bars, commit, view, and callbacks.")]
     public SurfacePropertyBar(
         TextBoxPropertyBar textBoxBar,
         TypewriterPropertyBar typewriterBar,
@@ -150,6 +153,7 @@ internal sealed class SurfacePropertyBar
         }
     }
 
+    [SuppressMessage("NDepend", "ND1003:AvoidMethodsTooBigTooComplex", Justification = "single-concern method that shows the active tool's property bar.")]
     public void Show(SurfaceToolDefaults? active)
     {
         if (AlreadyDisplays(active))

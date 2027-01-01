@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ArchScanner;
 
@@ -201,6 +202,7 @@ internal static class DeadCodeRule
         }
     }
 
+    [SuppressMessage("NDepend", "ND1003:AvoidMethodsTooBigTooComplex", Justification = "single-concern unreachable-statement walker.")]
     private static bool Walk(StatementSyntax statement, string path, List<Finding> findings)
     {
         switch (statement)

@@ -10,9 +10,12 @@ using System.Windows.Threading;
 using Common.Core;
 using Common.UI;
 using Microsoft.Win32;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer.Surface;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern host window owner.")]
+[SuppressMessage("NDepend", "ND1301:TypesWithDisposableInstanceFieldsMustBeDisposable", Justification = "Host window owns disposable chrome whose lifetime matches the window.")]
 public partial class SurfaceHostWindow : Window
 {
     private const int FirstPage = 1;

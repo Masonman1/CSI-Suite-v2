@@ -1,8 +1,11 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1903:StructuresShouldBeImmutable", Justification = "False positive: readonly struct with init-only members.")]
+[SuppressMessage("NDepend", "ND1108:AvoidTransformingAnImmutableTypeIntoAMutableOne", Justification = "False positive: readonly struct did not become mutable.")]
 internal readonly struct SurfaceText
 {
     public const double FallbackSize = 12;

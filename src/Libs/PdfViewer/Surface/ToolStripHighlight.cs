@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -24,6 +25,7 @@ internal sealed class ToolStripHighlight
     private readonly Button _selectText;
     private readonly Button _zoom;
 
+    [SuppressMessage("NDepend", "ND1004:AvoidMethodsWithTooManyParameters", Justification = "distinct injected tool-strip buttons.")]
     public ToolStripHighlight(
         Window window,
         ToolSwitch tools,

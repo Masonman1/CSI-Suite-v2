@@ -6,9 +6,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Common.Core;
 using Common.UI;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern document session owner.")]
 internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 {
     private const int KeepSurfaces = 8;

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Common.Core;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer.Surface;
 
@@ -42,6 +43,7 @@ public partial class CalloutPropertyBar : UserControl
 
     internal string FillOpacityText => FillOpacityBox.Text;
 
+    [SuppressMessage("NDepend", "ND1004:AvoidMethodsWithTooManyParameters", Justification = "distinct injected property-change callbacks.")]
     internal void Attach(
         Action textColorClicked,
         Action fontSizeLostFocus,

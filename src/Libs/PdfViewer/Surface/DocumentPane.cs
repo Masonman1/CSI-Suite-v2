@@ -2,9 +2,11 @@ using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
 using Common.UI;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern document pane owner.")]
 internal sealed class DocumentPane
 {
     private readonly Dictionary<DocumentSession, DocumentViewState> _views = [];

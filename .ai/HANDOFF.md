@@ -1,7 +1,7 @@
-Success: Record justified NDepend exceptions and ND3121 false positive.
-Files: SETUP_NDEPEND.md, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: none
+Success: NDepend suppressions to reach an A rating.
+Files: Directory.Build.props, SETUP_NDEPEND.md, src/Apps/PdfViewer.App/App.xaml.cs, src/Apps/Playground.App/App.xaml.cs, src/Libs/Common.Core/PersistenceFault.cs, src/Libs/Common.UI/ThemeManager.cs, src/Libs/PdfViewer/PdfTokenReader.cs, src/Libs/PdfViewer/Surface/CalloutPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ChromeState.cs, src/Libs/PdfViewer/Surface/ContinuousPresentation.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentPaneLayout.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/PagesPanel.cs, src/Libs/PdfViewer/Surface/StaScheduler.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfacePropertyBar.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/TextBoxPropertyBar.xaml.cs, src/Libs/PdfViewer/Surface/ThumbnailQueue.cs, src/Libs/PdfViewer/Surface/ToolStripHighlight.cs, src/Tools/ArchScanner/Command.cs, src/Tools/ArchScanner/DeadCodeRule.cs, src/Tools/ArchScanner/DiffMap.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: No .ndproj is committed, so the five whole-rule disables (ND1807, ND1803, ND1006, ND2003, ND2017) are documented for Jim's local NDepend project rather than applied in the repo; a new root Directory.Build.props defines CODE_ANALYSIS; DeadCodeRule.Walk was suppressed (CC 28, NDepend nesting 3); the known ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered failure remains.
 Notes for next session:
-- The NDepend critical list is cleared by fixes and accepted exceptions recorded in SETUP_NDEPEND.md.
-- ND1000 list was derived from source-line counts and may need re-confirming against the next NDepend report.
-- ND3121 is a false positive; the machine runs Windows Desktop runtime 10.0.16.
+- Whole-rule disables for ND1807, ND1803, ND1006, ND2003, and ND2017 still have to be unchecked in Jim's local NDepend project.
+- Per-issue SuppressMessage attributes require CODE_ANALYSIS, which Directory.Build.props now defines for every project.
+- DeadCodeRule.Walk was suppressed because it is non-async with CC 28 and NDepend nesting 3.

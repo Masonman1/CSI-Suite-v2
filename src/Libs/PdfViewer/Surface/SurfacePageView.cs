@@ -5,9 +5,11 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern page view owner.")]
 public sealed class SurfacePageView : FrameworkElement
 {
     private const double MinZoom = 0.25;

@@ -1,8 +1,10 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
+[SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern property view owner.")]
 internal sealed class SurfacePropertyView
 {
     public bool TryViewHighlight(PageSurface? page, SurfaceToolDefaults? active, out Color color, out double opacity)

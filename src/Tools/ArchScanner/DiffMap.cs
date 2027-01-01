@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace ArchScanner;
 
 internal sealed class DiffMap
@@ -22,6 +24,7 @@ internal sealed class DiffMap
         return false;
     }
 
+    [SuppressMessage("NDepend", "ND1003:AvoidMethodsTooBigTooComplex", Justification = "single-concern unified-diff parser.")]
     internal static DiffMap Parse(string text)
     {
         var map = new DiffMap();
