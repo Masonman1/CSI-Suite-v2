@@ -1,4 +1,4 @@
-Last completed: PdfViewer: ND1901 - per-window palette, readonly PDFium init, remove StepSink timing hook.
+Last completed: Tools: ND2012 - rename SlopStatic Command/Scan to SlopStaticCommand/SlopStaticScan.
 Next allowed: stay on main for the next packet.
-Files: src/Libs/PdfViewer.Tests/DocumentSessionBitmapCacheTests.cs, src/Libs/PdfViewer.Tests/PageLoadTimingTests.cs, src/Libs/PdfViewer/PdfMemDocument.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentSession.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: StepSink/ReportStep timing hooks were removed and PageLoadTimingTests was deleted at Jim's request; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.
+Files: src/Tools/SlopStatic.Tests/ScanTests.cs, src/Tools/SlopStatic/Command.cs, src/Tools/SlopStatic/Program.cs, src/Tools/SlopStatic/Scan.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: ArchScanner.Command and ArchScanner.Scan are kept and file names are unchanged; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.

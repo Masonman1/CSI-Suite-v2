@@ -1,6 +1,6 @@
 namespace SlopStatic;
 
-internal static class Command
+internal static class SlopStaticCommand
 {
     internal const string Usage =
         """
@@ -40,7 +40,7 @@ internal static class Command
             return 2;
         }
 
-        var hits = Scan.Evaluate(files);
+        var hits = SlopStaticScan.Evaluate(files);
         var report = MarkdownReport.Write(head, hits);
         var path = Path.Combine(root, ".ai", "slop-static.md");
         var directory = Path.GetDirectoryName(path);

@@ -8,7 +8,7 @@ public sealed class ScanTests
     [Fact]
     public void Duplicate_field_names_across_types_are_hits()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface("One.cs", "class One { private bool _idle; }"),
             Surface("Two.cs", "class Two { private bool _idle; }")
@@ -22,7 +22,7 @@ public sealed class ScanTests
     [Fact]
     public void Subscribe_with_three_sources_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Owner.cs",
@@ -52,7 +52,7 @@ public sealed class ScanTests
     [Fact]
     public void Forward_then_flag_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Owner.cs",
@@ -77,7 +77,7 @@ public sealed class ScanTests
     [Fact]
     public void Guard_then_flag_is_not_a_forward_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Owner.cs",
@@ -100,7 +100,7 @@ public sealed class ScanTests
     [Fact]
     public void Event_with_three_listeners_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Switch.cs",
@@ -145,7 +145,7 @@ public sealed class ScanTests
     [Fact]
     public void Live_ToolSwitch_read_outside_handler_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Switch.cs",
@@ -176,7 +176,7 @@ public sealed class ScanTests
     [Fact]
     public void Subscription_order_comment_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface("Owner.cs", "class Owner { /* must be subscribed before layout */ }")
         ]);
@@ -187,7 +187,7 @@ public sealed class ScanTests
     [Fact]
     public void Constructor_with_nine_parameters_is_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Owner.cs",
@@ -200,7 +200,7 @@ public sealed class ScanTests
     [Fact]
     public void Constructor_with_eight_parameters_is_not_a_hit()
     {
-        var hits = Scan.Evaluate(
+        var hits = SlopStaticScan.Evaluate(
         [
             Surface(
                 "Owner.cs",

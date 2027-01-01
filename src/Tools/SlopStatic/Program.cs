@@ -4,6 +4,6 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
-        return Command.Execute(args, Console.Out);
+        return SlopStaticCommand.Execute(args, Console.Out);
     }
 }

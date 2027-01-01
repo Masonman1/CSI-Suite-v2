@@ -1,6 +1,6 @@
 namespace SlopStatic;
 
-internal static class Scan
+internal static class SlopStaticScan
 {
     internal static IReadOnlyList<Hit> Evaluate(IReadOnlyList<SourceFile> files)
     {
