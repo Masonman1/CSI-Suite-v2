@@ -527,7 +527,7 @@ public sealed class SurfaceHostTests
                     view.Move(ViewPoint(view, new Point(origin.X + 80, origin.Y + 70)));
                     view.Release(ViewPoint(view, new Point(origin.X + 80, origin.Y + 70)));
                     ViewerTestHost.Until(() => session.Pages[1].IsEditing);
-                    var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
+                    var callout = Assert.IsType<CalloutMarkup>(Assert.Single(session.Markup.Items));
                     AssertPoint(tip, callout.LeaderTip(0));
                     AssertPoint(origin, callout.Box.TopLeft);
                     Assert.Equal(18, callout.FontSize);
@@ -563,7 +563,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => Assert.IsType<RectCloudPropertyBar>(window.FindName("RectCloudPropertyBar")).Visibility == Visibility.Visible);
                     Assert.False(session.Pages[1].IsEditing);
                     Assert.Equal(2, session.Markup.Items.Count);
-                    var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Markup.Items[1]);
+                    var kept = Assert.IsType<CalloutMarkup>(session.Markup.Items[1]);
                     Assert.Equal("Gone", kept.Text);
                     Assert.Null(session.Pages[1].Selected);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
@@ -626,7 +626,7 @@ public sealed class SurfaceHostTests
                     FindTypewriterEditor(window).Text = "Keep";
                     view.Press(ViewPoint(view, new Point(300, 300)), 1);
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
-                    var kept = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(session.Markup.Items));
+                    var kept = Assert.IsType<CalloutMarkup>(Assert.Single(session.Markup.Items));
                     Assert.Equal("Keep", kept.Text);
                     Assert.Same(kept, session.Pages[1].Selected);
 
@@ -707,7 +707,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal("2", Assert.IsType<TextBox>(window.FindName("PageField")).Text);
                     ViewerTestHost.Until(() => session.Pages.ContainsKey(2) && session.Pages[2].IsRendered);
                     Assert.False(session.Page(1).IsEditing);
-                    var paged = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Page(1).Layer.Items[1]);
+                    var paged = Assert.IsType<CalloutMarkup>(session.Page(1).Layer.Items[1]);
                     Assert.Equal("Page", paged.Text);
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                 }
@@ -1027,7 +1027,7 @@ public sealed class SurfaceHostTests
                     Assert.Empty(session.Pages[1].Layer.Items);
                     view.Press(ViewPoint(view, new Point(120, 110)), 1);
                     view.Release(ViewPoint(view, new Point(120, 110)));
-                    var stamp = Assert.IsType<PdfViewer.Surface.StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    var stamp = Assert.IsType<StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Same(stamp, session.Pages[1].Selected);
                     Assert.NotEmpty(session.Pages[1].Adorners.Children);
                     Assert.Empty(session.Pages[1].Overlay.Children);
@@ -1080,7 +1080,7 @@ public sealed class SurfaceHostTests
                     ViewerTestHost.Until(() => ReferenceEquals(stampButton.Background, activeTool));
                     view.Press(ViewPoint(view, new Point(220, 180)), 1);
                     view.Release(ViewPoint(view, new Point(220, 180)));
-                    var second = Assert.IsType<PdfViewer.Surface.StampMarkup>(session.Pages[1].Layer.Items[1]);
+                    var second = Assert.IsType<StampMarkup>(session.Pages[1].Layer.Items[1]);
                     Assert.Same(second, session.Pages[1].Selected);
                     view.Press(ViewPoint(view, new Point(8, 8)), 1);
                     view.Release(ViewPoint(view, new Point(8, 8)));
@@ -1482,7 +1482,7 @@ public sealed class SurfaceHostTests
                     Assert.Equal(string.Empty, Assert.IsType<TextBlock>(window.FindName("Fault")).Text);
                     view.Press(ViewPoint(view, new Point(120, 110)), 1);
                     view.Release(ViewPoint(view, new Point(120, 110)));
-                    var stamp = Assert.IsType<PdfViewer.Surface.StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
+                    var stamp = Assert.IsType<StampMarkup>(Assert.Single(session.Pages[1].Layer.Items));
                     Assert.Equal(beta.Pdf, stamp.Pdf);
                     Assert.NotEqual(alpha.Pdf, stamp.Pdf);
                 }
@@ -4460,7 +4460,7 @@ public sealed class SurfaceHostTests
                     FindTypewriterEditor(window).Text = "Note";
                     view.Press(ViewPoint(view, new Point(320, 80)), 1);
                     ViewerTestHost.Until(() => !session.Pages[1].IsEditing);
-                    var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(session.Markup.Items[1]);
+                    var callout = Assert.IsType<CalloutMarkup>(session.Markup.Items[1]);
                     Assert.Equal("Note", callout.Text);
                     var startTip = callout.LeaderTip(0);
                     var startBox = callout.Box;

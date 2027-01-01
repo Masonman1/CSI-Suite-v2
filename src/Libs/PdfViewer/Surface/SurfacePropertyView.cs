@@ -57,7 +57,7 @@ internal sealed class SurfacePropertyView
                 return true;
             }
 
-            if (selected is Surface.CalloutMarkup callout)
+            if (selected is CalloutMarkup callout)
             {
                 fill = callout.FillColor;
                 opacity = callout.FillOpacity;
@@ -211,7 +211,7 @@ internal sealed class SurfacePropertyView
                 return true;
             }
 
-            if (selected is Surface.CalloutMarkup callout)
+            if (selected is CalloutMarkup callout)
             {
                 thickness = callout.Thickness;
                 return true;
@@ -286,7 +286,7 @@ internal sealed class SurfacePropertyView
     {
         if (Selected(page) is IMarkup selected)
         {
-            return selected is Surface.CalloutMarkup;
+            return selected is CalloutMarkup;
         }
 
         return active is SurfaceToolDefaults defaults && defaults.ShowsCallout;
@@ -348,7 +348,7 @@ internal sealed class SurfacePropertyView
                 return true;
             }
 
-            if (selected is Surface.CalloutMarkup callout)
+            if (selected is CalloutMarkup callout)
             {
                 bold = callout.Content.Bold;
                 italic = callout.Content.Italic;
@@ -416,7 +416,7 @@ internal sealed class SurfacePropertyView
         callout = default;
         if (Selected(page) is IMarkup selected)
         {
-            if (selected is not Surface.CalloutMarkup markup)
+            if (selected is not CalloutMarkup markup)
             {
                 return false;
             }

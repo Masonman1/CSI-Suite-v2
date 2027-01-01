@@ -1,6 +1,5 @@
 using System.IO;
 using Common.Core;
-using PdfViewer.Surface;
 using Xunit;
 
 namespace PdfViewer.Tests;

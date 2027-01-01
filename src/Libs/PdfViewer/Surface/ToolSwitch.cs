@@ -1,5 +1,4 @@
 using Common.Core;
-using PdfViewer.Surface;
 
 namespace PdfViewer;
 

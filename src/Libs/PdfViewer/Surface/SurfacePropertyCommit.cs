@@ -31,7 +31,7 @@ internal sealed class SurfacePropertyCommit
     {
         if (page?.Selected is IMarkup selected)
         {
-            if (selected is Surface.CalloutMarkup callout)
+            if (selected is CalloutMarkup callout)
             {
                 page.UpdateCallout(callout, callout.Appearance.WithFill(fill, opacity));
                 return Task.CompletedTask;
@@ -121,7 +121,7 @@ internal sealed class SurfacePropertyCommit
     {
         if (page?.Selected is IMarkup selected)
         {
-            if (selected is Surface.CalloutMarkup callout)
+            if (selected is CalloutMarkup callout)
             {
                 page.UpdateCallout(callout, callout.Appearance.WithThickness(thickness));
                 return Task.CompletedTask;
@@ -189,7 +189,7 @@ internal sealed class SurfacePropertyCommit
 
     public Task CalloutAsync(PageSurface? page, SurfaceToolDefaults? active, SurfaceCallout appearance)
     {
-        if (page?.Selected is Surface.CalloutMarkup markup)
+        if (page?.Selected is CalloutMarkup markup)
         {
             page.UpdateCallout(markup, appearance);
             return Task.CompletedTask;

@@ -2,6 +2,7 @@
 using Common.Core;
 using Common.UI;
 using PdfViewer;
+using PdfViewer.Surface;
 
 namespace Playground.App;
 

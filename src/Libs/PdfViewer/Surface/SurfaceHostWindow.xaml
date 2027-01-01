@@ -1,4 +1,4 @@
-<Window x:Class="PdfViewer.SurfaceHostWindow"
+<Window x:Class="PdfViewer.Surface.SurfaceHostWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:PdfViewer"
@@ -760,7 +760,7 @@
                                                   VerticalAlignment="Center"
                                                   Margin="{StaticResource App.BookmarkShowPageMargin}"
                                                   FontSize="{StaticResource App.ChromeFontSize}"
-                                                  IsChecked="{Binding ShowBookmarkPages, RelativeSource={RelativeSource AncestorType={x:Type local:SurfaceHostWindow}}, Mode=TwoWay}" />
+                                                  IsChecked="{Binding ShowBookmarkPages, RelativeSource={RelativeSource AncestorType={x:Type surface:SurfaceHostWindow}}, Mode=TwoWay}" />
                                         <StackPanel Orientation="Horizontal">
                                         <Button x:Name="BookmarkNewButton"
                                                 Style="{StaticResource IconButton}"

@@ -1,6 +1,6 @@
 using Common.Core;
 
-namespace PdfViewer.Surface;
+namespace PdfViewer;
 
 public sealed class SplitterPositions
 {

@@ -10,9 +10,8 @@ using System.Windows.Threading;
 using Common.Core;
 using Common.UI;
 using Microsoft.Win32;
-using PdfViewer.Surface;
 
-namespace PdfViewer;
+namespace PdfViewer.Surface;
 
 public partial class SurfaceHostWindow : Window
 {

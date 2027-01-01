@@ -116,7 +116,7 @@ public sealed class MarkupToolClickTests
                 surface.PointerUp(onExisting);
                 Assert.Equal(2, surface.Layer.Items.Count);
                 Assert.Equal(bounds, existing.Bounds);
-                Assert.IsType<PdfViewer.Surface.StampMarkup>(surface.Layer.Items[1]);
+                Assert.IsType<StampMarkup>(surface.Layer.Items[1]);
             });
         }
         finally

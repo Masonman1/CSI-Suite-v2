@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace PdfViewer.Surface;
+namespace PdfViewer;
 
 internal sealed class StampMarkup : IMarkup
 {

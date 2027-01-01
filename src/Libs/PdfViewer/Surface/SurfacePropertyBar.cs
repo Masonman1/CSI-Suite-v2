@@ -3,9 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Common.Core;
 using Common.UI;
-using PdfViewer.Surface;
 
-namespace PdfViewer;
+namespace PdfViewer.Surface;
 
 internal sealed class SurfacePropertyBar
 {

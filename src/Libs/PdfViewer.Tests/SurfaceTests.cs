@@ -2337,7 +2337,7 @@ public sealed class SurfaceTests
                 surface.PointerDown(boxOrigin);
                 surface.PointerMove(new Point(boxOrigin.X + 90, boxOrigin.Y + 70));
                 surface.PointerUp(new Point(boxOrigin.X + 90, boxOrigin.Y + 70));
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(Assert.Single(layer.Items));
+                var callout = Assert.IsType<CalloutMarkup>(Assert.Single(layer.Items));
                 Assert.Equal(1, callout.LeaderCount);
                 Assert.Equal(tip, callout.LeaderTip(0));
                 Assert.Equal(boxOrigin, callout.Box.TopLeft);
@@ -2428,7 +2428,7 @@ public sealed class SurfaceTests
                 defaults.SetCalloutAsync(defaults.Callout.WithFill(Colors.Yellow, 30)).GetAwaiter().GetResult();
                 surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
                 PlaceCallout(surface, new Point(300, 220), new Point(360, 90));
-                var styled = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                var styled = Assert.IsType<CalloutMarkup>(layer.Items[1]);
                 Assert.Equal(18, styled.FontSize);
                 Assert.Equal(Colors.Yellow, styled.FillColor);
                 Assert.Equal(30, styled.FillOpacity);
@@ -2574,7 +2574,7 @@ public sealed class SurfaceTests
                 var cloud = Assert.IsType<CloudMarkup>(first.Layer.Items[3]);
                 var line = Assert.IsType<LineMarkup>(second.Layer.Items[0]);
                 var arrow = Assert.IsType<ArrowMarkup>(second.Layer.Items[1]);
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(second.Layer.Items[2]);
+                var callout = Assert.IsType<CalloutMarkup>(second.Layer.Items[2]);
                 var bookmark = session.Bookmarks[0];
                 ViewerTestHost.Await(session.SaveAsync());
 
@@ -2591,7 +2591,7 @@ public sealed class SurfaceTests
                 var loadedCloud = Assert.IsType<CloudMarkup>(loaded.Page(1).Layer.Items[3]);
                 var loadedLine = Assert.IsType<LineMarkup>(loaded.Page(2).Layer.Items[0]);
                 var loadedArrow = Assert.IsType<ArrowMarkup>(loaded.Page(2).Layer.Items[1]);
-                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(2).Layer.Items[2]);
+                var loadedCallout = Assert.IsType<CalloutMarkup>(loaded.Page(2).Layer.Items[2]);
                 Assert.Equal(4, loaded.Page(1).Layer.Items.Count);
                 Assert.Equal(3, loaded.Page(2).Layer.Items.Count);
                 Assert.Equal(rectangle.Bounds, loadedRectangle.Bounds);
@@ -2678,7 +2678,7 @@ public sealed class SurfaceTests
                 Assert.Equal(text, box.Text);
 
                 var tip = new Point(36, 36);
-                var callout = PdfViewer.Surface.CalloutMarkup.Create(origin, tip, style, SurfaceCallout.Fallback);
+                var callout = CalloutMarkup.Create(origin, tip, style, SurfaceCallout.Fallback);
                 callout.Commit(text);
                 surface.Layer.Add(callout);
                 surface.Layer.Rebuild();
@@ -2810,7 +2810,7 @@ public sealed class SurfaceTests
 
                 surface.Attach(new CalloutTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Callout)));
                 PlaceCallout(surface, new Point(220, 320), new Point(280, 300));
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[5]);
+                var callout = Assert.IsType<CalloutMarkup>(layer.Items[5]);
                 surface.CommitEdit("Callout");
                 surface.Stop();
                 var calloutHandle = new Point(callout.Box.Right - 2, callout.Box.Bottom - 2);
@@ -2836,7 +2836,7 @@ public sealed class SurfaceTests
                     var stampClick = new Point(360, 80);
                     surface.PointerDown(stampClick);
                     surface.PointerUp(stampClick);
-                    var stamp = Assert.IsType<Surface.StampMarkup>(layer.Items[6]);
+                    var stamp = Assert.IsType<StampMarkup>(layer.Items[6]);
                     surface.Stop();
                     var stampHandle = stamp.Bounds.TopLeft;
                     var stampTarget = new Point(stamp.Bounds.Left + 10, stamp.Bounds.Top + 6);
@@ -2929,7 +2929,7 @@ public sealed class SurfaceTests
 
                 surface.Attach(new CalloutTool(layer, surface.Overlay, LoadDefaults(storePath, SurfaceToolKind.Callout)));
                 PlaceCallout(surface, new Point(220, 320), new Point(280, 300));
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                var callout = Assert.IsType<CalloutMarkup>(layer.Items[1]);
                 surface.CommitEdit("Callout");
                 surface.Stop();
                 var tip = callout.LeaderTip(0);
@@ -3005,8 +3005,8 @@ public sealed class SurfaceTests
                 surface.CommitEdit("One");
                 PlaceCallout(surface, new Point(40, 420), new Point(180, 260));
                 surface.CommitEdit("Two");
-                var first = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[0]);
-                var second = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[1]);
+                var first = Assert.IsType<CalloutMarkup>(layer.Items[0]);
+                var second = Assert.IsType<CalloutMarkup>(layer.Items[1]);
                 Assert.Equal(Colors.Transparent, first.FillColor);
                 Assert.Equal(0, first.FillOpacity);
                 Assert.False(HasFill(layer.Marks, Colors.Blue, 40));
@@ -3042,7 +3042,7 @@ public sealed class SurfaceTests
                 surface.Attach(new CalloutTool(layer, surface.Overlay, defaults));
                 PlaceCallout(surface, new Point(360, 200), new Point(480, 40));
                 surface.CommitEdit("Three");
-                var third = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[2]);
+                var third = Assert.IsType<CalloutMarkup>(layer.Items[2]);
                 Assert.Equal(Colors.Green, third.FillColor);
                 Assert.Equal(25, third.FillOpacity);
                 Assert.Equal(Colors.Blue, first.FillColor);
@@ -3054,9 +3054,9 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
-                var loadedFirst = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[0]);
-                var loadedSecond = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[1]);
-                var loadedThird = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[2]);
+                var loadedFirst = Assert.IsType<CalloutMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedSecond = Assert.IsType<CalloutMarkup>(loaded.Page(1).Layer.Items[1]);
+                var loadedThird = Assert.IsType<CalloutMarkup>(loaded.Page(1).Layer.Items[2]);
                 Assert.Equal(Colors.Blue, loadedFirst.FillColor);
                 Assert.Equal(40, loadedFirst.FillOpacity);
                 Assert.Equal(border, loadedFirst.BorderColor);
@@ -3110,7 +3110,7 @@ public sealed class SurfaceTests
                 surface.PointerDown(click);
                 surface.PointerUp(click);
                 Assert.Empty(surface.Overlay.Children);
-                var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
+                var stamp = Assert.IsType<StampMarkup>(Assert.Single(layer.Items));
                 Assert.Same(stamp, surface.Selected);
                 Assert.NotEmpty(surface.Adorners.Children);
                 Assert.True(stamp.Bounds.Width < 70, $"width {stamp.Bounds.Width}");
@@ -3127,7 +3127,7 @@ public sealed class SurfaceTests
                 surface.PointerDown(secondClick);
                 surface.PointerUp(secondClick);
                 Assert.Equal(2, layer.Items.Count);
-                var second = Assert.IsType<Surface.StampMarkup>(layer.Items[1]);
+                var second = Assert.IsType<StampMarkup>(layer.Items[1]);
                 Assert.Same(second, surface.Selected);
                 Assert.Same(second, layer.HitTest(secondClick));
                 Assert.Same(stamp, layer.HitTest(click));
@@ -3149,8 +3149,8 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
-                var loadedFirst = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[0]);
-                var loadedSecond = Assert.IsType<Surface.StampMarkup>(loaded.Page(1).Layer.Items[1]);
+                var loadedFirst = Assert.IsType<StampMarkup>(loaded.Page(1).Layer.Items[0]);
+                var loadedSecond = Assert.IsType<StampMarkup>(loaded.Page(1).Layer.Items[1]);
                 Assert.Equal(stamp.Bounds, loadedFirst.Bounds);
                 Assert.Equal(second.Bounds, loadedSecond.Bounds);
                 Assert.True(loadedFirst.HitTest(click + delta));
@@ -3199,7 +3199,7 @@ public sealed class SurfaceTests
                 Assert.Empty(layer.Items);
                 surface.PointerDown(hover);
                 surface.PointerUp(hover);
-                var stamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(layer.Items));
+                var stamp = Assert.IsType<StampMarkup>(Assert.Single(layer.Items));
                 Assert.Same(stamp, surface.Selected);
                 Assert.Equal(0, stamp.Angle);
                 surface.Stop();
@@ -3257,7 +3257,7 @@ public sealed class SurfaceTests
                 ViewerTestHost.Await(session.SaveAsync());
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
-                var loadedStamp = Assert.IsType<Surface.StampMarkup>(Assert.Single(loaded.Page(1).Layer.Items));
+                var loadedStamp = Assert.IsType<StampMarkup>(Assert.Single(loaded.Page(1).Layer.Items));
                 Assert.Equal(stamp.Bounds, loadedStamp.Bounds);
                 Assert.Equal(stamp.Angle, loadedStamp.Angle, 3);
                 Assert.True(loadedStamp.HitTest(SurfaceRotation.Center(loadedStamp.Bounds)));
@@ -5132,7 +5132,7 @@ public sealed class SurfaceTests
                 surface.Attach(new CalloutTool(layer, surface.Overlay, calloutDefaults));
                 PlaceCallout(surface, new Point(40, 280), new Point(160, 250));
                 surface.CommitEdit("Note");
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[5]);
+                var callout = Assert.IsType<CalloutMarkup>(layer.Items[5]);
                 Assert.Equal(7, callout.Thickness);
                 Assert.True(callout.Content.Bold);
                 Assert.True(callout.Content.Italic);
@@ -5157,7 +5157,7 @@ public sealed class SurfaceTests
                 var loadedArrow = Assert.IsType<ArrowMarkup>(loaded.Page(1).Layer.Items[2]);
                 var loadedText = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[3]);
                 var loadedTypewriter = Assert.IsType<TypewriterMarkup>(loaded.Page(1).Layer.Items[4]);
-                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[5]);
+                var loadedCallout = Assert.IsType<CalloutMarkup>(loaded.Page(1).Layer.Items[5]);
                 var loadedHighlight = Assert.IsType<HighlightMarkup>(loaded.Page(1).Layer.Items[6]);
                 Assert.Equal(Colors.Yellow, loadedRectangle.Fill);
                 Assert.Equal(40, loadedRectangle.FillOpacity);
@@ -5295,7 +5295,7 @@ public sealed class SurfaceTests
 
                 surface.Attach(new CalloutTool(layer, surface.Overlay, calloutDefaults));
                 PlaceCallout(surface, new Point(40, 400), new Point(200, 280));
-                var callout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(layer.Items[3]);
+                var callout = Assert.IsType<CalloutMarkup>(layer.Items[3]);
                 Assert.Same(callout, surface.Selected);
                 var calloutText = callout.Color;
                 ViewerTestHost.Await(commit.CalloutAsync(surface, calloutDefaults, callout.Appearance.WithBorder(Colors.Orange)));
@@ -5312,7 +5312,7 @@ public sealed class SurfaceTests
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
                 var loadedBox = Assert.IsType<TextBoxMarkup>(loaded.Page(1).Layer.Items[2]);
-                var loadedCallout = Assert.IsType<PdfViewer.Surface.CalloutMarkup>(loaded.Page(1).Layer.Items[3]);
+                var loadedCallout = Assert.IsType<CalloutMarkup>(loaded.Page(1).Layer.Items[3]);
                 Assert.Equal(Colors.Green, loadedBox.Color);
                 Assert.Equal(Colors.Blue, loadedBox.Border);
                 Assert.Equal(Colors.Aqua, loadedBox.Fill);

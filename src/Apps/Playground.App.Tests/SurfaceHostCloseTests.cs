@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Common.Core;
 using PdfViewer;
+using PdfViewer.Surface;
 using PdfViewer.Tests;
 using Xunit;
 

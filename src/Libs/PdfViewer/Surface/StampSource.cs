@@ -29,9 +29,9 @@ internal sealed class StampSource
         return From(library.Add(name, file));
     }
 
-    internal Surface.StampMarkup Place(Point center)
+    internal StampMarkup Place(Point center)
     {
         var origin = new Point(center.X - (_size.Width / 2), center.Y - (_size.Height / 2));
-        return new Surface.StampMarkup(_pdf, _image, new Rect(origin, _size));
+        return new StampMarkup(_pdf, _image, new Rect(origin, _size));
     }
 }

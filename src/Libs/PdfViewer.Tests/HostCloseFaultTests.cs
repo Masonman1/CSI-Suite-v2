@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Controls;
 using Common.Core;
 using PdfViewer;
+using PdfViewer.Surface;
 using Xunit;
 
 namespace PdfViewer.Tests;

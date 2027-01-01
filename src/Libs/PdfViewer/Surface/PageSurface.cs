@@ -14,12 +14,12 @@ internal sealed class PageSurface
     private readonly HandleDrag _handleDrag;
     private ISurfaceTool? _tool;
     private ITextEdit? _editing;
-    private Surface.CalloutMarkup? _tipCallout;
+    private CalloutMarkup? _tipCallout;
     private int _tipIndex = -1;
-    private Surface.CalloutMarkup? _menuCallout;
+    private CalloutMarkup? _menuCallout;
     private int _menuLeader = -1;
     private TextBoxMarkup? _menuText;
-    private Surface.CalloutMarkup? _leaderCallout;
+    private CalloutMarkup? _leaderCallout;
     private bool _addingLeader;
     private double _zoom = 1;
     private double _panX;
@@ -78,7 +78,7 @@ internal sealed class PageSurface
 
     internal bool IsTypewriterEdit => _editing is TypewriterMarkup;
 
-    internal bool IsBoxedEdit => _editing is TextBoxMarkup or Surface.CalloutMarkup;
+    internal bool IsBoxedEdit => _editing is TextBoxMarkup or CalloutMarkup;
 
     public Transform Transform
     {
@@ -449,7 +449,7 @@ internal sealed class PageSurface
             return false;
         }
 
-        if (Selected is Surface.CalloutMarkup markup)
+        if (Selected is CalloutMarkup markup)
         {
             fontSize = markup.FontSize;
             callout = markup.Appearance;
@@ -461,7 +461,7 @@ internal sealed class PageSurface
         return true;
     }
 
-    public void UpdateCallout(Surface.CalloutMarkup markup, SurfaceCallout appearance)
+    public void UpdateCallout(CalloutMarkup markup, SurfaceCallout appearance)
     {
         ArgumentNullException.ThrowIfNull(markup);
         markup.ApplyAppearance(appearance);
@@ -476,7 +476,7 @@ internal sealed class PageSurface
         _menuLeader = -1;
         _menuText = null;
         _addingLeader = false;
-        if (_layer.HitTest(point) is not Surface.CalloutMarkup callout)
+        if (_layer.HitTest(point) is not CalloutMarkup callout)
         {
             return false;
         }
@@ -532,7 +532,7 @@ internal sealed class PageSurface
 
     public void BeginAddLeader()
     {
-        if ((_menuCallout ?? Selected) is not Surface.CalloutMarkup callout)
+        if ((_menuCallout ?? Selected) is not CalloutMarkup callout)
         {
             return;
         }
@@ -640,7 +640,7 @@ internal sealed class PageSurface
             return;
         }
 
-        if (_addingLeader && _leaderCallout is Surface.CalloutMarkup callout)
+        if (_addingLeader && _leaderCallout is CalloutMarkup callout)
         {
             callout.AddLeader(point);
             _addingLeader = false;
@@ -658,7 +658,7 @@ internal sealed class PageSurface
             {
                 _selection.Select(hit, Adorners);
                 NotifySelection();
-                if (hit is Surface.CalloutMarkup target && target.TryTipHandle(point, out var index))
+                if (hit is CalloutMarkup target && target.TryTipHandle(point, out var index))
                 {
                     _tipCallout = target;
                     _tipIndex = index;
@@ -871,7 +871,7 @@ internal sealed class PageSurface
         }
     }
 
-    private static bool LeaderAt(Surface.CalloutMarkup callout, Point point, out int index)
+    private static bool LeaderAt(CalloutMarkup callout, Point point, out int index)
     {
         if (callout.TryTipHandle(point, out index))
         {
@@ -945,7 +945,7 @@ internal sealed class PageSurface
             return true;
         }
 
-        if (editing is Surface.CalloutMarkup callout && string.IsNullOrWhiteSpace(callout.Text))
+        if (editing is CalloutMarkup callout && string.IsNullOrWhiteSpace(callout.Text))
         {
             markup = callout;
             return true;

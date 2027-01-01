@@ -2,6 +2,7 @@ using System.Windows;
 using Common.Core;
 using Common.UI;
 using PdfViewer;
+using PdfViewer.Surface;
 
 namespace PdfViewer.App;
 

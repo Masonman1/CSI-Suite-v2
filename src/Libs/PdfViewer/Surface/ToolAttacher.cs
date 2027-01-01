@@ -1,6 +1,5 @@
 using System.Windows.Threading;
 using Common.UI;
-using PdfViewer.Surface;
 
 namespace PdfViewer;
 

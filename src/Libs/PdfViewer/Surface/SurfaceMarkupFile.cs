@@ -113,7 +113,7 @@ internal static class SurfaceMarkupFile
                 typewriterRecord.Width = 0;
                 typewriterRecord.Height = 0;
                 return typewriterRecord;
-            case Surface.CalloutMarkup callout:
+            case CalloutMarkup callout:
                 var calloutRecord = TextRecord(CalloutKind, page, callout.Box, callout.Text, Style(callout.Content));
                 calloutRecord.Tips = Tips(callout);
                 calloutRecord.Thickness = callout.Thickness;
@@ -121,7 +121,7 @@ internal static class SurfaceMarkupFile
                 PaintFill(calloutRecord, callout.FillColor);
                 calloutRecord.FillOpacity = callout.FillOpacity;
                 return calloutRecord;
-            case Surface.StampMarkup stamp:
+            case StampMarkup stamp:
                 return new ItemRecord
                 {
                     Kind = StampKind,
@@ -173,13 +173,13 @@ internal static class SurfaceMarkupFile
             CloudKind => CloudMarkup.Restore(Vertices(record), CloudStroke(record)),
             TextBoxKind => TextBoxMarkup.Restore(Bounds(record), TextBoxStyle(record), record.Text ?? string.Empty),
             TypewriterKind => TypewriterMarkup.Restore(Point(record.X, record.Y), Text(record), record.Text ?? string.Empty),
-            CalloutKind => Surface.CalloutMarkup.Restore(
+            CalloutKind => CalloutMarkup.Restore(
                 Bounds(record),
                 Tips(record),
                 Text(record),
                 new SurfaceCallout(Border(record), Text(record).Color, Fill(record), FillOpacity(record), CalloutThickness(record)),
                 record.Text ?? string.Empty),
-            StampKind => Surface.StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
+            StampKind => StampMarkup.Restore(Bounds(record), RequiredPdf(record), Rotation(record)),
             HighlightKind => HighlightMarkup.Restore(ReadBands(record), Ink(record), HighlightOpacity(record)),
             StrikeThroughKind => StrikeThroughMarkup.Restore(ReadBands(record), Stroke(record)),
             _ => throw new InvalidDataException("The saved markup is invalid.")
@@ -288,7 +288,7 @@ internal static class SurfaceMarkupFile
             content.Color);
     }
 
-    private static List<PointRecord> Tips(Surface.CalloutMarkup callout)
+    private static List<PointRecord> Tips(CalloutMarkup callout)
     {
         var tips = new List<PointRecord>(callout.LeaderCount);
         for (var index = 0; index < callout.LeaderCount; index++)

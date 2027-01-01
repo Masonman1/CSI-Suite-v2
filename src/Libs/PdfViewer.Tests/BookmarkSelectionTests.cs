@@ -7,6 +7,7 @@ using Common.Core;
 using PdfLibrary.Builder;
 using PdfLibrary.Builder.Page;
 using PdfViewer;
+using PdfViewer.Surface;
 using Xunit;
 
 namespace PdfViewer.Tests;

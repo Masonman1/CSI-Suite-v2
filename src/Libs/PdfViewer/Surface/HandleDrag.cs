@@ -31,7 +31,7 @@ internal sealed class HandleDrag
             return true;
         }
 
-        if (item is Surface.CalloutMarkup callout && SurfaceHandle.TryCorner(callout.Box, point, out _corner))
+        if (item is CalloutMarkup callout && SurfaceHandle.TryCorner(callout.Box, point, out _corner))
         {
             _item = callout;
             return true;
@@ -55,14 +55,14 @@ internal sealed class HandleDrag
             return true;
         }
 
-        if (item is Surface.StampMarkup stamp && stamp.TryRotateHandle(point))
+        if (item is StampMarkup stamp && stamp.TryRotateHandle(point))
         {
             _item = stamp;
             _rotate = true;
             return true;
         }
 
-        if (item is Surface.StampMarkup rotating && rotating.TryCorner(point, out _corner))
+        if (item is StampMarkup rotating && rotating.TryCorner(point, out _corner))
         {
             _item = rotating;
             _rotate = false;
@@ -109,7 +109,7 @@ internal sealed class HandleDrag
             return;
         }
 
-        if (_item is Surface.CalloutMarkup callout)
+        if (_item is CalloutMarkup callout)
         {
             callout.SetBox(SurfaceHandle.Drag(callout.Box, _corner, point));
             return;
@@ -133,7 +133,7 @@ internal sealed class HandleDrag
             return;
         }
 
-        if (_item is Surface.StampMarkup stamp)
+        if (_item is StampMarkup stamp)
         {
             if (_rotate)
             {
