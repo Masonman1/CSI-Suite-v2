@@ -434,7 +434,9 @@ public sealed class BookmarkPageDisplayTests
         menu.PlacementTarget = item;
         menu.IsOpen = true;
         window.UpdateLayout();
-        var menuItem = Assert.Single(menu.Items.OfType<MenuItem>());
+        var items = menu.Items.OfType<MenuItem>().ToArray();
+        Assert.Equal("Set to Current Page", items[0].Header);
+        var menuItem = items[0];
         menuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.IsOpen = false;
         window.UpdateLayout();

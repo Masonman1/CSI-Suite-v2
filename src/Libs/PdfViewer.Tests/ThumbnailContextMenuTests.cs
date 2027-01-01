@@ -21,7 +21,8 @@ public sealed class ThumbnailContextMenuTests
             try
             {
                 var invoked = false;
-                var menu = NavigationContextMenu.Create(PagesPanel.GoToPageHeader, () => false, () => invoked = true);
+                var menu = NavigationContextMenu.Create(
+                    new NavigationMenuCommand(PagesPanel.GoToPageHeader, () => false, () => invoked = true));
                 window.ContextMenu = menu;
                 menu.IsOpen = true;
                 var item = Assert.Single(menu.Items.OfType<MenuItem>());
@@ -46,7 +47,8 @@ public sealed class ThumbnailContextMenuTests
             try
             {
                 var invoked = 0;
-                var menu = NavigationContextMenu.Create(PagesPanel.GoToPageHeader, () => true, () => invoked++);
+                var menu = NavigationContextMenu.Create(
+                    new NavigationMenuCommand(PagesPanel.GoToPageHeader, () => true, () => invoked++));
                 window.ContextMenu = menu;
                 menu.IsOpen = true;
                 var item = Assert.Single(menu.Items.OfType<MenuItem>());

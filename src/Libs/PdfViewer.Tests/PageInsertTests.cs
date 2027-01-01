@@ -55,8 +55,8 @@ public sealed class PageInsertTests
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
                 Assert.Equal(5, loaded.PageCount);
-                Assert.Equal(4, loaded.Bookmarks[0].Page);
-                Assert.Equal(2, loaded.Bookmarks[1].Page);
+                Assert.Equal(2, loaded.Bookmarks[0].Page);
+                Assert.Equal(4, loaded.Bookmarks[1].Page);
             });
         }
         finally

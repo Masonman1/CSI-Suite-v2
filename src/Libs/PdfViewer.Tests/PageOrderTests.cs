@@ -104,7 +104,12 @@ public sealed class PageOrderTests
 
                 using var loaded = new DocumentSession();
                 ViewerTestHost.Open(loaded, path);
-                Assert.Equal(2, loaded.Bookmarks[0].Page);
+                Assert.Equal(3, loaded.Bookmarks[0].Page);
+                Assert.Equal(1, loaded.IdentityAt(0));
+                Assert.Equal(2, loaded.IdentityAt(1));
+                Assert.Equal(3, loaded.IdentityAt(2));
+                Assert.Equal("Two", Assert.Single(ViewerTestHost.Await(loaded.FragmentsAsync(3))).Text);
+                Assert.Equal("Three", Assert.Single(ViewerTestHost.Await(loaded.FragmentsAsync(1))).Text);
             });
         }
         finally

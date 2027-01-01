@@ -1,8 +1,6 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using Common.UI;
 
 namespace PdfViewer.Surface;
@@ -17,12 +15,6 @@ internal enum ExtractPagesChoice
 internal sealed class ExtractPagesDialog : Window
 {
     private const int FirstPage = 1;
-    private const int ExtendedStyleIndex = -20;
-    private const int DialogModalFrame = 0x00000001;
-    private const uint NoSize = 0x0001;
-    private const uint NoMove = 0x0002;
-    private const uint NoZOrder = 0x0004;
-    private const uint FrameChanged = 0x0020;
 
     private readonly int _pageCount;
     private readonly int _currentPage;
@@ -50,6 +42,7 @@ internal sealed class ExtractPagesDialog : Window
         _currentPage = currentPage;
         _selectedPages = CopyPages(selectedPages);
         ThemeManager.Apply(Resources);
+        DialogFrame.Attach(this);
         Title = "Extract pages";
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -62,8 +55,8 @@ internal sealed class ExtractPagesDialog : Window
         _current = new RadioButton { Content = "Current page", GroupName = "ExtractPagesChoice" };
         _selected = new RadioButton { Content = "Selected thumbnails", GroupName = "ExtractPagesChoice" };
         _range = new RadioButton { Content = "Page range", GroupName = "ExtractPagesChoice" };
-        _rangeText = Field();
-        _name = Field();
+        _rangeText = DialogFrame.Field();
+        _name = DialogFrame.Field();
         _ok = new Button { Content = "OK", IsDefault = true };
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         cancel.SetResourceReference(MarginProperty, "App.CloseButtonMargin");
@@ -101,12 +94,6 @@ internal sealed class ExtractPagesDialog : Window
 
         ApplyChoice(choice);
         RefreshOk();
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        HideIcon();
     }
 
     internal RadioButton CurrentChoice => _current;
@@ -278,9 +265,14 @@ internal sealed class ExtractPagesDialog : Window
         return pages.Length > 0;
     }
 
-    private static bool TryPage(string text, int pageCount, out int page)
+    internal static bool TryNumber(string text, out int page)
     {
-        return int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out page)
+        return int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out page);
+    }
+
+    internal static bool TryPage(string text, int pageCount, out int page)
+    {
+        return TryNumber(text, out page)
             && page >= FirstPage
             && page <= pageCount;
     }
@@ -294,13 +286,6 @@ internal sealed class ExtractPagesDialog : Window
         }
 
         return pages;
-    }
-
-    private TextBox Field()
-    {
-        var box = new TextBox();
-        box.SetResourceReference(WidthProperty, "App.FieldWidth");
-        return box;
     }
 
     private static TextBlock Label(string text)
@@ -328,23 +313,6 @@ internal sealed class ExtractPagesDialog : Window
         _rangeText.IsEnabled = range;
         _rangeText.Visibility = range ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private void HideIcon()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var style = GetWindowLong(hwnd, ExtendedStyleIndex);
-        SetWindowLong(hwnd, ExtendedStyleIndex, style | DialogModalFrame);
-        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoZOrder | FrameChanged);
-    }
-
-    [DllImport("user32.dll")]
-    private static extern int GetWindowLong(IntPtr hwnd, int index);
-
-    [DllImport("user32.dll")]
-    private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {

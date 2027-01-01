@@ -19,6 +19,7 @@ public partial class SurfaceHostWindow : Window
     private const int FirstPage = 1;
     private const string StampFilter = "Stamp files (*.png;*.pdf)|*.png;*.pdf";
     private const string SetToCurrentPageHeader = "Set to Current Page";
+    private const string MovePageHeader = "Move page…";
 
     private readonly UIPersistence _persistence;
     private readonly WindowPlacement _placement;
@@ -503,6 +504,49 @@ public partial class SurfaceHostWindow : Window
         }
 
         SetBookmarkDestination(path);
+    }
+
+    private bool CanMoveBookmarkPage(TreeViewItem item)
+    {
+        return _session is DocumentSession session
+            && PageMovePlacement.HasSourcePage(item.Tag is int page ? page : null, session.PageCount);
+    }
+
+    internal void MovePageFromItem(TreeViewItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        int? sourcePage = item.Tag is int page ? page : null;
+        var dialog = new MovePageDialog { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        if (!PageMovePlacement.TryResolve(
+            sourcePage,
+            dialog.Placement,
+            dialog.PageText.Text,
+            session.PageCount,
+            out var sourceIndex,
+            out var insertionIndex,
+            out var error))
+        {
+            Report(error);
+            return;
+        }
+
+        if (!session.MovePage(sourceIndex, insertionIndex))
+        {
+            Report(PageMovePlacement.NoOpMessage);
+            return;
+        }
+
+        OnPagesMoved(this, EventArgs.Empty);
     }
 
     private void ApplyTypedPage()
@@ -1136,9 +1180,14 @@ public partial class SurfaceHostWindow : Window
             IsExpanded = true
         };
         item.ContextMenu = NavigationContextMenu.Create(
-            SetToCurrentPageHeader,
-            CanSetBookmarkDestination,
-            () => SetBookmarkDestinationFromItem(item));
+            new NavigationMenuCommand(
+                SetToCurrentPageHeader,
+                CanSetBookmarkDestination,
+                () => SetBookmarkDestinationFromItem(item)),
+            new NavigationMenuCommand(
+                MovePageHeader,
+                () => CanMoveBookmarkPage(item),
+                () => MovePageFromItem(item)));
         foreach (var child in bookmark.Children)
         {
             item.Items.Add(CreateBookmark(child, outOfOrder));
@@ -1313,6 +1362,7 @@ public partial class SurfaceHostWindow : Window
         _layout.SessionChanged -= OnPaneSessionChanged;
         _layout.TabClosed -= OnTabClosed;
         _layout.SplitChanged -= OnLayoutSplitChanged;
+        WatchFileOrder(_session, null);
         foreach (var pane in _panes.ToArray())
         {
             UnwatchPane(pane);
@@ -1399,7 +1449,48 @@ public partial class SurfaceHostWindow : Window
 
     private void BindSession()
     {
+        var previous = _session;
         _session = _layout.FocusSession;
+        WatchFileOrder(previous, _session);
+    }
+
+    private void WatchFileOrder(DocumentSession? previous, DocumentSession? next)
+    {
+        if (ReferenceEquals(previous, next))
+        {
+            return;
+        }
+
+        if (previous is not null)
+        {
+            previous.FileOrderRebound -= OnFileOrderRebound;
+        }
+
+        if (next is not null)
+        {
+            next.FileOrderRebound += OnFileOrderRebound;
+        }
+    }
+
+    private void OnFileOrderRebound(IReadOnlyDictionary<int, int> rebound)
+    {
+        if (_session is not DocumentSession session)
+        {
+            return;
+        }
+
+        foreach (var pane in _panes)
+        {
+            if (pane.Session is DocumentSession open
+                && ReferenceEquals(open, session)
+                && rebound.TryGetValue(pane.Number, out var page))
+            {
+                pane.Show(session, page, record: false);
+            }
+        }
+
+        FillNavigation();
+        SyncFocusedChrome();
     }
 
     private void MoveSelectedBookmark(int delta)

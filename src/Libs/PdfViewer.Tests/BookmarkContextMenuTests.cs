@@ -129,9 +129,10 @@ public sealed class BookmarkContextMenuTests
                 Assert.Empty(window.CurrentBookmarkTree.Items);
                 var orphan = new TreeViewItem { Header = "Orphan" };
                 orphan.ContextMenu = NavigationContextMenu.Create(
-                    "Set to Current Page",
-                    () => false,
-                    () => throw new InvalidOperationException("The disabled item must not run."));
+                    new NavigationMenuCommand(
+                        "Set to Current Page",
+                        () => false,
+                        () => throw new InvalidOperationException("The disabled item must not run.")));
                 window.CurrentBookmarkTree.Items.Add(orphan);
                 window.UpdateLayout();
                 var menu = Assert.IsType<ContextMenu>(orphan.ContextMenu);
@@ -301,8 +302,11 @@ public sealed class BookmarkContextMenuTests
         menu.PlacementTarget = item;
         menu.IsOpen = true;
         window.UpdateLayout();
-        var menuItem = Assert.Single(menu.Items.OfType<MenuItem>());
+        var items = menu.Items.OfType<MenuItem>().ToArray();
+        Assert.Equal(2, items.Length);
+        var menuItem = items[0];
         Assert.Equal("Set to Current Page", menuItem.Header);
+        Assert.Equal("Move page…", items[1].Header);
         Assert.True(menuItem.IsEnabled);
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), entry => Equals(entry.Header, "Go to bookmark"));
         menuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

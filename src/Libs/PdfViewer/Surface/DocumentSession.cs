@@ -82,9 +82,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             identities[index] = _order.IdentityAt(visualPages[index] - 1);
         }
 
-        var copied = PdfPageImport.Copy(RequirePdf(), identities);
         var bookmarks = BookmarkDestinations.Subset(Bookmarks, visualPages);
-        return WriteOutlineAndMarkup(copied, bookmarks, ExtractMarkups(identities));
+        return ComposePages(RequirePdf(), identities, bookmarks, ExtractMarkups(identities));
     }
 
     public string Title
@@ -115,6 +114,8 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     internal event Action<int>? MarkupChanged;
+
+    internal event Action<IReadOnlyDictionary<int, int>>? FileOrderRebound;
 
     public int IdentityAt(int index)
     {
@@ -387,15 +388,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     private async Task LoadCoreAsync(byte[] pdf, string? path)
     {
-        _thumbnails.Cancel();
-        CancelRenders();
-        _pages.Clear();
-        _pending.Clear();
-        _sizes.Clear();
-        _holds.Clear();
-        _used.Clear();
-        _rendering.Clear();
-        _markup.Clear();
+        ClearLivePages();
         _order.Clear();
         Bookmarks = [];
         _path = null;
@@ -444,28 +437,14 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             }
 
             _path = path;
-            _pdf = opened.pdf;
-            _pageCount = opened.count;
-            _order.Reset(opened.count);
-            Bookmarks = opened.bookmarks;
-            if (opened.count > 0)
-            {
-                _sizes[1] = opened.first;
-                _vectorMode = IsLetter(opened.first);
-            }
-
-            Place(opened.markups);
+            BindFileOrder(
+                opened.pdf,
+                opened.count,
+                opened.bookmarks,
+                opened.markups,
+                opened.first,
+                opened.count > 0 && IsLetter(opened.first));
         }).ConfigureAwait(true);
-        if (opened.count > 0)
-        {
-#if DEBUG
-            var thumbClock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
-            _thumbnails.Start(opened.pdf, opened.count);
-#if DEBUG
-            ReportStep(thumbClock, "ThumbnailQueue.Start");
-#endif
-        }
     }
 
     internal void ToggleVectorMode()
@@ -601,16 +580,27 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             return;
         }
 
-        var bookmarks = BookmarkDestinations.PdfPages(Bookmarks, _order);
-        var captured = Capture();
+        var identities = Identities();
+        var reordered = !IsFileOrder(identities);
+        var bookmarks = reordered ? Bookmarks : BookmarkDestinations.PdfPages(Bookmarks, _order);
+        var captured = reordered ? ExtractMarkups(identities) : Capture();
         var written = await OnSta(() =>
         {
-            var saved = WriteOutlineAndMarkup(pdf, bookmarks, captured);
+            var saved = reordered
+                ? ComposePages(pdf, identities, bookmarks, captured)
+                : WriteOutlineAndMarkup(pdf, bookmarks, captured);
             File.WriteAllBytes(path, saved);
             _vector.Open(saved);
             PageBitmap.CloseOwned(_bitmap);
+            Size first = default;
+            if (_pageCount > 0)
+            {
+                var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
+                first = VectorPage.SizeOf(pdfPage);
+            }
+
             _bitmap = PageBitmap.OpenOwned(saved, _vectorMode ? 0 : 1);
-            return saved;
+            return (saved, first);
         }).ConfigureAwait(true);
         await OnUi(() =>
         {
@@ -619,7 +609,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 return;
             }
 
-            _pdf = written;
+            if (reordered)
+            {
+                var rebound = IdentityMap(identities);
+                BindFileOrder(written.saved, _pageCount, Bookmarks, captured, written.first, _vectorMode);
+                FileOrderRebound?.Invoke(rebound);
+            }
+            else
+            {
+                _pdf = written.saved;
+            }
+
             ClearDirty();
         }).ConfigureAwait(true);
     }
@@ -915,6 +915,90 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         return identities;
+    }
+
+    private static bool IsFileOrder(int[] identities)
+    {
+        for (var index = 0; index < identities.Length; index++)
+        {
+            if (identities[index] != index + 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static Dictionary<int, int> IdentityMap(int[] identities)
+    {
+        var map = new Dictionary<int, int>(identities.Length);
+        for (var index = 0; index < identities.Length; index++)
+        {
+            map[identities[index]] = index + 1;
+        }
+
+        return map;
+    }
+
+    private static byte[] ComposePages(
+        byte[] pdf,
+        IReadOnlyList<int> identities,
+        IReadOnlyList<PdfBookmark> bookmarks,
+        IReadOnlyList<PlacedSurfaceMarkup> markups)
+    {
+        return WriteOutlineAndMarkup(PdfPageImport.Copy(pdf, identities), bookmarks, markups);
+    }
+
+    private void ClearLivePages()
+    {
+        _thumbnails.Cancel();
+        CancelRenders();
+        foreach (var pair in _watched)
+        {
+            pair.Key.Changed -= pair.Value;
+        }
+
+        _watched.Clear();
+        _pages.Clear();
+        _pending.Clear();
+        _sizes.Clear();
+        _holds.Clear();
+        _used.Clear();
+        _rendering.Clear();
+        _markup.Clear();
+    }
+
+    private void BindFileOrder(
+        byte[] pdf,
+        int count,
+        IReadOnlyList<PdfBookmark> bookmarks,
+        IReadOnlyList<PlacedSurfaceMarkup> markups,
+        Size first,
+        bool vectorMode)
+    {
+        ClearLivePages();
+        _pdf = pdf;
+        _pageCount = count;
+        _order.Reset(count);
+        Bookmarks = bookmarks;
+        if (count > 0)
+        {
+            _sizes[1] = first;
+            _vectorMode = vectorMode;
+        }
+
+        Place(markups);
+        if (count > 0)
+        {
+#if DEBUG
+            var thumbClock = StepSink is null ? null : Stopwatch.StartNew();
+#endif
+            _thumbnails.Start(pdf, count);
+#if DEBUG
+            ReportStep(thumbClock, "ThumbnailQueue.Start");
+#endif
+        }
     }
 
     private bool IsCurrent(PageSurface surface)

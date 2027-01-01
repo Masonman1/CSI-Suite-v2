@@ -787,9 +787,9 @@ public sealed class BookmarkEditTests
             using var loaded = new DocumentSession();
             ViewerTestHost.Open(loaded, path);
             Assert.Equal(4, FindBookmark(Disk(path), "Alpha").Page);
-            Assert.Equal(2, FindBookmark(Disk(path), "Bookmark").Page);
+            Assert.Equal(3, FindBookmark(Disk(path), "Bookmark").Page);
             Assert.Equal(4, FindBookmark(loaded.Bookmarks, "Alpha").Page);
-            Assert.Equal(2, FindBookmark(loaded.Bookmarks, "Bookmark").Page);
+            Assert.Equal(3, FindBookmark(loaded.Bookmarks, "Bookmark").Page);
         });
     }
 
@@ -1007,8 +1007,10 @@ public sealed class BookmarkEditTests
     private static void AssertSetToCurrentPageMenu(TreeViewItem item)
     {
         var menu = Assert.IsType<ContextMenu>(item.ContextMenu);
-        var menuItem = Assert.Single(menu.Items.OfType<MenuItem>());
-        Assert.Equal("Set to Current Page", menuItem.Header);
+        var items = menu.Items.OfType<MenuItem>().ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.Equal("Set to Current Page", items[0].Header);
+        Assert.Equal("Move page…", items[1].Header);
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), entry => Equals(entry.Header, "Go to bookmark"));
     }
 

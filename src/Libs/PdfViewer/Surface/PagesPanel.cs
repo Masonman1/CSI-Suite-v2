@@ -250,7 +250,8 @@ internal sealed class PagesPanel
         var enabled = canGo;
         var extractPages = PrefillPages(source, enabled);
         var canSplit = _session() is DocumentSession open && open.HasPath;
-        var menu = NavigationContextMenu.Create(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page));
+        var menu = NavigationContextMenu.Create(
+            new NavigationMenuCommand(GoToPageHeader, () => enabled, () => GoToPage?.Invoke(page)));
         var extract = new MenuItem { Header = ExtractPagesHeader, IsEnabled = enabled && extractPages.Length > 0 };
         extract.Click += (_, _) =>
         {
