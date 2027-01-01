@@ -1,4 +1,5 @@
 using PDFiumCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -13,6 +14,7 @@ internal sealed class PdfPageRenderer : IDisposable
 
     public IReadOnlyList<PdfBookmark> Bookmarks { get; private set; } = Array.Empty<PdfBookmark>();
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (PdfPageRendererTests).")]
     public void Load(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

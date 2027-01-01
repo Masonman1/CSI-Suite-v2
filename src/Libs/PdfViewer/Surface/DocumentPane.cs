@@ -163,6 +163,7 @@ internal sealed class DocumentPane
         ApplyPosition(position);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (ContinuousViewTests).")]
     public void ToggleMode()
     {
         if (_session is not DocumentSession session)
@@ -1338,6 +1339,7 @@ internal sealed class DocumentPane
         Root.Dispatcher.BeginInvoke(RenderContinuousResize);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "BeginInvoke method group.")]
     private void RenderContinuousResize()
     {
         _continuousResizeQueued = false;
@@ -1437,6 +1439,7 @@ internal sealed class DocumentPane
         return (cancel.Token, signal);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "reflection test seam.")]
     private void EndRender(TaskCompletionSource signal)
     {
         ArgumentNullException.ThrowIfNull(signal);

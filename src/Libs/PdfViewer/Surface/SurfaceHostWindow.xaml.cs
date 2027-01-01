@@ -76,6 +76,7 @@ public partial class SurfaceHostWindow : Window
         set => SetValue(ShowBookmarkPagesProperty, value);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (NavigationSessionTests).")]
     internal bool HasNavigation(DocumentSession session) => _navigation.Has(session);
 
     public SurfaceHostWindow(UIPersistence persistence, WindowPlacement placement, StampLibrary stamps)

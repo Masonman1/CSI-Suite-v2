@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.IO;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
 internal sealed class ThumbnailRendererClient
 {
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public byte[] Render(byte[] pdf, int page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pdf);

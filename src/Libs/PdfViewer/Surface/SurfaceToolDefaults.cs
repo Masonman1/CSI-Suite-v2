@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Common.Core;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -129,11 +130,13 @@ internal sealed class SurfaceToolDefaults
         return SetStrokeAsync(color, Stroke.Thickness, cancellationToken);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     public Task SetThicknessAsync(double thickness, CancellationToken cancellationToken = default)
     {
         return SetStrokeAsync(Color, thickness, cancellationToken);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     public Task SetFontSizeAsync(double fontSize, CancellationToken cancellationToken = default)
     {
         return SetTextAsync(fontSize, Text.Color, cancellationToken);

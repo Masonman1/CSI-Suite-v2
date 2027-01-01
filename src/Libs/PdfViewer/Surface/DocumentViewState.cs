@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -33,6 +34,7 @@ internal sealed class DocumentViewState
         Position = position;
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "public surface.")]
     public IReadOnlyList<PageViewState> Snapshot()
     {
         var pages = new PageViewState[_pages.Count];
@@ -46,6 +48,7 @@ internal sealed class DocumentViewState
         return pages;
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "public surface.")]
     public void Load(Position position, IReadOnlyList<PageViewState> pages)
     {
         ArgumentNullException.ThrowIfNull(pages);

@@ -100,6 +100,7 @@ public sealed class SurfacePageView : FrameworkElement
         }
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     internal CacheMode? ContentCache()
     {
         return _content.CacheMode;
@@ -135,6 +136,7 @@ public sealed class SurfacePageView : FrameworkElement
 
     internal string SelectedText => _selectedText;
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     internal (double Zoom, double PanX, double PanY) Camera()
     {
         return (_zoom, _panX, _panY);
@@ -220,11 +222,13 @@ public sealed class SurfacePageView : FrameworkElement
         UpdateCursor();
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     internal void ZoomIn()
     {
         ZoomAt(ViewCenter(), WheelFactor);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     internal void ZoomOut()
     {
         ZoomAt(ViewCenter(), 1d / WheelFactor);

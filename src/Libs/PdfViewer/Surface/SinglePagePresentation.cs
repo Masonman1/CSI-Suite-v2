@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -83,6 +84,7 @@ internal sealed class SinglePagePresentation
             horizontal);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public double LocalHorizontal(double centerX, double pageWidth, double zoom, double viewportWidth)
     {
         if (pageWidth <= 0 || viewportWidth <= 0)

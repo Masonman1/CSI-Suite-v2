@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -16,6 +17,7 @@ internal static class ViewportPages
         return top;
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "public surface.")]
     public static double Extent(IReadOnlyList<Size> sizes, double zoom, double gap)
     {
         ArgumentNullException.ThrowIfNull(sizes);

@@ -7,6 +7,7 @@ namespace PdfViewer;
 [SuppressMessage("NDepend", "ND1000:AvoidTypesTooBig", Justification = "single-concern property view owner.")]
 internal sealed class SurfacePropertyView
 {
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewHighlight(PageSurface? page, SurfaceToolDefaults? active, out Color color, out double opacity)
     {
         color = default;
@@ -38,6 +39,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewFill(PageSurface? page, SurfaceToolDefaults? active, out Color fill, out double opacity)
     {
         fill = default;
@@ -98,6 +100,7 @@ internal sealed class SurfacePropertyView
         return false;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewScallop(PageSurface? page, SurfaceToolDefaults? active, out double scallop)
     {
         scallop = 0;
@@ -121,6 +124,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewArrowSize(PageSurface? page, SurfaceToolDefaults? active, out double arrowSize)
     {
         arrowSize = 0;
@@ -144,6 +148,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewCloudRectangle(SurfaceToolDefaults? active, out bool rectangle)
     {
         rectangle = false;
@@ -156,6 +161,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewInvert(PageSurface? page, SurfaceToolDefaults? active, out bool invert)
     {
         invert = false;
@@ -179,6 +185,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewTextBorder(PageSurface? page, SurfaceToolDefaults? active, out Color border)
     {
         border = default;
@@ -202,6 +209,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewBorderThickness(PageSurface? page, SurfaceToolDefaults? active, out double thickness)
     {
         thickness = 0;
@@ -242,6 +250,7 @@ internal sealed class SurfacePropertyView
         return false;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsTypewriterBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -252,6 +261,7 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.Typewriter;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsTextBoxBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -262,6 +272,7 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.TextBox;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsShapeBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -273,6 +284,7 @@ internal sealed class SurfacePropertyView
             && defaults.Kind is SurfaceToolKind.Line or SurfaceToolKind.Arrow;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsRectCloudBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -284,6 +296,7 @@ internal sealed class SurfacePropertyView
             && defaults.Kind is SurfaceToolKind.Rectangle or SurfaceToolKind.Cloud;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsCalloutBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -294,6 +307,7 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.ShowsCallout;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsHighlightBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -304,6 +318,7 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.ShowsHighlight;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool ShowsStrikeBar(PageSurface? page, SurfaceToolDefaults? active)
     {
         if (Selected(page) is IMarkup selected)
@@ -314,6 +329,7 @@ internal sealed class SurfacePropertyView
         return active is SurfaceToolDefaults defaults && defaults.Kind == SurfaceToolKind.StrikeThrough;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewTextStyle(
         PageSurface? page,
         SurfaceToolDefaults? active,
@@ -376,6 +392,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewText(PageSurface? page, SurfaceToolDefaults? active, out double fontSize, out Color color)
     {
         fontSize = 0;
@@ -412,6 +429,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewCallout(PageSurface? page, SurfaceToolDefaults? active, out double fontSize, out SurfaceCallout callout)
     {
         fontSize = 0;
@@ -443,6 +461,7 @@ internal sealed class SurfacePropertyView
         return true;
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public bool TryViewStroke(PageSurface? page, SurfaceToolDefaults? active, out Color color, out double thickness)
     {
         color = default;

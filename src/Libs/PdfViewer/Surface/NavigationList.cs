@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -25,6 +26,7 @@ internal sealed class NavigationList
         return _sessions.ContainsKey(session);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (ThumbnailListTests).")]
     public int Count(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -115,6 +117,7 @@ internal sealed class NavigationList
         Show(null);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (ThumbnailListTests).")]
     public void Reset(DocumentSession session)
     {
         ArgumentNullException.ThrowIfNull(session);

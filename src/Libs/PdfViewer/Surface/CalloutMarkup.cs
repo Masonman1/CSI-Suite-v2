@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -90,6 +91,7 @@ internal sealed class CalloutMarkup : IMarkup, ITextEdit
         return _tips[index];
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (SurfaceTests).")]
     public Point LeaderEnd(int index)
     {
         return Attachment(index);

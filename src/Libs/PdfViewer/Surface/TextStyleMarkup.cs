@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -39,6 +40,7 @@ internal abstract class TextStyleMarkup
 
     public VerticalAlignment VerticalAlignment => Content.VerticalAlignment;
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "ITextEdit implementation.")]
     public void ApplyStyle(
         bool bold,
         bool italic,

@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
 internal sealed class SurfacePropertyCommit
 {
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task HighlightAsync(PageSurface? page, SurfaceToolDefaults? active, Color color)
     {
         if (page?.Selected is HighlightMarkup markup)
@@ -16,6 +18,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetColorAsync(color);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task HighlightOpacityAsync(PageSurface? page, SurfaceToolDefaults? active, double opacity)
     {
         if (page?.Selected is HighlightMarkup markup)
@@ -27,6 +30,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetHighlightOpacityAsync(opacity);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task FillAsync(PageSurface? page, SurfaceToolDefaults? active, Color fill, double opacity)
     {
         if (page?.Selected is IMarkup selected)
@@ -61,6 +65,7 @@ internal sealed class SurfacePropertyCommit
             : active.SetFillAsync(fill, opacity);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task ScallopAsync(PageSurface? page, SurfaceToolDefaults? active, double scallop)
     {
         if (page?.Selected is CloudMarkup markup)
@@ -72,6 +77,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetScallopAsync(scallop);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task ArrowSizeAsync(PageSurface? page, SurfaceToolDefaults? active, double arrowSize)
     {
         if (page?.Selected is ArrowMarkup markup)
@@ -83,6 +89,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetArrowSizeAsync(arrowSize);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task InvertAsync(PageSurface? page, SurfaceToolDefaults? active, bool invert)
     {
         if (page?.Selected is CloudMarkup markup)
@@ -94,6 +101,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetInvertAsync(invert);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task RectangleAsync(SurfaceToolDefaults? active, bool rectangle)
     {
         if (active is null || active.Kind != SurfaceToolKind.Cloud)
@@ -104,6 +112,7 @@ internal sealed class SurfacePropertyCommit
         return active.SetRectangleAsync(rectangle);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task TextBorderAsync(PageSurface? page, SurfaceToolDefaults? active, Color border)
     {
         if (page?.Selected is TextBoxMarkup box)
@@ -117,6 +126,7 @@ internal sealed class SurfacePropertyCommit
             : active.SetTextBorderAsync(border);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task BorderThicknessAsync(PageSurface? page, SurfaceToolDefaults? active, double thickness)
     {
         if (page?.Selected is IMarkup selected)
@@ -145,6 +155,7 @@ internal sealed class SurfacePropertyCommit
             : active.SetTextThicknessAsync(thickness);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task TextStyleAsync(
         PageSurface? page,
         SurfaceToolDefaults? active,
@@ -165,6 +176,7 @@ internal sealed class SurfacePropertyCommit
             : active.SetTextStyleAsync(bold, italic, underline, horizontal, vertical);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task StrokeAsync(PageSurface? page, SurfaceToolDefaults? active, Color color, double thickness)
     {
         if (page?.Selected is StrokeMarkup markup)
@@ -176,6 +188,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetStrokeAsync(color, thickness);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task TextAsync(PageSurface? page, SurfaceToolDefaults? active, double fontSize, Color color)
     {
         if (page?.Selected is ITextEdit markup)
@@ -187,6 +200,7 @@ internal sealed class SurfacePropertyCommit
         return active is null ? Task.CompletedTask : active.SetTextAsync(fontSize, color);
     }
 
+    [SuppressMessage("NDepend", "ND1208:MethodsShouldBeDeclaredStaticIfPossible", Justification = "public surface.")]
     public Task CalloutAsync(PageSurface? page, SurfaceToolDefaults? active, SurfaceCallout appearance)
     {
         if (page?.Selected is CalloutMarkup markup)

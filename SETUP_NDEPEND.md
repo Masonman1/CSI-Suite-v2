@@ -103,7 +103,7 @@ These types are single-concern owners. The list was derived from source-line cou
 
 ### ND3121 — Transitive SCA
 
-- Transitive SCA (`ND3121`): false positive. Per Jim, the machine runs Windows Desktop runtime 10.0.16, which is past the 10.0.13 fix.
+- Transitive SCA (`ND3121`): false positive. Per Jim, the machine runs Windows Desktop runtime 10.0.16, which is past the 10.0.13 fix. The issue is reported on the first application type that uses the affected third-party assembly. `PdfViewer.App` is the WPF host (`UseWPF`, `net10.0-windows`) whose first type by NDepend `Name` is `App`. One assembly-level suppression lives in `src/Apps/PdfViewer.App/GlobalSuppressions.cs`.
 
 ## Suppressions
 
@@ -163,3 +163,57 @@ Each justification below is the same one-line text used on the attribute.
 - ND1000 `SurfacePropertyView` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): single-concern property view owner.
 - ND1000 `SurfaceMarkupFile` (`src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs`): single-concern markup file owner.
 - ND1000 `ContinuousPresentation` (`src/Libs/PdfViewer/Surface/ContinuousPresentation.cs`): single-concern continuous presentation owner.
+- ND3121 `PdfViewer.App` assembly (`src/Apps/PdfViewer.App/GlobalSuppressions.cs`): False positive: Windows Desktop runtime 10.0.16 is past the 10.0.13 fix.
+- ND1701 `PdfPageRenderer.Load` (`src/Libs/PdfViewer/PdfPageRenderer.cs`): test seam (PdfPageRendererTests).
+- ND1701 `CalloutMarkup.LeaderEnd` (`src/Libs/PdfViewer/Surface/CalloutMarkup.cs`): test seam (SurfaceTests).
+- ND1701 `DocumentPane.ToggleMode` (`src/Libs/PdfViewer/Surface/DocumentPane.cs`): test seam (ContinuousViewTests).
+- ND1701 `DocumentPane.RenderContinuousResize` (`src/Libs/PdfViewer/Surface/DocumentPane.cs`): BeginInvoke method group.
+- ND1701 `DocumentViewState.Snapshot` (`src/Libs/PdfViewer/Surface/DocumentViewState.cs`): public surface.
+- ND1701 `DocumentViewState.Load` (`src/Libs/PdfViewer/Surface/DocumentViewState.cs`): public surface.
+- ND1701 `NavigationList.Count` (`src/Libs/PdfViewer/Surface/NavigationList.cs`): test seam (ThumbnailListTests).
+- ND1701 `NavigationList.Reset` (`src/Libs/PdfViewer/Surface/NavigationList.cs`): test seam (ThumbnailListTests).
+- ND1701 `PageBitmap.RenderClip(byte[]...)` (`src/Libs/PdfViewer/Surface/PageBitmap.cs`): test seam (ContinuousViewTests).
+- ND1701 `SurfaceHostWindow.HasNavigation` (`src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs`): test seam (NavigationSessionTests).
+- ND1701 `SurfacePageView.ContentCache` (`src/Libs/PdfViewer/Surface/SurfacePageView.cs`): test seam (SurfaceTests).
+- ND1701 `SurfacePageView.Camera` (`src/Libs/PdfViewer/Surface/SurfacePageView.cs`): test seam (SurfaceTests).
+- ND1701 `SurfacePageView.ZoomIn` (`src/Libs/PdfViewer/Surface/SurfacePageView.cs`): test seam (SurfaceTests).
+- ND1701 `SurfacePageView.ZoomOut` (`src/Libs/PdfViewer/Surface/SurfacePageView.cs`): test seam (SurfaceTests).
+- ND1701 `SurfaceToolDefaults.SetThicknessAsync` (`src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs`): test seam (SurfaceTests).
+- ND1701 `SurfaceToolDefaults.SetFontSizeAsync` (`src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs`): test seam (SurfaceTests).
+- ND1701 `TextStyleMarkup.ApplyStyle` (`src/Libs/PdfViewer/Surface/TextStyleMarkup.cs`): ITextEdit implementation.
+- ND1701 `ViewportPages.Extent` (`src/Libs/PdfViewer/Surface/ViewportPages.cs`): public surface.
+- ND1208 `DocumentPane.EndRender` (`src/Libs/PdfViewer/Surface/DocumentPane.cs`): reflection test seam.
+- ND1208 `SinglePagePresentation.LocalHorizontal` (`src/Libs/PdfViewer/Surface/SinglePagePresentation.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.HighlightAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.HighlightOpacityAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.FillAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.ScallopAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.ArrowSizeAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.InvertAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.RectangleAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.TextBorderAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.BorderThicknessAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.TextStyleAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.StrokeAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.TextAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyCommit.CalloutAsync` (`src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewHighlight` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewFill` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewScallop` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewArrowSize` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewCloudRectangle` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewInvert` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewTextBorder` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewBorderThickness` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsTypewriterBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsTextBoxBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsShapeBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsRectCloudBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsCalloutBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsHighlightBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.ShowsStrikeBar` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewTextStyle` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewText` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewCallout` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `SurfacePropertyView.TryViewStroke` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): public surface.
+- ND1208 `ThumbnailRendererClient.Render` (`src/Libs/PdfViewer/Surface/ThumbnailRendererClient.cs`): public surface.

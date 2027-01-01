@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PDFiumCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace PdfViewer;
 
@@ -18,6 +19,7 @@ internal static class PageBitmap
         return (rendered.Image, rendered.Size);
     }
 
+    [SuppressMessage("NDepend", "ND1701:PotentiallyDeadMethods", Justification = "test seam (ContinuousViewTests).")]
     public static (BitmapSource Image, Size Size, Rect Clip) RenderClip(byte[] pdf, int page, double dpi, Rect clip)
     {
         ArgumentNullException.ThrowIfNull(pdf);
