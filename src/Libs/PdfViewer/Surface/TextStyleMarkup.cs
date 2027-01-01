@@ -47,19 +47,21 @@ internal abstract class TextStyleMarkup
         VerticalAlignment verticalAlignment)
     {
         Content.ApplyStyle(bold, italic, underline, horizontalAlignment, verticalAlignment);
-        Style = new SurfaceText(
-            Style.FontFamily,
-            Content.FontSize,
-            Content.Color,
-            bold,
-            italic,
-            underline,
-            horizontalAlignment,
-            verticalAlignment,
-            Style.Fill,
-            Style.FillOpacity,
-            Style.Thickness,
-            Style.Border);
+        Style = new SurfaceText
+        {
+            FontFamily = Style.FontFamily,
+            FontSize = Content.FontSize,
+            Color = Content.Color,
+            Bold = bold,
+            Italic = italic,
+            Underline = underline,
+            HorizontalAlignment = horizontalAlignment,
+            VerticalAlignment = verticalAlignment,
+            Fill = Style.Fill,
+            FillOpacity = Style.FillOpacity,
+            Thickness = Style.Thickness,
+            Border = Style.Border
+        };
     }
 
     public virtual void BeginEdit()

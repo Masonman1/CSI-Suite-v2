@@ -1,7 +1,7 @@
-Success: PdfViewer: ND1004 - StampLoadStart snapshot for stamp load apply.
-Files: src/Libs/PdfViewer/Surface/StampLoadSequence.cs, src/Libs/PdfViewer/Surface/StampLoadStart.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Only the stamp-load parameter group was fixed; the SurfaceText/SurfaceStroke constructors and the injected-control constructors/Attach methods were left for a later decision; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.
+Success: PdfViewer: ND1004 - SurfaceText/SurfaceStroke long ctors to init-only properties.
+Files: src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/TextBoxMarkup.cs, src/Libs/PdfViewer/Surface/TextStyleMarkup.cs, src/Libs/PdfViewer/Surface/TypewriterMarkup.cs, src/Libs/PdfViewer/Surface/StrokeMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/SurfaceTextDefaultsTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: Unused SurfaceText 11-param and SurfaceStroke 5-param constructors were removed; explicit parameterless constructors were added so property initializers are the single default source; an omitted SurfaceText.Border in an initializer is default(Color) and all current sites set it; the five injected-control signatures are untouched; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.
 Notes for next session:
-- StampLoadSequence.Apply now takes StampLoadStart plus the current closed/kind/session/switching values.
-- StampLoadStart is the started snapshot: Load, Kind, Session, Switching.
-- SurfaceText/SurfaceStroke constructors, ChromeState/ToolStripHighlight/SurfacePropertyBar constructors, and CalloutPropertyBar/TextBoxPropertyBar Attach were left unchanged.
+- SurfaceText keeps the 3-param constructor; SurfaceStroke keeps the 2-param and 4-param constructors; both types now have explicit parameterless constructors.
+- Long SurfaceText and SurfaceStroke construction uses init-only properties and object initializers.
+- ChromeState, ToolStripHighlight, SurfacePropertyBar, CalloutPropertyBar.Attach, and TextBoxPropertyBar.Attach were left unchanged.

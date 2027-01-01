@@ -273,19 +273,21 @@ internal static class SurfaceMarkupFile
 
     private static SurfaceText Style(TextContent content, Color fill, double fillOpacity, double thickness)
     {
-        return new SurfaceText(
-            content.FontFamily,
-            content.FontSize,
-            content.Color,
-            content.Bold,
-            content.Italic,
-            content.Underline,
-            content.HorizontalAlignment,
-            content.VerticalAlignment,
-            fill,
-            fillOpacity,
-            thickness,
-            content.Color);
+        return new SurfaceText
+        {
+            FontFamily = content.FontFamily,
+            FontSize = content.FontSize,
+            Color = content.Color,
+            Bold = content.Bold,
+            Italic = content.Italic,
+            Underline = content.Underline,
+            HorizontalAlignment = content.HorizontalAlignment,
+            VerticalAlignment = content.VerticalAlignment,
+            Fill = fill,
+            FillOpacity = fillOpacity,
+            Thickness = thickness,
+            Border = content.Color
+        };
     }
 
     private static List<PointRecord> Tips(CalloutMarkup callout)
@@ -426,7 +428,17 @@ internal static class SurfaceMarkupFile
         var arrowSize = record.ArrowSize is double stored && SurfaceStroke.IsArrowSize(stored)
             ? stored
             : SurfaceStroke.FallbackArrowSize;
-        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, stroke.Scallop, arrowSize, stroke.Invert);
+        return new SurfaceStroke
+        {
+            Color = stroke.Color,
+            Thickness = stroke.Thickness,
+            Fill = stroke.Fill,
+            FillOpacity = stroke.FillOpacity,
+            Scallop = stroke.Scallop,
+            ArrowSize = arrowSize,
+            Invert = stroke.Invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     private static SurfaceStroke FilledStroke(ItemRecord record)
@@ -446,7 +458,17 @@ internal static class SurfaceMarkupFile
             : SurfaceStroke.FallbackScallop;
         var stroke = FilledStroke(record);
         var invert = record.Invert ?? SurfaceStroke.FallbackInvert;
-        return new SurfaceStroke(stroke.Color, stroke.Thickness, stroke.Fill, stroke.FillOpacity, scallop, stroke.ArrowSize, invert);
+        return new SurfaceStroke
+        {
+            Color = stroke.Color,
+            Thickness = stroke.Thickness,
+            Fill = stroke.Fill,
+            FillOpacity = stroke.FillOpacity,
+            Scallop = scallop,
+            ArrowSize = stroke.ArrowSize,
+            Invert = invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     private static SurfaceText Text(ItemRecord record)
@@ -456,15 +478,21 @@ internal static class SurfaceMarkupFile
             throw new InvalidDataException("The saved markup is invalid.");
         }
 
-        return new SurfaceText(
-            record.FontFamily,
-            record.FontSize,
-            Ink(record),
-            record.Bold,
-            record.Italic,
-            record.Underline,
-            SurfaceAlignment.ReadHorizontal(record.HorizontalAlignment),
-            SurfaceAlignment.ReadVertical(record.VerticalAlignment));
+        return new SurfaceText
+        {
+            FontFamily = record.FontFamily,
+            FontSize = record.FontSize,
+            Color = Ink(record),
+            Bold = record.Bold,
+            Italic = record.Italic,
+            Underline = record.Underline,
+            HorizontalAlignment = SurfaceAlignment.ReadHorizontal(record.HorizontalAlignment),
+            VerticalAlignment = SurfaceAlignment.ReadVertical(record.VerticalAlignment),
+            Fill = SurfaceText.FallbackFill,
+            FillOpacity = SurfaceText.FallbackFillOpacity,
+            Thickness = SurfaceText.FallbackThickness,
+            Border = Ink(record)
+        };
     }
 
     private static SurfaceText TextBoxStyle(ItemRecord record)
@@ -472,19 +500,21 @@ internal static class SurfaceMarkupFile
         var text = Text(record);
         var thickness = SurfaceStroke.IsThickness(record.Thickness) ? record.Thickness : SurfaceText.FallbackThickness;
         var border = record.BorderSet == true ? Border(record) : text.Color;
-        return new SurfaceText(
-            text.FontFamily,
-            text.FontSize,
-            text.Color,
-            text.Bold,
-            text.Italic,
-            text.Underline,
-            text.HorizontalAlignment,
-            text.VerticalAlignment,
-            Fill(record),
-            FillOpacity(record),
-            thickness,
-            border);
+        return new SurfaceText
+        {
+            FontFamily = text.FontFamily,
+            FontSize = text.FontSize,
+            Color = text.Color,
+            Bold = text.Bold,
+            Italic = text.Italic,
+            Underline = text.Underline,
+            HorizontalAlignment = text.HorizontalAlignment,
+            VerticalAlignment = text.VerticalAlignment,
+            Fill = Fill(record),
+            FillOpacity = FillOpacity(record),
+            Thickness = thickness,
+            Border = border
+        };
     }
 
     private static double CalloutThickness(ItemRecord record)

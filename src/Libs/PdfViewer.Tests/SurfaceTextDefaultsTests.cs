@@ -16,15 +16,21 @@ public sealed class SurfaceTextDefaultsTests
         try
         {
             var store = new UIPersistence(path);
-            var written = new SurfaceText(
-                SurfaceText.FallbackFamily,
-                18,
-                Colors.Red,
-                true,
-                true,
-                true,
-                HorizontalAlignment.Right,
-                VerticalAlignment.Center);
+            var written = new SurfaceText
+            {
+                FontFamily = SurfaceText.FallbackFamily,
+                FontSize = 18,
+                Color = Colors.Red,
+                Bold = true,
+                Italic = true,
+                Underline = true,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = SurfaceText.FallbackFill,
+                FillOpacity = SurfaceText.FallbackFillOpacity,
+                Thickness = SurfaceText.FallbackThickness,
+                Border = Colors.Red
+            };
             await SurfaceTextDefaults.SaveAsync(store, SurfaceToolKind.Typewriter, written);
 
             var loaded = await SurfaceTextDefaults.LoadAsync(new UIPersistence(path), SurfaceToolKind.Typewriter);
@@ -49,19 +55,21 @@ public sealed class SurfaceTextDefaultsTests
         try
         {
             var store = new UIPersistence(path);
-            var written = new SurfaceText(
-                SurfaceText.FallbackFamily,
-                16,
-                Colors.Blue,
-                true,
-                false,
-                true,
-                HorizontalAlignment.Center,
-                VerticalAlignment.Bottom,
-                Colors.Aqua,
-                30,
-                5,
-                Colors.Green);
+            var written = new SurfaceText
+            {
+                FontFamily = SurfaceText.FallbackFamily,
+                FontSize = 16,
+                Color = Colors.Blue,
+                Bold = true,
+                Italic = false,
+                Underline = true,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Fill = Colors.Aqua,
+                FillOpacity = 30,
+                Thickness = 5,
+                Border = Colors.Green
+            };
             await SurfaceTextDefaults.SaveAsync(store, SurfaceToolKind.TextBox, written);
 
             var loaded = await SurfaceTextDefaults.LoadAsync(new UIPersistence(path), SurfaceToolKind.TextBox);

@@ -24,76 +24,89 @@ internal readonly struct SurfaceStroke
 
     public static Color FallbackFill => Colors.Transparent;
 
-    public SurfaceStroke(Color color, double thickness)
-        : this(color, thickness, FallbackFill, FallbackFillOpacity, FallbackScallop, FallbackArrowSize, FallbackInvert)
+    public SurfaceStroke()
     {
+    }
+
+    public SurfaceStroke(Color color, double thickness)
+        : this()
+    {
+        Color = color;
+        Thickness = thickness;
     }
 
     public SurfaceStroke(Color color, double thickness, Color fill, double fillOpacity)
-        : this(color, thickness, fill, fillOpacity, FallbackScallop, FallbackArrowSize, FallbackInvert)
+        : this()
     {
-    }
-
-    public SurfaceStroke(Color color, double thickness, Color fill, double fillOpacity, double scallop)
-        : this(color, thickness, fill, fillOpacity, scallop, FallbackArrowSize, FallbackInvert)
-    {
-    }
-
-    public SurfaceStroke(
-        Color color,
-        double thickness,
-        Color fill,
-        double fillOpacity,
-        double scallop,
-        double arrowSize,
-        bool invert,
-        bool rectangle = FallbackRectangle)
-    {
-        if (!IsThickness(thickness))
-        {
-            throw new ArgumentOutOfRangeException(nameof(thickness));
-        }
-
-        if (!SurfaceCallout.IsOpacity(fillOpacity))
-        {
-            throw new ArgumentOutOfRangeException(nameof(fillOpacity));
-        }
-
-        if (!IsScallop(scallop))
-        {
-            throw new ArgumentOutOfRangeException(nameof(scallop));
-        }
-
-        if (!IsArrowSize(arrowSize))
-        {
-            throw new ArgumentOutOfRangeException(nameof(arrowSize));
-        }
-
         Color = color;
         Thickness = thickness;
         Fill = fill;
         FillOpacity = fillOpacity;
-        Scallop = scallop;
-        ArrowSize = arrowSize;
-        Invert = invert;
-        Rectangle = rectangle;
     }
 
-    public Color Color { get; }
+    public Color Color { get; init; } = FallbackColor;
 
-    public double Thickness { get; }
+    public double Thickness
+    {
+        get;
+        init
+        {
+            if (!IsThickness(value))
+            {
+                throw new ArgumentOutOfRangeException("thickness");
+            }
 
-    public Color Fill { get; }
+            field = value;
+        }
+    } = FallbackThickness;
 
-    public double FillOpacity { get; }
+    public Color Fill { get; init; } = FallbackFill;
 
-    public double Scallop { get; }
+    public double FillOpacity
+    {
+        get;
+        init
+        {
+            if (!SurfaceCallout.IsOpacity(value))
+            {
+                throw new ArgumentOutOfRangeException("fillOpacity");
+            }
 
-    public double ArrowSize { get; }
+            field = value;
+        }
+    } = FallbackFillOpacity;
 
-    public bool Invert { get; }
+    public double Scallop
+    {
+        get;
+        init
+        {
+            if (!IsScallop(value))
+            {
+                throw new ArgumentOutOfRangeException("scallop");
+            }
 
-    public bool Rectangle { get; }
+            field = value;
+        }
+    } = FallbackScallop;
+
+    public double ArrowSize
+    {
+        get;
+        init
+        {
+            if (!IsArrowSize(value))
+            {
+                throw new ArgumentOutOfRangeException("arrowSize");
+            }
+
+            field = value;
+        }
+    } = FallbackArrowSize;
+
+    public bool Invert { get; init; } = FallbackInvert;
+
+    public bool Rectangle { get; init; } = FallbackRectangle;
 
     public static bool IsThickness(double thickness)
     {

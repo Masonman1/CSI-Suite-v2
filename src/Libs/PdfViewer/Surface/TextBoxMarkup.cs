@@ -94,53 +94,59 @@ internal sealed class TextBoxMarkup : TextStyleMarkup, IMarkup, ITextEdit, IFill
 
     public void ApplyFill(Color fill, double fillOpacity)
     {
-        Style = new SurfaceText(
-            Style.FontFamily,
-            Content.FontSize,
-            Content.Color,
-            Content.Bold,
-            Content.Italic,
-            Content.Underline,
-            Content.HorizontalAlignment,
-            Content.VerticalAlignment,
-            fill,
-            fillOpacity,
-            Style.Thickness,
-            Style.Border);
+        Style = new SurfaceText
+        {
+            FontFamily = Style.FontFamily,
+            FontSize = Content.FontSize,
+            Color = Content.Color,
+            Bold = Content.Bold,
+            Italic = Content.Italic,
+            Underline = Content.Underline,
+            HorizontalAlignment = Content.HorizontalAlignment,
+            VerticalAlignment = Content.VerticalAlignment,
+            Fill = fill,
+            FillOpacity = fillOpacity,
+            Thickness = Style.Thickness,
+            Border = Style.Border
+        };
     }
 
     public void ApplyBorder(Color border)
     {
-        Style = new SurfaceText(
-            Style.FontFamily,
-            Content.FontSize,
-            Content.Color,
-            Content.Bold,
-            Content.Italic,
-            Content.Underline,
-            Content.HorizontalAlignment,
-            Content.VerticalAlignment,
-            Style.Fill,
-            Style.FillOpacity,
-            Style.Thickness,
-            border);
+        Style = new SurfaceText
+        {
+            FontFamily = Style.FontFamily,
+            FontSize = Content.FontSize,
+            Color = Content.Color,
+            Bold = Content.Bold,
+            Italic = Content.Italic,
+            Underline = Content.Underline,
+            HorizontalAlignment = Content.HorizontalAlignment,
+            VerticalAlignment = Content.VerticalAlignment,
+            Fill = Style.Fill,
+            FillOpacity = Style.FillOpacity,
+            Thickness = Style.Thickness,
+            Border = border
+        };
     }
 
     public void ApplyThickness(double thickness)
     {
-        Style = new SurfaceText(
-            Style.FontFamily,
-            Content.FontSize,
-            Content.Color,
-            Content.Bold,
-            Content.Italic,
-            Content.Underline,
-            Content.HorizontalAlignment,
-            Content.VerticalAlignment,
-            Style.Fill,
-            Style.FillOpacity,
-            thickness,
-            Style.Border);
+        Style = new SurfaceText
+        {
+            FontFamily = Style.FontFamily,
+            FontSize = Content.FontSize,
+            Color = Content.Color,
+            Bold = Content.Bold,
+            Italic = Content.Italic,
+            Underline = Content.Underline,
+            HorizontalAlignment = Content.HorizontalAlignment,
+            VerticalAlignment = Content.VerticalAlignment,
+            Fill = Style.Fill,
+            FillOpacity = Style.FillOpacity,
+            Thickness = thickness,
+            Border = Style.Border
+        };
     }
 
     public override void BeginEdit()

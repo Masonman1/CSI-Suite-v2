@@ -142,26 +142,38 @@ internal sealed class SurfaceToolDefaults
     public Task SetTextAsync(double fontSize, Color color, CancellationToken cancellationToken = default)
     {
         return SaveTextAsync(
-            new SurfaceText(
-                Text.FontFamily,
-                fontSize,
-                color,
-                Text.Bold,
-                Text.Italic,
-                Text.Underline,
-                Text.HorizontalAlignment,
-                Text.VerticalAlignment,
-                Text.Fill,
-                Text.FillOpacity,
-                Text.Thickness,
-                Text.Border),
+            new SurfaceText
+            {
+                FontFamily = Text.FontFamily,
+                FontSize = fontSize,
+                Color = color,
+                Bold = Text.Bold,
+                Italic = Text.Italic,
+                Underline = Text.Underline,
+                HorizontalAlignment = Text.HorizontalAlignment,
+                VerticalAlignment = Text.VerticalAlignment,
+                Fill = Text.Fill,
+                FillOpacity = Text.FillOpacity,
+                Thickness = Text.Thickness,
+                Border = Text.Border
+            },
             cancellationToken);
     }
 
     public Task SetStrokeAsync(Color color, double thickness, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(color, thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
+            new SurfaceStroke
+            {
+                Color = color,
+                Thickness = thickness,
+                Fill = Stroke.Fill,
+                FillOpacity = Stroke.FillOpacity,
+                Scallop = Stroke.Scallop,
+                ArrowSize = Stroke.ArrowSize,
+                Invert = Stroke.Invert,
+                Rectangle = Stroke.Rectangle
+            },
             cancellationToken);
     }
 
@@ -170,45 +182,87 @@ internal sealed class SurfaceToolDefaults
         if (_text is SurfaceText text && Kind == SurfaceToolKind.TextBox)
         {
             return SaveTextAsync(
-                new SurfaceText(
-                    text.FontFamily,
-                    text.FontSize,
-                    text.Color,
-                    text.Bold,
-                    text.Italic,
-                    text.Underline,
-                    text.HorizontalAlignment,
-                    text.VerticalAlignment,
-                    fill,
-                    fillOpacity,
-                    text.Thickness,
-                    text.Border),
+                new SurfaceText
+                {
+                    FontFamily = text.FontFamily,
+                    FontSize = text.FontSize,
+                    Color = text.Color,
+                    Bold = text.Bold,
+                    Italic = text.Italic,
+                    Underline = text.Underline,
+                    HorizontalAlignment = text.HorizontalAlignment,
+                    VerticalAlignment = text.VerticalAlignment,
+                    Fill = fill,
+                    FillOpacity = fillOpacity,
+                    Thickness = text.Thickness,
+                    Border = text.Border
+                },
                 cancellationToken);
         }
 
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, fill, fillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
+            new SurfaceStroke
+            {
+                Color = Stroke.Color,
+                Thickness = Stroke.Thickness,
+                Fill = fill,
+                FillOpacity = fillOpacity,
+                Scallop = Stroke.Scallop,
+                ArrowSize = Stroke.ArrowSize,
+                Invert = Stroke.Invert,
+                Rectangle = Stroke.Rectangle
+            },
             cancellationToken);
     }
 
     public Task SetScallopAsync(double scallop, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, scallop, Stroke.ArrowSize, Stroke.Invert, Stroke.Rectangle),
+            new SurfaceStroke
+            {
+                Color = Stroke.Color,
+                Thickness = Stroke.Thickness,
+                Fill = Stroke.Fill,
+                FillOpacity = Stroke.FillOpacity,
+                Scallop = scallop,
+                ArrowSize = Stroke.ArrowSize,
+                Invert = Stroke.Invert,
+                Rectangle = Stroke.Rectangle
+            },
             cancellationToken);
     }
 
     public Task SetArrowSizeAsync(double arrowSize, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, arrowSize, Stroke.Invert, Stroke.Rectangle),
+            new SurfaceStroke
+            {
+                Color = Stroke.Color,
+                Thickness = Stroke.Thickness,
+                Fill = Stroke.Fill,
+                FillOpacity = Stroke.FillOpacity,
+                Scallop = Stroke.Scallop,
+                ArrowSize = arrowSize,
+                Invert = Stroke.Invert,
+                Rectangle = Stroke.Rectangle
+            },
             cancellationToken);
     }
 
     public Task SetInvertAsync(bool invert, CancellationToken cancellationToken = default)
     {
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, invert, Stroke.Rectangle),
+            new SurfaceStroke
+            {
+                Color = Stroke.Color,
+                Thickness = Stroke.Thickness,
+                Fill = Stroke.Fill,
+                FillOpacity = Stroke.FillOpacity,
+                Scallop = Stroke.Scallop,
+                ArrowSize = Stroke.ArrowSize,
+                Invert = invert,
+                Rectangle = Stroke.Rectangle
+            },
             cancellationToken);
     }
 
@@ -220,45 +274,59 @@ internal sealed class SurfaceToolDefaults
         }
 
         return SaveStrokeAsync(
-            new SurfaceStroke(Stroke.Color, Stroke.Thickness, Stroke.Fill, Stroke.FillOpacity, Stroke.Scallop, Stroke.ArrowSize, Stroke.Invert, rectangle),
+            new SurfaceStroke
+            {
+                Color = Stroke.Color,
+                Thickness = Stroke.Thickness,
+                Fill = Stroke.Fill,
+                FillOpacity = Stroke.FillOpacity,
+                Scallop = Stroke.Scallop,
+                ArrowSize = Stroke.ArrowSize,
+                Invert = Stroke.Invert,
+                Rectangle = rectangle
+            },
             cancellationToken);
     }
 
     public Task SetTextThicknessAsync(double thickness, CancellationToken cancellationToken = default)
     {
         return SaveTextAsync(
-            new SurfaceText(
-                Text.FontFamily,
-                Text.FontSize,
-                Text.Color,
-                Text.Bold,
-                Text.Italic,
-                Text.Underline,
-                Text.HorizontalAlignment,
-                Text.VerticalAlignment,
-                Text.Fill,
-                Text.FillOpacity,
-                thickness,
-                Text.Border),
+            new SurfaceText
+            {
+                FontFamily = Text.FontFamily,
+                FontSize = Text.FontSize,
+                Color = Text.Color,
+                Bold = Text.Bold,
+                Italic = Text.Italic,
+                Underline = Text.Underline,
+                HorizontalAlignment = Text.HorizontalAlignment,
+                VerticalAlignment = Text.VerticalAlignment,
+                Fill = Text.Fill,
+                FillOpacity = Text.FillOpacity,
+                Thickness = thickness,
+                Border = Text.Border
+            },
             cancellationToken);
     }
 
     public Task SetTextBorderAsync(Color border, CancellationToken cancellationToken = default)
     {
         return SaveTextAsync(
-            new SurfaceText(
-                Text.FontFamily,
-                Text.FontSize,
-                Text.Color,
-                Text.Bold,
-                Text.Italic,
-                Text.Underline,
-                Text.HorizontalAlignment,
-                Text.VerticalAlignment,
-                Text.Fill,
-                Text.FillOpacity,
-                Text.Thickness,
-                border),
+            new SurfaceText
+            {
+                FontFamily = Text.FontFamily,
+                FontSize = Text.FontSize,
+                Color = Text.Color,
+                Bold = Text.Bold,
+                Italic = Text.Italic,
+                Underline = Text.Underline,
+                HorizontalAlignment = Text.HorizontalAlignment,
+                VerticalAlignment = Text.VerticalAlignment,
+                Fill = Text.Fill,
+                FillOpacity = Text.FillOpacity,
+                Thickness = Text.Thickness,
+                Border = border
+            },
             cancellationToken);
     }
 
@@ -271,19 +339,21 @@ internal sealed class SurfaceToolDefaults
         CancellationToken cancellationToken = default)
     {
         return SaveTextAsync(
-            new SurfaceText(
-                Text.FontFamily,
-                Text.FontSize,
-                Text.Color,
-                bold,
-                italic,
-                underline,
-                horizontalAlignment,
-                verticalAlignment,
-                Text.Fill,
-                Text.FillOpacity,
-                Text.Thickness,
-                Text.Border),
+            new SurfaceText
+            {
+                FontFamily = Text.FontFamily,
+                FontSize = Text.FontSize,
+                Color = Text.Color,
+                Bold = bold,
+                Italic = italic,
+                Underline = underline,
+                HorizontalAlignment = horizontalAlignment,
+                VerticalAlignment = verticalAlignment,
+                Fill = Text.Fill,
+                FillOpacity = Text.FillOpacity,
+                Thickness = Text.Thickness,
+                Border = Text.Border
+            },
             cancellationToken);
     }
 

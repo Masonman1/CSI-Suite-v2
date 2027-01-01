@@ -5451,14 +5451,17 @@ public sealed class SurfaceTests
 
     private static Geometry CloudGeometry(bool invert)
     {
-        var stroke = new SurfaceStroke(
-            Colors.Red,
-            SurfaceStroke.FallbackThickness,
-            SurfaceStroke.FallbackFill,
-            SurfaceStroke.FallbackFillOpacity,
-            SurfaceStroke.FallbackScallop,
-            SurfaceStroke.FallbackArrowSize,
-            invert);
+        var stroke = new SurfaceStroke
+        {
+            Color = Colors.Red,
+            Thickness = SurfaceStroke.FallbackThickness,
+            Fill = SurfaceStroke.FallbackFill,
+            FillOpacity = SurfaceStroke.FallbackFillOpacity,
+            Scallop = SurfaceStroke.FallbackScallop,
+            ArrowSize = SurfaceStroke.FallbackArrowSize,
+            Invert = invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
         var cloud = new CloudMarkup(
             new[]
             {

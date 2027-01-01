@@ -42,27 +42,77 @@ internal abstract class StrokeMarkup : IMarkup, IFilledMarkup
 
     public void ApplyStroke(Color color, double thickness)
     {
-        _stroke = new SurfaceStroke(color, thickness, _stroke.Fill, _stroke.FillOpacity, _stroke.Scallop, _stroke.ArrowSize, _stroke.Invert);
+        _stroke = new SurfaceStroke
+        {
+            Color = color,
+            Thickness = thickness,
+            Fill = _stroke.Fill,
+            FillOpacity = _stroke.FillOpacity,
+            Scallop = _stroke.Scallop,
+            ArrowSize = _stroke.ArrowSize,
+            Invert = _stroke.Invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     public void ApplyFill(Color fill, double fillOpacity)
     {
-        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, fill, fillOpacity, _stroke.Scallop, _stroke.ArrowSize, _stroke.Invert);
+        _stroke = new SurfaceStroke
+        {
+            Color = _stroke.Color,
+            Thickness = _stroke.Thickness,
+            Fill = fill,
+            FillOpacity = fillOpacity,
+            Scallop = _stroke.Scallop,
+            ArrowSize = _stroke.ArrowSize,
+            Invert = _stroke.Invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     public void ApplyScallop(double scallop)
     {
-        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, _stroke.Fill, _stroke.FillOpacity, scallop, _stroke.ArrowSize, _stroke.Invert);
+        _stroke = new SurfaceStroke
+        {
+            Color = _stroke.Color,
+            Thickness = _stroke.Thickness,
+            Fill = _stroke.Fill,
+            FillOpacity = _stroke.FillOpacity,
+            Scallop = scallop,
+            ArrowSize = _stroke.ArrowSize,
+            Invert = _stroke.Invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     public void ApplyArrowSize(double arrowSize)
     {
-        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, _stroke.Fill, _stroke.FillOpacity, _stroke.Scallop, arrowSize, _stroke.Invert);
+        _stroke = new SurfaceStroke
+        {
+            Color = _stroke.Color,
+            Thickness = _stroke.Thickness,
+            Fill = _stroke.Fill,
+            FillOpacity = _stroke.FillOpacity,
+            Scallop = _stroke.Scallop,
+            ArrowSize = arrowSize,
+            Invert = _stroke.Invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     public void ApplyInvert(bool invert)
     {
-        _stroke = new SurfaceStroke(_stroke.Color, _stroke.Thickness, _stroke.Fill, _stroke.FillOpacity, _stroke.Scallop, _stroke.ArrowSize, invert);
+        _stroke = new SurfaceStroke
+        {
+            Color = _stroke.Color,
+            Thickness = _stroke.Thickness,
+            Fill = _stroke.Fill,
+            FillOpacity = _stroke.FillOpacity,
+            Scallop = _stroke.Scallop,
+            ArrowSize = _stroke.ArrowSize,
+            Invert = invert,
+            Rectangle = SurfaceStroke.FallbackRectangle
+        };
     }
 
     protected Pen StrokePen()

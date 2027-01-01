@@ -120,19 +120,21 @@ internal static class SurfaceTextDefaults
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return new SurfaceText(
-            family,
-            size,
-            color,
-            bold,
-            italic,
-            underline,
-            horizontal,
-            vertical,
-            fill,
-            fillOpacity,
-            thickness,
-            border);
+        return new SurfaceText
+        {
+            FontFamily = family,
+            FontSize = size,
+            Color = color,
+            Bold = bold,
+            Italic = italic,
+            Underline = underline,
+            HorizontalAlignment = horizontal,
+            VerticalAlignment = vertical,
+            Fill = fill,
+            FillOpacity = fillOpacity,
+            Thickness = thickness,
+            Border = border
+        };
     }
 
     internal static async Task SaveAsync(

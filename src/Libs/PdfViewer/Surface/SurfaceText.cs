@@ -23,161 +23,118 @@ internal readonly struct SurfaceText
 
     public const double FallbackThickness = 1;
 
+    public SurfaceText()
+    {
+    }
+
     public SurfaceText(string fontFamily, double fontSize, Color color)
-        : this(
-            fontFamily,
-            fontSize,
-            color,
-            FallbackBold,
-            FallbackItalic,
-            FallbackUnderline,
-            FallbackHorizontalAlignment,
-            FallbackVerticalAlignment,
-            FallbackFill,
-            FallbackFillOpacity,
-            FallbackThickness,
-            color)
+        : this()
     {
-    }
-
-    public SurfaceText(
-        string fontFamily,
-        double fontSize,
-        Color color,
-        bool bold,
-        bool italic,
-        bool underline,
-        HorizontalAlignment horizontalAlignment,
-        VerticalAlignment verticalAlignment)
-        : this(
-            fontFamily,
-            fontSize,
-            color,
-            bold,
-            italic,
-            underline,
-            horizontalAlignment,
-            verticalAlignment,
-            FallbackFill,
-            FallbackFillOpacity,
-            FallbackThickness,
-            color)
-    {
-    }
-
-    public SurfaceText(
-        string fontFamily,
-        double fontSize,
-        Color color,
-        bool bold,
-        bool italic,
-        bool underline,
-        HorizontalAlignment horizontalAlignment,
-        VerticalAlignment verticalAlignment,
-        Color fill,
-        double fillOpacity,
-        Color border)
-        : this(
-            fontFamily,
-            fontSize,
-            color,
-            bold,
-            italic,
-            underline,
-            horizontalAlignment,
-            verticalAlignment,
-            fill,
-            fillOpacity,
-            FallbackThickness,
-            border)
-    {
-    }
-
-    public SurfaceText(
-        string fontFamily,
-        double fontSize,
-        Color color,
-        bool bold,
-        bool italic,
-        bool underline,
-        HorizontalAlignment horizontalAlignment,
-        VerticalAlignment verticalAlignment,
-        Color fill,
-        double fillOpacity,
-        double thickness,
-        Color border)
-    {
-        if (string.IsNullOrWhiteSpace(fontFamily))
-        {
-            throw new ArgumentException("Font family is required.", nameof(fontFamily));
-        }
-
-        if (!IsFontSize(fontSize))
-        {
-            throw new ArgumentOutOfRangeException(nameof(fontSize));
-        }
-
-        if (!IsHorizontalAlignment(horizontalAlignment))
-        {
-            throw new ArgumentOutOfRangeException(nameof(horizontalAlignment));
-        }
-
-        if (!IsVerticalAlignment(verticalAlignment))
-        {
-            throw new ArgumentOutOfRangeException(nameof(verticalAlignment));
-        }
-
-        if (!SurfaceCallout.IsOpacity(fillOpacity))
-        {
-            throw new ArgumentOutOfRangeException(nameof(fillOpacity));
-        }
-
-        if (!SurfaceStroke.IsThickness(thickness))
-        {
-            throw new ArgumentOutOfRangeException(nameof(thickness));
-        }
-
         FontFamily = fontFamily;
         FontSize = fontSize;
         Color = color;
-        Bold = bold;
-        Italic = italic;
-        Underline = underline;
-        HorizontalAlignment = horizontalAlignment;
-        VerticalAlignment = verticalAlignment;
-        Fill = fill;
-        FillOpacity = fillOpacity;
-        Thickness = thickness;
-        Border = border;
+        Border = color;
     }
 
     public static Color FallbackColor => Colors.Black;
 
     public static Color FallbackFill => Colors.Transparent;
 
-    public string FontFamily { get; }
+    public string FontFamily
+    {
+        get;
+        init
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("Font family is required.", "fontFamily");
+            }
 
-    public double FontSize { get; }
+            field = value;
+        }
+    } = FallbackFamily;
 
-    public Color Color { get; }
+    public double FontSize
+    {
+        get;
+        init
+        {
+            if (!IsFontSize(value))
+            {
+                throw new ArgumentOutOfRangeException("fontSize");
+            }
 
-    public bool Bold { get; }
+            field = value;
+        }
+    } = FallbackSize;
 
-    public bool Italic { get; }
+    public Color Color { get; init; } = FallbackColor;
 
-    public bool Underline { get; }
+    public bool Bold { get; init; } = FallbackBold;
 
-    public HorizontalAlignment HorizontalAlignment { get; }
+    public bool Italic { get; init; } = FallbackItalic;
 
-    public VerticalAlignment VerticalAlignment { get; }
+    public bool Underline { get; init; } = FallbackUnderline;
 
-    public Color Fill { get; }
+    public HorizontalAlignment HorizontalAlignment
+    {
+        get;
+        init
+        {
+            if (!IsHorizontalAlignment(value))
+            {
+                throw new ArgumentOutOfRangeException("horizontalAlignment");
+            }
 
-    public double FillOpacity { get; }
+            field = value;
+        }
+    } = FallbackHorizontalAlignment;
 
-    public double Thickness { get; }
+    public VerticalAlignment VerticalAlignment
+    {
+        get;
+        init
+        {
+            if (!IsVerticalAlignment(value))
+            {
+                throw new ArgumentOutOfRangeException("verticalAlignment");
+            }
 
-    public Color Border { get; }
+            field = value;
+        }
+    } = FallbackVerticalAlignment;
+
+    public Color Fill { get; init; } = FallbackFill;
+
+    public double FillOpacity
+    {
+        get;
+        init
+        {
+            if (!SurfaceCallout.IsOpacity(value))
+            {
+                throw new ArgumentOutOfRangeException("fillOpacity");
+            }
+
+            field = value;
+        }
+    } = FallbackFillOpacity;
+
+    public double Thickness
+    {
+        get;
+        init
+        {
+            if (!SurfaceStroke.IsThickness(value))
+            {
+                throw new ArgumentOutOfRangeException("thickness");
+            }
+
+            field = value;
+        }
+    } = FallbackThickness;
+
+    public Color Border { get; init; }
 
     public static bool IsFontSize(double fontSize)
     {

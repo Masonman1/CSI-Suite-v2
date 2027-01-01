@@ -81,7 +81,17 @@ internal static class SurfaceDefaults
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return new SurfaceStroke(color, thickness, fill, fillOpacity, scallop, arrowSize, invert, rectangle);
+        return new SurfaceStroke
+        {
+            Color = color,
+            Thickness = thickness,
+            Fill = fill,
+            FillOpacity = fillOpacity,
+            Scallop = scallop,
+            ArrowSize = arrowSize,
+            Invert = invert,
+            Rectangle = rectangle
+        };
     }
 
     public static async Task SaveAsync(

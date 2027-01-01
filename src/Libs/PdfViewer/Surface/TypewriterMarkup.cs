@@ -81,19 +81,21 @@ internal sealed class TypewriterMarkup : TextStyleMarkup, IMarkup, ITextEdit
 
     public void Apply(double fontSize, Color color)
     {
-        Style = new SurfaceText(
-            Style.FontFamily,
-            fontSize,
-            color,
-            Style.Bold,
-            Style.Italic,
-            Style.Underline,
-            Style.HorizontalAlignment,
-            Style.VerticalAlignment,
-            Style.Fill,
-            Style.FillOpacity,
-            Style.Thickness,
-            Style.Border);
+        Style = new SurfaceText
+        {
+            FontFamily = Style.FontFamily,
+            FontSize = fontSize,
+            Color = color,
+            Bold = Style.Bold,
+            Italic = Style.Italic,
+            Underline = Style.Underline,
+            HorizontalAlignment = Style.HorizontalAlignment,
+            VerticalAlignment = Style.VerticalAlignment,
+            Fill = Style.Fill,
+            FillOpacity = Style.FillOpacity,
+            Thickness = Style.Thickness,
+            Border = Style.Border
+        };
         Content.Apply(fontSize, color);
     }
 
