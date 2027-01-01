@@ -1206,13 +1206,7 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Space)
         {
-            if (_layout.IsEditing)
-            {
-                return;
-            }
-
-            _layout.SetSpace(true);
-            e.Handled = true;
+            HoldSpace(e);
             return;
         }
 
@@ -1223,39 +1217,19 @@ public partial class SurfaceHostWindow : Window
 
         if (e.Key == Key.Enter)
         {
-            if (_layout.CurrentPage() is PageSurface page && page.Finish())
-            {
-                e.Handled = true;
-            }
-
+            FinishEdit(e);
             return;
         }
 
         if (e.Key == Key.Escape)
         {
-            if (_pages?.Dragging == true)
-            {
-                _pages.Cancel();
-                e.Handled = true;
-                return;
-            }
-
-            if (!_attacher.CancelPendingStroke())
-            {
-                _tools.ExitToIdle();
-            }
-
-            e.Handled = true;
+            EscapeToIdle(e);
             return;
         }
 
         if (e.Key == Key.Delete)
         {
-            if (_layout.CurrentPage() is PageSurface page && page.DeleteSelected())
-            {
-                e.Handled = true;
-            }
-
+            DeleteSelected(e);
             return;
         }
 
@@ -1269,6 +1243,50 @@ public partial class SurfaceHostWindow : Window
         if (e.Key is Key.PageUp or Key.Left)
         {
             StepPage(-1);
+            e.Handled = true;
+        }
+    }
+
+    private void HoldSpace(KeyEventArgs e)
+    {
+        if (_layout.IsEditing)
+        {
+            return;
+        }
+
+        _layout.SetSpace(true);
+        e.Handled = true;
+    }
+
+    private void FinishEdit(KeyEventArgs e)
+    {
+        if (_layout.CurrentPage() is PageSurface page && page.Finish())
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void EscapeToIdle(KeyEventArgs e)
+    {
+        if (_pages?.Dragging == true)
+        {
+            _pages.Cancel();
+            e.Handled = true;
+            return;
+        }
+
+        if (!_attacher.CancelPendingStroke())
+        {
+            _tools.ExitToIdle();
+        }
+
+        e.Handled = true;
+    }
+
+    private void DeleteSelected(KeyEventArgs e)
+    {
+        if (_layout.CurrentPage() is PageSurface page && page.DeleteSelected())
+        {
             e.Handled = true;
         }
     }

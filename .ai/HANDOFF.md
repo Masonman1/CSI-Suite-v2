@@ -1,7 +1,7 @@
-Success: PdfViewer: ND1004 - SurfaceText/SurfaceStroke long ctors to init-only properties.
-Files: src/Libs/PdfViewer/Surface/SurfaceText.cs, src/Libs/PdfViewer/Surface/SurfaceStroke.cs, src/Libs/PdfViewer/Surface/SurfaceTextDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/TextBoxMarkup.cs, src/Libs/PdfViewer/Surface/TextStyleMarkup.cs, src/Libs/PdfViewer/Surface/TypewriterMarkup.cs, src/Libs/PdfViewer/Surface/StrokeMarkup.cs, src/Libs/PdfViewer/Surface/SurfaceDefaults.cs, src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs, src/Libs/PdfViewer.Tests/SurfaceTests.cs, src/Libs/PdfViewer.Tests/SurfaceTextDefaultsTests.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: Unused SurfaceText 11-param and SurfaceStroke 5-param constructors were removed; explicit parameterless constructors were added so property initializers are the single default source; an omitted SurfaceText.Border in an initializer is default(Color) and all current sites set it; the five injected-control signatures are untouched; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.
+Success: Address NDepend ND1003 (Avoid methods too big, too complex).
+Files: src/Libs/PdfViewer/PdfTokenReader.cs, src/Libs/PdfViewer/Surface/PageSurface.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/TextSelection.cs, src/Tools/SlopStatic/EventFanoutScan.cs, src/Tools/SlopStatic/ForwardFlagScan.cs, src/Tools/SlopStatic/OrderCommentScan.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: SurfacePropertyBar.Show, ArchScanner Command.Execute and DiffMap.Parse were left unchanged as single-concern methods (recommend accept); SlopStatic reads HEAD, so it was run on the committed tree only; ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered remains a known pre-existing failure.
 Notes for next session:
-- SurfaceText keeps the 3-param constructor; SurfaceStroke keeps the 2-param and 4-param constructors; both types now have explicit parameterless constructors.
-- Long SurfaceText and SurfaceStroke construction uses init-only properties and object initializers.
-- ChromeState, ToolStripHighlight, SurfacePropertyBar, CalloutPropertyBar.Attach, and TextBoxPropertyBar.Attach were left unchanged.
+- Eight ND1003 methods were split into private helpers on the same types; public API is unchanged.
+- SurfacePropertyBar.Show, Command.Execute, and DiffMap.Parse remain the recommend-accept ND1003 leftovers.
+- OnPreviewKeyDown keeps the Ctrl+C ExternalException catch; Escape still cancels drag, then pending stroke, then ExitToIdle.

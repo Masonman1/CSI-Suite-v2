@@ -347,29 +347,35 @@ internal sealed class PdfTokenReader
             throw new InvalidOperationException("Expected a PDF number.");
         }
 
-        if (_index < _data.Length && _data[_index] is (byte)'e' or (byte)'E')
+        ReadExponent();
+        return Slice(start, _index);
+    }
+
+    private void ReadExponent()
+    {
+        if (_index >= _data.Length || _data[_index] is not ((byte)'e' or (byte)'E'))
         {
-            var mark = _index;
-            _index++;
-            if (_index < _data.Length && _data[_index] is (byte)'+' or (byte)'-')
-            {
-                _index++;
-            }
-
-            var exponent = false;
-            while (_index < _data.Length && IsDigit(_data[_index]))
-            {
-                exponent = true;
-                _index++;
-            }
-
-            if (!exponent)
-            {
-                _index = mark;
-            }
+            return;
         }
 
-        return Slice(start, _index);
+        var mark = _index;
+        _index++;
+        if (_index < _data.Length && _data[_index] is (byte)'+' or (byte)'-')
+        {
+            _index++;
+        }
+
+        var exponent = false;
+        while (_index < _data.Length && IsDigit(_data[_index]))
+        {
+            exponent = true;
+            _index++;
+        }
+
+        if (!exponent)
+        {
+            _index = mark;
+        }
     }
 
     private PdfDict ReadDict()

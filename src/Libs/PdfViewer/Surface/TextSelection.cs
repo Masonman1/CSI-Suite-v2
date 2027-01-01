@@ -67,11 +67,7 @@ internal static class TextSelection
         var endLine = LineAt(fragments, lineOf, lineCount, end.Y);
         var startX = start.X;
         var endX = end.X;
-        if (startLine > endLine || (startLine == endLine && startX > endX))
-        {
-            (startLine, endLine) = (endLine, startLine);
-            (startX, endX) = (endX, startX);
-        }
+        OrderSelection(ref startLine, ref endLine, ref startX, ref endX);
 
         var chosen = new List<int>();
         for (var index = 0; index < fragments.Count; index++)
@@ -88,46 +84,63 @@ internal static class TextSelection
                 continue;
             }
 
-            if (startLine == endLine)
+            if (Includes(bounds, line, startLine, endLine, startX, endX))
             {
-                if (bounds.Right > startX && bounds.Left < endX)
-                {
-                    chosen.Add(index);
-                }
-
-                continue;
+                chosen.Add(index);
             }
-
-            if (line == startLine)
-            {
-                if (bounds.Right > startX)
-                {
-                    chosen.Add(index);
-                }
-
-                continue;
-            }
-
-            if (line == endLine)
-            {
-                if (bounds.Left < endX)
-                {
-                    chosen.Add(index);
-                }
-
-                continue;
-            }
-
-            chosen.Add(index);
         }
 
         return chosen;
+    }
+
+    private static void OrderSelection(ref int startLine, ref int endLine, ref double startX, ref double endX)
+    {
+        if (startLine > endLine || (startLine == endLine && startX > endX))
+        {
+            (startLine, endLine) = (endLine, startLine);
+            (startX, endX) = (endX, startX);
+        }
+    }
+
+    private static bool Includes(Rect bounds, int line, int startLine, int endLine, double startX, double endX)
+    {
+        if (startLine == endLine)
+        {
+            return bounds.Right > startX && bounds.Left < endX;
+        }
+
+        if (line == startLine)
+        {
+            return bounds.Right > startX;
+        }
+
+        if (line == endLine)
+        {
+            return bounds.Left < endX;
+        }
+
+        return true;
     }
 
     private static int[] ReadingLines(IReadOnlyList<PageFragment> fragments)
     {
         var lineOf = new int[fragments.Count];
         Array.Fill(lineOf, -1);
+        var next = AssignLineIds(fragments, lineOf);
+        if (next == 0)
+        {
+            return lineOf;
+        }
+
+        var top = new double[next];
+        var left = new double[next];
+        MeasureLineOrigins(fragments, lineOf, top, left);
+        RankLines(fragments, lineOf, top, left, next);
+        return lineOf;
+    }
+
+    private static int AssignLineIds(IReadOnlyList<PageFragment> fragments, int[] lineOf)
+    {
         var next = 0;
         for (var index = 0; index < fragments.Count; index++)
         {
@@ -136,18 +149,7 @@ internal static class TextSelection
                 continue;
             }
 
-            var line = -1;
-            for (var earlier = 0; earlier < index; earlier++)
-            {
-                if (lineOf[earlier] < 0 || !PageFragments.SameLine(fragments[earlier], fragments[index]))
-                {
-                    continue;
-                }
-
-                line = lineOf[earlier];
-                break;
-            }
-
+            var line = ExistingLine(fragments, lineOf, index);
             if (line < 0)
             {
                 line = next;
@@ -157,13 +159,30 @@ internal static class TextSelection
             lineOf[index] = line;
         }
 
-        if (next == 0)
+        return next;
+    }
+
+    private static int ExistingLine(IReadOnlyList<PageFragment> fragments, int[] lineOf, int index)
+    {
+        for (var earlier = 0; earlier < index; earlier++)
         {
-            return lineOf;
+            if (lineOf[earlier] < 0 || !PageFragments.SameLine(fragments[earlier], fragments[index]))
+            {
+                continue;
+            }
+
+            return lineOf[earlier];
         }
 
-        var top = new double[next];
-        var left = new double[next];
+        return -1;
+    }
+
+    private static void MeasureLineOrigins(
+        IReadOnlyList<PageFragment> fragments,
+        int[] lineOf,
+        double[] top,
+        double[] left)
+    {
         Array.Fill(top, double.PositiveInfinity);
         Array.Fill(left, double.PositiveInfinity);
         for (var index = 0; index < fragments.Count; index++)
@@ -185,7 +204,15 @@ internal static class TextSelection
                 left[line] = bounds.Left;
             }
         }
+    }
 
+    private static void RankLines(
+        IReadOnlyList<PageFragment> fragments,
+        int[] lineOf,
+        double[] top,
+        double[] left,
+        int next)
+    {
         var order = new int[next];
         for (var line = 0; line < next; line++)
         {
@@ -211,8 +238,6 @@ internal static class TextSelection
                 lineOf[index] = rank[lineOf[index]];
             }
         }
-
-        return lineOf;
     }
 
     private static int LineAt(IReadOnlyList<PageFragment> fragments, int[] lineOf, int lineCount, double y)

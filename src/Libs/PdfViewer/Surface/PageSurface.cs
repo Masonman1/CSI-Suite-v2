@@ -640,47 +640,64 @@ internal sealed class PageSurface
             return;
         }
 
-        if (_addingLeader && _leaderCallout is CalloutMarkup callout)
+        if (TryAddLeader(point))
         {
-            callout.AddLeader(point);
-            _addingLeader = false;
-            _leaderCallout = null;
-            _layer.Rebuild();
-            _selection.Select(callout, Adorners);
-            NotifySelection();
             return;
         }
 
-        if (SelectsMarkup())
+        if (SelectsMarkup() && TrySelectHit(point))
         {
-            var hit = _layer.HitTest(point);
-            if (hit is not null)
-            {
-                _selection.Select(hit, Adorners);
-                NotifySelection();
-                if (hit is CalloutMarkup target && target.TryTipHandle(point, out var index))
-                {
-                    _tipCallout = target;
-                    _tipIndex = index;
-                    return;
-                }
-
-                if (_handleDrag.Begin(hit, point))
-                {
-                    return;
-                }
-
-                if (hit is not HighlightMarkup && hit is not StrikeThroughMarkup && !hit.HitsHandle(point))
-                {
-                    _move.Begin(hit, point);
-                }
-
-                return;
-            }
+            return;
         }
 
         ClearSelection();
         _tool?.PointerDown(point);
+    }
+
+    private bool TryAddLeader(Point point)
+    {
+        if (!_addingLeader || _leaderCallout is not CalloutMarkup callout)
+        {
+            return false;
+        }
+
+        callout.AddLeader(point);
+        _addingLeader = false;
+        _leaderCallout = null;
+        _layer.Rebuild();
+        _selection.Select(callout, Adorners);
+        NotifySelection();
+        return true;
+    }
+
+    private bool TrySelectHit(Point point)
+    {
+        var hit = _layer.HitTest(point);
+        if (hit is null)
+        {
+            return false;
+        }
+
+        _selection.Select(hit, Adorners);
+        NotifySelection();
+        if (hit is CalloutMarkup target && target.TryTipHandle(point, out var index))
+        {
+            _tipCallout = target;
+            _tipIndex = index;
+            return true;
+        }
+
+        if (_handleDrag.Begin(hit, point))
+        {
+            return true;
+        }
+
+        if (hit is not HighlightMarkup && hit is not StrikeThroughMarkup && !hit.HitsHandle(point))
+        {
+            _move.Begin(hit, point);
+        }
+
+        return true;
     }
 
     private bool SelectsMarkup()

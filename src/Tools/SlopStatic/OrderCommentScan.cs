@@ -21,6 +21,13 @@ internal static class OrderCommentScan
     internal static IReadOnlyList<Hit> Evaluate(IReadOnlyList<SourceFile> files, IReadOnlyList<ParsedUnit> units)
     {
         var hits = new List<Hit>();
+        ScanComments(units, hits);
+        ScanMarkup(files, hits);
+        return hits;
+    }
+
+    private static void ScanComments(IReadOnlyList<ParsedUnit> units, List<Hit> hits)
+    {
         foreach (var unit in units)
         {
             if (!SurfaceScope.IsSurface(unit.File.Path))
@@ -30,28 +37,36 @@ internal static class OrderCommentScan
 
             foreach (var trivia in unit.Root.DescendantTrivia())
             {
-                if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)
-                    && !trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
-                    && !trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
-                    && !trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
-                {
-                    continue;
-                }
-
-                var text = trivia.ToString();
-                if (!Matches(text))
-                {
-                    continue;
-                }
-
-                hits.Add(new Hit(
-                    Section,
-                    unit.File.Path,
-                    "comment",
-                    OneLine(text)));
+                AddCommentHit(unit, trivia, hits);
             }
         }
+    }
 
+    private static void AddCommentHit(ParsedUnit unit, SyntaxTrivia trivia, List<Hit> hits)
+    {
+        if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)
+            && !trivia.IsKind(SyntaxKind.MultiLineCommentTrivia)
+            && !trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
+            && !trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+        {
+            return;
+        }
+
+        var text = trivia.ToString();
+        if (!Matches(text))
+        {
+            return;
+        }
+
+        hits.Add(new Hit(
+            Section,
+            unit.File.Path,
+            "comment",
+            OneLine(text)));
+    }
+
+    private static void ScanMarkup(IReadOnlyList<SourceFile> files, List<Hit> hits)
+    {
         foreach (var file in files)
         {
             if (!SurfaceScope.IsSurface(file.Path) || !SurfaceScope.IsXaml(file.Path))
@@ -70,8 +85,6 @@ internal static class OrderCommentScan
                 "markup",
                 "Markup contains a subscription-order assumption."));
         }
-
-        return hits;
     }
 
     private static bool Matches(string text)

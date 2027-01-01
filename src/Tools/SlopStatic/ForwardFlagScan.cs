@@ -92,9 +92,7 @@ internal static class ForwardFlagScan
                 return false;
             }
 
-            if (expression.Expression is AssignmentExpressionSyntax assignment
-                && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-                && FieldName(assignment.Left, fields) is string field)
+            if (AssignedField(expression, fields) is string field)
             {
                 if (foundFlag is not null)
                 {
@@ -105,16 +103,14 @@ internal static class ForwardFlagScan
                 continue;
             }
 
-            if (expression.Expression is InvocationExpressionSyntax invocation
-                && invocation.Expression is MemberAccessExpressionSyntax access
-                && IsOtherType(unit, method, access, index))
+            if (ForwardedTarget(unit, method, expression, index) is string targetName)
             {
                 if (foundTarget is not null)
                 {
                     return false;
                 }
 
-                foundTarget = access.Expression + "." + access.Name.Identifier.ValueText;
+                foundTarget = targetName;
                 continue;
             }
 
@@ -129,6 +125,34 @@ internal static class ForwardFlagScan
         target = foundTarget;
         flag = foundFlag;
         return true;
+    }
+
+    private static string? AssignedField(ExpressionStatementSyntax expression, HashSet<string> fields)
+    {
+        if (expression.Expression is AssignmentExpressionSyntax assignment
+            && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+            && FieldName(assignment.Left, fields) is string field)
+        {
+            return field;
+        }
+
+        return null;
+    }
+
+    private static string? ForwardedTarget(
+        ParsedUnit unit,
+        MethodDeclarationSyntax method,
+        ExpressionStatementSyntax expression,
+        TypeIndex index)
+    {
+        if (expression.Expression is InvocationExpressionSyntax invocation
+            && invocation.Expression is MemberAccessExpressionSyntax access
+            && IsOtherType(unit, method, access, index))
+        {
+            return access.Expression + "." + access.Name.Identifier.ValueText;
+        }
+
+        return null;
     }
 
     private static bool IsOtherType(

@@ -10,6 +10,13 @@ internal static class EventFanoutScan
 
     internal static IReadOnlyList<Hit> Evaluate(IReadOnlyList<ParsedUnit> units, TypeIndex index)
     {
+        var declared = DeclaredEvents(index);
+        var listeners = CollectListeners(units, index, declared);
+        return HitsFrom(listeners, DeclarationPaths(units));
+    }
+
+    private static Dictionary<string, List<EventDecl>> DeclaredEvents(TypeIndex index)
+    {
         var declared = new Dictionary<string, List<EventDecl>>(StringComparer.Ordinal);
         foreach (var ev in index.Events)
         {
@@ -22,6 +29,14 @@ internal static class EventFanoutScan
             list.Add(ev);
         }
 
+        return declared;
+    }
+
+    private static Dictionary<string, List<ListenerSite>> CollectListeners(
+        IReadOnlyList<ParsedUnit> units,
+        TypeIndex index,
+        Dictionary<string, List<EventDecl>> declared)
+    {
         var listeners = new Dictionary<string, List<ListenerSite>>(StringComparer.Ordinal);
         foreach (var unit in units)
         {
@@ -32,53 +47,76 @@ internal static class EventFanoutScan
 
             foreach (var assignment in unit.Root.DescendantNodes().OfType<AssignmentExpressionSyntax>())
             {
-                if (!assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-                    || assignment.Left is not MemberAccessExpressionSyntax access)
-                {
-                    continue;
-                }
-
-                var eventName = access.Name.Identifier.ValueText;
-                if (!declared.TryGetValue(eventName, out var owners))
-                {
-                    continue;
-                }
-
-                var receiverType = index.Resolve(unit, assignment, access.Expression);
-                EventDecl? match = null;
-                if (receiverType is not null)
-                {
-                    foreach (var owner in owners)
-                    {
-                        if (owner.TypeName == receiverType)
-                        {
-                            match = owner;
-                            break;
-                        }
-                    }
-                }
-                else if (owners.Count == 1)
-                {
-                    match = owners[0];
-                }
-
-                if (match is null)
-                {
-                    continue;
-                }
-
-                var key = match.Value.TypeName + "." + match.Value.EventName;
-                if (!listeners.TryGetValue(key, out var sites))
-                {
-                    sites = [];
-                    listeners.Add(key, sites);
-                }
-
-                sites.Add(new ListenerSite(unit.File.Path, EnclosingMember(assignment), assignment.Right.ToString()));
+                AddListener(unit, assignment, index, declared, listeners);
             }
         }
 
-        var declarationPath = DeclarationPaths(units);
+        return listeners;
+    }
+
+    private static void AddListener(
+        ParsedUnit unit,
+        AssignmentExpressionSyntax assignment,
+        TypeIndex index,
+        Dictionary<string, List<EventDecl>> declared,
+        Dictionary<string, List<ListenerSite>> listeners)
+    {
+        if (!assignment.IsKind(SyntaxKind.AddAssignmentExpression)
+            || assignment.Left is not MemberAccessExpressionSyntax access)
+        {
+            return;
+        }
+
+        var eventName = access.Name.Identifier.ValueText;
+        if (!declared.TryGetValue(eventName, out var owners))
+        {
+            return;
+        }
+
+        var match = MatchOwner(unit, assignment, access, index, owners);
+        if (match is null)
+        {
+            return;
+        }
+
+        var key = match.Value.TypeName + "." + match.Value.EventName;
+        if (!listeners.TryGetValue(key, out var sites))
+        {
+            sites = [];
+            listeners.Add(key, sites);
+        }
+
+        sites.Add(new ListenerSite(unit.File.Path, EnclosingMember(assignment), assignment.Right.ToString()));
+    }
+
+    private static EventDecl? MatchOwner(
+        ParsedUnit unit,
+        AssignmentExpressionSyntax assignment,
+        MemberAccessExpressionSyntax access,
+        TypeIndex index,
+        List<EventDecl> owners)
+    {
+        var receiverType = index.Resolve(unit, assignment, access.Expression);
+        if (receiverType is not null)
+        {
+            foreach (var owner in owners)
+            {
+                if (owner.TypeName == receiverType)
+                {
+                    return owner;
+                }
+            }
+
+            return null;
+        }
+
+        return owners.Count == 1 ? owners[0] : null;
+    }
+
+    private static List<Hit> HitsFrom(
+        Dictionary<string, List<ListenerSite>> listeners,
+        Dictionary<string, string> declarationPath)
+    {
         var hits = new List<Hit>();
         foreach (var pair in listeners)
         {
