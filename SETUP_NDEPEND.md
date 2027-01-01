@@ -103,7 +103,7 @@ These types are single-concern owners. The list was derived from source-line cou
 
 ### ND3121 — Transitive SCA
 
-- Transitive SCA (`ND3121`): false positive. Per Jim, the machine runs Windows Desktop runtime 10.0.16, which is past the 10.0.13 fix. The issue is reported on the first application type that uses the affected third-party assembly. `PdfViewer.App` is the WPF host (`UseWPF`, `net10.0-windows`) whose first type by NDepend `Name` is `App`. One assembly-level suppression lives in `src/Apps/PdfViewer.App/GlobalSuppressions.cs`.
+- Transitive SCA (`ND3121`): false positive. Per Jim, the machine runs Windows Desktop runtime 10.0.16, which is past the 10.0.13 fix. The advisory package is `Microsoft.WindowsDesktop.App.Runtime.win-x64` (GHSA-xq57-crx4-g373 / GHSA-pfwj-2f93-rf42, patched in 10.0.13). NDepend reports the issue on the first type (alphabetically, by `Name` across the code base) that uses a third-party assembly using that package: `PdfLibrary.Rendering.Wpf` and `Syncfusion.Shared.WPF`. Production types that use those assemblies are `MarkupColorPalette`, `PageSurface`, and `VectorPage` in `PdfViewer`; `MarkupColorPalette` is first. An assembly-level `Scope = "type"` attribute on `PdfViewer.App` does not match that type. NDepend documents that `Scope = "deep"` on an assembly means `"module namespace type method field"`, so one `[assembly: SuppressMessage("NDepend", "ND3121:SoftwareCompositionAnalysisTransitive", Scope = "deep", Justification = "False positive: Windows Desktop runtime 10.0.16 is past the 10.0.13 fix.")]` is placed in each production assembly that references those third-party assemblies directly or transitively: `src/Libs/PdfViewer/GlobalSuppressions.cs`, `src/Apps/PdfViewer.App/GlobalSuppressions.cs`, `src/Apps/Playground.App/GlobalSuppressions.cs`, and `src/Apps/PdfViewer.ThumbnailRenderer/GlobalSuppressions.cs`.
 
 ## Suppressions
 
@@ -163,7 +163,7 @@ Each justification below is the same one-line text used on the attribute.
 - ND1000 `SurfacePropertyView` (`src/Libs/PdfViewer/Surface/SurfacePropertyView.cs`): single-concern property view owner.
 - ND1000 `SurfaceMarkupFile` (`src/Libs/PdfViewer/Surface/SurfaceMarkupFile.cs`): single-concern markup file owner.
 - ND1000 `ContinuousPresentation` (`src/Libs/PdfViewer/Surface/ContinuousPresentation.cs`): single-concern continuous presentation owner.
-- ND3121 `PdfViewer.App` assembly (`src/Apps/PdfViewer.App/GlobalSuppressions.cs`): False positive: Windows Desktop runtime 10.0.16 is past the 10.0.13 fix.
+- ND3121 `PdfViewer`, `PdfViewer.App`, `Playground.App`, and `PdfViewer.ThumbnailRenderer` assemblies (`src/Libs/PdfViewer/GlobalSuppressions.cs`, `src/Apps/PdfViewer.App/GlobalSuppressions.cs`, `src/Apps/Playground.App/GlobalSuppressions.cs`, `src/Apps/PdfViewer.ThumbnailRenderer/GlobalSuppressions.cs`): False positive: Windows Desktop runtime 10.0.16 is past the 10.0.13 fix.
 - ND1701 `PdfPageRenderer.Load` (`src/Libs/PdfViewer/PdfPageRenderer.cs`): test seam (PdfPageRendererTests).
 - ND1701 `CalloutMarkup.LeaderEnd` (`src/Libs/PdfViewer/Surface/CalloutMarkup.cs`): test seam (SurfaceTests).
 - ND1701 `DocumentPane.ToggleMode` (`src/Libs/PdfViewer/Surface/DocumentPane.cs`): test seam (ContinuousViewTests).

@@ -1,7 +1,7 @@
-Success: Suppress remaining justified NDepend items so the last critical gate goes green.
-Files: SETUP_NDEPEND.md, src/Apps/PdfViewer.App/GlobalSuppressions.cs, src/Libs/PdfViewer/PdfPageRenderer.cs, src/Libs/PdfViewer/Surface/CalloutMarkup.cs, src/Libs/PdfViewer/Surface/DocumentPane.cs, src/Libs/PdfViewer/Surface/DocumentViewState.cs, src/Libs/PdfViewer/Surface/NavigationList.cs, src/Libs/PdfViewer/Surface/PageBitmap.cs, src/Libs/PdfViewer/Surface/SinglePagePresentation.cs, src/Libs/PdfViewer/Surface/SurfaceHostWindow.xaml.cs, src/Libs/PdfViewer/Surface/SurfacePageView.cs, src/Libs/PdfViewer/Surface/SurfacePropertyCommit.cs, src/Libs/PdfViewer/Surface/SurfacePropertyView.cs, src/Libs/PdfViewer/Surface/SurfaceToolDefaults.cs, src/Libs/PdfViewer/Surface/TextStyleMarkup.cs, src/Libs/PdfViewer/Surface/ThumbnailRendererClient.cs, src/Libs/PdfViewer/Surface/ViewportPages.cs, .ai/STATUS.md, .ai/HANDOFF.md
-Deviation: ND3121 is suppressed by an assembly-level attribute with Scope=type in the new src/Apps/PdfViewer.App/GlobalSuppressions.cs, based on the "first type alphabetically" rule, and needs confirming in Jim's next NDepend report; the known ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered failure remains.
+Success: Fix ND3121 suppression so it matches the type NDepend reports it on.
+Files: SETUP_NDEPEND.md, src/Apps/PdfViewer.App/GlobalSuppressions.cs, src/Apps/PdfViewer.ThumbnailRenderer/GlobalSuppressions.cs, src/Apps/Playground.App/GlobalSuppressions.cs, src/Libs/PdfViewer/GlobalSuppressions.cs, .ai/STATUS.md, .ai/HANDOFF.md
+Deviation: The expected ND3121 reporting type is MarkupColorPalette or PageSurface in PdfViewer, not PdfViewer.App, and this needs confirming in Jim's next NDepend report; the known ContinuousViewTests.ShowOneFullPage_from_continuous_raises_page_changed_after_the_page_is_fitted_and_rendered failure remains.
 Notes for next session:
-- ND3121 is reported on the first type alphabetically; confirm PdfViewer.App is the assembly NDepend flags.
-- Per-issue ND1701 and ND1208 suppressions cover the 18 kept methods and 35 kept members.
+- ND3121 now uses assembly-level Scope=deep on PdfViewer, PdfViewer.App, Playground.App, and PdfViewer.ThumbnailRenderer.
+- Confirm Jim's next NDepend report flags MarkupColorPalette or PageSurface in PdfViewer, not a type in PdfViewer.App.
 - CODE_ANALYSIS remains defined in Directory.Build.props so SuppressMessage attributes survive into IL.
