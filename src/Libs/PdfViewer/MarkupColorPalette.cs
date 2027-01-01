@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Syncfusion.Licensing;
@@ -9,14 +8,19 @@ namespace PdfViewer;
 
 internal static class MarkupColorPalette
 {
-    private static Popup? _open;
+    private static readonly DependencyProperty OpenPopupProperty = DependencyProperty.RegisterAttached(
+        "OpenPopup",
+        typeof(Popup),
+        typeof(MarkupColorPalette),
+        new PropertyMetadata(null));
 
     public static void Open(FrameworkElement target, Color current, Action<Color> picked)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(picked);
         RegisterLicense();
-        CloseOpen();
+        var window = Window.GetWindow(target);
+        CloseOpen(window);
         var palette = new ColorPickerPalette
         {
             Name = "ColorPickerPalette",
@@ -33,7 +37,7 @@ internal static class MarkupColorPalette
         };
         palette.SelectedBrushChanged += OnSelected;
         popup.Closed += OnClosed;
-        _open = popup;
+        window?.SetValue(OpenPopupProperty, popup);
         popup.IsOpen = true;
 
         void OnSelected(object? sender, SelectedBrushChangedEventArgs e)
@@ -47,21 +51,19 @@ internal static class MarkupColorPalette
             palette.SelectedBrushChanged -= OnSelected;
             popup.Closed -= OnClosed;
             palette.Dispose();
-            if (ReferenceEquals(_open, popup))
+            if (window is not null && ReferenceEquals(window.GetValue(OpenPopupProperty), popup))
             {
-                _open = null;
+                window.ClearValue(OpenPopupProperty);
             }
         }
     }
 
-    private static void CloseOpen()
+    private static void CloseOpen(Window? window)
     {
-        if (_open is null)
+        if (window?.GetValue(OpenPopupProperty) is Popup open)
         {
-            return;
+            open.IsOpen = false;
         }
-
-        _open.IsOpen = false;
     }
 
     private static void RegisterLicense()

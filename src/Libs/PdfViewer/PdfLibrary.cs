@@ -4,14 +4,17 @@ namespace PdfViewer;
 
 internal static class PdfLibrary
 {
-    private static int _state;
+    private static readonly Lazy<bool> Initialized = new(Initialize);
 
     // PDFium requires one process-wide init. Callers close documents only.
     public static void EnsureInitialized()
     {
-        if (Interlocked.Exchange(ref _state, 1) == 0)
-        {
-            fpdfview.FPDF_InitLibrary();
-        }
+        _ = Initialized.Value;
+    }
+
+    private static bool Initialize()
+    {
+        fpdfview.FPDF_InitLibrary();
+        return true;
     }
 }
