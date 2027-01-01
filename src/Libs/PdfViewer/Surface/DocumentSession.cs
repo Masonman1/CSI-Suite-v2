@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -41,9 +40,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
     private bool _disposed;
     private bool _dirty;
     private bool _vectorMode;
-#if DEBUG
-    internal Action<string, double>? StepSink;
-#endif
 
     public string? Path => _path;
 
@@ -244,30 +240,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public bool TryPageSize(int page, out Size size)
     {
-#if DEBUG
-        var clock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
         if (_disposed)
         {
             size = default;
-#if DEBUG
-            ReportStep(clock, "size lookup");
-#endif
             return false;
         }
 
-        var found = _sizes.TryGetValue(page, out size);
-#if DEBUG
-        ReportStep(clock, "size lookup");
-#endif
-        return found;
+        return _sizes.TryGetValue(page, out size);
     }
 
     public async Task EnsureSizeAsync(int page, CancellationToken cancellationToken = default)
     {
-#if DEBUG
-        var clock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (page < 1 || page > _pageCount)
         {
@@ -278,16 +261,10 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         await OnUi(() => missing = !_sizes.ContainsKey(page)).ConfigureAwait(true);
         if (!missing || cancellationToken.IsCancellationRequested)
         {
-#if DEBUG
-            ReportStep(clock, "EnsureSizeAsync");
-#endif
             return;
         }
 
         await MeasureSizeAsync(page, cancellationToken).ConfigureAwait(true);
-#if DEBUG
-        ReportStep(clock, "EnsureSizeAsync");
-#endif
     }
 
     private async Task MeasureSizeAsync(int page, CancellationToken cancellationToken)
@@ -411,13 +388,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             {
                 var pdfPage = _vector.Document.GetPage(0) ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                 first = VectorPage.SizeOf(pdfPage);
-#if DEBUG
-                var bitmapClock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
                 _bitmap = PageBitmap.OpenOwned(pdf, IsLetter(first) ? 0 : 1);
-#if DEBUG
-                ReportStep(bitmapClock, "Load PdfMemDocument.Open + FPDF_LoadPage");
-#endif
             }
 
             if (_disposed)
@@ -460,9 +431,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
     public async Task EnsureRenderedAsync(int page, CancellationToken cancellationToken = default)
     {
-#if DEBUG
-        var clock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (page < 1 || page > _pageCount)
         {
@@ -479,9 +447,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
                 _rendering.TryGetValue(page, out inflight);
             }
         }).ConfigureAwait(true);
-#if DEBUG
-        ReportStep(clock, "EnsureRenderedAsync page lookup");
-#endif
 
         if (IsCurrent(surface!))
         {
@@ -499,9 +464,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         Task? render = null;
-#if DEBUG
-        clock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
         await OnUi(() =>
         {
             var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -509,9 +471,6 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             render = RenderAsync(page, surface!, cancel);
             _rendering[page] = render;
         }).ConfigureAwait(true);
-#if DEBUG
-        ReportStep(clock, "EnsureRenderedAsync start render");
-#endif
         await render!.ConfigureAwait(true);
     }
 
@@ -763,21 +722,9 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         }
 
         var dpi = PdfViewer.BitmapDpi.Default;
-#if DEBUG
-        var sink = StepSink;
-        var queued = sink is null ? null : Stopwatch.StartNew();
-#endif
         var rendered = await OnSta(
             () =>
             {
-#if DEBUG
-                if (queued is not null)
-                {
-                    queued.Stop();
-                    sink!("StaScheduler queue", queued.Elapsed.TotalMilliseconds);
-                    queued.Restart();
-                }
-#endif
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return ((BitmapSource?)null, default(Size), dpi);
@@ -785,41 +732,17 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
 
                 var document = _bitmap ?? throw new InvalidOperationException(PdfPageRenderer.NoDocument);
                 var bitmap = PageBitmap.Render(document, page, dpi);
-#if DEBUG
-                if (queued is not null)
-                {
-                    queued.Restart();
-                }
-#endif
                 return (bitmap.Image, bitmap.Size, dpi);
             },
             cancellationToken).ConfigureAwait(true);
 
-#if DEBUG
-        if (queued is not null)
-        {
-            queued.Stop();
-            sink!("StaScheduler complete", queued.Elapsed.TotalMilliseconds);
-        }
-#endif
         if (rendered.Item1 is null || cancellationToken.IsCancellationRequested || _disposed)
         {
             return;
         }
 
-#if DEBUG
-        var clock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
         await OnUi(() =>
         {
-#if DEBUG
-            if (clock is not null)
-            {
-                clock.Stop();
-                StepSink?.Invoke("UI dispatcher wait", clock.Elapsed.TotalMilliseconds);
-                clock.Restart();
-            }
-#endif
             if (cancellationToken.IsCancellationRequested || _disposed || !_pages.TryGetValue(page, out var current) || !ReferenceEquals(current, surface))
             {
                 return;
@@ -832,47 +755,11 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
             }
 
             _sizes[page] = rendered.Item2;
-#if DEBUG
-            if (clock is not null)
-            {
-                clock.Stop();
-                StepSink?.Invoke("ImageDrawing + size cache", clock.Elapsed.TotalMilliseconds);
-                clock.Restart();
-            }
-#endif
             surface.Apply(image, VectorPage.DipScale, rendered.Item2, rendered.Item3);
-#if DEBUG
-            if (clock is not null)
-            {
-                clock.Stop();
-                StepSink?.Invoke("PageSurface.Apply", clock.Elapsed.TotalMilliseconds);
-                clock.Restart();
-            }
-#endif
             Touch(page);
             Trim();
-#if DEBUG
-            if (clock is not null)
-            {
-                clock.Stop();
-                StepSink?.Invoke("Touch + Trim", clock.Elapsed.TotalMilliseconds);
-            }
-#endif
         }).ConfigureAwait(true);
     }
-
-#if DEBUG
-    private void ReportStep(Stopwatch? clock, string step)
-    {
-        if (clock is null)
-        {
-            return;
-        }
-
-        clock.Stop();
-        StepSink?.Invoke(step, clock.Elapsed.TotalMilliseconds);
-    }
-#endif
 
     private Task<T> OnSta<T>(Func<T> work, CancellationToken cancellationToken = default)
     {
@@ -991,13 +878,7 @@ internal sealed class DocumentSession : IDisposable, INotifyPropertyChanged
         Place(markups);
         if (count > 0)
         {
-#if DEBUG
-            var thumbClock = StepSink is null ? null : Stopwatch.StartNew();
-#endif
             _thumbnails.Start(pdf, count);
-#if DEBUG
-            ReportStep(thumbClock, "ThumbnailQueue.Start");
-#endif
         }
     }
 

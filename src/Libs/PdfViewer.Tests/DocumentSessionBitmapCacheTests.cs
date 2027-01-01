@@ -154,30 +154,13 @@ public sealed class DocumentSessionBitmapCacheTests
                 }
 
                 Assert.True(trimmed >= 1, "Surface eviction did not release a page.");
-                var loads = new List<double>();
-                PageBitmap.StepSink = (step, milliseconds) =>
-                {
-                    if (step == "FPDF_LoadPage")
-                    {
-                        loads.Add(milliseconds);
-                    }
-                };
-                try
-                {
-                    ViewerTestHost.Await(session.EnsureSizeAsync(trimmed));
-                    var size = session.PageSize(trimmed);
-                    var clip = ViewerTestHost.Await(session.EnsureClipAsync(trimmed, new Rect(size), BitmapDpi.Default));
-                    var expected = PageBitmap.Render(session.RequirePdf(), trimmed, BitmapDpi.Default);
-                    Assert.Equal(expected.Image.PixelWidth, clip.Image.PixelWidth);
-                    Assert.Equal(expected.Image.PixelHeight, clip.Image.PixelHeight);
-                    Assert.Equal(Pixels(expected.Image), Pixels(clip.Image));
-                }
-                finally
-                {
-                    PageBitmap.StepSink = null;
-                }
-
-                Assert.Contains(loads, milliseconds => milliseconds > 0);
+                ViewerTestHost.Await(session.EnsureSizeAsync(trimmed));
+                var size = session.PageSize(trimmed);
+                var clip = ViewerTestHost.Await(session.EnsureClipAsync(trimmed, new Rect(size), BitmapDpi.Default));
+                var expected = PageBitmap.Render(session.RequirePdf(), trimmed, BitmapDpi.Default);
+                Assert.Equal(expected.Image.PixelWidth, clip.Image.PixelWidth);
+                Assert.Equal(expected.Image.PixelHeight, clip.Image.PixelHeight);
+                Assert.Equal(Pixels(expected.Image), Pixels(clip.Image));
             });
         }
         finally
