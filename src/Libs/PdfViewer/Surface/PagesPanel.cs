@@ -474,6 +474,11 @@ internal sealed class PagesPanel
             return;
         }
 
+        if (_bar is not null && !ReferenceEquals(_bar.AdornedElement, List))
+        {
+            DropBar();
+        }
+
         if (_bar is null)
         {
             _bar = new ThumbnailInsertBar(List, ThemeBrush("App.ThumbInsert"));
@@ -528,7 +533,7 @@ internal sealed class PagesPanel
 
         _ghost.IsOpen = false;
         _ghostImage.Source = null;
-        _bar?.Hide();
+        DropBar();
         _pressed = false;
         _dragging = false;
         _external = false;
@@ -545,6 +550,17 @@ internal sealed class PagesPanel
         }
 
         Clear();
+    }
+
+    private void DropBar()
+    {
+        if (_bar is null)
+        {
+            return;
+        }
+
+        AdornerLayer.GetAdornerLayer(_bar.AdornedElement)?.Remove(_bar);
+        _bar = null;
     }
 
     private void Report(string message)
@@ -669,7 +685,16 @@ internal sealed class PagesPanel
             96,
             96,
             PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+        var drawing = new DrawingVisual();
+        using (var context = drawing.RenderOpen())
+        {
+            context.DrawRectangle(
+                new VisualBrush(visual) { Stretch = Stretch.Fill },
+                null,
+                new Rect(0, 0, width, height));
+        }
+
+        bitmap.Render(drawing);
         bitmap.Freeze();
         return bitmap;
     }

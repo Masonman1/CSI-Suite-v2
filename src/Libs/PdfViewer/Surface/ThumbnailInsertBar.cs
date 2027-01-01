@@ -23,12 +23,6 @@ internal sealed class ThumbnailInsertBar : Adorner
         InvalidateVisual();
     }
 
-    public void Hide()
-    {
-        _bar = Rect.Empty;
-        InvalidateVisual();
-    }
-
     protected override void OnRender(DrawingContext drawingContext)
     {
         if (_bar.IsEmpty || _bar.Width <= 0 || _bar.Height <= 0)
