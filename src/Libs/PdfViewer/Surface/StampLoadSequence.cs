@@ -12,21 +12,18 @@ internal sealed class StampLoadSequence
     }
 
     internal bool Apply(
-        int load,
+        StampLoadStart started,
         bool closed,
-        SurfaceToolKind startedKind,
-        DocumentSession? startedSession,
-        Task startedSwitching,
         SurfaceToolKind kind,
         DocumentSession? session,
         Task switching)
     {
-        ArgumentNullException.ThrowIfNull(startedSwitching);
+        ArgumentNullException.ThrowIfNull(started.Switching);
         ArgumentNullException.ThrowIfNull(switching);
         return !closed
-            && load == _generation
-            && kind == startedKind
-            && ReferenceEquals(session, startedSession)
-            && ReferenceEquals(switching, startedSwitching);
+            && started.Load == _generation
+            && kind == started.Kind
+            && ReferenceEquals(session, started.Session)
+            && ReferenceEquals(switching, started.Switching);
     }
 }
